@@ -3531,3 +3531,94 @@ under `/g` too, before any of it is worked out, with a message of its
 own (`voidGlobal`, shapes.ts; 6905). Rejected: perl's `pos`, kept for
 this one shape (D233 cut it); refusing every sub that gives back a `/g`
 match (whether a call wants nothing is known only as it runs).
+
+**D300. What is done about the independent review of step 17a: three
+refusals of names.** *(The reviewer's default, under Stevan's standing
+instruction of 2026-11-27; his to overturn. `briefs/step17a-review/`;
+T730, T732, T734.)* (a) `$self->&NAME` in the my method NAME itself, a
+sub with no name written there too, is refused: perl 5.42 does not see
+a `my method` in its own body (a `my sub` it does), and dies `Undefined
+subroutine` when the call is made, where the build called it. A method
+that calls itself is a `method`. (b) A method, a reader or a writer is
+not named `_` or `SIG`: perl keeps both names in `main` whatever the
+package, as it does the file handles' names, which D178 refused
+already, so the class never has the method and the call dies. (c) A sub
+with `::` in its name, `sub A::f`, is refused (D19): the compiler wrote
+C that did not compile. Rejected: for (a), agreeing with perl by a
+fault when the call is made, which would be a fault no program could
+want; calling it, as a `my sub` would be, which is what perl may come
+to do and does not do now.
+
+**D301. An empty method with no signature, called where a list is
+wanted, is a fault.** *(The reviewer's default; his to overturn. T731.)*
+`method hook { }` gives perl 5.42 the object back where a list is
+wanted, and the object and every argument when it is handed some;
+where one value is wanted it gives undef, and called for nothing it
+does nothing. It is what an empty method leaves of what it was handed,
+and no program means it: with a signature, `method hook() { }`, or
+with `return`, the method gives nothing, as an empty sub does. The
+build gave nothing. **What is done**: the fault `P->hook is an empty
+method with no signature, called where a list is wanted: perl gives
+the object and the arguments back; write return in it`, raised by the
+method, at its own line; for nothing and for one value it runs, as
+perl has it, so a hook a subclass fills in stays what it is. Rejected:
+giving the object and the arguments back, as perl does (to copy a
+defect a later perl may mend); refusing every empty method with no
+signature as the program compiles (the hook called for nothing is
+what such a method is for).
+
+**D302. D76 holds for the items of `[ LIST ]` and `{ LIST }`.** *(The
+reviewer's default; his to overturn. T733; a WRONG since step 13a.)*
+perl puts the items of a new array or hash on its stack as it does a
+list's, the variables themselves, and copies them when the container
+is made, after every item is worked out: `[$x, ($x = 'y')]` holds `y`.
+Step 13a's walk never looked at them, and the build copied each where
+it stood. **What is done**: `checkOrder` runs over the items of an
+`anon` as over a list's, scalars named, so a later item that can
+change what an earlier one names is refused, through a sub, a method
+(D172), `new` (D178) and a reference (D163) too. Rejected: reading
+the items late (the container would have to keep places, and D76
+refuses the same shape in a list).
+
+**D303. `substr` of two or three arguments names its string wherever a
+scalar variable is named, and among a call's arguments.** *(The
+reviewer's default; his to overturn. T735; a WRONG since step 8.)*
+Where perl may assign to a value or hand it on, `substr` is not the
+piece's text but the piece of the string itself, read when it is
+read: among the arguments of a sub, a method, `new` (at its field's
+turn) and a call through a reference, through `? :`, `&&` and `||`
+there; in the list of a `for`, a `map` or a `grep`, and in what `grep`
+hands on; among the arguments of `sprintf` and `printf` (which may
+assign to an argument, `%n`). So `two(substr($v, 0, 2), ch())` prints
+what `ch` left in `$v`. The language reads `substr` where it stands,
+and has no piece of a string to hand on. **What is done**: for D76's
+walk `substr` names what its first argument names wherever a scalar
+variable would be named (a list's items), and among a call's arguments
+whether or not they are built as a list; a later part that can change
+the string, or a default that runs before the argument is read, is
+refused. That is stricter than perl in a plain list, `join`, `print`,
+`push`, `[ ]`, `sort` and `reverse`, where perl's `substr` is a value:
+one rule, and the cost is a `my`. Rejected: a table of which lists are
+places to perl (it is perl's implementation, by operator, and would
+have to be kept); a piece of a string as a kind of place (machinery,
+for a program nobody writes on purpose).
+
+**D304. A brace first in a hash's key, or first in the brackets hard
+after `sort`, `say`, `print` or `printf`, is a new hash only where
+perl's guess makes it one.** *(The
+reviewer's default; his to overturn. T736; taken, and not Perl, since
+step 13a.)* D113 has a brace where a value may begin as a new hash.
+perl does not: first in a hash's key, `$h{{ ... }}`, and first in the
+brackets, however many, that stand hard after a list operator it reads
+for a block or a file handle (`sort((`, `say((`), it guesses, and
+takes a hash only when a word or a string and a comma begin it; `$h{{
+$x => 1 }->{k}}` is a syntax error. D113 refused `say {` and `say({`
+already. **What is done**: a brace in either place is a new hash
+only where perl's guess says so and the language can tell: `}` next,
+or a word, a whole number or a string and then `=>` on its line, or a
+comma if the word does not begin with a small letter; anything else is
+refused, and `+{ ... }` says it. (Step 13a's own tests have `say(({a =>
+7})->{a})`, which stays.) Rejected: refusing every brace there (it
+refuses what perl compiles, and the model's tests had it); taking
+perl's guess for a block there, which nothing in the language could
+then be.

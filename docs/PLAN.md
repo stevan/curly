@@ -7847,6 +7847,62 @@ file of the runtime, and one session.
   `SUPER::` in a role, T422's rule there). The runtime's class block has
   its list of roles already (`CLASS_DOES`), and `Class` does `Role`.
 
+#### What the independent review found (17a)
+
+2026-11-28, a reader who did not build the step, on the tree with 16d,
+19, 21 and 22 merged; `briefs/step17a-review/README.md` has the account,
+its driver and its cases (`reader/`). **18,548 programs beside perl,
+each with a collection at every allocation: seven findings, T730 to
+T736, each mended, D300 to D304 the reviewer's defaults.**
+
+Four are the step's own:
+
+- **T730**: `$self->&down(...)` in `my method down` itself ran, where
+  perl 5.42 dies `Undefined subroutine &D::down`: it does not see a `my
+  method` in its own body. Refused (D300), as above its declaration.
+- **T731**: `method hook { }`, empty and with no signature, gives perl
+  the object, and its arguments, where a list is wanted; the build gave
+  nothing. A fault there (D301); for nothing and for one value it runs.
+- **T732**: a method, reader or writer named `_` or `SIG` was callable,
+  where perl keeps both names in `main` and the call dies. Refused
+  (D300).
+- **T734**: `sub A::f` made the compiler write C that did not compile.
+  Refused (D300).
+
+Three were met from a class and are older than classes:
+
+- **T733, a WRONG since step 13a**: the items of `[ LIST ]` and `{
+  LIST }` were never looked at by D76's walk, and `[$x, ($x = 'y')]`
+  held `x` where perl's holds `y`. `checkOrder` runs over them now
+  (D302).
+- **T735, a WRONG since step 8**: `substr` of two or three arguments
+  is a place to perl among a call's arguments, in the list of a `for`,
+  a `map` or a `grep`, and among `sprintf`'s and `printf`'s, read when
+  the piece is read: `two(substr($v, 0, 2), ch())` printed what `$v`
+  held before `ch`. For D76 it names its string now wherever a scalar
+  variable would be named, and among a call's arguments (D303).
+- **T736, taken and not Perl since step 13a**: a brace first in a
+  hash's key, `$h{{ $x => 1 }->{k}}`, and first in the brackets after
+  `sort`, `say`, `print` and `printf`, where perl guesses a block and
+  does not compile it. Refused unless perl's guess makes it a hash
+  (D304).
+
+**What stood**: construction (the two passes, the copy at a field's
+turn, the four faults and their order), `isa` beside every operator,
+D172 over every way a class has of changing what an earlier part reads
+(but through `[ ]` and `{ }`), the invocant read at the call, D112 for
+an object under every operator of steps 3 to 22, the collector under
+objects in temporaries, cycles and handles in fields, the lexer inside
+a class. Tests 7000 to 7031 (`reader/tests.py`), 36 claims, 19
+breakages in `step17a-mutations.py` (`"review:"`), each caught.
+
+**What it leaves**: the usability list in the README (a `my` of a
+field's name refused through the whole class; `->&` on another object
+of the class; a reader of an array where one value is wanted), none
+mended; T735's rule is from 55 probes of perl and not from its source,
+so another operator that makes `substr` a place may be left; classes
+are still not in the fuzzer.
+
 ### 18. Modules
 
 Referee: perl. Size: large.

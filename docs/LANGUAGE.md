@@ -2178,6 +2178,14 @@ which value is meant:
 `$a[0] + $a[1]`, `($x, $y) = ($y, $x)`, `@a = (@a, 1)` and `push @a,
 @a` change nothing they name after naming it, and are as they look.
 
+**`substr` of two or three arguments names its string** wherever a
+variable that is an item of a list is named, and among the arguments of
+a call: to perl it is the piece of the string itself there, read when
+the piece is read, so `two(substr($s, 0, 2), change())` is refused when
+`change` can change `$s`, and so is `for my $x (substr($s, 0, 2),
+change())`. (In a plain list perl's `substr` is a value; the language
+has one rule for it, and the refusal costs a `my`.)
+
 ## Hashes
 
 A hash is values with names: each value is stored under a **key**,
@@ -2680,8 +2688,18 @@ container, as of `@a`. `\` before a dereference (a list of references
 to each element, to perl). A reference to an element, `\$a[0]`, `\$h{k}`, and
 `\` before a list or a slice. `{ LIST }` first after `say` or `print`,
 or first inside their brackets (perl takes it for a block): write
-`+{ ... }`. A block that begins with a word, a string or a number and
-a comma, which perl guesses to be a hash.
+`+{ ... }`; and so first in a hash's key, `$h{{ ... }->{k}}`, and
+first in the brackets, however many, hard after `sort`, `say`, `print`
+or `printf`, `sort(({ ... }->{k}), 1)`, where perl guesses: there a
+brace is a new hash only when `}` is next or a word, a whole number or
+a string and `=>` or a comma begin it, `$h{{ k => 1 }->{k}}`, and
+anything else perl does not compile. A block that begins with a word, a string or a
+number and a comma, which perl guesses to be a hash.
+
+**The items of `[ LIST ]` and `{ LIST }` are a list's**: a later item
+may not change what an earlier one names, `[$x, bump()]` being refused
+when `bump` changes `$x`, since perl copies the items when the
+container is made, after every one is worked out.
 
 **A later part of an expression or a list may not change what a
 reference reaches, when an earlier part reads through one**, as for an
@@ -2883,13 +2901,23 @@ take a field's name. A method may be named for most of perl's own words
 (`method keys`, `method length`), but not `new`, `isa`, `can`, `DOES`,
 `VERSION`, `DESTROY`, `AUTOLOAD`, `import`, `unimport`, a special block
 (`BEGIN`, `END` and the rest), a function `use v5.42` brings in (`floor`,
-`trim`, `blessed` and the rest), a file handle, nor for a class: perl
-gives each of those a meaning of its own. A method's name is given once
+`trim`, `blessed` and the rest), a file handle, `_` or `SIG` (perl keeps
+those names in `main`, and the class never has the method), nor for a
+class: perl gives each of those a meaning of its own. A method's name is given once
 in its class, readers and writers counted.
 
 **`my method NAME ...`** is a method seen only in its class, called as
 **`$self->&NAME(...)`**, below its declaration, on `$self` alone, with no
-dispatch. It is not named for one of perl's words.
+dispatch. It is not named for one of perl's words. **It is not seen in
+its own body**: perl 5.42 dies there, `Undefined subroutine`, so a
+method that calls itself is a `method`.
+
+**An empty method with no signature, `method hook { }`, has no list to
+give**: called for nothing it does nothing, and where one value is
+wanted it is undef, but where a list is wanted perl gives the object
+and the arguments back, and the language faults, `P->hook is an empty
+method with no signature, called where a list is wanted`. `method
+hook() { }` and `method hook { return }` give nothing.
 
 **`ADJUST { ... }`** runs as each object is made, after every field of
 it; it sees `$self` and the fields above it, and `return` leaves it.

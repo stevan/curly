@@ -117,7 +117,9 @@ programs, as it is built. In outline:
   a core of `Object`, `Role` and `Class` the runtime holds (D182);
   stricter than perl's where perl's is lax (D179, D187: a `:param`
   given twice to `new` is a fault); step 17 (D170 to D178), its
-  classes built (17a), its roles (17b) and representations (17c) to come.
+  classes built (17a) and reviewed (D300, D301: a `my method` is not
+  seen in its own body, an empty method with no signature has no list
+  to give), its roles (17b) and representations (17c) to come.
 - **Packages:** `package Name;` names a file's subs, and nothing
   more: no `bless`, no package variables (D19).
 - **Strings and regexes:** Unicode strings (D24); Perl 5's regexes, a
@@ -237,7 +239,10 @@ Four ideas do the cleaning, and `SURFACE.md` applies them:
   own, undef from the start, and a sub reaches them through the
   context. For a call that wants nothing, a sort it gives
   back is the list it was given, and a range, `(LIST) x N` or
-  `reverse` a fault (D245).
+  `reverse` a fault (D245). `substr` of two or three arguments among a
+  call's arguments is a place to perl, read late, and names its
+  string for D76 (D303); so do the items of `[ ]` and `{ }` name what
+  a list's would (D302).
 - **Recursion has a limit that is the implementation's** (D68): the
   frames that are open are counted, 16 bytes a slot and 1 KB a call,
   and past 4 MB the next call is the fault `recursion too deep`. The

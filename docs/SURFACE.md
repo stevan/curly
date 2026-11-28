@@ -185,7 +185,7 @@ Precedence and associativity are `perlop`'s. Chalk's
 | `&. \|. ^. ~.`, the string bit operators | Cut | | D204, T46: refused by name |
 | `isa` | In | 17 | |
 | `=~`, `!~` | In | 19 | D234, D235 |
-| `[ LIST ]`, `{ LIST }`, `\@a`, `\%h` | In | 13a | D110, D113: `{` where a value may begin is a hash; an odd list for `{ }` faults (T244) |
+| `[ LIST ]`, `{ LIST }`, `\@a`, `\%h` | In | 13a | D110, D113: `{` where a value may begin is a hash; an odd list for `{ }` faults (T244); D76 holds for the items (D302, T733) |
 | `\$x` (a `my` scalar, a parameter or a catch's variable) | In | 13c | D110: the variable lives in a cell, a new one each time its `my` is reached (T240), a file's from the start (T255); not a loop's variable, `$_`, `$a` or `$b` (D17, T12) |
 | `\` on a loop's variable, `$_`, `$a`, `$b`, on `->$*` or `${ }` | Cut | | D110 |
 | `sub { }` | In | 14 | | D161: a reference to a sub; `ref` gives `CODE`; true, defined, `==` by identity, D112's fault anywhere else |
@@ -212,6 +212,7 @@ Precedence and associativity are `perlop`'s. Chalk's
 | A reference where a number is wanted: arithmetic, `< <= > >= <=>`, `==` beside a non-reference, `++`, an index, a count | Fault | 13a | D112: perl takes the address (T241, T42) |
 | A reference as a string: `.`, `say`, a string, a key, `eq`, `length`, `join`, `sort` with no block | Fault | 13a | D112 |
 | A block that begins with a word, a string or a number and a comma; `{` first after `say` or `print`, or in their brackets | Cut | | D113 (T243, T254): `+{ ... }` says a hash |
+| `{` first in a hash's key, `$h{{ ... }}`, or first in the brackets hard after `sort`, `say`, `print`, `printf`, `sort(({ ... }), 1)`, unless a word, a whole number or a string and a comma begin it | Cut | | D304, T736: perl guesses, and does not compile the rest; `+{ ... }` |
 
 ## Data
 
@@ -392,7 +393,10 @@ that names it.
 | `$obj->m` and `Name->new` without brackets | In | 17 |
 | `$obj->m (...)`, a blank before a method's bracket | Cut | | the builder's default (17a), as for a call through a reference |
 | `->&name` of a `my method`, on `$self`, below its declaration | In | 17 | D178, T424 |
-| `->&name` on anything but `$self`, above its `my method`, or of a public method | Cut | | D178, T424 |
+| `->&name` on anything but `$self`, above its `my method`, in the my method itself, or of a public method | Cut | | D178, T424; D300, T730: perl does not see a `my method` in its own body |
+| `method hook { }`, empty and with no signature, called where a list is wanted | Fault | 17 | D301, T731: perl gives the object and the arguments back; for nothing or one value it runs |
+| A method, a reader or a writer named `_` or `SIG`; `sub A::f` | Cut | | D300, T732, T734: perl keeps the two names in `main`; a sub has a plain name |
+| `substr` of two or three arguments among a call's arguments or in a list, before what changes its string | Cut | | D303, T735: a place to perl, read late |
 | `field $x //= E` or `||= E` with no `:param` | Cut | | the builder's default (17a): perl takes it as `=` |
 | An attribute with a blank after its colon or in its brackets, empty brackets, an attribute twice | Cut | | D178, T434 |
 | A method named for a builtin, `method keys` | In | 17 |
