@@ -5,12 +5,183 @@ review, feature by feature (`t/models/`, `docs/briefs/step*-review/`).
 This is the first check across the features: whole programs, generated,
 compiled, run, and held to perl 5.42.
 
+**Since 2026-11-28 (branch `fuzz2`) it has three generators and a
+judge that runs more**: "The second run", below, says what changed, what
+the breakages showed, what it found and its totals; the sections after
+it are the first run's account, kept as written.
+
+## The second run
+
+### What changed
+
+- **A typed generator, `typed.py`**, writes five seeds in eight (`gen.py`
+  `generate` picks: `seed % 8 == 7` the context programs, `Ctx`; 0 and 4
+  the first generator, `Gen`, now called the risky one; the rest typed;
+  `FUZZ_MODE` overrides). It knows the kind of every variable and of
+  every container's items (a small Int, a Num of halves and quarters, an
+  ASCII string, a boolean, references to arrays and hashes of one kind,
+  a scalar reference, a closure, an object of a known class, a file
+  handle), so a value is never undef, a reference or a string where the
+  language would fault: every element read has `//` after it, a store
+  makes no hole (`$a[I % (scalar(@a) + 1)]`), `*` and `<<` are taken
+  modulo, a divisor is never 0, a string in a loop or a sub is kept
+  short, `rand` is always seeded. One program in eight of it is risky
+  too: a statement in twenty may fault on purpose (an object or a
+  reference where a string or a number is wanted, `~`, a negative
+  shift, undef printed, a division by zero). What it writes, mixed with
+  everything else and with names chosen again within a statement as the
+  first generator does: **classes** (scalar, array, hash and object
+  fields, `:param` with `=`, `//=` and `||=` defaults that read earlier
+  fields and call subs, `:reader`, `:writer` chained and its value
+  used, `ADJUST`, `:isa` chains two and three deep, `SUPER::`, `my
+  method` and `->&`, methods that change fields and file variables,
+  loops over fields in methods that call nothing, `die` in a method,
+  objects in arrays, fields and closures, `isa`, `ref`, a method's
+  argument that replaces the invocant, objects sorted by their methods
+  and a `grep` over them, a class whose field is a file handle opened
+  in `ADJUST`); **16d** (`scalar`, `$#a = N`, `undef @a`, `do {} while`
+  and `until`, `EXPR or die`, `sort(...)`, the case escapes, `substr` of
+  four, `quotemeta`, `scalar reverse`); **step 22** (`int`, `abs`,
+  `sqrt` of squares, `hex`, `oct`, the bit operators and their
+  assignments on numbers kept at or above 0, `rand` and `srand`);
+  **step 19** (24 patterns, in a test, where one value and where a list
+  is wanted, `/g`, captures that took no part); **step 21** (each
+  program a small stdin, read by a line, all at once and in a `while`,
+  `eof(STDIN)`; `@ARGV`, changed; `$ENV{...}`; `exit N` at the end;
+  files written, appended, closed, read back by a line, all at once and
+  with `eof`, a handle in an array and in a field, `print { EXPR }`,
+  `$!` of a file that is not there).
+- **The context programs** (`Ctx`) give back, besides what they gave,
+  a match under `/g` and with groups, `<STDIN>`, `<$fh>`, and a
+  method's value, in a class whose methods give back the same, called
+  for nothing, for one value and for a list (T600, T601, T720, T721).
+- **`run.py`** runs every program in directories of its own (`ours`,
+  `plain`, `perl1`, `perl2` under the worker's), with its stdin, its
+  arguments and its environment (`PATH=/usr/bin:/bin`, `FZ_A`, and the
+  knobs, for perl too, D220); compares **the files a run leaves** when
+  stdout, stderr and the status are the same (WRONG if they differ);
+  runs the binary twice, **under the knobs of `t/knobs.sh` and with
+  none but the clock**, and calls a difference between the two, an
+  `internal:` message or a death by a signal **CRASH**, a finding of
+  its own (a run out of memory under the cap is set aside); asks perl
+  under the second hash seed only where the text has `%`, `keys`,
+  `values` or `each`; writes a find's stdin, arguments and environment
+  on its second line (`# io: ...`), which `reduce.py` reads; and counts,
+  per program, the verdict of its first run and of its last
+  (`first_run`, `final`, `by_mode` in `totals-*.json`).
+- **The rate**: about 400 typed programs a minute on an idle machine,
+  175 mixed; 140 to 230 a minute with two workers while another agent
+  ran test suites (load 8 to 12 on four cores). The first run's best was
+  37. Most of the gain is fewer repairs a program (3 runs where it was
+  7) and the one perl seed.
+
+### The fraction compared whole
+
+The first fuzzer's own rule for a program that faults is to take the
+faulting statement out and run it again, so what matters is how often a
+run goes to its end. Measured on this tree, the first fuzzer alone
+(seeds 3000000 to 3000399, the first generator and the context programs
+as they were): **304 of 2,930 runs SAME, 10.4 per cent**, 2,607 LOUD;
+and per program, 304 of 400 ended SAME after seven runs on average.
+The typed generator alone (seeds 100 to 399): **299 of 404 runs SAME,
+74 per cent**, 299 of 300 programs ending SAME, and the first run of
+three in four SAME. Mixed as the fuzzer runs now, over the 30,000
+programs of the long runs below: **27,948 of 94,742 runs SAME, 29.5 per
+cent**
+(the risky generator keeps the most runs, each a fault repaired), **93.2
+per cent of programs compared whole at last** (27,948 of 30,000), and
+**half of all programs SAME at their first run** (15,008) (the first fuzzer: about 2 in 10).
+Of the typed programs, 99.5 per cent end SAME.
+
+### Broken on purpose
+
+`python3 docs/briefs/fuzz/breakages.py 900000 400` (and 600 for the
+fourth, after the template it lacked): each breakage put in, the fuzzer
+run from seed 900000 with `--stop`, the file put back.
+
+| | Breakage | Seen after |
+|---|---|---|
+| 0 | Operand order (codegen.ts, `binary`) | 17 programs (WRONG) |
+| 1 | A slice off by one (rt.c, `rt_list_add_slice`) | 2 (WRONG) |
+| 2 | A late read made early (codegen.ts, `var`) | 5 (WRONG) |
+| 3 | A method call's invocant read when it is worked out, not at the call (codegen.ts, `methcall`; T405, T429) | **not seen in 400**; a template was added (an argument that assigns the invocant, `typed.py`, `method_stmt`), then 35 (WRONG) |
+| 4 | A class's fields made in the other order (codegen.ts, `genInit`) | 11 (CRASH: the program killed by a signal 11) |
+| 5 | The `ADJUST` blocks of a chain run leaf first (codegen.ts, `genNew`, T400) | 70 (WRONG) |
+| 6 | The watermark of a call one slot short, so a collection in a call empties the last variable in scope (codegen.ts, `arm`, T700) | 2 (CRASH: `not a value` under the knobs, the right answer without them) |
+| 7 | A writer gives back the value it stored, not the object (parser.ts) | 11 (WRONG) |
+| 8 | A match under `/g` where a list is wanted drops its last match (regex.c, `rt_match_list`) | 2 (WRONG) |
+| 9 | `say` to a file handle writes no newline (file.c) | 4 (WRONG, by the file left and read back) |
+| 10 | `$#a = N` shortens the array by one more (more16d.c) | 20 (WRONG) |
+| 11 | Every line of a file but the last read where a list is wanted (file.c, `rt_list_add_lines_fh`) | 10 (WRONG) |
+
+### What it found
+
+| | What | Done |
+|---|---|---|
+| T780 | `[ ]` and `{ }` copy their items when the last is worked out, so a variable among them is read late, as in a list: `my $r = [($x //= 1), ($x = 5)];` holds `5 5` under perl, and `[$y, f()]` with `f` assigning `$y` holds what `f` left. D76's walk was run over a list in brackets and not over their items, and the compiler copied each as it came (`3 5`). Found as a WRONG by the first fuzzer's own generator on this tree, in the measurement above (seed 3000017, the 18th program): a WRONG on main since step 13a | Refused, D76's walk over an `anon`'s items (checker.ts; **D320**; 7400 to 7402, 7403 what stays in) |
+| T781 | An empty method with no signature, `method add { }`, is the object to perl where a list is wanted (its unpacking of `$self` is its last statement): `say("each ", $o->add)` prints `each A=OBJECT(0x...)`; the language printed `each `. With a signature, and for a sub, it is the empty list. Found as a WRONG by the typed generator, seeds 4001046 and 4004733 | A fault where a list is wanted, for nothing and for one value as perl (codegen.ts, `genSub`; **D321**; 7404, 7405) |
+
+Both are the builder's defaults, Stevan's to overturn. Each was reduced
+by hand (the reducer reads the `# io:` line now). The other kept files
+were the tool's own: seed 4002038, a CRASH, was a program whose
+`ADJUST` doubled a string at each object, out of memory under the cap
+at one point and without it at another (a run out of memory is now set
+aside, and a method's string kept short); and the first typed runs met
+programs that read `rand` unseeded and a program's own `exit 2`, both
+mended in the tool before the long runs.
+
+### Totals
+
+Two workers, on a machine another agent was loading; each run on fresh
+seeds, each with the fixes before it in.
+
+| Run | Seeds | Programs | Runs judged | SAME | LOUD | UNJUDGED | WRONG | WARNS | CRASH |
+|---|---|---|---|---|---|---|---|---|---|
+| Measurement, the first fuzzer as it was | 3000000 + 400 | 400 | 2,930 | 304 | 2,607 | 18 | 1 (T780) | 0 | 0 |
+| r1 | 4000000 + 6,000 | 6,000 | 18,903 | 5,602 | 13,203 | 95 | 2 (T781) | 0 | 1 (the tool's) |
+| r2 | 4100000 + 8,000 | 8,000 | 25,446 | 7,415 | 17,895 | 136 | 0 | 0 | 0 |
+| r3 | 4200000 + 8,000 | 8,000 | 25,240 | 7,449 | 17,651 | 140 | 0 | 0 | 0 |
+| r4 | 4300000 + 8,000 | 8,000 | 25,153 | 7,482 | 17,545 | 126 | 0 | 0 | 0 |
+| **All** | | **30,400** | **97,672** | **28,252** | **68,901** | **515** | **3** | **0** | **1** |
+
+UNJUDGED is perl out of memory or running away (most from the risky
+generator, as before), perl not ending, and twice perl killed by a
+signal 11 (a crash of perl's own, T194's kin, not looked into further).
+The first runs (`first_run`): r1 2,975 SAME of 6,000, r2 4,023 of
+8,000, r3 4,030 of 8,000, r4 3,980 of 8,000. r4 had the generator's
+last templates (`@ARGV` and `%ENV`, objects sorted by their methods, a
+`die` in a method). The commonest refusals left are D77's (a loop
+whose block can change a scalar its list names, about 2,500 in r1) and
+D76's: the names chosen again do what they are for.
+
+### What it still cannot see
+
+- **A fault or a refusal stricter than it need be.** A LOUD run is
+  checked only up to its fault, and a refusal not at all; the typed
+  generator makes LOUD rare but does not make a strict rule visible.
+- **Where the typed generator's kinds are its own guess.** It never
+  makes a string that is a number where a number is wanted, a float at
+  2^53, a big integer, a character past ASCII, or a hash's order
+  printed (D27); those are the risky generator's, and the risky
+  generator knows nothing of classes, files or matches.
+- **Deep recursion, `__SUB__`, a sub calling a later one** (no call
+  cycle, by construction), roles (17b), `s///` and `split` (step 20),
+  `localtime` (22d), file tests (21c).
+- **perl's own bugs** where the language is right (T194, T569, T570,
+  T603): a WRONG there needs a reading by hand, and none was met.
+- **Thirty thousand programs is still few**, and the last 24,000 found
+  nothing: the easy finds of the features since 17a are gone, not every
+  find. Both finds came in the first 5,000 programs after a generator
+  was new to an area: a new template finds, more seeds of an old one
+  rarely do.
+
 ## How to run it
 
     python3 docs/briefs/fuzz/run.py FIRST COUNT [--jobs N] [--out DIR] [--stop]
     python3 docs/briefs/fuzz/gen.py SEED            # one program, to read
+    FUZZ_MODE=typed python3 docs/briefs/fuzz/gen.py SEED   # or risky, ctx
     python3 docs/briefs/fuzz/reduce.py FILE         # a find, made small
-    python3 docs/briefs/fuzz/breakages.py [FIRST [LIMIT]]
+    python3 docs/briefs/fuzz/breakages.py [FIRST [LIMIT [N,N,...]]]
 
 `run.py` takes the seeds FIRST to FIRST + COUNT - 1, two workers by
 default (the machine is shared), and writes into DIR (`build/fuzz`):
