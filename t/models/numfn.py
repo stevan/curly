@@ -152,13 +152,17 @@ def case_float(rnd):
         if x > 0:
             row.append(Num(math.log(x)))
             names.append('log')
-        lines.append('say ' + ', " ", '.join(f'{n}({lit(v)})' for n in names) + ';')
-        out.append(' '.join(show(w) for w in row))
+        # sin, cos, exp and log are the C library's (D202), and two libraries
+        # differ in the last digit (glibc and macOS's did, in three of these
+        # rows): ten digits of each are printed, and sqrt, which IEEE fixes,
+        # whole.
+        lines.append('say ' + ', " ", '.join(f'{n}({lit(v)})' if n == 'sqrt' else f'sprintf("%.10g", {n}({lit(v)}))' for n in names) + ';')
+        out.append(' '.join(show(w) if n == 'sqrt' else '%.10g' % float(w) for n, w in zip(names, row)))
     for _ in range(30):
         y = Num(rnd.uniform(-10, 10)) if rnd.random() < 0.7 else rnd.randint(-5, 5)
         x = Num(rnd.uniform(-10, 10)) if rnd.random() < 0.7 else rnd.randint(-5, 5)
-        lines.append(f'say atan2({lit(y)}, {lit(x)});')
-        out.append(show(Num(math.atan2(float(y), float(x)))))
+        lines.append(f'say sprintf("%.10g", atan2({lit(y)}, {lit(x)}));')
+        out.append('%.10g' % math.atan2(float(y), float(x)))
     lines += [
         'say atan2(1, 1) * 4, " ", atan2(0, 0), " ", atan2(0, 1), " ", atan2(1, 0), " ", atan2(0, -1);',
         'say sqrt 4 * 9, " ", sqrt(16), " ", exp(0), " ", log(1), " ", cos(0), " ", sin(0);',
