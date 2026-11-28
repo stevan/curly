@@ -1,0 +1,4 @@
+1
+0
+fault: pattern match too long at t/5302-re-fault-too-long.pl line 11.
+exit: 1

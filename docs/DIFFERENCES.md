@@ -11,7 +11,7 @@ strings, booleans, variables, control, subs, arrays and lists, `map`,
 `grep`, `sort`, interpolation, hashes, references to arrays, hashes and
 scalars, with elements, the whole container and the scalar through them, in code and in strings, subs with no name and closures, `die`, `try`, `catch` and `warn`, and `q`,
 `qq`, `qw`, heredocs, `sprintf`, `printf` and the rest of the string
-builtins; and from step 21a stdin, `@ARGV`, `%ENV` and `exit`. What is decided and not built is at the end.
+builtins; from step 21a stdin, `@ARGV`, `%ENV` and `exit`; and step 19's pattern matching (`=~`, `!~`, captures, `/g`). What is decided and not built is at the end.
 
 ## How this file is kept
 
@@ -205,6 +205,11 @@ every one under both.
 | `my $n = 2; my @s; for my $i (1 .. $n) { push @s, sub { $i } } say $s[1]->();` | `2` | Same |
 | `my @a = (1, 2, 3); for my $i (0 .. $#a) { push @a, 9 if $i == 0; } say scalar(@a);` | `4` | Same |
 | `my $f = sub { 1 }; &$f();` | (nothing) | Refused |
+| `if ("ab12" =~ /(\d+)/) { say $1; }` | `12` | Refused |
+| `my ($n) = "ab12" =~ /(\d+)/; say $n;` | `12` | Same |
+| `my @w = ("a bc" =~ /(\w+)/g); say scalar(@w), $w[1];` | `2bc` | Same |
+| `say "\x{212A}" =~ /k/i ? 1 : 0;` | `1` | Fault: `a match without regard to case of a string with a character past ASCII` |
+| `my $p = "b"; say "abc" =~ /$p/ ? 1 : 0;` | `1` | Refused |
 
 ## 1. Idioms you will miss
 
@@ -243,6 +248,10 @@ is where the feel changes.
 | A class method or a constructor of one's own, `sub make($class, ...)` in a class, `P->make(...)`; `ref($self)->new`, `$obj->new` | A class's block holds `field`, `method`, `my method` and `ADJUST` alone; `NAME->new(...)`, and `__CLASS__->new(...)` in a method (a guess at how often: the census has 16 programs of `class`) | idiom | sometimes | objects | D171, D173 |
 | A `my` in a class's block, shared by its methods: `class P { my $count = 0; method inc { ++$count } }` | Refused: perl runs the block where it stands, so the `my` is undef until then. A file variable above the class, or a field, says it | idiom | sometimes | objects | D171 |
 | `$obj->isa("P")`, `$obj->can("m")`, `$obj->DOES(...)` | Refused: `$obj isa P` for the first; the rest are not in the language | idiom | sometimes | objects | D19, D178 |
+| `$1`, `$2`, `$&` after a match: `if ($s =~ /(\d+)/) { say $1 }` | Not in: a match where a list is wanted gives its captures, `my ($n) = $s =~ /(\d+)/;` (a guess: most of the 190 census programs that wait at `=~` use `$1`) | idiom | often | strings | D228 |
+| A variable in a pattern: `$s =~ /^$prefix/`, `/\Q$x\E/` | Refused: a pattern is known when the program compiles; `index` finds a string | idiom | often | strings | D229 |
+| `while ($s =~ /(\w+)/g) { ... }`, `pos`, `\G`: a match that goes on from where the last left off | Refused: `/g` only where a list is wanted, `for my $w ($s =~ /(\w+)/g) { ... }` | idiom | sometimes | strings, loops | D233 |
+| A pattern alone matching `$_`: `grep { /x/ } @l`, `next if /^#/;` | `$_` is written: `grep { $_ =~ /x/ } @l` | idiom | sometimes | strings | D234, D85 † |
 
 ## 2. Habits that now stop
 
@@ -292,6 +301,7 @@ feels like.
 | A closure made in a loop whose list names a scalar variable: `for my $i (1 .. $n) { push @subs, sub { $i } }`, `for my $x ($r->@*) { ... sub { $x } ... }` | Refused, though for a lone range perl's own copy is exact (a guess at how often: no census program has met it yet). `my $j = $i;` in the block, and the sub taking `$j` | habit | sometimes | subs, loops | D166 † |
 | A later part that calls through a reference beside an earlier part that names a variable: `my @l = ($x, $f->());` | Refused when any sub with no name in the program, or any named one with a `\&name`, may store to the variable: the compiler cannot tell which sub a reference holds (a guess at how often) | habit | sometimes | subs | D163 † |
 | `&$f(...)`, `&{$f}(...)`, `&name(...)`, `&name;` | Refused: `$f->(...)`, `name(...)` | habit | sometimes | subs, old code | D21, D165 |
+| `m!...!`, `m\|...\|`, `m#...#` and the other delimiters perl takes | `/.../`, or `m` and a bracket: `m{...}` | habit | sometimes | strings | D227 † |
 
 ## 3. Rare, but you meant it
 
@@ -352,6 +362,7 @@ someone.
 | `%i`, `%ld`, `%F`, `%2$s`, `%v`, `%n` in a format; a flag perl ignores | `%d`, `%f`; no argument by its number | habit | rarely | printing | D125 |
 | `sprintf("%s-%s", "a")`: a missing value printed as nothing, a value too many dropped | A fault, both ways | habit | rarely | printing | D126 |
 | `state $n = 0;`, `my sub f { }` | Not built yet: a closure over a `my` says the first, a sub with no name in a `my` the second | idiom | rarely | subs | D160 |
+| `x{,3}`, `x{ 2 }`, a brace in a pattern that is no quantifier's | Refused: `x{0,3}`, `x{2}`, `\{` | habit | rarely | strings | D236 |
 
 ## 4. Accidents
 
@@ -418,7 +429,7 @@ quiet has met few of them.
 | A `sort` block's value past 32 bits wraps | Fault | accident | rarely | data | D89 |
 | `$c ? (LIST) x 1 : ...`, which perl 5.42 compiles wrongly and answers with garbage | Refused there, and a count perl folds to 1 (found by the fuzzer) | accident | rarely | data | D247 |
 | An index that frees the container it indexes: `$v->{f()}` where `f` assigns `$v`, which perl reads as undef or dies of | Refused when an index or key can change what holds its container (found by the fuzzer) | accident | rarely | data | D246 |
-| A sub called for nothing works its value out for nothing: a range it gives back is a flip-flop, `(LIST) x N` and `reverse` work on one value, a `sort` is skipped | The sort skipped too; the other three a fault as the sub gives them back (found by the fuzzer) | accident | rarely | subs | D245 |
+| A sub called for nothing works its value out for nothing: a range it gives back is a flip-flop, `(LIST) x N` and `reverse` work on one value, a match under `/g` matches once and moves `pos`, a `sort` is skipped | The sort skipped too; the others a fault as the sub gives them back (found by the fuzzer) | accident | rarely | subs | D245, D291 |
 | `0x1_0000_0000` warns non-portable; `1.` is a number; digits past 2^63 - 1 are a float in silence | Each refused | accident | rarely | numbers | D38 |
 | A whole float from 10^15 up to 2^53 prints as `1e+15` or as `1000000000000000`, by what was done with it before | Fault when it is made a string; `+ 0` makes the Int, in both. So `say 1e15;` and `say 2 ** 50;` fault | accident | rarely | numbers | D36 |
 | `"1e16" + 1` is `10000000000000001` or `1e+16`, by the string's past; `"3.0"` is added as a float or as an integer, by its past | Fault where the two answers part. A string is a number by how it is written | accident | rarely | numbers | D40 |
@@ -440,6 +451,13 @@ quiet has met few of them.
 | A line `=pod` in the middle of a statement; a `# line` comment inside POD | Refused | accident | rarely | layout | D255 |
 | `do { } while (die "x\n")` runs for ever | Refused: a `die` in that test | accident | rarely | control | D253 |
 | `die join(" ", @l)` over two lines, its last item ending in a newline | Refused: only a literal, a concatenation's last piece or a `sprintf`'s format is looked at | accident | rarely | errors | D261 |
+| `/i` folds past ASCII: `"\x{212A}" =~ /k/i` matches, and `"\xdf" =~ /ss/i` | A match under `/i` of a string with a character past ASCII is a fault, as `uc` and `lc` past ASCII are | accident | sometimes | strings | D230 |
+| A group that captures inside a repeated group, `/(?:(a)\|b)*/`: perl keeps or forgets its value by rules of its own | Refused, unless it is the repeated group itself: `(a\|b)*` | accident | rarely | strings | D231 † |
+| A pattern with a backreference that backtracks without end, `/^(c?)(?:a\|aa)*\1c$/`, or fails after a repeat on a run of some thousands of characters, `/(y?)x+\1z/`: perl's shortcuts often finish the first at once | A fault past the limit on the matcher's steps, which grows with the pattern and the string. A pattern with no backreference is matched in time in proportion to the two, as perl is quick at and sometimes where it is not (the rating is a guess) | accident | rarely | strings | D232, D240, D244 |
+| `$s =~ /a/ ** 2`, and `$s !~ /a/ =~ /1/`: perl matches `$_` in the first, and warns of the second | Refused: bracket the match | accident | rarely | strings | D239 |
+| `/b+&(?:a{2}){2}/`, a count of a string inside a group repeated at least twice: perl 5.42 says no to strings it matches, a bug of its own; and a lazy quantifier with a character past U+00FF, where its answer goes by how it keeps the string | Refused, both: `(?:aa){2}` says the first | accident | rarely | strings | D239 |
+| `[aeiou.]`, a class with `:`, `=` or `.` and three letters in a row, or one of the three twice: perl warns of some, by likeness to `[:alpha:]` | Refused: write `\.` | accident | rarely | strings | D239 |
+| `!$x =~ /a/` is `(!$x) =~ /a/`; `@a =~ /x/` matches the count | Refused | accident | rarely | strings | D234 |
 
 The thread through the last six rows: **in perl a value remembers
 what was done with it, and in Curly a value has no past.** `my $x =
@@ -471,14 +489,19 @@ the same program under perl. None is on stdout but hash order.
 - **`out of memory` is a fault** (D66), and a perl that runs out of
   memory as it compiles a huge constant is outside the agreement
   (D46). No test has a cap of the language's (D65).
-- **Every compiled program reads three environment variables**, the
-  collector's knobs (D63). None changes what a program prints short
-  of `out of memory`.
+- **Every compiled program reads four environment variables**, the
+  collector's knobs (D63) and one of the matcher's for its tests
+  (D240). None changes what a program prints short of `out of
+  memory` and `pattern match too long`.
 - **`time` is the virtual clock when `CURLY_TIME` is set** (D206), a
-  fourth variable every program reads: every test sets it, so no test
+  fifth variable every program reads: every test sets it, so no test
   sees the real clock. And `srand()`'s seed, and the seed of a `rand`
   before any `srand`, are the runtime's own (D205), as perl's are
   perl's: only a seeded `rand` prints what perl prints.
+- **A match holds memory of its own while it runs**, counted with what
+  the program holds (D243): a bit for each alternation and loop of the
+  pattern at each byte of the string, and some tens of bytes for each
+  time round a loop of a group.
 - **Where Curly faults, perl may never stop**: a loop that only the
   fault would end runs for ever under perl (T131).
 
@@ -578,7 +601,7 @@ decisions since retired.
 
 D1, D3, D4, D6, D7, D8, D9, D10, D11, D25, D28, D29, D30, D31, D32,
 D64, D71, D86, D90, D94, D96, D97, D98, D106, D140, D141, D149, D161, D164,
-D186, D170, D210, D220, D223, D282.
+D186, D170, D210, D220, D223, D282, D225, D226, D235, D237, D238, D241, D242.
 
 ## What this leaves out
 

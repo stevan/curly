@@ -50,6 +50,10 @@ export type Token =
     // `<STDIN>`, the one readline of step 21a (D211); and `<$name>`, of a
     // file handle in a scalar variable, `name` (step 21b, D281).
     | { kind: 'readline'; text: string; pos: Pos; name?: string }
+    // A pattern (step 19): `/.../FLAGS`, or `m` and a bracket. `body` is
+    // what stands between its delimiters as written, `bodyPos` where it
+    // begins; compiler/src/regex.ts reads it.
+    | { kind: 'match'; text: string; body: string; bodyPos: Pos; flags: string; flagsPos: Pos; pos: Pos }
     | { kind: 'eof'; text: string; pos: Pos };
 
 // An index in a string (D91): a whole number, with a minus or without, or
@@ -749,7 +753,7 @@ export const lex = (src: string): Token[] => {
         }
         // (A handle after `print` is followed by its list, step 21b.)
         if (last?.kind === 'var' && last.handle === true) return false;
-        return last?.kind === 'int' || last?.kind === 'num' || last?.kind === 'str' || last?.kind === 'qw' || last?.kind === ')' || last?.kind === 'var' || last?.kind === 'readline'
+        return last?.kind === 'int' || last?.kind === 'num' || last?.kind === 'str' || last?.kind === 'qw' || last?.kind === 'match' || last?.kind === ')' || last?.kind === 'var' || last?.kind === 'readline'
             || last?.kind === ']' || last?.kind === 'array' || last?.kind === 'lastindex' || last?.kind === 'hash'
             || (last?.kind === '}' && (last.subscript === true || last.anon === true || last.deref === true || last.sub === true))
             || (last?.kind === 'op' && WHOLE.has(last.text))
@@ -760,6 +764,10 @@ export const lex = (src: string): Token[] => {
             // A method's name after its arrow (step 17a): an operator comes
             // next, as perl has it, `$p->m - 1`.
             || (last?.kind === 'word' && isArrow(tokens.at(-2)));
+    };
+    const afterAttribute = (): boolean => {
+        const [a, b] = [tokens.at(-1), tokens.at(-2)];
+        return a?.kind === 'word' && ['param', 'reader', 'writer'].includes(a.text) && b?.kind === ':';
     };
     const bareUnary = (t: Token | undefined): boolean => {
         const name = t?.kind === 'word' ? NAMES.get(t.text) : undefined;
@@ -941,6 +949,38 @@ export const lex = (src: string): Token[] => {
             : { kind: 'str', text: src.slice(from, i), value: '', pos: start, pieces: read.pieces });
     };
 
+    // ---- step 19: a pattern (D227)
+
+    // `/.../` where a value may begin, or `m` and one of the four brackets
+    // hard against it; `withM`: the `m` is next. perl finds the end first,
+    // a backslash taking the character after it with it, and reads what is
+    // between after; so does this, and regex.ts reads it. The flags are
+    // the letters hard after it.
+    const pattern = (start: Pos, withM: boolean): void => {
+        const from = i;
+        if (withM) take();
+        const open = take();
+        const close = open === '/' ? '/' : BRACKETS[open]!;
+        let end = -1;
+        if (open === '/') {
+            for (let k = i; k < src.length; k++) {
+                if (src[k] === '\\') k += 1;
+                else if (src[k] === '/') { end = k; break; }
+            }
+            if (end < 0) refuse('a pattern that never ends: it begins here', start);
+        } else {
+            end = closing(i, open, close, start, `m${open}...${close}`);
+        }
+        const bodyPos = pos();
+        const bodyFrom = i;
+        while (i < end) take(true);
+        const body = src.slice(bodyFrom, end);
+        take();
+        const flagsPos = pos();
+        const flags = run(isWord);
+        push({ kind: 'match', text: src.slice(from, i), body, bodyPos, flags, flagsPos, pos: start });
+    };
+
     // A heredoc waiting for the end of its line, and where the lexer goes
     // on from when it gets there: past the body and its terminator.
     let heredoc: { line: number; resume: number; resumeLine: number; at: Pos } | undefined;
@@ -1060,6 +1100,29 @@ export const lex = (src: string): Token[] => {
             run(ch => ch !== '\n', true);
         } else if (c === '"' || c === "'") {
             push(string(start));
+        } else if (c === '/' && !afterValue() && !bareUnary(tokens.at(-1)) && !afterAttribute()) {
+            // Where a value may begin, a slash begins a pattern (T90). (Not
+            // after `rand` or `srand`, where the parser refuses whatever
+            // operator follows, D207; nor after a field's attribute, before
+            // `//=`: the merge of 19 with 17a and 22.)
+            pattern(start, false);
+        } else if (['s', 'tr', 'y'].includes(src.slice(i, wordEnd(i))) && !afterValue() && !nameNext() && !src.startsWith('=>', past(wordEnd(i), true))
+            && !(tokens.at(-1)?.kind === 'word' && NAMES.get(tokens.at(-1)!.text)?.kind === 'sub')
+            && (src[wordEnd(i)] === '/' || BRACKETS[src[wordEnd(i)] ?? ''] !== undefined || '!#%&*+,-.:;=?^|~"\''.includes(src[wordEnd(i)] ?? 'a'))) {
+            // Step 20's: perl reads a substitution or a transliteration here.
+            refuse(`${src.slice(i, wordEnd(i))}/// is not in the language yet (step 20)`, start);
+        } else if (c === 'm' && !afterValue() && !nameNext() && wordEnd(i) === i + 1 && !(tokens.at(-1)?.kind === 'word' && NAMES.get(tokens.at(-1)!.text)?.kind === 'sub')
+            && !src.startsWith('=>', past(i + 1, true))
+            && (src[i + 1] === '/' || BRACKETS[src[i + 1] ?? ''] !== undefined || '!#%&*+,-.:;=?^|~"\''.includes(src[i + 1] ?? 'a'))) {
+            if (src[i + 1] !== '/' && BRACKETS[src[i + 1]!] === undefined) {
+                refuse(`m${src[i + 1]}...: a pattern's delimiters are '/' and, after m, a bracket hard against it (D227, T541): m{...}`, start);
+            }
+            pattern(start, true);
+        } else if (c === 'm' && !afterValue() && !nameNext() && wordEnd(i) === i + 1 && !(tokens.at(-1)?.kind === 'word' && NAMES.get(tokens.at(-1)!.text)?.kind === 'sub')
+            && ' \t\n'.includes(src[i + 1] ?? 'a') && '/{([<'.includes(src[past(i + 1, true)] ?? 'a')) {
+            // perl skips the blanks and takes what comes for the pattern's
+            // delimiter (T571).
+            refuse("a blank between m and its pattern: perl takes it; write the delimiter hard against the m, m{...}, or /.../ (D227)", start);
         } else if (isDigit(c) || (c === '.' && isDigit(src[i + 1] ?? '') && !afterValue())) {
             push(number(start));
         } else if (isWordStart(c) && !afterValue() && !nameNext() && src.startsWith('=>', past(wordEnd(i), true))) {
@@ -1238,6 +1301,10 @@ export const lex = (src: string): Token[] => {
                 if (at() === '{' || at() === '[') refuse(`$!${at()} is an element of perl's own ${at() === '{' ? '%!' : '@!'}, which is not in the language (D273)`, start);
                 push({ kind: 'word', text: '$!', pos: start });
                 continue;
+            }
+            // A match's captures by perl's variables (step 19): not in.
+            if ((isDigit(at()) && at() !== '0') || at() === '&' || at() === '`' || at() === "'") {
+                refuse(`$${at()}, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)`, start);
             }
             if (!isWordStart(at())) refuse("after '$' comes a name: a letter or '_', then letters, digits and '_'", start);
             const name = run(isWord);

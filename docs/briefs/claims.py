@@ -1007,6 +1007,9 @@ CLAIMS += STEP22
 # And step 21's, docs/briefs/claims21.py.
 from claims21 import STEP21  # noqa: E402
 CLAIMS += STEP21
+# And step 19's, docs/briefs/claims19.py.
+from claims19 import STEP19  # noqa: E402
+CLAIMS += STEP19
 
 def run(perl, prelude, code, flags, said=None):
     # Step 21: a row may give perl its stdin (bytes), its arguments and

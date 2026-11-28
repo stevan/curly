@@ -201,6 +201,9 @@ typedef struct rt_ctx {
     uint64_t stress;        // CURLY_GC_STRESS: a collection at every nth allocation
     uint64_t poison;        // CURLY_GC_POISON: a collected string's memory is kept
     uint64_t cap;           // CURLY_HEAP_CAP: `out of memory` when more would be held
+    // A fourth, for the tests alone (D240): the matcher without what it
+    // remembers, its runs and its skips, to hold the matcher with them to.
+    uint64_t re_plain;      // CURLY_RE_PLAIN
     // What the collector has reached and not yet walked (step 13a): a
     // container holds references to others, a chain of them may be as
     // long as memory allows, and C's stack is not used for it. Kept
@@ -701,4 +704,22 @@ void rt_argv(rt_ctx *cx, rt_value *argv);
 void rt_environ(rt_ctx *cx, rt_value *env);
 void rt_exit(rt_ctx *cx, rt_value status) __attribute__((noreturn));
 void rt_printf_err(rt_ctx *cx, rt_value list);
+// ---- step 19: a pattern match (runtime/regex.c; D226 to D237). A
+// pattern is a program the compiler wrote, a constant of the generated C:
+// its instructions, its classes, how many groups capture, and whether it
+// is under /i and under /g.
+typedef struct rt_regex {
+    const int32_t *code;
+    const int32_t *classes;
+    int32_t groups;
+    int32_t icase;
+    int32_t global;
+    int32_t size;       // how many words `code` is
+    int32_t marks;      // how many MARKs and RUNs it has, each with a number of its own (D240)
+    int32_t backrefs;   // whether it has a backreference, which nothing is remembered with
+} rt_regex;
+rt_value rt_match(rt_ctx *cx, const rt_regex *re, rt_value subject);
+rt_value rt_match_not(rt_ctx *cx, const rt_regex *re, rt_value subject);
+void rt_match_list(rt_ctx *cx, rt_value list, const rt_regex *re, rt_value subject);
+
 #endif

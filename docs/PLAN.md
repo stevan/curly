@@ -7871,6 +7871,739 @@ backtracking matcher with perl's order of trying. Decides: the subset
 on backtracking, since a regex is the one place a small program can
 run for ever by accident. Traps: T66, T67.
 
+**Step 19, matching, proposed 2026-11-27, by Fable 5.2, working alone
+overnight in a worktree of its own (branch `step-19`) while step 17a is
+built on `main`, under Stevan's standing instruction ("I pre-approve
+all your recommendations, so do not ask me for confirmation and just
+keep building"): each question below is answered by its
+recommendation, recorded as D225 to D240, each the builder's and his to
+overturn.** Step 20 (substitution, `split`, `tr`, `qr`) is not
+proposed here. Every statement about perl below was run under 5.42.0
+and is a row of `briefs/claims19.py`, which `claims.py` reads; the
+traps found writing it are T540 to T555.
+
+**The size.** The outline says large, and by `MODELS.md` it is: a
+second small compiler in the compiler (a pattern's parser, its
+refusals and its code, `compiler/src/regex.ts`), a matcher in the
+runtime (`runtime/regex.c`, with perl's own tables for `\d`, `\w` and
+`\s`), and one new node that every walk has to see. It is cut in
+three, each green and committed: **19a** the matcher, `=~` and `!~`
+as a test; **19b** captures, a match where a list is wanted; **19c**
+`/g` where a list is wanted.
+
+**The census**: 226 probes are refused today with "later 19": 190 at
+`=~`, 23 at `split`, 13 at `s` or `tr`. Most of the 190 use `$1`,
+`s///` or a variable in the pattern, which this proposal does not take
+in; the account will say how many move.
+
+#### The picture
+
+**A pattern is a program, known when the program compiles.** The
+compiler reads it, refuses what is outside the subset with a message
+that names it, and writes it as a row of instructions, a constant of
+the generated C. The runtime has one matcher, a backtracking machine
+that tries the alternatives in perl's order (leftmost first, then the
+first alternative, then the greedy count before the shorter), so that
+the match found is perl's and what each group captures is perl's. A
+match makes nothing on the heap until it is over, and then only the
+strings of its captures.
+
+What is hard here is not the machine but **what perl does that a
+plain backtracking machine does not**: a group that captures inside
+a repeated group is kept or forgotten by rules of perl's own (T540);
+`/i` folds characters past ASCII to ASCII letters, one to two (T546);
+`\w` and `\s` are Unicode's (T545); `$` interpolates when a name
+follows it (T550); `$1` lives on past a failed match and past the
+block (T554). Each is either matched exactly or refused.
+
+#### The language at step 19
+
+- **`EXPR =~ /PATTERN/FLAGS`** and **`EXPR !~ /PATTERN/FLAGS`**, also
+  written `m/.../`, `m{...}`, `m(...)`, `m[...]` and `m<...>`, the
+  bracket hard against the `m`. The left side is one value, made a
+  string as `.` makes one (D48, D112 and D36's faults there). The
+  right side is a pattern and nothing else.
+- **Where one value is wanted** a match is a boolean (D47): `"a" =~
+  /a/` is `1`, a failed one the empty string. `!~` is its opposite,
+  and always one value.
+- **Where a list is wanted** (19b) a match with no group is `(1)` or
+  `()`; with groups it is what each captured, undef for a group that
+  took no part, or `()` when it fails (T548). So `my ($k, $v) = $line
+  =~ /^(\w+)=(.*)$/;`, `say $s =~ /(\d+)/;`, a `map` block.
+- **`/g` where a list is wanted** (19c): every match from the start,
+  left to right, each one's captures or, with no group, what it
+  matched; after a match of no length the next may not be of no length
+  where it ended (T544).
+- **The pattern**: characters, a character past ASCII under `use utf8`
+  too; the escapes of a double-quoted string that are characters
+  (`\n \t \r \f \e \a`, `\xHH`, `\x{...}`, `\o{...}`,
+  `\N{U+...}`), a backslash before punctuation; `.`; `[...]` and
+  `[^...]` with characters, ranges and `\d \w \s \D \W \S` in
+  them; `\d \w \s \D \W \S`, **matching exactly perl's
+  characters**, Unicode's for every string (T545, T67; the tables are
+  perl's own, generated); `^ $ \A \z \Z \b \B`; `* + ? {n} {n,}
+  {n,m}`, each lazy with a `?` after it; `(...)` and `(?:...)`; `|`;
+  `\1` to `\9`, a group already closed. The flags **`i m s x g`**.
+
+#### What is refused, and what faults
+
+Refused (a construct outside the subset is a refusal that names it):
+
+- **A variable in a pattern** (D229): a `$` that is not last, or
+  before `)` or `|`; any `@`; `\Q...\E` and the other case escapes.
+  A string interpolated as a pattern is cut already (SURFACE).
+- **The empty pattern** (T66), and **a pattern alone**, `/x/`
+  matching `$_`: write `$_ =~ /x/` (D85).
+- **`/g` where one value is wanted** (`pos` is cut), and with `!~`.
+- **What perl warns of or dies at**: an unknown escape, `\0` and
+  octal, a backreference to a group that is not closed before it, a
+  quantifier on nothing or on a quantifier, `{n,m}` with n > m, `{,n}`
+  and blanks in a quantifier's braces (T542), a `{` or `}` that is no
+  quantifier's, a range backwards or of a class, `]` first in a class,
+  `[` in one, a quantifier on what can match the empty string (T552,
+  and it is how the machine is kept from looping), `!` unbracketed
+  before the left side (T547), an array, a hash or a list on the left
+  (T547).
+- **What is not in the subset yet**: lookaround, possessive
+  quantifiers, `(?flags)`, `(?#...)`, named captures and `%+`, POSIX
+  classes, `\p{...}`, `\h \v \R \N \X \K \G`, `\g` and
+  `\k`, the flags `a u l n p o xx`, and `e r c` (step 20 has `s///`).
+- **A group that captures inside a repeated group** (D231, T540),
+  unless it is itself the repeated thing and holds no other group:
+  `(\d+)?` and `(a|b)*` are in, `(?:(\w+),)*` is refused.
+- **Delimiters other than `/` and the four brackets** (T541: perl
+  makes an escaped `|` a metacharacter when `|` is the delimiter), and
+  a backslash before a bracket's own closing bracket.
+- **`$1` and its kin** (D228): `$1`, `$&`, `` $` ``, `$'`, `@-`,
+  `@+`, `%+`.
+
+Faults:
+
+- **`/i` on a string with a character past ASCII** (D230, T546): perl
+  folds by Unicode's tables, one character to two.
+- **A match that takes more than 10,000,000 steps** (D232): `pattern
+  match too long`, where perl's own shortcuts may finish at once (a
+  fault test asks perl for nothing it cannot finish).
+- What a value made a string faults with already: undef, a
+  reference, a whole Num from 10^15.
+
+#### What perl does that the obvious build gets wrong
+
+| | | |
+|---|---|---|
+| T540 | `"ab" =~ /(?:(a)\|b)*/` | `$1` undef: perl forgets a group's value when a later time round takes another branch; `"aba" =~ /^(?:(a)\|(b))+$/` keeps both |
+| T541 | `"ab" =~ m\|a\\\|b\|` | matches: the escaped delimiter is `\|`, alternation |
+| T542 | `"aa" =~ /a{ 2 }/`, `"aaa" =~ /^a{,3}$/` | both match: blanks in braces, `{,3}` is `{0,3}` |
+| T543 | two scalar `$s =~ /X/g`, then a list one | the list one starts where they left off |
+| T544 | `"aab" =~ /a*/g`, `"ab" =~ /x*\|a/g` | `("aa", "", "")`, `("", "a", "", "")` |
+| T545 | `"\xe9" =~ /\w/`, `"\xa0"`, `"\x0b"` and `"\x85"` `=~ /\s/` | all match, under `use v5.42` |
+| T546 | `"\x{212A}" =~ /k/i`, `"\x{17F}" =~ /s/i`, `"\xdf" =~ /ss/i` | all match |
+| T547 | `!$x =~ /a/`, `@a =~ /1/` | warnings: a precedence problem; the match acts on `scalar(@a)` |
+| T548 | `my @l = ("a" =~ /b/)`, `("a" !~ /a/)` | `()`, and `("")`: `!~` is one value always |
+| T549 | `"a\n" =~ /\n^/m`, `"a\n" =~ /$/g` | no match: `^` under `/m` is not after the last newline; two matches |
+| T550 | `"a" =~ /a$\|b/`; `my $n = 5; "5" =~ /^$n$/` | an anchor before `\|`; `$n` is the variable |
+| T551 | `/(a)\2/`; `"b" =~ /(a)?\1b/` | dies as it compiles; no match |
+| T552 | `/(?:\b)*/` | warns, `matches null string many times` |
+| T553 | `"b" =~ /(a*)?b/` | `$1` is the empty string |
+| T554 | `if ("a" =~ /(a)/) { } "b" =~ /(x)/; say $1;` | `a`: `$1` outlives its block and a failed match |
+| T555 | `("a" x 60) . "b" =~ /^(?:a\|aa)*$/` | false at once: perl's own shortcuts |
+
+#### The questions, each answered by its recommendation
+
+- **D225, the cut.** 19a, 19b, 19c as above. Rejected: one step (too
+  large to review at once); step 20's constructs with it.
+- **D226, the subset**, as listed. Backreferences are in (they cost
+  the machine one instruction). Rejected for now: lookaround and
+  possessive forms (more machine, few probes), named captures (they
+  come with `%+`, step 20).
+- **D227, the delimiters**: `/`, and `m` with a bracket. Rejected:
+  every delimiter perl takes (T541).
+- **D228, captures**: only the list a match gives where a list is
+  wanted. Rejected: `$1` as perl has it (T554: dynamic scope, and a
+  failed match leaves the last one's); `$1` only in the block of an
+  `if` whose test is the match (machinery, and a later step can add
+  it without changing anything here); `%+` (with named captures).
+- **D229, no variable in a pattern**. Rejected: `\Q$x\E` as literal
+  text (useful, and `index` does it; it comes with `qr` at step 20).
+- **D230, `/i` is ASCII's**: a character past ASCII in a pattern under
+  `/i` is refused, and a match under `/i` of a string that holds one
+  is a fault. Rejected: perl's folding tables (one to many, T546).
+- **D231, what the machine never has to decide as perl does**: a
+  quantifier on what can match the empty string is refused, and so is
+  a capturing group inside a repeated group unless it is the repeated
+  group, with no group inside it (T540). Rejected: copying perl's
+  `CURLYX`/`WHILEM` rules for the lost captures.
+- **D232, the step limit**: ten million steps of the machine (each
+  instruction run), counted over one match operation, `/g`'s whole
+  list included; past it the fault. Rejected: perl's shortcuts (a
+  super-linear cache, the longest fixed substring); no limit.
+- **D233, `/g` only where a list is wanted**; not with `!~`. `pos`
+  and `\G` stay cut.
+- **D234, what stands left of `=~`**: one value, not an array, a
+  hash or a list, and no `!` before it unbracketed (T547).
+- **D235, what a match is worth** (T548): a boolean where one value
+  is wanted; where a list is, as above. A match with two groups or
+  more, or with `/g`, is list-shaped (D18), so a sub that gives one
+  back faults where one value is wanted; one with fewer is a value or
+  none there, as `()` is.
+- **D236, the limits of a pattern**: a count is at most 32766; a
+  pattern's program at most 100,000 instructions.
+- **D237, `/x`**: blanks and `#` comments between the pieces of a
+  pattern, outside a class; `\ ` and `\#` are themselves. The five
+  characters past ASCII that perl's `/x` also takes for blanks are
+  refused in any pattern.
+
+#### What has nothing to choose
+
+The order of trying is perl's, and a backtracking machine has it:
+leftmost start, alternatives left to right, a greedy quantifier the
+most first and a lazy one the fewest. `^ $ \A \z \Z` and `/m`, `/s`
+are perl's definitions. `.` is one character, a code point, not a
+grapheme. A match's left side is worked out before anything else in
+it, and the match makes copies: a group's value is a new string, so a
+match names nothing for D76 and is read once.
+
+#### Tests
+
+A model, `t/models/rematch.py`: a backtracking matcher of its own in
+Python, over the subset, writing programs of matches with their
+expected output (5100 on); the oracle holds perl to it. Fault tests
+at each edge (5300 on): `/i` past ASCII, the step limit, undef and a
+reference on the left. Refusals from a table by hand (5400 on,
+`briefs/step19-refusals.py`). The evidence beyond tests:
+`briefs/step19-review/patterns.py`, random patterns and subjects run
+under perl and the compiler, many thousands of each, kept with what
+it found.
+
+#### How it moves the other files
+
+`SURFACE.md`: the regex rows say what is in, what is cut (`$1` and
+named captures stay later; the delimiters); `=~` and `!~` In.
+`DIFFERENCES.md` gains: no `$1` (habit, often), no variable in a
+pattern (habit, often), `/i` faults past ASCII (accident, sometimes),
+a group inside a repeated group (accident, rarely), the step limit
+(a guess: accident, rarely). DESIGN's open item 11 is settled by D228.
+
+#### What the review found
+
+No fresh agent could be spawned in the session that built this step,
+so the review was the builder's own pass, kept apart from the build: a
+generator of random patterns and subjects, held to perl
+(`briefs/step19-review/patterns.py`, after 11a's and 13d's). Each
+pattern is drawn from a grammar a little wider than the subset, read by
+`regex.ts` itself to see whether it is taken, and every pattern taken
+is matched under perl and compiled, where a list is wanted, where one
+value is, and with `!~`, stdout and stderr compared. Its first runs
+found **two shapes where perl warns or dies and the compiler took the
+pattern**: `{n}?`, a useless greediness modifier (T556), and `--` first
+in a class, a range from `-` (T557). Both are refused (D238). Nothing
+printed what perl does not. After them, 10,000 patterns, 4,824 of them
+taken: **none differs** (`briefs/step19-review/outputs.txt`). The
+model, `t/models/rematch.py`, is a second matcher, written apart from the
+runtime's, and agrees with perl on all of its four programs. The build
+found two places where the proposal was stricter than perl's reading
+needs (T558, T559), and D238 gives them back.
+
+#### What the independent review found
+
+**2026-11-28, by a reader who did not write the step** (Fable 5.2, a
+second agent; `briefs/step19-review/README.md` has every finding with
+its program and both outputs, and D239 what was done). Its tools are
+kept beside the builder's: `differential.py`, a generator with a wide
+grammar (every construct of the subset and well past it, subjects
+sampled from the pattern and then spoiled, ASCII and Unicode), which
+puts every pattern to the compiler's whole front end and to perl and
+runs the ones both take, compiled and under perl; `pasts.py`, which
+asks perl of each taken pattern with its subject kept as bytes and as
+UTF-8; `counts.py`, which holds perl to Python's `re` over one family;
+`folds.py`, `/i` at the edge of ASCII.
+
+**Four programs printed what perl does not**, all refused now:
+
+- **`"1" =~ /a/ ** 2`** (T561, by hand): `**` binds tighter than
+  `=~`, so perl matches the pattern against `$_` and raises that. The
+  parser had read `(... =~ /a/) ** 2`.
+- **`/[\N{U+41} ]/x`** (T567, the generator): after `\N{U+...}` perl
+  skips a blank under `/x` even in a class.
+- **`/x??\x{100}|.+/g`** (T569, the generator, once in 300,000
+  matches): perl's answer goes by how it keeps the subject, as bytes
+  or as UTF-8, a bug of its own; a string here has no past.
+- **`/b+&(?:a{2}){2}/`** (T570, the generator, once in 700,000): perl
+  5.42 says no to a string the pattern matches, its optimiser looking
+  for the wrong string. `counts.py` then found 714 such patterns in
+  20,000 of the family, every one refused by the rule.
+
+**Six shapes perl warns of or dies at, which the compiler took**
+(T560, T562 to T566): a `!~` match on the left of a match; `\x` and
+one hex digit before anything; `$#` under `/x` (D238 had it for an
+anchor and a comment); a count with a leading zero; a class that
+looks like a POSIX class without its brackets; a negated class that
+leaves no character.
+
+**What stood**: the match as an expression. Where a list and where one
+value is wanted (arguments, where a failed match is no argument at
+all; `return`, by the caller; `? :`, `||`, `push`, `map`, `grep`,
+`sort`, a slice, a hash's braces), what binds tighter and looser than
+`=~`, every kind of left side, the slash that divides and the slash
+that begins a pattern, `m`, `s`, `y`, `tr` and `q` as keys: about 190
+programs by hand, each the same as perl or a refusal or a fault, and
+kept as tests 5500 to 5502. And the matcher: after the fixes, of
+321,432 pairs of a pattern and a subject run compiled and under perl
+(40,179 patterns taken, of 79,000 drawn), 321,392 are the same and
+the other 40 are five patterns that fault at the step limit: none
+differs.
+
+**For Stevan, nothing changed** (D239's note, T568): the step limit
+is met by plain patterns. A failing match that begins with a repeat
+is quadratic in this matcher, and faults on a run of about 2,250
+characters (`/x+y/`, `/\s+$/`); and the limit does not grow with the
+string, so `/(\w+)/g` faults on four megabytes of words. Among random
+patterns over subjects of sixty characters it is rare (five patterns of
+40,179). Also stricter than a Perl programmer will expect, none
+new: `if (my ($k, $v) = $s =~ /.../)` (D78: a list assignment is a
+statement), `while ($s =~ /x/g)` (D233), `a+ ?` under `/x` (perl
+takes the blank; the message says perl does not compile it, which is
+wrong), `m /a/` with a blank.
+
+Tests: 5469 to 5497 refusals from a table by hand
+(`briefs/step19-review/review-refusals.py`), 5500 to 5503 `same`
+tests with perl's answers; claims T560 to T570 and six more.
+`t/models/rematch.py` drew three patterns T570's rule refuses (a `{2}`
+in a group repeated twice or more; perl had them right, nothing of any
+length standing before): the model leaves that shape out now and was
+run again, three lines of 5100, 5102 and 5103 changed and no expected
+line. The review's rules were each broken on purpose
+(`briefs/step19-mutations.py`, the thirty named `review:`): 29 of 30 caught the first time. The hole: no test had a count of a string of two characters (`(?:a)` is the character itself to the parser, so the rule's reading of a group was never run); 5497 closes it, and that breakage, run again, is caught. The other 29 were not run a second time.
+
+#### 19, as built
+
+**Built 2026-11-27, 19a to 19c together, by Fable 5.2 under Stevan's
+standing instruction.** D225 to D237 as proposed, and D238.
+
+- **The lexer** (`lexer.ts`): where a value may begin a `/` begins a
+  pattern, and so does `m` with a bracket hard against it (`m` with any
+  other delimiter is refused, D227); the token is `match`, with the
+  pattern as written, where it begins, and its flags. perl's end is
+  found first, a backslash taking the character after it, brackets of
+  the delimiter's kind nesting. After a match token an operator comes.
+  `$1`, `$&`, `` $` `` and `$'` are refused there, by name (D228).
+- **The parser**: `=~` and `!~` are in perlop's row; the right side is
+  a `match` token or a refusal, the left side one value with no `!`
+  before it (D234), and the pattern is compiled there. The node is
+  `match` (`subject`, `negate`, `regex`). A pattern alone is refused.
+- **`compiler/src/regex.ts`**: the pattern's parser, its refusals, and
+  its program: `CHAR`, `CHARI` (an ASCII letter under `/i`), `ANY`,
+  `ANYNL`, `CLASS` (a row of ranges and which of perl's classes, a
+  class under `/i` given each ASCII letter's other case), the anchors,
+  `SPLIT` (the alternative not taken first), `JMP`, `SAVE`,
+  `BACKREF`/`BACKREFI`, `MATCH`. A count is written out: `x{2,4}` is two
+  `x` and then two nested optional ones, `x*` a loop; with no quantifier
+  on what can be empty (D231) the loop always moves on, so it needs no
+  check of its own.
+- **The walks**: a match is its subject's for every walk (`parts`,
+  `children`, the resolver), names nothing of its own and folds to no
+  constant; `/g` where one value is wanted is refused in
+  `checkOneValue`; `shapes.ts` makes a match of two groups or more, or
+  with `/g`, list-shaped (D235).
+- **The generated C**: the program is a constant at the top of the
+  file, as a string literal is (`static const rt_regex reN`); where one
+  value is wanted `rt_match` or `rt_match_not`, a boolean; where a list
+  is, `rt_match_list` into the list being built.
+- **`runtime/regex.c`**, which rt.c includes: the machine, with a
+  stack of its own (malloc'd, freed before anything is made, and before
+  the step fault), captures put back as it backtracks, the step count
+  over the whole operation (D232); `/i` faults on a string past ASCII
+  before it starts (D230); the strings of the captures are made last,
+  one allocation each, straight into the list, which is in a slot.
+  **perl's tables for `\d`, `\w` and `\s`** (71, 796 and 10 ranges,
+  Unicode 16.0.0) are written into it by `briefs/step19-tables.py`,
+  which asks perl 5.42 about every character.
+
+**The builder's defaults**, each Stevan's to overturn: a backreference
+may be to a group in another alternative (it then matches nothing, as
+perl's does); a count of `{0}` is taken; the step limit counts every
+instruction the machine runs, ten million; `m` before `,`, `=` and the
+other characters perl takes for a delimiter is refused as a
+delimiter, where `$h{m}` and `m =>` are the word.
+
+**Tests**: 5100 to 5103 from `t/models/rematch.py` (a matcher of its own,
+over an alphabet whose classes it writes down: 880 matches); 5200 to
+5202 by hand with perl's answers; the faults 5300 to 5308 (`/i` past
+ASCII where one value and where a list is wanted, the step limit alone
+and in a `/g`, undef, a reference and a whole float on the left, D18's
+fault for a sub that gives back a match of two groups, an undef capture
+printed); 5400 to 5468 refusals from a table by hand
+(`briefs/step19-refusals.py`); `runtime/tests/regex.c`, the limit at
+its edge (ten million steps match, one more faults) and a match over a
+million characters.
+
+**The census** (`make census`, then sorted): of the 226 probes that
+waited for step 19, 11 are SAME, 1 LOUD, 72 refused by design and moved
+to `by-design/` (36 for D228, `$1`; 17 for D92, `$1` in a string; 7
+for D233, `pos`; the rest behind other decisions), 133 wait for step 20
+(`s///`, `split`, `tr`, now refused as the word by the lexer), and the
+rest for other steps or open: **1,312 SAME, 179 LOUD, 1,160 REFUSED
+(353 for a later step, 807 open), 4 UNJUDGED, of 2,655 run, 2,925 by
+design, no WRONG**. One probe left SAME on the first run
+(`son-audit/f/c60.pl`: `{m=>...}`, where `m` before `=>` had been taken
+for a pattern); the lexer was mended and 5202 holds it.
+
+**Broken on purpose** (`briefs/step19-mutations.py`, the matcher and
+every pass): 65 of 71 caught the first time; the six holes (`$` and
+`\A` under `/m`, `\n` in a pattern, `$` under `/m` read as `$`, a
+backreference under `/i`, a capture's count of characters) are closed
+by 5202. Run again, every breakage: 71 of 71 caught.
+
+**Doubtful or left**: the evidence's grammar is small (an alphabet of
+a dozen characters, depth two), and a quantifier on what can be empty
+is about a third of what it draws, all refused; the `\d \w \s` tables
+are perl's at the time they were written, and a perl with another
+Unicode would need them written again (`claims19.py` holds T545 and
+T67 to the characters it names); `/i` faulting on any character past
+ASCII is blunt, and a narrower fault (only where a fold could differ)
+is possible; `$1` waits for a proposal; step 20 has `s///`, `split`,
+`tr`, `qr` and named captures.
+
+#### The step limit, a proposal
+
+**2026-11-28, by Fable 5.2, a third session on the step, under Stevan's
+standing instruction** (each recommendation recorded as a decision,
+D240 to D244, his to overturn). It takes nothing into the language and
+moves no construct in `SURFACE.md`; it changes when a match faults.
+
+**The problem** (T568, the independent review's): the matcher of "19,
+as built" tries every start and, from each, every length, and stops at
+ten million steps. So a match that fails after a repeat is quadratic,
+and faults on a run of some thousands of characters; and since the
+limit is a constant it is a limit on the string too. With the tree
+before this proposal (`briefs/step19-limit/measure.py --tree`; the
+subject is built with `x`, time and most resident memory are of the
+whole program, a string of ten megabytes itself 11.5 MB):
+
+    pattern, subject                  10 KB    100 KB   1 MB     10 MB
+    /x+y/ on x...                     fault    fault    fault    fault
+    /\s+$/ on blanks and an x         fault    fault    fault    fault
+    /.*b/ on a...                     fault    fault    fault    fault
+    /^a*$/ on a...                    1        1        1        fault (62 MB held first)
+    /needle/ on hay ... needle        1        1        1        fault
+    /(\w+)/g on words of four         2000     20000    200000   fault
+    /(?:a|b)*c/ on abab...            fault    fault    fault    fault
+    /(a+)+b/ on a...                  fault    fault    fault    fault
+
+perl answers every one of them, in at most 0.7 seconds. And the
+review's second note: the machine's stack is malloc'd outside the cap,
+sixteen bytes a frame, a frame a character for `a*`: 62 MB held when
+`/^a*$/` faults on ten megabytes, with no `CURLY_HEAP_CAP` to stop it.
+
+**What was weighed.**
+
+1. *A limit that grows with the string* and nothing else. It lets
+   `/needle/` and `/^a*$/` through and leaves the first three rows
+   quadratic: `/x+y/` on a megabyte is 10^12 steps, which a limit
+   either stops (the fault again) or lets run for an hour. Not enough
+   alone; taken as a part (D244).
+2. *perl's facts about a pattern*: a string every match must hold
+   (fail at once without it, start only where it can be reached), a
+   least length, an anchored end. These are what make perl answer
+   `/x+y/` at once, and they are where perl 5.42 is wrong (T570: it
+   works the string out wrongly for a count inside a repeated group).
+   Each is an analysis of the pattern that must be exactly right for
+   every construct, now and as step 20 adds constructs, and each mends
+   some shapes and not others: `/x+y/` by its `y`, but not `/\s+$/`,
+   nor `/(?:a|aa)*$/`, nor `/(x+)+y/` on a string that has a `y`.
+   Turned down, but for the two that are one comparison each and no
+   analysis (D242).
+3. *A matcher that does not backtrack* (Pike's, or a DFA). Linear by
+   construction for patterns with no backreference. But it is a second
+   engine: backreferences still need the first, so both must be kept,
+   and both must give perl's leftmost match by perl's priorities with
+   perl's captures, the one by construction and the other by an
+   argument; a test would have to hold the two to each other for ever.
+   Turned down.
+4. **Recommended, and taken: the backtracking machine remembers where
+   it has been** (D240). It is the same machine, trying in the same
+   order, so the first way that matches is the same way and its
+   captures the same; it only declines to try again what it has seen
+   fail. With no backreference in the pattern, whether the rest of the
+   program matches from a place of the program and a place of the
+   string does not depend on how the machine came there. So: the
+   compiler puts a `MARK` at every place of the program that more than
+   one way leads to (after the last of a row of alternatives, at the
+   top of a loop, after a count's optional part); the machine keeps a
+   bit for each mark at each byte of the subject, sets it on coming
+   there, and fails at once on coming there with it set. Every other
+   instruction is then run at most once at each byte, and **a match
+   takes time in proportion to the pattern's size times the string's
+   length**: the bound is perl's own in the cases perl is quick at, and
+   better than perl's in some it is not (T574).
+
+**What breaks "the same place, the same answer", and what was done.**
+
+- *A backreference* reads a capture, and captures differ by the way
+  taken: `"abcab" =~ /^(a|ab)(?:b|x)?c\1$/` is 1, and a machine that
+  remembered would say 0 (T572). A pattern with a backreference is
+  matched with nothing remembered, as before.
+- *The rule for a `/g` match of no length* (T544: not again where the
+  last one ended) makes a place fail that would match under another
+  start. It only ever does so at the byte the search began at, at the
+  first start; every later start is past that byte and never comes
+  back to it. So what is remembered within one search is sound.
+- *From one match of a `/g` to the next* the memory is kept, but for
+  one byte: what was tried past the end of the match failed (it is not
+  on the way that matched, and the machine tries depth first), what
+  lies before the end is not come to again, and what was tried at the
+  end itself may have been on the way to the match, so it is forgotten
+  (T573: `"baa" =~ /a*/g` is three matches, and without the forgetting
+  two).
+- *Captures, lazy quantifiers, counts*: nothing. A capture is put back
+  as the machine backtracks, as before; a lazy loop is the same loop
+  with its two ways in the other order; a count is written out, each
+  copy with marks of its own.
+- *A loop that does not move* would come to its own mark with its
+  first visit still under way. There is none: a quantifier on what can
+  be empty is refused (D231).
+
+**And with it:**
+
+- **A run** (D241). `X*` and `X+`, greedy, X one character (a
+  character, `.`, a class), was a `SPLIT`, X and a `JMP`: a frame of
+  the stack a character. It is one instruction, `RUN`, that takes as
+  many as there are and pushes one frame, the first and the last place
+  it may give back; a failure after it gives back one character and
+  tries again. The order is the same (the most first), the stack is
+  one frame however long the run, and a run has a mark, set at every
+  place it passes, so that a run begun inside a run that failed stops
+  where that one had been.
+- **Two skips of starts** (D242), each one comparison: a program that
+  begins with `^` (not under `/m`) is tried at the string's start and
+  nowhere else; one that begins with a character is tried only where
+  that character's first byte stands, found by `memchr`. With the
+  memory these change no bound, only the constant: `/needle/` on ten
+  megabytes is 0.03 s with the skip and 0.2 s without.
+- **The machine's memory is counted against the cap** (D243): the
+  stack, the captures, the matches of a `/g`, and what is remembered,
+  while they are held; `out of memory` when the stack cannot grow.
+  What is remembered is `marks x (bytes + 1)` bits. It is made when a
+  mark is first come to, at once if it is at most 4 KB, and otherwise
+  only after 1,024 steps, so a short match over a long string asks for
+  nothing; it is not made past 64 MB, nor when the cap has no room for
+  it: the machine then goes without, the answer the same, and the
+  limit is what stops a match that is long.
+- **The limit** (D244, amending D232): 10,000,000 steps and 4 more for
+  each word of the program at each byte of the subject. With the
+  memory a match cannot reach it: it runs at most one step for each
+  word at each byte in each search (measured, with the limit set to
+  1,100 and 2 for each: of 2,752 random patterns over subjects up to
+  5,000 characters, the only three that faulted have a backreference).
+  **What is still more than linear, and faults `pattern match too
+  long`**: a pattern with a backreference (`/(y?)x+\1z/` on 12,000
+  `x`; `/^(c?)(?:a|aa)*\1c$/` on sixty `a`), and a pattern whose marks
+  times the string's bytes are more than 64 MB of bits, or more than
+  the cap has room for, when it is one of T568's kind.
+- **A knob for the tests**, `CURLY_RE_PLAIN=1`: the machine with none
+  of D240 to D242 (nothing remembered, a `RUN` done as a `SPLIT`, an X
+  and a `JMP`, every start tried). No program should set it; it is
+  there so that the matcher with these can be held to the matcher
+  without, which answers by the definition alone.
+
+**After** (`measure.py`, this tree, the default knobs; seconds and
+megabytes of the whole program; `--knobs`, the tests' own, is beside
+it in `briefs/step19-limit/outputs.txt`):
+
+    pattern, subject                  10 KB        100 KB       1 MB          10 MB
+    (the subject alone)               0.00  2.1    0.00  2.0    0.00   2.8    0.05  11.5
+    /x+y/ on x...                     0.00  1.9    0.00  2.0    0.05   3.0    0.30  12.3
+    /\s+$/ on blanks and an x         0.01  2.0    0.01  2.1    0.04   3.9    0.51  21.8
+    /.*b/ on a...                     0.00  1.9    0.01  2.0    0.03   3.0    0.27  12.3
+    /^a*$/ on a...                    0.00  2.0    0.00  2.1    0.01   2.9    0.09  11.5
+    /needle/ on hay ... needle        0.00  2.0    0.01  2.1    0.01   3.9    0.03  21.0
+    /(\w+)/g on words of four         0.00  2.1    0.01  4.2    0.11  24.2    1.04 225.1
+    /(\w+)/g on words of 999          0.01  2.0    0.00  2.2    0.01   4.0    0.18  21.9
+    /(?:a|b)*c/ on abab...            0.00  2.1    0.01  4.1    0.14  25.8    1.11 242.5
+    /(a+)+b/ on a...                  0.01  1.9    0.01  2.0    0.07   3.0    0.83  14.5
+
+Every answer is perl's. Time and memory grow with the string and no
+faster. perl is quicker where it looks for a string first (0.01 s for
+`/x+y/` on ten megabytes, by the `y`), about the same on the others,
+and its two million captured words are 214 MB to these 225. **The one
+row to dislike is `/(?:a|b)*c/`**: a loop of a group is still a frame
+or two a time round, 24 bytes a character, where perl holds 24 MB for
+the lot (it makes a class of `a|b`); it is counted now, and `out of
+memory` under the tests' cap of 256 MB at ten megabytes. Under the
+tests' knobs (a collection at every allocation, poison, the cap) the
+table is the same but for that row and for `/(\w+)/g` on words of four,
+which makes two million strings, each with a collection of all the
+others: a `/g` with many matches is slow under the stress knob as any
+loop that makes many strings is, and the tests keep theirs few.
+
+**How it is held to be answer-preserving** (T570 is the warning: perl's
+own shortcut is wrong):
+
+- against perl: `briefs/step19-review/differential.py`, whose subjects
+  were at most sixty characters, gives three patterns in ten two more
+  subjects of 300 to 5,000 characters (the pattern's own sample
+  repeated, and a long run of one character in it); `t/models/rematch.py`
+  writes 5104, subjects with long runs, half under `/g`;
+- against itself: `briefs/step19-limit/onoff.py` runs every program
+  twice, with and without `CURLY_RE_PLAIN`, and compares every line
+  both print;
+- by breakage: `briefs/step19-mutations.py`, the breakages named
+  `limit:`, each a way of answering sooner that answers wrongly.
+
+**The census and `DIFFERENCES.md`**: the census has no probe that met
+the limit, and should not move. `DIFFERENCES.md`'s row for the step
+limit shrinks to what is left (a backreference), and the count of
+environment variables a program reads becomes four.
+
+**Also here, from the review's notes**: two refusals whose messages
+misstated perl are reworded (T571): under `/x`, `a+ ?` is `a+?` to
+perl and `a+ +` is `a++`, and the message said perl does not compile
+them; `m /a/`, a blank after `m`, perl takes, and the message was the
+one for a string on the right of `=~`.
+
+#### The step limit, as built
+
+**2026-11-28.** Built as proposed (D240 to D244), in one commit after
+the proposal's; this account was written by a fourth session, which
+came to the build after the third was cut off before it had checked
+it, and was asked to doubt it.
+
+**The argument, read again against the code** (`runtime/regex.c`,
+`compiler/src/regex.ts`). What is remembered is one bit for a mark and
+a byte; the machine fails on coming to a mark at a byte whose bit is
+set. That is sound when whether the rest of the program matches from
+there is a function of the place in the program and the byte alone,
+and when the earlier visit has finished. The first holds because
+nothing after a mark reads how the machine came there: captures are
+only written (a pattern with a backreference remembers nothing, T572);
+a count is written out, so no counter is state; there is no
+lookaround, atomic group, possessive quantifier, conditional or `\G`
+in the language; every assertion (`^ $ \A \z \Z \b \B`, under `/m`
+or not) looks at the byte alone; and the one rule that looks at the
+start of the try, a `/g` match of no length not again where the last
+ended (T544), can only bite at the first start of a search, at the
+byte it began at, which no later start comes back to. The second holds
+because the machine tries depth first and a loop never comes back to
+its own mark at the same byte: a quantifier on what can be empty is
+refused (D231), so every way round a loop takes a character, a way
+made of one time round's `A` and another's `B` included. Between the
+matches of a `/g` every byte the last match's way passed is at or
+before its end, so what was set past the end was tried and failed;
+what was set before it is not come to again; the end itself is
+forgotten (T573). A run (D241) sets its mark at every byte it passes,
+and a bit there means the run that set it has tried, or is past, every
+way out of the run from that byte to the end of the run; a run that
+comes to one stops short of it, and a run that begins on one fails.
+Where the memory is not made (too large, no room under the cap, or a
+backreference) the machine is the old one, and the limit of D244 ends
+what is long. Nothing in this was found wrong, and the code was not
+changed.
+
+**Held to itself** (`briefs/step19-limit/onoff.py`, every program run
+with and without `CURLY_RE_PLAIN`, every line both print compared):
+the review's four generators, 100,000 patterns of `wide` and 40,000 of
+each of `unicode`, `fold` and `counts`, and 60,000 of `dense`, a mode
+written for this account (patterns over `a` and `b` nested three
+deep, where the machine comes back to a place by many ways, and a
+backreference now and then): **2,676,730 lines the same, none
+different**; 53,699 lines after a fault of one of the two runs not
+compared. `dense` was seen red twice first, against copies of the
+tree broken on purpose (the forgetting between the matches of a `/g`
+taken out: 62 lines different in 3,000 patterns; a pattern with a
+backreference remembered through: 4), after its first form had shown
+nothing for the second, its backreferences being nearly all refused;
+the generator was mended until they were taken. With D240 to D242 the
+programs that faulted all have a backreference (214); without, 1,287
+faulted, most with none (`/a*?b/`, `/.+?A/` on long subjects: a lazy
+loop is no run, and the memory is what makes it linear).
+
+**Held to perl** (`briefs/step19-review/differential.py`, 50,000
+patterns `wide`, 15,000 `unicode`, 12,000 `fold`, 12,000 `counts`):
+**382,146 pairs of a pattern and a subject, 24,794 of them with a
+subject of 300 to 5,000 characters, none different**; sixteen patterns
+fault, each with a backreference; five batches had their long
+subjects taken out and were run again, for perl ran past five minutes
+on them.
+
+**The cases of T568, against perl** (`measure.py`; seconds and the most
+resident megabytes of the whole program, perl's beside ours, under
+the default knobs and under `t/knobs.sh`'s; the whole table in
+`outputs.txt`). Every answer is perl's:
+
+    pattern, subject             10 KB           100 KB          1 MB             10 MB
+    /x+y/ on x...                perl 0.00 5.3   0.01 5.2        0.00 6.0         0.02 14.4
+                                 ours 0.00 2.1   0.01 2.1        0.05 3.0         0.34 12.2
+                                 knobs 0.00 1.8  0.01 2.1        0.05 3.0         0.41 12.3
+    /\s+$/ on blanks, x          perl 0.01 5.3   0.01 5.5        0.01 6.8         0.03 24.0
+                                 ours 0.00 2.1   0.01 2.3        0.04 4.0         0.44 21.8
+                                 knobs 0.00 2.1  0.01 2.2        0.04 4.0         0.41 21.9
+    /.*b/ on a...                perl 0.00 5.3   0.00 5.2        0.01 6.0         0.02 14.7
+                                 ours 0.01 2.2   0.01 2.1        0.03 3.0         0.30 12.3
+                                 knobs 0.00 2.1  0.01 2.1        0.04 3.0         0.31 12.3
+    /^a*$/ on a...               perl 0.01 5.2   0.00 5.4        0.00 6.1         0.01 14.8
+                                 ours 0.01 2.0   0.00 2.1        0.01 2.9         0.06 11.5
+                                 knobs 0.00 2.1  0.00 2.0        0.01 2.9         0.08 11.5
+    /needle/ on hay ... needle   perl 0.00 5.2   0.00 5.4        0.00 6.8         0.02 24.0
+                                 ours 0.00 2.0   0.00 2.3        0.01 3.8         0.01 21.0
+                                 knobs 0.00 2.1  0.01 2.1        0.01 3.9         0.01 20.9
+    /(\w+)/g on words of four    perl 0.00 5.4   0.01 7.5        0.04 25.9        0.45 213.8
+                                 ours 0.00 2.3   0.01 4.2        0.07 24.2        0.49 225.1
+                                 knobs 0.02 2.2  0.74 4.2        cut at 120 s     cut at 120 s
+    /(\w+)/g on words of 999     perl 0.00 5.4   0.00 5.5        0.01 7.0         0.10 25.2
+                                 ours 0.00 2.0   0.00 2.1        0.03 3.8         0.13 22.0
+                                 knobs 0.00 2.1  0.01 2.1        0.02 4.0         0.47 22.0
+
+Time and memory grow with the string and no faster, but in two places.
+**`/(\w+)/g` on two hundred thousand words under the tests' knobs** is
+quadratic, and is the stress knob's and not the matcher's: each of the
+strings made is a collection of all the others (a `push` loop of
+20,000 strings is 2.4 s under the stress knob and 0.01 s without; this
+`/g` of 20,000 matches 0.8 s and 0.007 s). **`/(?:a|b)*c/` on ten
+megabytes** is linear in time but holds 24 bytes of stack a character
+(242 MB), and is `out of memory` under the tests' cap of 256 MB:
+loud, and the one shape to dislike. And T574's `/((?: hay)+)$/`,
+which perl is cut at after two minutes on a megabyte, is 0.03 s.
+
+**What still faults `pattern match too long`**: a pattern with a
+backreference on a long subject (`/(y?)x+\1z/` on 12,000 `x`, 5509),
+and one of T568's kind whose memory would be more than 64 MB or more
+than the cap has room for (5511). `out of memory`: a stack that
+outgrows the cap (5510). Each is tested at its edge.
+
+**The breakages** (`briefs/step19-mutations.py limit:`), run again
+whole on this tree: **36 of 36 caught**, the first run's two holes
+having been closed by lines of 5507.
+
+**The census** moved by four probes, all `pvm/` and `son-audit/`
+programs with `m /.../` in them: refused before at a later method call
+for step 17, they are refused now where the `m` is, by T571's message,
+and are open. No WRONG, and none left SAME.
+
+**Doubtful or left**: a lazy quantifier on one character is not a run,
+so `/a*?b/` is a frame a character (counted, and linear with the
+memory); a loop of a group is a frame or two a time round; the limit's
+constant (4 a word at each byte) rests on the argument above and on
+the generators, which never met it without a backreference.
+
+#### 19 merged with 17a, 16d, 21 and 22
+
+Merged into main on 2026-11-28, after steps 17a, 16d, 21 and 22 had
+landed there. What the merge had to decide: the lexer reads `m`, `s`,
+`y` and `tr` after an arrow, after `method` and as an attribute's
+argument as names, as 17a reads `q` there (`$o->m`, `$o->s(1)`, `method
+y`); a slash after `rand` or `srand` is the operator D207 refuses, and
+after a field's `:param`, `:reader` or `:writer` the `//=` of its
+default; `$0` is no match variable (21a's refusal of it holds); `=~`
+and `!~` keep step 19's row of perlop's table beside 22's `~`, and
+17a's refusal of `=~` after `isa NAME` holds; a match of an object, a
+reference of any kind or a handle is D112's fault, of undef D48's; a
+match on a field, in `ADJUST`, in a field's default and in a method is
+a match like any other, and `/g` has no state to keep (D233); the case
+escapes and `\Q` stay refused in a pattern (D229) and are in in a
+string. **T721, a WRONG of the merge alone** (D291): a match under `/g`
+given back to a call for nothing, which perl matches once there,
+moving `pos`; D245's fault holds for it (6905). Programs:
+`docs/briefs/merge-19/`.
 
 ### 21. Files and the outside
 

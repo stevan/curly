@@ -1,0 +1,3 @@
+3
+fault: f is called for nothing, and gives back a match under /g, which perl works out for one value then, moving on where the next match begins (D233) at t/6905-merge19-fault-void-call-gives-a-global-match.pl line 8.
+exit: 1

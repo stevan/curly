@@ -3259,3 +3259,275 @@ on its left. And `do { } while ($x = <$fh>);` is tested with
 `do { } while` (D253) had not met a line. Rejected: two rules for one
 shape; D274's refusal of `or return` and `or next`, which D260 had
 already overturned for every other statement.
+
+## Step 19: regexes, matching
+
+D225 to D237 are the builder's recommendations on step 19's proposal
+(`PLAN.md`, step 19), recorded under Stevan's standing instruction of
+2026-11-27 ("I pre-approve all your recommendations, so do not ask me
+for confirmation and just keep building"), each his to overturn.
+
+**D225. Step 19 is cut in three: 19a the matcher and a match as a
+test, 19b captures where a list is wanted, 19c `/g` where a list is
+wanted.** *(Builder's recommendation, 2026-11-27.)* Each is green and
+committed. Rejected: one step, too large to review at once; step 20's
+`s///`, `split`, `tr` and `qr` with it.
+
+**D226. The subset**: characters, the escapes that are characters,
+`.`, classes, `\d \w \s \D \W \S` with exactly perl's characters (its
+own tables, Unicode's for every string under `use v5.42`, T545, T67),
+`^ $ \A \z \Z \b \B`, `* + ? {n} {n,} {n,m}` greedy and lazy, `(...)`,
+`(?:...)`, `|`, `\1` to `\9`, and the flags `i m s x g`.
+*(Builder's recommendation, 2026-11-27.)* Rejected for now:
+lookaround, possessive quantifiers, `(?flags)`, `(?#...)`, named
+captures, POSIX classes, `\p{...}`, `\h \v \R \N \X \K \G`, `\g`,
+`\k`, the flags `a u l n p o xx e r c`: each a refusal that names it.
+
+**D227. A pattern's delimiters are `/` and, after `m`, one of the four
+brackets hard against it.** *(Builder's recommendation, 2026-11-27.)*
+A backslash before a bracket's own closing bracket is refused. The
+empty pattern is refused (T66). Rejected: every delimiter perl takes,
+since an escaped delimiter that is a metacharacter becomes the
+metacharacter (T541).
+
+**D228. A match's captures reach the program only as the list it
+gives where a list is wanted; `$1` and its kin are not in.**
+*(Builder's recommendation, 2026-11-27; DESIGN's open item 11.)* `$1`
+to `$9`, `$&`, `` $` ``, `$'`, `@-`, `@+` and `%+` are refused.
+Rejected: `$1` as perl has it (T554: it outlives its block and a
+failed match keeps the last one's); `$1` only in the block of an `if`
+whose test is the match (machinery a later step can add without
+changing anything here); `%+` (with named captures, step 20).
+
+**D229. A pattern has no variable in it.** *(Builder's
+recommendation, 2026-11-27.)* A `$` that is not last in the pattern or
+before `)` or `|` is refused (T550), and so is any `@`, a `$` or `@`
+in a class, and the case escapes `\Q \E \U \L \u \l`. Rejected:
+`\Q$x\E` as literal text (it comes with `qr`, step 20).
+
+**D230. `/i` is ASCII's.** *(Builder's recommendation, 2026-11-27.)*
+A character past ASCII in a pattern under `/i` is refused, and a
+match under `/i` of a string that holds one is the fault `a match
+without regard to case of a string with a character past ASCII`, as
+`uc` and `lc` past ASCII are faults. Rejected: perl's folding, by
+Unicode's tables, one character to two (T546).
+
+**D231. What the matcher never has to decide as perl does**: a
+quantifier on what can match the empty string is refused (T552), and
+a capturing group inside a repeated group is refused unless it is the
+repeated thing itself and holds no other group. *(Builder's
+recommendation, 2026-11-27.)* perl forgets a group's value when a
+later time round a loop takes another branch (T540). Rejected:
+copying perl's `CURLYX` and `WHILEM` rules.
+
+**D232. The step limit**: a match operation that runs more than
+10,000,000 instructions of the matcher is the fault `pattern match
+too long`, `/g`'s whole list counted as one. *(Builder's
+recommendation, 2026-11-27.)* perl's shortcuts finish some patterns
+at once that a plain backtracking machine cannot (T555), so the
+language is loud where perl is not. Rejected: perl's shortcuts (a
+super-linear cache, the longest fixed substring); no limit.
+
+**D233. `/g` only where a list is wanted, and not with `!~`.**
+*(Builder's recommendation, 2026-11-27.)* `pos` and `\G` stay cut, so
+a list `/g` always starts at the beginning (T543).
+
+**D234. What stands left of `=~` and `!~`**: one value; an array, a
+hash or a list is refused, and so is an unbracketed `!` before it
+(T547), and a pattern anywhere but on the right of one: a pattern
+alone, matching `$_`, is written `$_ =~ /.../` (D85). *(Builder's
+recommendation, 2026-11-27.)*
+
+**D235. What a match is worth** (T548): where one value is wanted a
+boolean (D47), `!~` its opposite and always one value; where a list
+is wanted, `(1)` or `()` with no group, the captures (undef for a
+group that took no part) or `()` with groups, and under `/g` every
+match's. A match with two groups or more, or `/g`, is list-shaped
+(D18). *(Builder's recommendation, 2026-11-27.)*
+
+**D236. A pattern's limits**: a count is at most 32766, and blanks
+in a quantifier's braces, `{,n}`, and a `{` or `}` that is no
+quantifier's are refused (T542). A pattern's program is at most
+100,000 instructions. *(Builder's recommendation, 2026-11-27.)*
+
+**D237. `/x`**: blanks (space, tab, newline) and `#` comments are
+dropped between the pieces of a pattern, outside a class; `\ ` and
+`\#` are themselves; a blank between a quantifier and what it repeats
+is allowed, as perl has it. The characters past ASCII that perl's `/x`
+also drops (U+0085, U+200E, U+200F, U+2028, U+2029) are refused in
+any pattern. *(Builder's recommendation, 2026-11-27.)*
+
+**D238. What the review of step 19 and its build changed.**
+*(Builder's recommendation, 2026-11-27, under the same standing
+instruction.)* The review was the builder's own pass, no fresh agent
+being available to spawn: a generator of random patterns and subjects
+held to perl (`briefs/step19-review/patterns.py`). It found two shapes
+where perl warns or dies and the compiler took the pattern: `{n}?`
+(T556) and `--` first in a class (T557), each refused now. The build
+found two places where the proposal refused what perl reads plainly:
+a `$` before a blank or a `#` under `/x` is an anchor (T558), and a
+backslash before a bracket of the delimiter's kind is the character
+itself (T559), so D227's refusal of it is dropped. Rejected: perl's
+range from `-` (one more rule to say for one shape nobody writes).
+
+**D239. What the independent review of step 19 changed.** *(The
+reviewer's defaults, 2026-11-28: a reader who did not write the step,
+`briefs/step19-review/README.md`. Each is Stevan's to overturn.)* Two
+programs printed what perl does not, and both are refused, since
+agreeing would mean copying something of perl's nobody wants: `**`
+after the pattern of `=~` or `!~`, which binds tighter and makes the
+right side a pattern matched against `$_` (T561); and `\N{U+...}`
+before a blank or `#` in a class under `/x`, where perl skips the
+blank (T567). Six shapes that perl warns of or dies at, and the
+compiler took, are refused: a `!~` match unbracketed on the left of a
+match (T560); `\x` and one hex digit, wherever it stands (T562; perl
+is silent only at the pattern's end); `$#` under `/x`, which D238 had
+taken for an anchor before a comment (T563); a count with a leading
+zero (T564); a class that looks to perl like a POSIX class without
+its brackets (T565); a negated class that leaves no character (T566).
+The rule for T565 is wider than perl's guess, which is by likeness to
+the names of its classes: a class with `:`, `=` or `.` twice, or with
+one of them and three letters in a row, each unescaped, is refused,
+so `[aeiou.]` is refused where perl is silent, and `[aeiou\.]`,
+`[\w.]`, `[a-zA-Z.]` and `[.,:]` are in. Rejected: perl's own guess
+(it is a page of regcomp.c and moves between versions); refusing every
+`:`, `=` and `.` in a class (`[\w.]` is everywhere). **And one place where
+perl has two answers by a string's past** (T569, found by the
+generator once in 300,000 matches): after a lazy quantifier before a
+character past U+00FF perl 5.42 runs the next quantifier lazily too,
+when it keeps the subject as bytes, and not for an equal string kept
+as UTF-8. A string here has no past (D36, D40), so a pattern with a
+lazy quantifier and a character past U+00FF written in it is refused:
+blunter than the bug, which needs the one hard before the other, and
+simple to say. Rejected: copying either of perl's answers.
+`briefs/step19-review/pasts.py` asks perl of every pattern the
+compiler takes, as bytes and upgraded, and finds nothing else. **And
+one place where perl 5.42 is simply wrong** (T570): for a count of
+one string, `a{2}`, inside a group repeated at least twice, after
+something of any length, its optimiser looks for a string the match
+need not hold, and `"b&aaaa" =~ /b+&(?:a{2}){2}/` is false. perl is
+the referee (D2), so the pattern is refused, whatever stands before
+it: `(?:aa){2}` says it, and `(?:\d{2}:){2}` is in, a count of a
+class being right in perl. Rejected: matching it rightly (it would
+print what perl does not); copying the optimiser. A later perl may
+mend it, and the refusal can go then. **Left
+to Stevan, with nothing changed**: the step limit (D232) is met by plain
+patterns, since a match that fails and begins with a repeat is
+quadratic in this matcher: `/x+y/` faults on a run of about 2,250
+`x`, `/\s+$/` on a few thousand blanks not at the end (T568); and
+since the limit does not grow with the string it bounds the string:
+`/(\w+)/g` faults on 4.5 MB of words and `/needle/` on twelve million
+characters. The ways out, none taken: try each start only where the pattern's first
+character can stand; a limit that grows with the string; perl's own
+shortcuts.
+
+**D240. The matcher remembers where it has been.** *(Builder's
+recommendation under Stevan's standing instruction of 2026-11-27, his
+to overturn; 2026-11-28, the answer to D239's note and T568.)* The
+compiler puts a `MARK` wherever more than one way leads in a pattern's
+program: after the last of a row of alternatives, at the top of a
+loop, after the optional part of a count. The machine keeps a bit for
+each mark at each byte of the subject, sets it on coming there, and
+fails at once on coming there again: the first time ended in failure,
+or the machine would not be back, and with no backreference in the
+pattern the rest of the program cannot tell how it was come to. It is
+the same machine trying in the same order, so the match it finds and
+its captures are the ones it found before; what it gains is that every
+instruction runs at most once at each byte, and a match takes time in
+proportion to the pattern times the string. **Nothing is remembered
+for a pattern with a backreference** (T572: a capture differs by the
+way taken). **Between the matches of a `/g`** what was tried at the
+byte the last match ended at is forgotten, and the rest kept (T573).
+The memory is `marks x (bytes + 1)` bits, made when a mark is first
+come to: at once when it is at most 4 KB, otherwise after 1,024 steps
+of the match, never past 64 MB, and not when the cap has no room
+(D243); without it the machine tries every way as before, the answer
+the same. **`CURLY_RE_PLAIN=1`**, a fourth environment variable a
+compiled program reads, is for the tests alone: the matcher with none
+of D240 to D242, to hold the matcher with them to
+(`briefs/step19-limit/onoff.py`). Rejected: a matcher that does not
+backtrack, Pike's or a DFA (a second engine beside the first, which
+backreferences still need, and perl's priorities and captures to be
+argued for it and tested against the first for ever); perl's own
+facts about a pattern, a string every match must hold and a least
+length (the analysis has to be exactly right for every construct, it
+mends `/x+y/` and not `/\s+$/` or `/(?:a|aa)*$/`, and it is where perl
+5.42 itself is wrong, T570); remembering at every instruction (eight
+times the memory for the same bound); a memory made before the match
+begins (a megabyte asked for by a match of five steps over a long
+string); a fault when there is no room to remember (a match that is
+short would fault for a memory it never needed).
+
+**D241. A greedy repeat of one character is a run.** *(Builder's
+recommendation, 2026-11-28, as D240.)* `X*`, and the `X*` of `X+` and
+`X{n,}`, greedy, X a character, `.` or a class, is one instruction,
+`RUN`: it takes as many as there are and pushes one frame, the first
+and the last place it may give back, and a failure after it gives back
+one character and tries the rest again. It was a `SPLIT`, X and a
+`JMP`, a frame of sixteen bytes a character: `/^a*$/` on ten megabytes
+held 160 MB of stack. The order of trying is the same, the most
+first. A run has a mark (D240), set at every place it passes; coming
+to one that is set, it ends a character short, since what follows
+failed from there on. Rejected: the same for a lazy repeat (its stack
+does not grow) and for a repeat of a group (a frame or two a time
+round stays: `/(?:a|b)*c/` is 24 bytes a character, and is the row of
+the measurements to dislike); making a class of `a|b` as perl does (an
+analysis, and T570 is what an analysis can do).
+
+**D242. Two skips of starts.** *(Builder's recommendation, 2026-11-28,
+as D240.)* A program that begins with `^` not under `/m`, or `\A`, is
+tried at the string's start and at no other; one that begins with a
+character, not under `/i`, only where that character's first byte
+stands. Each is one comparison of the program's first instruction, no
+analysis, and each skips only a start whose first step would fail.
+With D240 they change no bound: `/needle/` on ten megabytes takes
+0.03 s with the skip and 0.2 s without. Rejected: a set of first
+characters for a class, an alternation or an optional first piece; a
+string the match must hold; a least length; an anchored end (D240 has
+why).
+
+**D243. The matcher's memory is counted against the cap.** *(Builder's
+recommendation, 2026-11-28; the review's second note.)* The stack,
+the captures, the matches of a `/g` and what is remembered are
+malloc'd as before and counted against `CURLY_HEAP_CAP` while they are
+held (D65), after a collection if the cap is met; a stack that cannot
+grow is the fault `out of memory`, and a memory there is no room for
+is gone without (D240). Before, a match could hold 160 MB that the
+cap never saw. Rejected: a limit of its own on the stack (the cap is
+the one limit on what a program holds).
+
+**D244. The step limit grows with the string and the pattern.**
+*(Builder's recommendation, 2026-11-28; amends D232.)* A match
+operation may run 10,000,000 steps and 4 more for each word of the
+pattern's program at each byte of the subject; past that it is the
+fault `pattern match too long`, `/g`'s whole list counted as one. A
+constant was a limit on the string: `/needle/` faulted on twelve
+million characters. With D240 a pattern with no backreference cannot
+reach the limit, taking at most one step for each word at each byte in
+each search; so **what faults is what is still more than linear**: a
+pattern with a backreference that tries many ways (`/(y?)x+\1z/` on
+12,000 `x`), and a pattern with more marks, on a longer string, than
+64 MB or the cap can remember, when it fails after a repeat. A fault
+there may come after minutes, the limit being in proportion to the
+work a match that ends well may need. Rejected: no limit (a match
+with a backreference can take for ever); a limit by the clock (D12: a
+program's faults are the same on every machine).
+
+## The merge of step 19 into main
+
+**D291. At the merge of step 19 (2026-11-28), D245's fault holds for a
+match under `/g` given back to a call for nothing.** *(The merger's
+default, under Stevan's standing instruction of 2026-11-27; his to
+overturn. T721.)* A call that wants nothing hands no context on, and
+perl works a match under `/g` out there for one value: it matches once
+and leaves `pos` where the match ended, so the next match of that
+string starts there (`sub f() { return $s =~ /a/g } f(); my @l = $s
+=~ /a/g;` finds 2 of `aaa`'s 3). Step 19 cut `pos` (D233) and refused a
+`/g` match where one value is wanted, but never met main's D245, whose
+code built a call for nothing's value as a list; the merged tree found
+3. What is done: where D245's fault is raised for a range, `(LIST) x N`
+or `reverse` given back to a call for nothing, it is raised for a match
+under `/g` too, before any of it is worked out, with a message of its
+own (`voidGlobal`, shapes.ts; 6905). Rejected: perl's `pos`, kept for
+this one shape (D233 cut it); refusing every sub that gives back a `/g`
+match (whether a call wants nothing is known only as it runs).

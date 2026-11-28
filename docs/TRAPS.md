@@ -1045,6 +1045,77 @@ output is in `t/6904-merge21-void-call-gives-a-line.expected`.
 |---|---|---|---|---|
 | T720 | `sub plain() { return <STDIN> } plain(); my $l = <STDIN>; print $l;`, and `return (@a, <STDIN>)`, a branch of `? :`, the right of `\|\|` or `//` given back to a call for nothing | `2`: a call for nothing hands "nothing wanted" on to the readline, which reads one line (T521). Step 21a built that (`given`); main's D245 had since given a call for nothing code of its own (`genVoid`), which built what is given back as a list, and on the merged tree the call read every line left: a WRONG of the merge alone, in neither branch | 21, D245 | `genVoid` builds what it reaches as an item given back (`given`), as `return` does; a sort's list stays a list, as perl works it out whole (6904; 4890) |
 
+## Found proposing step 19
+
+Run 2026-11-27 under perl 5.42.0; each row is in `briefs/claims19.py`.
+Numbered from T540.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T540 | `"ab" =~ /(?:(a)\|b)*/` in a list; `"aba" =~ /^(?:(a)\|(b))+$/` | `(undef)`; `("a", "b")`: perl forgets a group's value when a later time round takes another branch, and keeps it otherwise | 19 | Refuse a capturing group inside a repeated group (D231) |
+| T541 | `"ab" =~ m\|a\\\|b\|` | `1`: an escaped delimiter that is a metacharacter is the metacharacter | 19 | Only `/` and the brackets (D227) |
+| T542 | `"aa" =~ /a{ 2 }/`, `"aaa" =~ /^a{,3}$/`, `/a{/` | `1`, `1`, and a warning: blanks in braces, `{,n}`, a brace passed through | 19 | Refuse (D236) |
+| T543 | `my $s = "aXbX"; my $t = $s =~ /X/g; $t = $s =~ /X/g; my @l = ($s =~ /X/g);` | `@l` empty: a list `/g` starts at `pos` | 19 | Refuse `/g` where one value is wanted (D233) |
+| T544 | `"aab" =~ /a*/g`; `"ab" =~ /x*\|a/g` | `("aa", "", "")`; `("", "a", "", "")`: after a match of no length the next may not be of no length where it ended | 19 | Agree |
+| T545 | `"\xe9" =~ /\w/`; `"\xa0"`, `"\x0b"`, `"\x85"`, `"\x{2028}"` `=~ /\s/`; `"\x{200b}" =~ /\s/` | all match but the last | 19 | Agree, with perl's own tables |
+| T546 | `"\x{212A}" =~ /k/i`, `"\x{17F}" =~ /s/i`, `"\xdf" =~ /ss/i`, `"\x{FB01}" =~ /fi/i` | all match | 19 | Fault: `/i` on a string past ASCII (D230) |
+| T547 | `!$x =~ /a/`; `@a =~ /1/` | warnings: a precedence problem; the match acts on `scalar(@a)` | 19 | Refuse (D234) |
+| T548 | `("a" =~ /b/)`, `("a" !~ /a/)`, `("ab" =~ /(a)(x)?/)` in a list | `()`, `("")`, `("a", undef)` | 19 | Agree (D235) |
+| T549 | `"a\n" =~ /\n^/m`; `"a\n\n" =~ /a$/`; `"a\n" =~ /$/g` | no; no; two matches | 19 | Agree |
+| T550 | `"a" =~ /a$\|b/`; `my $n = 5; "5" =~ /^$n$/` | `1`; `1`: `$` before `\|` or `)` is an anchor, before a name a variable | 19 | Refuse a `$` anywhere else (D229) |
+| T551 | `/(a)\2/`; `"b" =~ /(a)?\1b/` | dies as it compiles; no match | 19 | Refuse the first; agree |
+| T552 | `"" =~ /(?:\b)*/` | `1`, and a warning: matches null string many times | 19 | Refuse a quantifier on what can be empty (D231) |
+| T553 | `"b" =~ /(a*)?b/` in a list | `("")` | 19 | Refuse (D231): `a*` can be empty |
+| T554 | `if ("a" =~ /(a)/) { } "b" =~ /(x)/; say $1;` | `a`: `$1` outlives its block and a failed match | 19 | `$1` is not in (D228) |
+| T555 | `("a" x 60) . "b" =~ /^(?:a\|aa)*$/` | `0`, at once | 19 | Fault past the step limit (D232) |
+
+## Found by the review of step 19
+
+The builder's own pass, a generator of random patterns held to perl
+(`briefs/step19-review/patterns.py`; no fresh agent could be spawned
+for this step), and the build. Each row is in `briefs/claims19.py`. T560 to
+T568 are the independent review's, a reader who did not write the step
+(2026-11-28; `briefs/step19-review/README.md`, `differential.py`).
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T556 | `"aa" =~ /a{2}?/` | `1`, and a warning: a useless greediness modifier | 19 | Refuse `{n}?` (D238) |
+| T557 | `"-" =~ /^[--0]$/`; `/[--\n]/` | `1`: `--` first in a class is a range from `-`; the second dies, a range backwards | 19 | Refuse `--` first in a class (D238) |
+| T558 | `"a" =~ /a$ x?/x`, `"a" =~ /a$ #c\n/x` | `1`, `1`: under `/x` a `$` before a blank or a comment is an anchor | 19 | Agree (D238) |
+| T559 | `"a)" =~ m(a\))`, `"aa" =~ m{a\{2\}}` | `1`, `0`: a backslash before a bracket of the delimiter's kind is kept, the character itself | 19 | Agree (D238); the proposal had refused it |
+| T560 | `$s !~ /a/ =~ /1/` | an empty line, and a warning: Possible precedence problem between ! and pattern match; `!~` is `!` of a match, so it is T547 again | 19 | Refuse a `!~` match unbracketed on the left of `=~` or `!~` (D239) |
+| T561 | `for ("a") { say "1" =~ /a/ ** 2; }` | `1`, in silence: `**` binds tighter than `=~`, so the right side is `/a/ ** 2`, `$_` matched and raised, and that number is the pattern. **The compiler printed `0`.** | 19 | Refuse `**` after the pattern of `=~` or `!~` (D239) |
+| T562 | `"\x04-" =~ /\x4-/`, `/[\x4]/` | `1`, and a warning: Non-hex character '-' terminates \x early, for anything after one hex digit but the pattern's end | 19 | Refuse `\x` and one hex digit (D239); the build had refused it before a letter or a digit only |
+| T563 | `"ab" =~ /b$#c` and a newline, `/x` | dies: `$#c` is the last index of an array `@c`; with nothing after the `#`, `$# is no longer supported as of Perl 5.30`. T558 had `$` before a comment for an anchor: it is one before a blank, and before `#` it is `$#` | 19 | Refuse `$#` under `/x` (D239) |
+| T564 | `"aa" =~ /a{02}/`, `/a{1,03}/` | dies: Invalid quantifier in {,} | 19 | Refuse a count with a leading zero (D239) |
+| T565 | `/[:alpha:]/`, `/[.a.]/`, `/[=a=]/`, `/[:word]/`, `/[.,ord]/` | each matches as the class of those characters, and warns: POSIX syntax [: :] belongs inside character classes; perl guesses at near misses too (`[:alph:]`, `[xdigit:]`, a stray character before the name), and `[:a:]`, `[http:]` and `[\:alpha\:]` are silent | 19 | Refuse a class with `:`, `=` or `.` twice, or one of them and three letters in a row, unescaped: wider than every shape perl was seen to warn of: 2,361 of 344,164 classes, none missed (`briefs/step19-review/posix-classes.pl`; D239) |
+| T566 | `/[^\d\D]*/`, `/[^\S\D]{2}/`, `/[^ \x{0}-\x{10FFFF}\S]{0,0}/` | warns: matches null string many times, or Quantifier unexpected on zero-length expression: a class of no character is of no length to perl | 19 | Refuse a negated class that leaves no character (D239) |
+| T567 | `" " =~ /[\N{U+41} ]/x`; `/[\N{U+41}#]/x` | `0`: after `\N{U+...}` under `/x` perl skips blanks and a comment, in a class too, where it skips them nowhere else (`/[ \N{U+41}]/x` and `/[\x{41} ]/x` are `1`); the second dies, Unmatched [. **The compiler printed `1`.** | 19 | Refuse `\N{U+...}` before a blank or `#` in a class under `/x` (D239) |
+| T568 | `("x" x 2260) =~ /x+y/`; `(" " x 5000) . "x" =~ /\s+$/`; `("a" x 28) =~ /(a+)+b/` | `0` at once, each: perl looks for the `y` first, or gives up early | 19 | The fault past the step limit (D232), where it was not expected: a failing match that begins with a repeat is quadratic here, and faults on a run of about 2,250 characters; and the limit is the same for every string, so it is a limit on a string's length too: `/needle/` faults on twelve million characters with no needle before the end, `/(\w+)/g` on 4.5 MB of words, `/^a*$/` on four million `a`. Not WRONG; for Stevan (D239's note). **Answered since** (D240 to D244): the matcher remembers where it has been, and each of these is perl's answer, in time that grows with the string |
+| T569 | `my @l = "ab" =~ /x??\x{100}\|.+/g;` | `a b`: after a lazy quantifier before a character past U+00FF, which a string perl keeps as bytes cannot hold, perl 5.42 leaves its "lazy" mark set, and the next quantifier it runs is lazy too. For an equal string kept as UTF-8 (`utf8::upgrade`, or `substr` of a wider one) it prints `ab`: **two answers by the string's past. The compiler printed `ab`.** Also `\w+?[\x{100}]`, `x{2,3}?\x{212a}`, `(x)??`, `x??y\x{100}`; not `x?\x{100}`, `x??\x{ff}`, `(?:xy)??\x{100}` | 19 | Refuse a pattern with a lazy quantifier and a character past U+00FF written in it (D239); `briefs/step19-review/pasts.py` asks perl of every taken pattern, as bytes and upgraded |
+| T570 | `"b&aaaa" =~ /b+&(?:a{2}){2}/`; `"bxaaaay" =~ /b+x(?:a{2}){2}y/`; `"bxaa" =~ /.+x{1}(?:a{1}){2}/` | `0`, each, **and each pattern matches its string: a bug of perl 5.42's.** Its optimiser works out a string every match must hold, and for a count of one string inside a group repeated at least twice it works it out wrongly (`use re "debug"`: `floating "b&aa" at 2..`, `floating "bxaay"`), when something of any length stands before. `(?:aa){2}`, `(?:a{2})+`, `(?:.{2}){2}` and `b&(?:a{2}){2}` are right. **The compiler printed `1`.** Found by the generator once in 700,000 matches; `briefs/step19-review/counts.py` then found 714 such patterns in 20,000 of the family | 19 | Refuse a count `{n}` of one string inside a group repeated at least twice (D239): every one of the 714 |
+
+T571 to T574 came with the answer to T568 (2026-11-28; D240 to D244,
+`docs/PLAN.md`, "The step limit, a proposal"): the first from the
+review's notes, the rest what a matcher that remembers where it has
+been must not get wrong, and what perl itself is slow at.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T571 | `"aaa" =~ /(a+ ?)/x`; `/(a{1,2} +)/x`; `/(a+ *)/x`; `"a" =~ m /a/` | `a`; `aa`; dies, Nested quantifiers; `1`. Under `/x` perl reads a `?` or a `+` past blanks into the quantifier before it, lazy and possessive; and it takes blanks, and the end of a line, between `m` and its delimiter | 19 | Refused as before, with messages that say so (they had said perl does not compile the first, and had taken the `m` for a string on the right) |
+| T572 | `"abcab" =~ /^(a\|ab)(?:b\|x)?c\1$/`; `"abcab" =~ /^(a\|ab)b*c\1$/` | `1`, `1`: with the group `a` the `c` is come to at the third character and the match fails at the end; with `ab` it is come to there again, and matches. The same place of the pattern at the same place of the string, and two answers, by what a group holds | 19 | Nothing is remembered for a pattern with a backreference (D240) |
+| T573 | `"baa" =~ /a*/g`; `"aab" =~ /a*/g` | `\|aa\|`, three matches, and `aa\|\|`: the match after one begins where it ended, and goes again through places of the pattern the last match went through there | 19 | What was tried at the byte a match ended at is forgotten before the next (D240) |
+| T574 | `(("hay " x 700000) . "needle" . (" hay" x 10)) =~ /((?: hay)+)$/`; `(("a" x 60) . "b") =~ /^(b?)(?:a\|aa)*\1$/` | **neither within a minute** (the first was stopped after 110 seconds): perl tries the group from each of 700,000 starts and each runs on to the needle; and with a backreference perl remembers nothing either. (The matcher answers the first in a tenth of a second, a capture of 40 characters, and faults at the second.) | 19 | No test asks perl for either (T131's kin): a test of a long match is one perl is quick at, by a string it looks for first or a failure at the first character |
+
+## Found merging step 19 into main
+
+Found by the interaction programs of the merge (2026-11-28,
+`briefs/merge-19/`); perl's output is pasted from a run.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T721 | `my $s = 'aaa'; sub f() { return $s =~ /a/g } f(); my @l = $s =~ /a/g; say scalar(@l);`, and the match in a list given back, a branch of `? :`, a sub with no name, a method, a call for nothing inside another sub | `2`: a call for nothing hands no context on, and a match under `/g` there matches once, as for one value, and leaves `pos` where it ended, so the next match of the string starts there. Step 19 cut `pos` (D233) and refused a `/g` match where one value is wanted, but a sub's value given back to a call for nothing was built as a list by main's D245 code, which step 19 never met: the merged tree printed `3`, a WRONG | 19, D245 | D245's fault holds for a match under `/g` given back to a call for nothing, raised as the `return` begins (`voidGlobal`, shapes.ts; 6905) |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only

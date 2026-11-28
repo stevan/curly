@@ -5,6 +5,7 @@
 import { refuse } from './errors.ts';
 import { AND_ROW, COMMA_ROW, NAMED_UNARY_ROW, NAMES, NAME_MAX_LENGTH, OPERATORS, PERL_KEYWORDS, PERL_WORDS, PRAGMAS, PRECEDENCE, TERNARY_ROW, infixOp, isLabel, isVersionString, prefixOp, stepOp } from './names.ts';
 import type { Index, Key, Piece, Token } from './lexer.ts';
+import { compileRegex } from './regex.ts';
 import type { Arm, ArrayVar, Attribute, CallRef, Chain, Class, Deref, Elem, Expr, Field, HashOp, Label, Param, Pos, Program, Sderef, Stmt, Sub, Var } from './ast.ts';
 
 // A token as a diagnostic names it. A string is shown if it is short.
@@ -985,6 +986,8 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
     // a prefix operator and its operand.
     const primary = (): Expr => {
         const t = next();
+        // A pattern alone matches `$_` (D234, D85).
+        if (t.kind === 'match') return refuse('a pattern alone matches $_: write $_ =~ /.../, or the variable it is for (D234, D85)', t.pos);
         // JavaScript reads `0x1F`, `0b101` and `0o17` as perl does, and a
         // decimal to the nearest double, as perl does too.
         const digits = t.text.replaceAll('_', '');
@@ -1283,6 +1286,38 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
         return unexpected(t, 'a value');
     };
 
+    // `left =~ PATTERN` and `left !~ PATTERN` (step 19; D229 to D235), the
+    // operator just taken.
+    const matchOf = (left: Expr, t: Token): Expr => {
+        let first = left;
+        while (first.kind === 'unary' && !first.bracketed && prefixOp(first.op)?.rt === undefined) first = first.operand;
+        if (first.kind === 'unary' && !first.bracketed && prefixOp(first.op)?.bang) {
+            refuse(`'${first.op}' before the left side of '${t.text}': perl warns of a precedence problem, and applies it first (T547); write ${first.op}(... ${t.text} ...), or (${first.op}...) ${t.text} ...`, first.pos);
+        }
+        // `$s !~ /a/ =~ /1/` is `!($s =~ /a/) =~ /1/` to perl, and gets the
+        // same warning (T560).
+        if (left.kind === 'match' && left.negate && !left.bracketed) {
+            refuse(`a '!~' match on the left of '${t.text}': perl warns of a precedence problem between ! and the match (T547, T560); bracket it, (... !~ ...) ${t.text} ...`, t.pos);
+        }
+        const many = left.kind === 'array' || left.kind === 'myarray' || (left.kind === 'deref' && !left.last) || left.kind === 'list' || left.kind === 'slice'
+            || left.kind === 'binder' || left.kind === 'sort' || (left.kind === 'hashop' && (left.op === 'keys' || left.op === 'values'));
+        if (many) refuse(`${left.kind === 'list' ? 'a list' : (left as { hash?: true }).hash ? 'a hash' : 'more than one value'} on the left of '${t.text}': perl matches one value, a count or the last (T547)`, t.pos);
+        const right = next();
+        if (right.kind !== 'match') {
+            if (right.kind === 'word' && ['s', 'tr', 'y'].includes(right.text)) refuse(`${right.text}/// is not in the language yet (step 20)`, right.pos);
+            return refuse(`the right side of '${t.text}' is a pattern, /.../ or m{...}: anything else is matched as a pattern made as the program runs, which is cut (D229)`, right.pos);
+        }
+        const regex = compileRegex(right.body, right.bodyPos, right.flags, right.flagsPos);
+        // `**` binds tighter than `=~`: to perl the right side is then
+        // `/.../ ** N`, the pattern matched against `$_` and that number
+        // matched as a pattern made as the program runs (T561).
+        if (peek().kind === 'op' && peek().text === '**') {
+            refuse(`'**' after the pattern of '${t.text}': it binds tighter, so perl matches the pattern against $_ and raises that (T561); bracket the match, (... ${t.text} /.../) ** ...`, peek().pos);
+        }
+        if (t.text === '!~' && regex.global) refuse("/g with '!~': perl ignores it there, or goes on from where the last match left off (D233)", right.flagsPos);
+        return t.text === '!~' ? { kind: 'match', subject: left, negate: true, regex, pos: t.pos } : { kind: 'match', subject: left, regex, pos: t.pos };
+    };
+
     // Everything that binds tighter than row `limit` of the table. A row
     // that groups from the left gives its right operand only the rows
     // above it; one that groups from the right gives it its own row too.
@@ -1380,6 +1415,12 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
                     return refuse(`the left side of '${t.text}' is a variable, an element, an array, a hash, or a list of them in brackets`, t.pos);
                 }
                 left = { kind: 'assign', op: t.text, target: left, value: expression(infix.row + 1), pos: t.pos };
+                continue;
+            }
+            // A pattern match (step 19): its left side one value (D234),
+            // and its right a pattern and nothing else.
+            if (t.text === '=~' || t.text === '!~') {
+                left = matchOf(left, t);
                 continue;
             }
             // `!$x == $y` is `(!$x) == $y`, and perl 5.42 warns of a

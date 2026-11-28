@@ -689,6 +689,8 @@ export const resolve = (program: Program): Resolution => {
             return e.args.forEach(a => walk(a, declared));
         // `<$fh>` reads the variable (step 21b).
         case 'readline': return e.handle === undefined ? undefined : walk(e.handle, declared);
+        // (Step 19: a pattern has no variable in it, D229.)
+        case 'match': return walk(e.subject, declared);
         case 'invoke': {
             sites?.push(e);
             e.args.forEach(a => walk(a, declared));

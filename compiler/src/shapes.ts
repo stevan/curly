@@ -55,6 +55,8 @@ export const shaped = (in_: Expr, gives: Gives): boolean => {
     case 'sort': return true;
     // Every line that is left, to a list (step 21a, T508).
     case 'readline': return true;
+    // A match of two groups or more, or under /g (step 19; D235).
+    case 'match': return e.negate !== true && (e.regex.global || e.regex.groups >= 2);
     case 'ternary': return shaped(e.then, gives) || shaped(e.else, gives);
     case 'binary': return isRange(e) || isRepeat(e) || (infixOp(e.op)?.when !== undefined && shaped(e.right, gives));
     default: return false;
@@ -82,7 +84,12 @@ const voidReach = (in_: Expr, found: (e: Expr) => boolean): boolean => {
 // A range, `(LIST) x N` or `reverse` where a call for nothing reaches it:
 // a fault, as the call begins to give it back (D245).
 export const voidOneValue = (e: Expr): boolean =>
-    voidReach(e, x => isRange(x) || isRepeat(x) || (x.kind === 'listop' && x.op === 'reverse'));
+    voidReach(e, x => isRange(x) || isRepeat(x) || (x.kind === 'listop' && x.op === 'reverse')) || voidGlobal(e);
+
+// And a match under /g (the merge of step 19 with D245, T721): for a call
+// that wants nothing perl matches once, as for one value, and moves on
+// where the next match of that string begins (pos), which is cut (D233).
+export const voidGlobal = (e: Expr): boolean => voidReach(e, x => x.kind === 'match' && x.regex.global);
 
 // What a sub may give back: the value of each `return` in it, and its last
 // statement if that is an expression.
