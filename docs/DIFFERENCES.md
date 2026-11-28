@@ -417,7 +417,7 @@ quiet has met few of them.
 | `$a[$i++] = $i . "v";` joins the string after the index is worked out, and stores `1v` | Refused when the index or key of an element changes a variable that a concatenation on the right reads | accident | rarely | data, strings | D57, D104 |
 | `$t .= ($u = $x . $z);` never assigns `$u`, in 5.42 | Refused. A fault of perl's, not a rule of it | accident | rarely | strings | D57 |
 | A list is the containers themselves: `$a[0] + ($a[0] = 10)` is 20; `my @b = ($x, bump());` has the `$x` that `bump` left | Refused when a later part can change what an earlier part names (81 of the census's programs, which hunt for this) | accident | rarely | data | D76 |
-| `method m { }`, empty and with no signature, gives back the object where a list is wanted | Fault there (found by the fuzzer) | accident | rarely | classes | D321 |
+| `method m { }`, empty and with no signature, gives back the object where a list is wanted | Fault there (found by the fuzzer) | accident | rarely | objects | D321 |
 | `[$x, ($x = 5)]` and `{a => $x, b => f()}` copy their items when the last is worked out, so `$x` is the 5, or what `f` left | Refused when a later item can change what an earlier one names, as for a list (found by the fuzzer) | accident | rarely | data | D320 |
 | `for my $x ($p, $q)` walks the variables themselves | Copies; refused when the block can change one | accident | rarely | loops | D77 |
 | A `map` in a loop's list gives copies | Its arrays are frozen all the same | accident | rarely | loops | D88 † |

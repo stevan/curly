@@ -102,6 +102,8 @@ class Typed:
         self.uses_rand = False
         self.counters = 0
         self.in_try = 0
+        self.has_log = False
+        self.logs = 0
 
     # ---- helpers
     def p(self, x):
@@ -201,7 +203,7 @@ class Typed:
         if k == 19:
             lst = self.listexpr(d - 1)
             if lst:
-                return self.ch([f'scalar(grep {{ {self.blockbool(d - 1, lst[1])} }} {lst[0]})', f'(0 + map {{ {self.blockval(d - 1, lst[1], 'int')} }} {lst[0]})'])
+                return self.ch([f'(0 + grep {{ {self.blockbool(d - 1, lst[1])} }} {lst[0]})', f'(0 + map {{ {self.blockval(d - 1, lst[1], 'int')} }} {lst[0]})'])
         if k == 20:
             c = self.call('int', d - 1)
             if c:
@@ -249,7 +251,11 @@ class Typed:
             opts += ['rhe']
         if self.names({'sri'}):
             opts += ['sr']
+        if self.names({'code'}) and self.where == 'top':
+            opts += ['cl']
         k = self.ch(opts)
+        if k == 'cl':
+            return f'{self.pick(self.names({"code"}))}->({self.ilit()})'
         if k == 'lit':
             return self.ilit()
         if k == 'v':
@@ -263,7 +269,7 @@ class Typed:
             return f'(${a[1:]}[{self.index()}] // {self.ilit()})'
         if k == 'cnt':
             a = self.pick(self.names({'aint', 'astr', 'aobj'}, '@'))
-            return self.ch([f'scalar({a})', f'scalar {a}', f'(0 + {a})'])
+            return self.ch([f'scalar({a})', f'(0 + {a})'])
         if k == 'last':
             a = self.pick(self.names({'aint', 'astr', 'aobj'}, '@'))
             return f'${"#"}{a[1:]}'
@@ -815,7 +821,7 @@ class Typed:
             v = self.names({'int'}, writable=True)
             if v:
                 v = self.pick(v)
-                return f'{v} > -100 or die "too small\\n";' if self.p(0.5) else f'{v} < 100000 and say("small ", {v});'
+                return f'{v} > -100 or die "too small\\n";' if self.p(0.5) else f'{v} < 100000 or die "big\\n";'
         if k == 32:
             vs = self.names({'bool'}, writable=True)
             if vs:
@@ -853,7 +859,7 @@ class Typed:
         w = self.ch(['say', 'say', 'print'])
         tail = ', "\\n"' if w == 'print' else ''
         if self.where == 'top' and self.p(0.05):
-            return f'say STDERR {items[0]};'
+            return f'say STDERR "err ", {items[0]};'
         return f'{w}("> ", {", ".join(items)}{tail});'
 
     def assign(self, d):
@@ -1187,7 +1193,7 @@ class Typed:
             c = self.ch(objs)
             die = f'die {c}->new(msg => {self.sexpr(1)}) if {self.bexpr(1)};'
         elif k == 1:
-            die = f'die {self.sexpr(1)}, "\\n" if {self.bexpr(1)};'
+            die = f'die "thrown ", {self.sexpr(1)}, "\\n" if {self.bexpr(1)};'
         elif k == 2:
             die = f'die "at line " if {self.bexpr(1)};'
         else:
@@ -1203,12 +1209,25 @@ class Typed:
 
     def file_stmt(self):
         """Files in the run's own directory: written, closed, read back."""
+        if self.has_log and (self.p(0.5) or not self.logs):
+            self.logs += 1
+            lg, name = self.fresh('$lg'), f'log{self.logs}.txt'
+            stmts = [[f'my {lg} = Logf->new(path => "{name}");']]
+            for _ in range(self.r.randint(1, 3)):
+                stmts.append([self.ch([f'say("put ", {lg}->put({self.sexpr(1)}));', f'{lg}->put({self.iexpr(1)});',
+                                       f'print {{ {lg}->handle }} "direct ", {self.iexpr(1)}, "\\n";',
+                                       f'my $h{self.n} = {lg}->handle; say $h{self.n} "via ", {self.sexpr(1)};'])])
+            stmts.append([f'say("done ", {lg}->done);'])
+            g = self.fresh('$in')
+            stmts.append([f"open(my {g}, '<', {lg}->path) or die \"cannot read: $!\\n\";"])
+            stmts.append([f'my @l{self.n} = <{g}>; close({g}); print("{name}: ", @l{self.n});'])
+            return ['{\n', blk(stmts), '}']
         self.files += 1
         name = f'f{self.files}.txt'
         h, g = self.fresh('$fh'), self.fresh('$in')
         lines = []
         for _ in range(self.r.randint(0, 3)):
-            lines.append(self.ch([f'print {h} {self.sexpr(1)}, "\\n";', f'say {h} {self.iexpr(1)};', f'printf {h} "%s=%d\\n", {self.sexpr(1)}, {self.iexpr(1)};',
+            lines.append(self.ch([f'print {h} "s=", {self.sexpr(1)}, "\\n";', f'say {h} "i=", {self.iexpr(1)};', f'printf {h} "%s=%d\\n", {self.sexpr(1)}, {self.iexpr(1)};',
                                   f'print {{ {h} }} "x", {self.iexpr(0)}, "\\n";']))
         k = self.r.randrange(5)
         stmts = [[f"open(my {h}, '>', '{name}') or die \"cannot write {name}: $!\\n\";"]] + [[l] for l in lines]
@@ -1294,7 +1313,7 @@ class Typed:
         return [f'sub {name}({", ".join(params)}) {{\n', body, '}']
 
     def class_def(self, i):
-        name = self.ch(['Pt', 'Item', 'Box', 'Node', 'Acc', 'Err', 'Log', 'Shape'])
+        name = self.ch(['Pt', 'Item', 'Box', 'Node', 'Acc', 'Err', 'Lg', 'Shape'])
         if name in self.classes:
             name = name + str(i)
         parent = self.ch(self.order) if self.order and self.p(0.5) else None
@@ -1520,6 +1539,16 @@ class Typed:
                 v = self.fresh('$o')
                 objdecls.append([f'my {v} = {self.new(c, 1)};'])
                 self.declare(v, 'obj:' + c)
+        objs = [n for n, k in self.visible().items() if k.startswith('obj:')]
+        if objs and self.p(0.4):
+            o = self.ch(objs)
+            ms = [m for m, v in self.classes[self.kind_of(o)[4:]].all_methods(self.classes).items() if v[1] == 'int' and (v[0] == 0 or v[0] == [] )]
+            if ms:
+                v = self.fresh('$c')
+                objdecls.append([f'my {v} = sub ($x) {{ return $x + {o}->{self.ch(ms)}; }};'])
+                self.declare(v, 'code')
+        if self.p(0.2):
+            self.has_log = True
         if self.order and self.p(0.4):
             v = self.fresh('@objs')
             c = self.ch(self.order)
@@ -1531,6 +1560,8 @@ class Typed:
             s = self.stmt(3)
             if s:
                 body.append(s)
+        if self.has_log and not self.logs:
+            body.insert(self.r.randint(0, len(body)), self.file_stmt())
         if self.order and any(v == 'aobj' for v in self.visible().values()):
             a = [n for n, k in self.visible().items() if k == 'aobj'][0]
             c = self.aobj[a][4:]
@@ -1552,6 +1583,12 @@ class Typed:
                 tail.append([f'say("{v[1:]}=", ref({v}));'])
         if self.p(0.15):
             tail.append([f'exit {self.r.randint(0, 3)};'])
+        if self.has_log:
+            classes.append(['class Logf {\n', blk([['field $path :param :reader;'], ['field $fh;'], ['field $n = 0;'],
+                                                    ['ADJUST { open($fh, \'>>\', $path) or die "no log\\n"; }'],
+                                                    ['method put($s) { $n++; print $fh $s, "\\n"; return $n }'],
+                                                    ['method handle { return $fh }'],
+                                                    ['method done { close($fh); return $n }']]), '}'])
         top['stmts'] = decls + subs + classes + objdecls + body + tail
         head = 'use v5.42;\n'
         if self.order:
