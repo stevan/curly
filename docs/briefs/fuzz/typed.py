@@ -896,7 +896,9 @@ class Typed:
             v = self.pick(self.names({'str'}, writable=True))
             op = self.ch(['=', '.=', '.=', '||=', 'x='])
             if op == 'x=':
-                return f'{v} = substr({v} x 2, 0, 12);' if self.loops else f'{v} x= {self.r.randint(0, 2)};'
+                return f'{v} = substr({v} x 2, 0, 12);' if self.loops or self.where != 'top' else f'{v} x= {self.r.randint(0, 2)};'
+            if op == '=' and (self.loops or self.where != 'top'):
+                return f'{v} = substr({self.sexpr(d)}, 0, 30);'
             if op == '.=' and self.loops:
                 return f'{v} = substr({v} . {self.sexpr(d)}, -12);' if self.p(0.5) else f'{v} .= {self.sexpr(0)} if length({v}) < 40;'
             return f'{v} {op} {self.sexpr(d)};'
