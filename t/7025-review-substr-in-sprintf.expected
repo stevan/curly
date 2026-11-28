@@ -1,0 +1,2 @@
+t/7025-review-substr-in-sprintf.pl:12:39: a later part of sprintf can change $v, which an earlier part names: perl reads it after the change; take the value into a my first
+exit: 1

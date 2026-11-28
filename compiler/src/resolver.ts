@@ -340,6 +340,9 @@ export const resolve = (program: Program): Resolution => {
                 const said = how === 'lexical' ? `my method ${name}` : how === 'reader' ? `the reader ${name}` : how === 'writer' ? `the writer ${name}` : `method ${name}`;
                 if (METHOD_RESERVED.has(name)) refuse(`${said}: perl gives the name a meaning of its own, and the method is not what a call of it reaches (D178, T409, T416, T423)`, b.named);
                 if (name.startsWith('__') || isVersionString(name)) refuse(`${said}: a name perl reads as one of its own words or a version`, b.named);
+                // (perl keeps `_` and `SIG` in main whatever the package, as it
+                // does the file handles' names, so a class never has them: T732.)
+                if (name === '_' || name === 'SIG') refuse(`${said}: perl keeps the name ${name} in main, whatever the class, so the class never has the method and the call dies (T732)`, b.named);
                 if (how === 'lexical' && (PERL_WORDS.has(name) || NAMES.has(name))) refuse(`${said}: a my method of a word of perl's takes every use of the word below it (D178, T424)`, b.named);
                 if (info.methods.has(name) || info.lexicals.has(name)) refuse(`${said} again in class ${c.name}: perl warns that it is redefined, and takes the last (T409)`, b.named);
                 if (how === 'lexical') info.lexicals.set(name, { fn, item: k });
@@ -628,6 +631,8 @@ export const resolve = (program: Program): Resolution => {
                 const lexical = classes[inClass]!.lexicals.get(e.name);
                 if (lexical === undefined) return refuse(`->&${e.name}: class ${classes[inClass]!.name} has no my method called ${e.name}; perl calls the sub of that name in the class's package, with no dispatch (D178, T424)`, e.pos);
                 if (lexical.item > inItem) return refuse(`->&${e.name} above its my method: perl does not see it there, and dies (D178, T424); declare the my method first`, e.pos);
+                // (perl 5.42 does not see a `my method` in its own body either: T730.)
+                if (lexical.item === inItem) return refuse(`->&${e.name} in the my method ${e.name} itself: perl does not see a my method in its own body, and dies "Undefined subroutine" when the call is made (D300, T730); a method that calls itself is a method`, e.pos);
                 targetsOf.set(e, [lexical.fn]);
                 return;
             }

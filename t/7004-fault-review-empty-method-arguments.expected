@@ -1,0 +1,3 @@
+undef
+fault: A->hook is an empty method with no signature, called where a list is wanted: perl gives the object and the arguments back; write return in it at t/7004-fault-review-empty-method-arguments.pl line 6.
+exit: 1

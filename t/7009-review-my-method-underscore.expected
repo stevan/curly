@@ -1,0 +1,2 @@
+t/7009-review-my-method-underscore.pl:6:15: my method _: perl keeps the name _ in main, whatever the class, so the class never has the method and the call dies (T732)
+exit: 1

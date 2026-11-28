@@ -1490,7 +1490,12 @@ const genSub = (s: Sub, fn: number, strings: string[], names: Resolution): strin
         || (last.expr.kind === 'assign' && (last.expr.target.kind === 'array' || last.expr.target.kind === 'myarray')));
     const before = last?.kind === 'do' && !listAssigned ? s.body.slice(0, -1) : s.body;
     lines.push(...before.flatMap(t => genStmt(t, out)));
-    if (last === undefined) {
+    if (last === undefined && s.method?.bare === true) {
+        // An empty method with no signature gives perl 5.42 the object
+        // and every argument back where a list is wanted, and undef where
+        // one value is (T731, D301): a fault for the list.
+        lines.push('if (want == RT_LIST) {', `    cx->line = ${s.pos.line};`, `    rt_fault_sub(cx, ${name}, RT_EMPTY_METHOD);`, '}');
+    } else if (last === undefined) {
         lines.push('if (want == RT_LIST) r = rt_absent();');
     } else if (listAssigned) {
         lines.push(`if (want != RT_VOID) {`, `    cx->line = ${last.pos.line};`, `    rt_fault_sub(cx, ${name}, RT_NO_VALUE);`, '}');

@@ -1,0 +1,2 @@
+t/7015-review-anon-array-method.pl:8:37: a later part of this [ ... ] can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
+exit: 1

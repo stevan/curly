@@ -1,0 +1,2 @@
+t/7002-review-my-method-in-its-own-closure.pl:7:38: ->&down in the my method down itself: perl does not see a my method in its own body, and dies "Undefined subroutine" when the call is made (D300, T730); a method that calls itself is a method
+exit: 1

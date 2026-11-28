@@ -363,6 +363,14 @@ const named = (w: World, in_: Expr, scalars: boolean, into = new Set<number>()):
     // copies what its block gives.
     else if (e.kind === 'binder' && e.op === 'grep') e.items.forEach(x => named(w, x, true, into));
     else if (e.kind === 'sort') e.items.forEach(x => named(w, x, true, into));
+    // `substr` of two or three arguments is a place to perl wherever it
+    // may be assigned to or handed on: the list of a `for`, a `map` or a
+    // `grep`, the arguments of `sprintf` and `printf`, and of a call
+    // (`lateSubstr`). There perl reads the string when the piece is read,
+    // and here it is read where it stands (T735, D303): so it names its
+    // string wherever a scalar would be named, which is a little more
+    // than perl needs.
+    else if (scalars && e.kind === 'apply' && e.name === 'substr' && e.args.length < 4) named(w, e.args[0]!, true, into);
     return into;
 };
 
@@ -448,8 +456,22 @@ const checkOrder = (w: World, what: string, sequence: readonly Expr[], scalars: 
             for (const id of changeSet(w, part)) if (seen.has(id)) refused(id, part);
         }
         named(w, part, scalars, seen);
+        if (also) lateSubstr(w, part, seen);
     }
     if (also) for (const id of also.changes) if (seen.has(id)) refused(id, also.at);
+};
+// `substr` of two or three arguments among a call's arguments is the
+// piece of the string itself to perl, a place: it is read when the sub
+// copies it into its parameter, after every argument is worked out and
+// the defaults before its turn have run (T735, D303). Here it is the
+// value where it stands, so it names what its string does.
+const lateSubstr = (w: World, in_: Expr, into: Set<number>): void => {
+    const e = plain(in_);
+    if (e.kind === 'apply' && e.name === 'substr' && e.args.length < 4) named(w, e.args[0]!, true, into);
+    else if (e.kind === 'ternary') { lateSubstr(w, e.then, into); lateSubstr(w, e.else, into); }
+    else if (e.kind === 'binary' && infixOp(e.op)?.when) { lateSubstr(w, e.left, into); lateSubstr(w, e.right, into); }
+    else if (e.kind === 'list') e.items.forEach(x => lateSubstr(w, x, into));
+    else if (e.kind === 'slice' && e.items !== undefined) e.items.forEach(x => lateSubstr(w, x, into));
 };
 
 // Where one value is wanted: what may not stand there (T151, T68, T168).
@@ -791,6 +813,9 @@ const checkExpr = (w: World, e: Expr, my: boolean, ctx: Ctx = 'scalar', root = f
     if (e.kind === 'binary' && !infixOp(e.op)?.when) checkOrder(w, `'${e.op}'`, [e.left, e.right], ctx === 'list' && isRepeat(e));
     if (e.kind === 'apply') checkOrder(w, e.name, e.args, false);
     if (e.kind === 'list') checkOrder(w, 'this list', e.items, true);
+    // (`[ LIST ]` and `{ LIST }` copy their items as the container is
+    // made, after every one is worked out: T733, D302.)
+    if (e.kind === 'anon') checkOrder(w, e.hash ? 'this { ... }' : 'this [ ... ]', e.items, true);
     if (e.kind === 'slice') checkOrder(w, 'this slice', [...e.indexes, ...(e.items ?? []), ...(e.deref !== undefined ? [e.deref] : [])], true);
     // (Through a reference the container comes first: step 13b.)
     if (e.kind === 'arrayop') checkOrder(w, e.op, [...(e.deref !== undefined ? [e.deref] : []), ...e.args], true);

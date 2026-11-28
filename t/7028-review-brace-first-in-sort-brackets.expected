@@ -1,0 +1,2 @@
+t/7028-review-brace-first-in-sort-brackets.pl:5:15: '{' first in the brackets of sort: perl guesses whether it is a block, and compiles a new hash there only when it begins with a word or a string and a comma (T736); write +{ ... }
+exit: 1

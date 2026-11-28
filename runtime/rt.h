@@ -397,6 +397,7 @@ enum { RT_VOID = 0, RT_SCALAR = 1, RT_LIST = 2 };
 // value was used when it has none (D18), and for one that returned nothing
 // where perl wants a list (D71).
 #define RT_NO_VALUE "has no value: it does not end in a return or an expression"
+#define RT_EMPTY_METHOD "is an empty method with no signature, called where a list is wanted: perl gives the object and the arguments back; write return in it"
 #define RT_LISTED "returned a list where one value is wanted"
 #define RT_NOTHING "returned nothing where a list is wanted"
 void rt_fault_arguments(rt_ctx *cx, const char *name, int64_t got, int64_t least, int64_t most) __attribute__((noreturn));

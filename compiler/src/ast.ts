@@ -301,7 +301,9 @@ export type Sub = { kind: 'sub'; name: string; params: readonly Param[]; body: r
 // places of the class's own parameters, and whose body the parser has
 // made of the fields' defaults, as statements, for the walks alone. `cls`
 // is the class's name.
-export type Method = { cls: string; how: 'method' | 'lexical' | 'adjust' | 'reader' | 'writer' | 'init'; field?: Field };
+// `bare` is a method written with no signature (an empty one of those is
+// T731's).
+export type Method = { cls: string; how: 'method' | 'lexical' | 'adjust' | 'reader' | 'writer' | 'init'; field?: Field; bare?: true };
 
 // `field $x`, `field @a`, `field %h`, in a class's block (step 17a), with
 // its attributes and its default: `op` is `=`, `//=` or `||=`. `param` is

@@ -1131,7 +1131,29 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
         // and a new hash (step 13a; D113). Which brace is a hash is the
         // lexer's to say.
         if (t.kind === '[') return stepAfter(chained({ kind: 'anon', items: itemsTo(']'), pos: t.pos }));
-        if (t.kind === '{' && t.anon) return stepAfter(chained({ kind: 'anon', items: itemsTo('}'), hash: true, pos: t.pos }));
+        if (t.kind === '{' && t.anon) {
+            // perl guesses between a block and a new hash for a brace
+            // first in a hash's key, and first in the brackets, however
+            // many, hard after `sort`, `say`, `print` or `printf`: a hash
+            // when `}` is next, or a word, a whole number or a string
+            // and then `=>`, or a comma if the word does not begin with
+            // a small letter; anything else is a block to it, which it
+            // does not compile there (T736, D304). Here the two stand
+            // on one line, where perl looks past the end of a line too.
+            let b = i - 2;
+            const before = tokens[b];
+            const inKey = before?.kind === '{' && before.subscript === true;
+            while (tokens[b]?.kind === '(') b -= 1;
+            const word = tokens[b];
+            const kind = word?.kind === 'word' && b < i - 2 ? NAMES.get(word.text)?.kind : undefined;
+            if (inKey || kind === 'statement' || kind === 'sort') {
+                const [first, second] = [tokens[i]!, tokens[i + 1]];
+                const term = (first.kind === 'str' && /^(?:['"q]|\w+$)/.test(first.text)) || ((first.kind === 'word' || first.kind === 'int') && /^\w+$/.test(first.text));
+                const hash = first.kind === '}' || (term && second?.kind === ',' && second.pos.line === first.pos.line && (second.text === '=>' || !/^[a-z]/.test(first.text) || first.kind === 'str'));
+                if (!hash) refuse(`'{' first in ${inKey ? "a hash's key" : `the brackets of ${word!.text}`}: perl guesses whether it is a block, and compiles a new hash there only when it begins with a word or a string and a comma (T736); write +{ ... }`, t.pos);
+            }
+            return stepAfter(chained({ kind: 'anon', items: itemsTo('}'), hash: true, pos: t.pos }));
+        }
         // `\@a` and `\%h` (step 13a; D110).
         if (t.kind === 'op' && t.text === '\\') {
             const what = next();
@@ -1919,6 +1941,8 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
                 refuse(`a sub may not be called ${named.text}: perl reads v and digits as a version, where it has not yet seen the sub`, named.pos);
             }
             if (named.text.length > NAME_MAX_LENGTH) refuse(`a name of more than ${NAME_MAX_LENGTH} characters: perl refuses it as too long`, named.pos);
+            // (`sub A::f`: a sub of another package, which nothing here could call; T734.)
+            if (named.text.includes('::')) refuse(`sub ${named.text}: a sub of another package is not in the language (D19): a sub has a plain name, and a class has methods`, named.pos);
             const open = peek();
             if (open.kind !== '{' && open.kind !== '(') return refuse(`after sub ${named.text} comes its signature, sub ${named.text}(...) { ... }, or its block, found ${show(open)}`, open.pos);
             const params = signature();
@@ -2098,8 +2122,10 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
             blocks = 0;
             inList = false;
             let params: Param[] = [];
+            let bare = false;
             if (how !== 'adjust') {
                 const open = peek();
+                bare = open.kind === '{';
                 if (open.kind === ';') refuse(`method ${word.text}; with no block: perl takes it, and dies when it is called (T419); a role's required method is step 17b's`, open.pos);
                 if (open.kind !== '{' && open.kind !== '(') refuse(`after method ${word.text} comes its signature or its block, found ${show(open)}: an attribute is not in the language`, open.pos);
                 params = signature();
@@ -2107,7 +2133,7 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
             if (peek().kind !== '{') unexpected(peek(), how === 'adjust' ? "'{' after ADJUST" : "'{' after the signature");
             const block_ = block();
             ({ inSub, blocks, inList } = outer);
-            return { kind: 'sub', name: how === 'adjust' ? 'ADJUST' : word.text, params, body: block_, pos: at.pos, named: word.pos, end: tokens[i - 1]!.pos, method: { cls, how } };
+            return { kind: 'sub', name: how === 'adjust' ? 'ADJUST' : word.text, params, body: block_, pos: at.pos, named: word.pos, end: tokens[i - 1]!.pos, method: bare ? { cls, how, bare } : { cls, how } };
         };
         while (peek().kind !== '}' && peek().kind !== 'eof') {
             const t = peek();

@@ -14,7 +14,7 @@ bin/, compiler/src/ and runtime/ under build/mut/tree/. Each breakage is
 run two ways, and is caught if either goes red:
 
   golden   every test of step 17a, t/4000*.pl to t/4399*.pl, the refused
-           ones too, and 1925 and 3505, run with the knobs of t/knobs.sh and
+           ones too, 1925 and 3505, and the independent review's, 7000 on, run with the knobs of t/knobs.sh and
            each test's own `# env:`, as t/run.sh runs them
   unit     the runtime's own tests of classes and objects, in the copy
 
@@ -152,6 +152,28 @@ MUTATIONS = [
  # (One more was run, and is changed for the one above: an ADJUST block's
  # label, which nothing in the language can show, since an ADJUST is
  # called for no value and handed no arguments.)
+ # ---- the independent review's fixes (T730 to T736, D300 to D304; tests
+ # 7000 on), each a piece of the text as the review left it:
+ #     python3 docs/briefs/step17a-mutations.py "review:"
+ ("review: a my method is seen in its own body", RESOLVE, "if (lexical.item === inItem) return refuse(", "if (false) return refuse("),
+ ("review: an empty method gives nothing where a list is wanted", GEN, "    if (last === undefined && s.method?.bare === true) {", "    if (last === undefined && s.method?.bare === false) {"),
+ ("review: an empty method with a signature faults too", PARSE, "                bare = open.kind === '{';", "                bare = true;"),
+ ("review: a method may be called _ or SIG", RESOLVE, "if (name === '_' || name === 'SIG') refuse(", "if (false) refuse("),
+ ("review: a method may be called SIG", RESOLVE, "if (name === '_' || name === 'SIG') refuse(", "if (name === '_') refuse("),
+ ("review: a sub of another package is taken", PARSE, "if (named.text.includes('::')) refuse(", "if (false) refuse("),
+ ("review: [ ] and { } are not looked at for D76", CHECK, "    if (e.kind === 'anon') checkOrder(w, e.hash ? 'this { ... }' : 'this [ ... ]', e.items, true);\n", ""),
+ ("review: { } is not looked at for D76", CHECK, "    if (e.kind === 'anon') checkOrder(", "    if (e.kind === 'anon' && !e.hash) checkOrder("),
+ ("review: [ ] is not looked at for D76", CHECK, "    if (e.kind === 'anon') checkOrder(", "    if (e.kind === 'anon' && e.hash) checkOrder("),
+ ("review: substr among arguments names nothing", CHECK, "        if (also) lateSubstr(w, part, seen);\n", ""),
+ ("review: substr in a list names nothing", CHECK, "    else if (scalars && e.kind === 'apply' && e.name === 'substr' && e.args.length < 4) named(w, e.args[0]!, true, into);\n", ""),
+ ("review: substr through ? : names nothing", CHECK, "    else if (e.kind === 'ternary') { lateSubstr(w, e.then, into); lateSubstr(w, e.else, into); }\n", ""),
+ ("review: a brace first in a key is a hash", PARSE, "            if (inKey || kind === 'statement' || kind === 'sort') {", "            if (kind === 'statement' || kind === 'sort') {"),
+ ("review: a brace first in sort's brackets is a hash", PARSE, "            if (inKey || kind === 'statement' || kind === 'sort') {", "            if (inKey || kind === 'statement') {"),
+ ("review: a brace first in say's brackets is a hash", PARSE, "            if (inKey || kind === 'statement' || kind === 'sort') {", "            if (inKey || kind === 'sort') {"),
+ ("review: one bracket alone is looked through", PARSE, "            while (tokens[b]?.kind === '(') b -= 1;", "            if (tokens[b]?.kind === '(') b -= 1;"),
+ ("review: every brace there is refused", PARSE, "                if (!hash) refuse(`'{' first in", "                if (true) refuse(`'{' first in"),
+ ("review: a word and a comma is no hash to perl's guess", PARSE, "const hash = first.kind === '}' || (term && second?.kind === ','", "const hash = first.kind === '}' || (false && second?.kind === ','"),
+ ("review: any comma second makes a hash", PARSE, "const hash = first.kind === '}' || (term && second?.kind === ','", "const hash = first.kind === '}' || (second?.kind === ','"),
 ]
 only = sys.argv[1:]
 if only == ['--match']:
@@ -163,7 +185,7 @@ if only == ['--match']:
     sys.exit(0)
 knobs = checks.knobs()
 tests = []
-for src in sorted(glob.glob('t/4[0-3][0-9][0-9]-*.pl') + glob.glob('t/1925-*.pl') + glob.glob('t/3505-*.pl')):
+for src in sorted(glob.glob('t/4[0-3][0-9][0-9]-*.pl') + glob.glob('t/1925-*.pl') + glob.glob('t/3505-*.pl') + glob.glob('t/70[0-9][0-9]-*.pl')):
     head = open(src, encoding='utf-8', errors='replace').read(1200)
     env = dict(os.environ)
     env.update(knobs)

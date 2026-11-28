@@ -1,0 +1,2 @@
+t/7007-review-reader-underscore.pl:6:22: the reader _: perl keeps the name _ in main, whatever the class, so the class never has the method and the call dies (T732)
+exit: 1

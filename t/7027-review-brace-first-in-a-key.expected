@@ -1,0 +1,2 @@
+t/7027-review-brace-first-in-a-key.pl:6:8: '{' first in a hash's key: perl guesses whether it is a block, and compiles a new hash there only when it begins with a word or a string and a comma (T736); write +{ ... }
+exit: 1
