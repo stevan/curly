@@ -111,3 +111,16 @@ clean:
 	rm -rf build
 
 .PHONY: test unit golden golden-clang sanitize checks oracle census models doctor commits hooks check decisions clean
+
+# make exe SRC=examples/a.pl [NAME=n]: build each program of SRC (blank
+# separated, no blanks inside a path) to build/exe/NAME, NAME being the
+# file's name without .pl, and link it into the working directory as
+# ./NAME. make exe-clean removes build/exe and the links it made.
+# (Variables, not `make exe NAME file`: make would take the words for targets.)
+exe:
+	@sh tools/exe.sh "$(SRC)" "$(NAME)"
+
+exe-clean:
+	@sh tools/exe.sh -clean
+
+.PHONY: exe exe-clean

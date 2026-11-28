@@ -271,7 +271,7 @@ about perl as a program, 806 of them now, and all hold under 5.42.0,
 run plain as the oracle runs it. [`docs/TRAPS.md`](docs/TRAPS.md)
 keeps the programs, T1 to T230, by step (T119 to T124 found proposing
 step 6, T132 to T142 proposing step 8, T143 to T148 by its review, T125 to T130 by the review of step 5, T131 building step 6).
-**T351, found on Stevan's Mac**: a reference used as a count is its address to perl, a few billion on a Mac, so a fault test's `"a" x $r` or `1 .. $r` had perl build gigabytes there (1872 and 1874 ask for nothing now; every such test was read as if the address were 5,000,000,000). **T131 is the one to remember**: where the language faults perl may
+**Stevan's Mac ran `make test`, `make sanitize` and `make census` green on 389ca0e (2026-11-28)**: 17a, 16d, 22a to 22c, the examples and the fuzzer's fixes in it; steps 21 and 19, merged after, are not yet run there. Two things it found first: a program needs 8176 KB of stack and not 8 MB (macOS's default is 8176 KB, and a program run from a plain shell stopped before it started; the tests had not seen it, since Apple's make raises the limit for what it runs, so `t/run.sh` sets `ulimit -s 8176` for every test now), and `sin`, `cos`, `exp`, `log` and `atan2` differ from glibc's in the fifteenth digit (4401 prints ten). **T351, found on Stevan's Mac**: a reference used as a count is its address to perl, a few billion on a Mac, so a fault test's `"a" x $r` or `1 .. $r` had perl build gigabytes there (1872 and 1874 ask for nothing now; every such test was read as if the address were 5,000,000,000). **T131 is the one to remember**: where the language faults perl may
 carry on, so a loop that only the fault would end never ends under
 perl; a test of that kind filled 19 GB of disk. A fault test's loop
 is counted by something the fault doesn't touch, and `t/run.sh` and
@@ -777,6 +777,11 @@ in `pmmc-labs/esoteric-language-workbench`.
   internal error: ...` with Node's stack, and 2.
 - `python3 t/checks.py differences`: `docs/DIFFERENCES.md` alone, its
   programs run under perl and the compiler; part of `make checks`.
+- `make exe SRC=examples/gcd.pl [NAME=g]`: a program built to
+  `build/exe/NAME` and linked as `./NAME` in the working directory, one
+  for each file of `SRC`, all on one compiled runtime, rebuilt when the
+  source, the compiler or the runtime is newer; `make exe-clean` removes
+  them and the links (`tools/exe.sh`).
 - `make census`: every probe of `t/census/run/`, compiled, run and held to
   perl, and `t/census/census.json` written. About two minutes, and not
   part of `make test`, which checks the file. `python3 t/census.py --sort`
