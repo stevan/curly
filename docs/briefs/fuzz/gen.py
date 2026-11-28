@@ -1448,8 +1448,10 @@ def delete_at(top, ranges, line):
         # a declaration: kept, with a value nothing can refuse, so that
         # what uses it later is not refused in turn
         safe = []
+        known = top.get('safe', {})
         for name in re.findall(r'[$@%]\w+', st[0].split('=')[0]):
-            safe.append({'$': f'my {name} = 1;', '@': f'my {name} = (1, 2);', '%': f'my {name} = (k => 1);'}[name[0]])
+            safe.append(f'my {name} = {known[name]};' if name in known else
+                        {'$': f'my {name} = 1;', '@': f'my {name} = (1, 2);', '%': f'my {name} = (k => 1);'}[name[0]])
         if safe and ' '.join(safe) != st[0]:
             st[0] = ' '.join(safe)
             return True
@@ -1463,10 +1465,24 @@ def delete_at(top, ranges, line):
     return True
 
 
-def generate(seed):
-    if seed % 8 == 7:
+def mode_of(seed):
+    import os
+    return os.environ.get('FUZZ_MODE') or ('ctx' if seed % 8 == 7 else 'risky' if seed % 8 in (0, 4) else 'typed')
+
+
+def generate(seed, mode=None):
+    """A program for a seed: one in eight about context alone (Ctx), two
+    in eight from the first generator (Gen), whose values are chosen
+    without regard to the faults, and five in eight from the typed one
+    (typed.py), whose runs are meant to go to their end. FUZZ_MODE, or
+    mode, picks one for every seed."""
+    mode = mode or mode_of(seed)
+    if mode == 'ctx':
         return Ctx(random.Random(seed)).program()
-    return Gen(seed).program()
+    if mode == 'risky':
+        return Gen(seed).program()
+    import typed
+    return typed.generate(seed)
 
 
 if __name__ == '__main__':

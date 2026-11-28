@@ -19,24 +19,15 @@ import run  # noqa: E402 (sets the working directory to the repository)
 BUILD = 'build/fuzz-reduce'
 
 
-def verdict(text, rt, knobs):
+def verdict(text, rt, knobs, io):
     os.makedirs(BUILD, exist_ok=True)
-    path = f'{BUILD}/r{os.getpid()}.pl'
+    path = os.path.abspath(f'{BUILD}/r{os.getpid()}.pl')
     open(path, 'w').write(text)
     built = subprocess.run(['node', 'bin/curlyc.ts', '-o', path[:-3], path], capture_output=True, text=True,
                            env=dict(os.environ, CURLY_RT_OBJ=rt))
     if built.returncode != 0:
         return 'REFUSED' if built.returncode == 1 else 'CRASH'
-    env = dict(knobs, PATH=os.environ.get('PATH', ''))
-    ours = run.run([path[:-3]], env, run.OURS_LIMIT)
-    perl = [run.run([run.PERL, path], {'PATH': os.environ.get('PATH', ''), 'PERL_HASH_SEED': s}, run.PERL_LIMIT) for s in run.SEEDS]
-    if 'runaway' in perl or ours == 'runaway':
-        return 'UNJUDGED'
-    perl = [p if p is None else (p[0], run.ADDR.sub(b'0xADDR', p[1]), run.DEEP.sub(b'', run.ADDR.sub(b'0xADDR', p[2]))) for p in perl]
-    v = run.judge(perl, ours)[0]
-    if v == 'WRONG' and ours is not None and ours[0] == 2:
-        v = 'CRASH'
-    return v
+    return run.trial(path, path[:-3], io, knobs, os.path.abspath(BUILD), text)[0]
 
 
 def chunks(lines, i):
@@ -54,9 +45,12 @@ def main(argv):
     want = src[0].split(':')[0].lstrip('# ').strip()
     out = argv[1] if len(argv) > 1 else argv[0][:-3] + '.min.pl'
     lines = src[1:]
+    io = run.read_io(lines[0])
+    if io is not None:
+        lines = lines[1:]
     rt = os.path.abspath(f'{BUILD}/rt.o')
     knobs = run.checks.knobs()
-    assert verdict('\n'.join(lines), rt, knobs) == want, 'the program is not ' + want
+    assert verdict('\n'.join(lines), rt, knobs, io) == want, 'the program is not ' + want
     changed = True
     while changed:
         changed = False
@@ -64,14 +58,14 @@ def main(argv):
         while i < len(lines):
             for end in sorted({chunks(lines, i), i + 1}, reverse=True):
                 trial = lines[:i] + lines[end:]
-                if verdict('\n'.join(trial), rt, knobs) == want:
+                if verdict('\n'.join(trial), rt, knobs, io) == want:
                     lines = trial
                     changed = True
                     open(out, 'w').write('\n'.join(lines))
                     break
             else:
                 i += 1
-    open(out, 'w').write('\n'.join(lines))
+    open(out, 'w').write((run.io_line(io) if io else '') + '\n'.join(lines))
     print(f'{out}: {len(lines)} lines, still {want}')
 
 
