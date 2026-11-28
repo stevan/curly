@@ -219,7 +219,7 @@ test('a program given a stack of less than 8 MB does not start (D68)', () => {
     run('deep', '1');
     const r = spawnSync('sh', ['-c', 'ulimit -s 4096 && exec "$0" 1 2>&1', join(build, 'deep')], { encoding: 'utf8' });
     assert.deepEqual({ status: r.status, output: r.stdout },
-        { status: 2, output: 'curly: the stack is limited to 4194304 bytes, and a program needs 8388608 (ulimit -s)\n' });
+        { status: 2, output: 'curly: the stack is limited to 4194304 bytes, and a program needs 8372224 (ulimit -s)\n' });
 });
 
 // Arrays under the collector (step 9; D80). The numbers by hand: a block's

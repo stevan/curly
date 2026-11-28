@@ -52,7 +52,7 @@ output() {
     # What it prints goes to a file, which is what the limit is on. stdout
     # and stderr apart, and then stdout first: perl's order for a `dies` or
     # a `warns` test, whatever the two buffers did (D149).
-    ( ulimit -f "$OUTPUT_BLOCKS"; exec env $4 "./$1" $3 <"$2" >"$1.output" 2>"$1.errors" ) &
+    ( ulimit -f "$OUTPUT_BLOCKS"; ulimit -s 8176; exec env $4 "./$1" $3 <"$2" >"$1.output" 2>"$1.errors" ) &
     set +f
     pid=$!
     ( sleep "$TIMEOUT" && : >"$1.killed" && kill "$pid" ) >/dev/null 2>&1 &

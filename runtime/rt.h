@@ -322,11 +322,15 @@ enum { RT_VOID = 0, RT_SCALAR = 1, RT_LIST = 2 };
 // counting 16 bytes a slot and RT_CALL_BYTES besides, which is more of the
 // C stack than a call was measured to take under any compiler
 // (docs/briefs/step8-stack.c). So the count runs out, and `recursion too
-// deep` is the fault, while half of an 8 MB stack is left; and rt_run
+// deep` is the fault, while nearly half of the stack is left; and rt_run
 // stops a program that was given a smaller stack before it starts.
+// What it needs is 8176 KB and not 8 MB: that is what macOS gives a
+// program by default, 16 KB short of 8 MB, and a program run from a
+// plain shell there stopped before it started (the tests never saw it:
+// Apple's make raises the limit for what it runs).
 #define RT_CALL_BYTES 1024
 #define RT_DEPTH_LIMIT (UINT64_C(4) << 20)
-#define RT_STACK_NEEDED (UINT64_C(8) << 20)
+#define RT_STACK_NEEDED (UINT64_C(8176) << 10)
 
 // The faults of a call: a wrong number of arguments, as `too few
 // arguments for NAME: got 1, expected 2`; and `NAME WHAT`, for a sub whose
