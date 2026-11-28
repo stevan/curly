@@ -15,10 +15,17 @@ directory has what it stands on.
   the matcher without (`CURLY_RE_PLAIN=1`, the same binary), over the
   review's generator of patterns and subjects, its long subjects with
   them. No perl is asked: none of the three may change an answer,
-  whatever the answer is.
+  whatever the answer is. Its own mode `dense` adds patterns over `a` and
+  `b` alone, nested three deep with every quantifier and a
+  backreference now and then, where the machine comes back to a place
+  by many ways; it went red with the forgetting between the matches of
+  a `/g` taken out, and with a pattern with a backreference remembered
+  through (`ONOFF_TREE` names the broken copy).
 - **`refusals.py`**: the table the refusal tests 5512 to 5515 are
   written from, by hand (T571).
-- **`outputs.txt`**: what the runs recorded in `PLAN.md` printed.
+- **`outputs.txt`**: what the runs recorded in `PLAN.md`, "The step limit,
+  as built", printed: `measure.py` three ways, `onoff.py` in five modes,
+  `differential.py` in four, and the breakages named `limit:`.
 
 Against perl the matcher is held by `../step19-review/differential.py`,
 which since D240 gives three patterns in ten two subjects of 300 to

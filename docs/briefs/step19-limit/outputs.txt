@@ -1,0 +1,282 @@
+What the runs recorded in docs/PLAN.md, "The step limit, as built", printed
+(2026-11-28, the cloud machine, four cores shared with other test runs).
+
+== measure.py --perl (perl 5.42.0)
+--perl
+nothing                 10000     0.00 s      5.0 MB  10000
+nothing                100000     0.00 s      5.2 MB  100000
+nothing               1000000     0.00 s      5.8 MB  1000000
+nothing              10000000     0.01 s     14.5 MB  10000000
+/x+y/                   10000     0.00 s      5.3 MB  0
+/x+y/                  100000     0.01 s      5.2 MB  0
+/x+y/                 1000000     0.00 s      6.0 MB  0
+/x+y/                10000000     0.02 s     14.4 MB  0
+/\s+$/                  10000     0.01 s      5.3 MB  0
+/\s+$/                 100000     0.01 s      5.5 MB  0
+/\s+$/                1000000     0.01 s      6.8 MB  0
+/\s+$/               10000000     0.03 s     24.0 MB  0
+/.*b/                   10000     0.00 s      5.3 MB  0
+/.*b/                  100000     0.00 s      5.2 MB  0
+/.*b/                 1000000     0.01 s      6.0 MB  0
+/.*b/                10000000     0.02 s     14.7 MB  0
+/^a*$/                  10000     0.01 s      5.2 MB  1
+/^a*$/                 100000     0.00 s      5.4 MB  1
+/^a*$/                1000000     0.00 s      6.1 MB  1
+/^a*$/               10000000     0.01 s     14.8 MB  1
+/needle/                10000     0.00 s      5.2 MB  1
+/needle/               100000     0.00 s      5.4 MB  1
+/needle/              1000000     0.00 s      6.8 MB  1
+/needle/             10000000     0.02 s     24.0 MB  1
+/(\w+)/g short          10000     0.00 s      5.4 MB  2000
+/(\w+)/g short         100000     0.01 s      7.5 MB  20000
+/(\w+)/g short        1000000     0.04 s     25.9 MB  200000
+/(\w+)/g short       10000000     0.45 s    213.8 MB  2000000
+/(\w+)/g long           10000     0.00 s      5.4 MB  10
+/(\w+)/g long          100000     0.00 s      5.5 MB  100
+/(\w+)/g long         1000000     0.01 s      7.0 MB  1000
+/(\w+)/g long        10000000     0.10 s     25.2 MB  10000
+/(?:a|b)*c/             10000     0.00 s      5.2 MB  0
+/(?:a|b)*c/            100000     0.00 s      5.2 MB  0
+/(?:a|b)*c/           1000000     0.00 s      6.2 MB  0
+/(?:a|b)*c/          10000000     0.01 s     14.6 MB  0
+/(a+)+b/                10000     0.02 s      5.2 MB  0
+/(a+)+b/               100000     0.00 s      5.3 MB  0
+/(a+)+b/              1000000     0.01 s      6.0 MB  0
+/(a+)+b/             10000000     0.01 s     14.7 MB  0
+/((?: hay)+)$/          10000     0.09 s      5.3 MB  40
+/((?: hay)+)$/         100000     7.79 s      5.6 MB  40
+/((?: hay)+)$/        1000000   120.00 s      7.8 MB  cut at 120 s
+/((?: hay)+)$/       10000000   120.00 s     33.4 MB  cut at 120 s
+/(\w)\1/                10000     0.01 s      5.4 MB  0
+/(\w)\1/               100000     0.01 s      5.3 MB  0
+/(\w)\1/              1000000     0.06 s      6.0 MB  0
+/(\w)\1/             10000000     0.29 s     14.8 MB  0
+
+== measure.py (this tree, default knobs)
+this tree, default knobs
+nothing                 10000     0.00 s      2.0 MB  10000
+nothing                100000     0.00 s      2.1 MB  100000
+nothing               1000000     0.00 s      2.9 MB  1000000
+nothing              10000000     0.07 s     11.4 MB  10000000
+/x+y/                   10000     0.00 s      2.1 MB  0
+/x+y/                  100000     0.01 s      2.1 MB  0
+/x+y/                 1000000     0.05 s      3.0 MB  0
+/x+y/                10000000     0.34 s     12.2 MB  0
+/\s+$/                  10000     0.00 s      2.1 MB  0
+/\s+$/                 100000     0.01 s      2.3 MB  0
+/\s+$/                1000000     0.04 s      4.0 MB  0
+/\s+$/               10000000     0.44 s     21.8 MB  0
+/.*b/                   10000     0.01 s      2.2 MB  0
+/.*b/                  100000     0.01 s      2.1 MB  0
+/.*b/                 1000000     0.03 s      3.0 MB  0
+/.*b/                10000000     0.30 s     12.3 MB  0
+/^a*$/                  10000     0.01 s      2.0 MB  1
+/^a*$/                 100000     0.00 s      2.1 MB  1
+/^a*$/                1000000     0.01 s      2.9 MB  1
+/^a*$/               10000000     0.06 s     11.5 MB  1
+/needle/                10000     0.00 s      2.0 MB  1
+/needle/               100000     0.00 s      2.3 MB  1
+/needle/              1000000     0.01 s      3.8 MB  1
+/needle/             10000000     0.01 s     21.0 MB  1
+/(\w+)/g short          10000     0.00 s      2.3 MB  2000
+/(\w+)/g short         100000     0.01 s      4.2 MB  20000
+/(\w+)/g short        1000000     0.07 s     24.2 MB  200000
+/(\w+)/g short       10000000     0.49 s    225.1 MB  2000000
+/(\w+)/g long           10000     0.00 s      2.0 MB  10
+/(\w+)/g long          100000     0.00 s      2.1 MB  100
+/(\w+)/g long         1000000     0.03 s      3.8 MB  1000
+/(\w+)/g long        10000000     0.13 s     22.0 MB  10000
+/(?:a|b)*c/             10000     0.00 s      2.2 MB  0
+/(?:a|b)*c/            100000     0.01 s      4.1 MB  0
+/(?:a|b)*c/           1000000     0.06 s     25.8 MB  0
+/(?:a|b)*c/          10000000     0.50 s    242.4 MB  0
+/(a+)+b/                10000     0.00 s      2.1 MB  0
+/(a+)+b/               100000     0.02 s      2.1 MB  0
+/(a+)+b/              1000000     0.10 s      2.9 MB  0
+/(a+)+b/             10000000     0.85 s     14.7 MB  0
+/((?: hay)+)$/          10000     0.00 s      2.1 MB  40
+/((?: hay)+)$/         100000     0.00 s      2.5 MB  40
+/((?: hay)+)$/        1000000     0.03 s      8.6 MB  40
+/((?: hay)+)$/       10000000     0.31 s     69.7 MB  40
+/(\w)\1/                10000     0.00 s      2.1 MB  0
+/(\w)\1/               100000     0.01 s      2.1 MB  0
+/(\w)\1/              1000000     0.05 s      2.9 MB  0
+/(\w)\1/             10000000     0.31 s     11.5 MB  0
+
+== measure.py --knobs (t/knobs.sh: a collection at every allocation, poison, a cap of 256 MB)
+--knobs
+nothing                 10000     0.00 s      2.1 MB  10000
+nothing                100000     0.00 s      2.1 MB  100000
+nothing               1000000     0.00 s      2.9 MB  1000000
+nothing              10000000     0.02 s     11.5 MB  10000000
+/x+y/                   10000     0.00 s      1.8 MB  0
+/x+y/                  100000     0.01 s      2.1 MB  0
+/x+y/                 1000000     0.05 s      3.0 MB  0
+/x+y/                10000000     0.41 s     12.3 MB  0
+/\s+$/                  10000     0.00 s      2.1 MB  0
+/\s+$/                 100000     0.01 s      2.2 MB  0
+/\s+$/                1000000     0.04 s      4.0 MB  0
+/\s+$/               10000000     0.41 s     21.9 MB  0
+/.*b/                   10000     0.00 s      2.1 MB  0
+/.*b/                  100000     0.01 s      2.1 MB  0
+/.*b/                 1000000     0.04 s      3.0 MB  0
+/.*b/                10000000     0.31 s     12.3 MB  0
+/^a*$/                  10000     0.00 s      2.1 MB  1
+/^a*$/                 100000     0.00 s      2.0 MB  1
+/^a*$/                1000000     0.01 s      2.9 MB  1
+/^a*$/               10000000     0.08 s     11.5 MB  1
+/needle/                10000     0.00 s      2.1 MB  1
+/needle/               100000     0.01 s      2.1 MB  1
+/needle/              1000000     0.01 s      3.9 MB  1
+/needle/             10000000     0.01 s     20.9 MB  1
+/(\w+)/g short          10000     0.02 s      2.2 MB  2000
+/(\w+)/g short         100000     0.74 s      4.2 MB  20000
+/(\w+)/g short        1000000   120.00 s     20.9 MB  cut at 120 s
+/(\w+)/g short       10000000   120.01 s     57.4 MB  cut at 120 s
+/(\w+)/g long           10000     0.00 s      2.1 MB  10
+/(\w+)/g long          100000     0.01 s      2.1 MB  100
+/(\w+)/g long         1000000     0.02 s      4.0 MB  1000
+/(\w+)/g long        10000000     0.47 s     22.0 MB  10000
+/(?:a|b)*c/             10000     0.00 s      2.2 MB  0
+/(?:a|b)*c/            100000     0.01 s      4.1 MB  0
+/(?:a|b)*c/           1000000     0.05 s     25.8 MB  0
+/(?:a|b)*c/          10000000     0.29 s    205.2 MB  fault: out of memory
+/(a+)+b/                10000     0.00 s      2.1 MB  0
+/(a+)+b/               100000     0.01 s      2.1 MB  0
+/(a+)+b/              1000000     0.09 s      2.9 MB  0
+/(a+)+b/             10000000     0.88 s     14.5 MB  0
+/((?: hay)+)$/          10000     0.00 s      2.1 MB  40
+/((?: hay)+)$/         100000     0.01 s      2.5 MB  40
+/((?: hay)+)$/        1000000     0.04 s      8.6 MB  40
+/((?: hay)+)$/       10000000     0.45 s     69.7 MB  40
+/(\w)\1/                10000     0.00 s      2.0 MB  0
+/(\w)\1/               100000     0.01 s      2.0 MB  0
+/(\w)\1/              1000000     0.04 s      2.8 MB  0
+/(\w)\1/             10000000     0.34 s     11.5 MB  0
+
+== onoff.py COUNT SEED MODE, JOBS=2: the matcher held to itself under CURLY_RE_PLAIN=1
+
+wide, seed 11: 100000 patterns, 45714 taken, 13737 of them with subjects of 300 characters or more; 3548 programs
+lines both runs printed: 934310; lines after a fault of one run, not compared: 6508
+programs that faulted, with D240 to D242: 23
+     23  pattern match too long, 23 of them with a backreference    e.g. '/(  \\D+ \n \\o{101})#\n| \\1\\z/xs', '/(?:([\\w\\D\\^]+)\\s\\1|B\\1(?:;))\\-/g', 'm<((?:.*|\\S`{1,3}\\_)|\\#)b.{2,}^\\1>g', '/(\\x7f){0,}?\\1[\\dk^]{2,2}a|\\t{2,}?/gs'
+programs that faulted, plain: 126
+    126  pattern match too long, 22 of them with a backreference    e.g. '/0+?B/mi', '/c|.*x/gs', '/(.A)+A\\"/', 'm(\\w+\\dx)i'
+DIFFERENT: 0
+exit 0
+
+unicode, seed 12: 40000 patterns, 28052 taken, 8432 of them with subjects of 300 characters or more; 2178 programs
+lines both runs printed: 574295; lines after a fault of one run, not compared: 3933
+programs that faulted, with D240 to D242: 0
+programs that faulted, plain: 68
+     68  pattern match too long, 0 of them with a backreference    e.g. "/\\D*'/m", '/\\$*?^/g', '/\\w*>^/ms', 'm(\\%{1,}0)'
+DIFFERENT: 0
+exit 0
+
+fold, seed 13: 40000 patterns, 19808 taken, 5892 of them with subjects of 300 characters or more; 1527 programs
+lines both runs printed: 406049; lines after a fault of one run, not compared: 1335
+programs that faulted, with D240 to D242: 13
+     13  pattern match too long, 13 of them with a backreference    e.g. '/ff([#= A]|(S|ff)+?\\2zi)i{3}|\\1/mig', '/ss|(&a%{0,1}|"afi){0}[^a-a>x0-9]{2,}(a\\1)/i', '/A*[\\d+,]|i(b)|A(j|\\1jA?i){0,1}\\2[\\sB\\s\\s]/i', 'm(Z|[^\\d\\o{101}!b]{0}[:^]{0,2}(fiss{0,2}|S){1,}?st\\1|(s\\1I{1}))i'
+programs that faulted, plain: 44
+     44  pattern match too long, 13 of them with a backreference    e.g. '/ff{0,}I/ig', '/K+?#\nfi{0}/gix', 'm<ffa|(A{1,}?Iff)>i', '/(?:a){0,}[+=]{2}/i'
+DIFFERENT: 0
+exit 0
+
+counts, seed 14: 40000 patterns, 18058 taken, 1318 of them with subjects of 300 characters or more; 683 programs
+lines both runs printed: 372785; lines after a fault of one run, not compared: 1391
+programs that faulted, with D240 to D242: 0
+programs that faulted, plain: 16
+     16  pattern match too long, 0 of them with a backreference    e.g. '/&(?:(?:.{2,3}.?.{1,2}){3}(?:x)){3}9/g', '/\\w+.(?:(?:.{1,2}){2,3}\\w{3}[x]?){2,3}&/', '/.+.(?:(?:.){1}(?:.{1,2}[b]?){2,3}){3}9/', '/b?&&(?:(?:.b){3}(?:.{1,2}\\w?){2,3}){2,3}\\w{3,}$/g'
+DIFFERENT: 0
+exit 0
+
+dense, seed 15: 60000 patterns, 30297 taken, 9037 of them with subjects of 300 characters or more; 2340 programs
+lines both runs printed: 389291; lines after a fault of one run, not compared: 40532
+programs that faulted, with D240 to D242: 178
+    178  pattern match too long, 178 of them with a backreference    e.g. '/.*(a)b|\\1/', '/(b*b?(?:ab+){2,}?b*?)\\1/', '/(\\wbb{2,}?)a\\1|\\1b{2,}/g', '/([^b]*\\wa|b+abb{2,})\\1b/g'
+programs that faulted, plain: 1033
+   1033  pattern match too long, 149 of them with a backreference    e.g. '/.+?A/', '/a*?b/', '/a+?A+/', '/\\w*?b/'
+DIFFERENT: 0
+exit 0
+
+== ../step19-review/differential.py COUNT SEED MODE, JOBS=2: held to perl 5.42.0 (the head of each run)
+
+wide, seed 301: 50000 patterns; the compiler takes 22825, refuses 27175
+taken by the compiler, and perl WARNS of as it compiles: 0
+taken by the compiler, and perl DIES at as it compiles: 0
+run under perl and compiled: 22825 patterns, 196542 pairs of a pattern and a subject, 13942 of them with a subject of 300 characters or more; the same: 196328 pairs
+faults of the compiled program: 13
+     13  pattern match too long, 13 of them with a backreference    e.g. '/(a{2,})*\\1xB/g'
+perl's own complaints as it ran: 1
+  perl ran past five minutes: the batch again, without its long subjects    ''
+DIFFERENT: 0
+
+unicode, seed 302: 15000 patterns; the compiler takes 10611, refuses 4389
+taken by the compiler, and perl WARNS of as it compiles: 0
+taken by the compiler, and perl DIES at as it compiles: 0
+run under perl and compiled: 10611 patterns, 91228 pairs of a pattern and a subject, 6340 of them with a subject of 300 characters or more; the same: 91060 pairs
+faults of the compiled program: 0
+perl's own complaints as it ran: 2
+  perl ran past five minutes: the batch again, without its long subjects    ''
+  perl ran past five minutes: the batch again, without its long subjects    ''
+DIFFERENT: 0
+
+fold, seed 303: 12000 patterns; the compiler takes 5954, refuses 6046
+taken by the compiler, and perl WARNS of as it compiles: 0
+taken by the compiler, and perl DIES at as it compiles: 0
+run under perl and compiled: 5954 patterns, 51176 pairs of a pattern and a subject, 3544 of them with a subject of 300 characters or more; the same: 50950 pairs
+faults of the compiled program: 3
+      3  pattern match too long, 3 of them with a backreference    e.g. '/k(,a|a|S{2,2}K{0})fi\\1|b+?[a-c\\#]{0,2}s[(]/i'
+perl's own complaints as it ran: 2
+  perl ran past five minutes: the batch again, without its long subjects    ''
+  perl ran past five minutes: the batch again, without its long subjects    ''
+DIFFERENT: 0
+
+counts, seed 304: 12000 patterns; the compiler takes 5400, refuses 6600
+taken by the compiler, and perl WARNS of as it compiles: 0
+taken by the compiler, and perl DIES at as it compiles: 0
+run under perl and compiled: 5400 patterns, 43200 pairs of a pattern and a subject, 968 of them with a subject of 300 characters or more; the same: 43200 pairs
+faults of the compiled program: 0
+perl's own complaints as it ran: 0
+DIFFERENT: 0
+
+== ../step19-mutations.py limit: (its second run, after the holes of its first were closed)
+131 golden tests and the unit tests pass as things are
+limit: a pattern with a backreference is remembered through: golden 4 (5302, 5303, 5507, 5509), unit 0
+limit: every mark is one mark: golden 11 (5100, 5101, 5102, 5103, 5104, 5200), unit 0
+limit: what is remembered is by the mark alone: golden 18 (5100, 5101, 5102, 5103, 5104, 5200), unit 0
+limit: nothing is forgotten between the matches of a /g: golden 5 (5102, 5104, 5200, 5201, 5506), unit 0
+limit: the place before is forgotten: golden 5 (5102, 5104, 5200, 5201, 5506), unit 0
+limit: a run gives back half a character: golden 1 (5507), unit 0
+limit: a run gives back one character too many: golden 3 (5104, 5504, 5507), unit 0
+limit: a run does not give back its first character: golden 2 (5100, 5507), unit 0
+limit: a run goes on where one has been: golden 3 (5504, 5509, 5511), unit 0
+limit: a run that has been here fails though it took something: golden 1 (5507), unit 0
+limit: a mark is never looked at: golden 3 (5302, 5303, 5504), unit 0
+limit: a start is skipped past: golden 16 (5100, 5101, 5102, 5103, 5104, 5200), unit 0
+limit: ^ under /m is taken for ^: golden 5 (5200, 5202, 5505, 5506, 5507), unit 0
+limit: no start is tried for ^: golden 15 (5100, 5101, 5103, 5104, 5200, 5201), unit 1
+limit: the first byte of a character past ASCII is its number: golden 4 (5103, 5104, 5200, 5507), unit 0
+limit: a character of three bytes begins as one of two: golden 2 (5200, 5507), unit 0
+limit: a character without regard to case is skipped to: golden 3 (5200, 5300, 5507), unit 0
+limit: the limit does not grow with the string: golden 2 (5505, 5508), unit 1
+limit: the limit grows with the pattern alone: golden 2 (5505, 5508), unit 1
+limit: the stack is not counted: golden 1 (5510), unit 1
+limit: what is remembered is not counted: golden 1 (5511), unit 0
+limit: the machine's memory stays counted: golden 0 (), unit 1
+limit: no room to remember is out of memory: golden 1 (5511), unit 0
+limit: what is large is never remembered: golden 2 (5504, 5511), unit 0
+limit: a lazy star of one character is a run: golden 5 (5104, 5200, 5505, 5506, 5507), unit 0
+limit: two marks have one number: golden 10 (5100, 5101, 5102, 5103, 5104, 5200), unit 0
+limit: a backreference is not told to the matcher: golden 4 (5302, 5303, 5507, 5509), unit 0
+limit: no mark after alternatives: golden 2 (5504, 5511), unit 0
+limit: no mark at the top of a loop: golden 1 (5504), unit 0
+limit: no mark after a count's optional part: golden 1 (5504), unit 0
+limit: the program's size is told as nothing: golden 2 (5505, 5508), unit 0
+limit: the matcher is told of no marks: golden 5 (5302, 5303, 5504, 5509, 5511), unit 0
+limit: the matcher is told one mark too few: golden 10 (5100, 5102, 5104, 5200, 5302, 5504), unit 0
+limit: a blank before ? under /x is another quantifier: golden 1 (5512), unit 0
+limit: a blank before + under /x is another quantifier: golden 1 (5513), unit 0
+limit: a blank after m is not seen: golden 2 (5514, 5515), unit 0
+0 not caught: []
+exit 0

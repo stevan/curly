@@ -17,7 +17,14 @@ and are counted.
 
     python3 docs/briefs/step19-limit/onoff.py [COUNT] [SEED] [MODE]
 
+MODE is one of the review's (`wide`, `unicode`, `fold`, `counts`) or
+`dense`, this script's own (the class Dense).
+
 It ends 1 if any line differs, or if a run stops in any way but a fault.
+ONOFF_TREE in the environment names another tree whose bin/curlyc.ts
+compiles the programs: a copy with the matcher broken on purpose, to see
+this script go red (it was, with the forgetting between the matches of a
+/g taken out, and with every mark given one bit).
 """
 import bisect, os, random, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -37,7 +44,7 @@ def batch(tmp, k, tests):
     path = os.path.join(tmp, f'o{k}.pl')
     open(path, 'w').write(text)
     env = dict(os.environ, CURLY_RT_OBJ=os.path.join(tmp, 'rt.o'))
-    c = subprocess.run(['node', os.path.join(d.ROOT, 'bin', 'curlyc.ts'), '-o', path[:-3], path], capture_output=True, env=env)
+    c = subprocess.run(['node', os.path.join(os.environ.get('ONOFF_TREE', d.ROOT), 'bin', 'curlyc.ts'), '-o', path[:-3], path], capture_output=True, env=env)
     if c.returncode != 0:
         return 0, 0, [('the compiler refused a program whose patterns it took one by one', c.stderr.decode(errors='replace')[:300], '')], [], []
     runs = []
@@ -65,11 +72,83 @@ def batch(tmp, k, tests):
     return min(len(on), len(off)), whole - min(len(on), len(off)), diffs, [on_fault] if on_fault else [], [off_fault] if off_fault else []
 
 
+BACKREF = re.compile(r'\\[1-9]')
+
+
+class Dense:
+    """MODE `dense`: patterns over a and b alone, groups, alternation and
+    every quantifier nested three deep, a backreference now and then, and
+    subjects over a, b, A and B, short and long: a pattern of this kind
+    comes back to the same place at the same byte by many ways, which is
+    where remembering prunes, and so where a wrong memory would show."""
+
+    def __init__(self, r):
+        self.r = r
+
+    def atom(self, depth, groups):
+        r = self.r
+        # `groups` holds 0 for a group open and its number once it closes:
+        # a backreference names one closed, at the top, outside a repeat.
+        if depth < 3 and r.random() < 0.35:
+            capture = depth == 0 and r.random() < 0.6
+            if capture:
+                groups.append(0)
+                k = len(groups)
+            inner = self.alt(depth + 1, groups)
+            if capture:
+                groups[k - 1] = k
+            return ('(' if capture else '(?:') + inner + ')'
+        closed = [g for g in groups if g]
+        if depth == 0 and closed and r.random() < 0.3:
+            return '\\' + str(r.choice(closed))
+        return r.choice(['a', 'b', 'a', 'b', 'a', '.', '[ab]', '[^b]', '\\w', 'A', 'b'])
+
+    def quantified(self, depth, groups):
+        r = self.r
+        s = self.atom(depth, groups)
+        # A group that captures stands at the top, and is not repeated: the
+        # language refuses one inside a repeat (D231).
+        if not (s.startswith('(') and not s.startswith('(?:')) and r.random() < 0.55:
+            q = r.choice(['*', '+', '?', '*', '+', '{0,2}', '{1,3}', '{2}', '{2,}', '{0,1}'])
+            s += q
+            if q != '{2}' and r.random() < 0.3:
+                s += '?'
+        return s
+
+    def seq(self, depth, groups):
+        return ''.join(self.quantified(depth, groups) for _ in range(self.r.randint(1, 4)))
+
+    def alt(self, depth, groups):
+        return '|'.join(self.seq(depth, groups) for _ in range(self.r.choice([1, 1, 2, 3])))
+
+    def subject(self, n):
+        r = self.r
+        unit = ''.join(r.choice('aab') for _ in range(r.randint(1, 3)))
+        s = (unit * (n // len(unit) + 1))[:n]
+        if r.random() < 0.7:
+            s += ''.join(r.choice('abAB') for _ in range(r.randint(0, 3)))
+        return s
+
+    def pattern(self):
+        r = self.r
+        body = self.alt(0, [])
+        if r.random() < 0.2:
+            body = '^' + body
+        if r.random() < 0.25:
+            body += r.choice(['$', '\\b', 'b', 'bb'])
+        flags = r.choice(['', '', 'g', 'i', 'gi'])
+        subjects = [''.join(r.choice('aabAB') for _ in range(r.randint(0, 10))) for _ in range(4)]
+        subjects += [self.subject(r.randint(0, 12)) for _ in range(2)]
+        if r.random() < 0.3:
+            subjects += [self.subject(r.randint(300, 3000)) for _ in range(2)]
+        return f'/{body}/{flags}', subjects
+
+
 def main():
     count = int(sys.argv[1]) if len(sys.argv) > 1 else 20000
     seed = int(sys.argv[2]) if len(sys.argv) > 2 else 1
     mode = sys.argv[3] if len(sys.argv) > 3 else 'wide'
-    g = d.Gen(random.Random(seed), mode, random.Random(seed * 7919 + 1))
+    g = Dense(random.Random(seed)) if mode == 'dense' else d.Gen(random.Random(seed), mode, random.Random(seed * 7919 + 1))
     seen, cases = set(), []
     while len(cases) < count:
         written, subjects = g.pattern()
@@ -98,7 +177,7 @@ def main():
             kinds.setdefault(what, []).append(written)
         print(f'programs that faulted, {name}: {len(faults)}')
         for what, ws in sorted(kinds.items()):
-            print(f'  {len(ws):5}  {what}    e.g. ' + ', '.join(repr(w) for w in sorted(ws, key=len)[:4]))
+            print(f'  {len(ws):5}  {what}, {sum(1 for w in ws if BACKREF.search(w))} of them with a backreference    e.g. ' + ', '.join(repr(w) for w in sorted(ws, key=len)[:4]))
     print(f'DIFFERENT: {len(diffs)}')
     for written, x, y in diffs[:40]:
         print(f'  {written!r}\n    with:  {x}\n    plain: {y}')

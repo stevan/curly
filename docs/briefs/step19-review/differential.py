@@ -508,6 +508,9 @@ def run_batch(tmp, k, tests):
     return 0, faults, diffs, complaints + [('forty tries', [])]
 
 
+BACKREF = re.compile(r'\\[1-9]')
+
+
 def main():
     count = int(sys.argv[1]) if len(sys.argv) > 1 else 20000
     seed = int(sys.argv[2]) if len(sys.argv) > 2 else 1
@@ -566,7 +569,7 @@ def main():
     for what, written, _ in faults:
         kinds.setdefault(what, []).append(written)
     for what, ws in sorted(kinds.items(), key=lambda kv: -len(kv[1])):
-        print(f'  {len(ws):5}  {what}    e.g. {min(ws, key=len)!r}')
+        print(f'  {len(ws):5}  {what}, {sum(1 for w in ws if BACKREF.search(w))} of them with a backreference    e.g. {min(ws, key=len)!r}')
     print(f"perl's own complaints as it ran: {len(complaints)}")
     for what, written in complaints[:12]:
         print(f'  {what}    {written!r}')

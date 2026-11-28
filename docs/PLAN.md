@@ -7788,6 +7788,130 @@ perl and `a+ +` is `a++`, and the message said perl does not compile
 them; `m /a/`, a blank after `m`, perl takes, and the message was the
 one for a string on the right of `=~`.
 
+#### The step limit, as built
+
+**2026-11-28.** Built as proposed (D240 to D244), in one commit after
+the proposal's; this account was written by a fourth session, which
+came to the build after the third was cut off before it had checked
+it, and was asked to doubt it.
+
+**The argument, read again against the code** (`runtime/regex.c`,
+`compiler/src/regex.ts`). What is remembered is one bit for a mark and
+a byte; the machine fails on coming to a mark at a byte whose bit is
+set. That is sound when whether the rest of the program matches from
+there is a function of the place in the program and the byte alone,
+and when the earlier visit has finished. The first holds because
+nothing after a mark reads how the machine came there: captures are
+only written (a pattern with a backreference remembers nothing, T572);
+a count is written out, so no counter is state; there is no
+lookaround, atomic group, possessive quantifier, conditional or `\G`
+in the language; every assertion (`^ $ \A \z \Z \b \B`, under `/m`
+or not) looks at the byte alone; and the one rule that looks at the
+start of the try, a `/g` match of no length not again where the last
+ended (T544), can only bite at the first start of a search, at the
+byte it began at, which no later start comes back to. The second holds
+because the machine tries depth first and a loop never comes back to
+its own mark at the same byte: a quantifier on what can be empty is
+refused (D231), so every way round a loop takes a character, a way
+made of one time round's `A` and another's `B` included. Between the
+matches of a `/g` every byte the last match's way passed is at or
+before its end, so what was set past the end was tried and failed;
+what was set before it is not come to again; the end itself is
+forgotten (T573). A run (D241) sets its mark at every byte it passes,
+and a bit there means the run that set it has tried, or is past, every
+way out of the run from that byte to the end of the run; a run that
+comes to one stops short of it, and a run that begins on one fails.
+Where the memory is not made (too large, no room under the cap, or a
+backreference) the machine is the old one, and the limit of D244 ends
+what is long. Nothing in this was found wrong, and the code was not
+changed.
+
+**Held to itself** (`briefs/step19-limit/onoff.py`, every program run
+with and without `CURLY_RE_PLAIN`, every line both print compared):
+the review's four generators, 100,000 patterns of `wide` and 40,000 of
+each of `unicode`, `fold` and `counts`, and 60,000 of `dense`, a mode
+written for this account (patterns over `a` and `b` nested three
+deep, where the machine comes back to a place by many ways, and a
+backreference now and then): **2,676,730 lines the same, none
+different**; 53,699 lines after a fault of one of the two runs not
+compared. `dense` was seen red twice first, against copies of the
+tree broken on purpose (the forgetting between the matches of a `/g`
+taken out: 62 lines different in 3,000 patterns; a pattern with a
+backreference remembered through: 4), after its first form had shown
+nothing for the second, its backreferences being nearly all refused;
+the generator was mended until they were taken. With D240 to D242 the
+programs that faulted all have a backreference (214); without, 1,287
+faulted, most with none (`/a*?b/`, `/.+?A/` on long subjects: a lazy
+loop is no run, and the memory is what makes it linear).
+
+**Held to perl** (`briefs/step19-review/differential.py`, 50,000
+patterns `wide`, 15,000 `unicode`, 12,000 `fold`, 12,000 `counts`):
+**382,146 pairs of a pattern and a subject, 24,794 of them with a
+subject of 300 to 5,000 characters, none different**; sixteen patterns
+fault, each with a backreference; five batches had their long
+subjects taken out and were run again, for perl ran past five minutes
+on them.
+
+**The cases of T568, against perl** (`measure.py`; seconds and the most
+resident megabytes of the whole program, perl's beside ours, under
+the default knobs and under `t/knobs.sh`'s; the whole table in
+`outputs.txt`). Every answer is perl's:
+
+    pattern, subject             10 KB           100 KB          1 MB             10 MB
+    /x+y/ on x...                perl 0.00 5.3   0.01 5.2        0.00 6.0         0.02 14.4
+                                 ours 0.00 2.1   0.01 2.1        0.05 3.0         0.34 12.2
+                                 knobs 0.00 1.8  0.01 2.1        0.05 3.0         0.41 12.3
+    /\s+$/ on blanks, x          perl 0.01 5.3   0.01 5.5        0.01 6.8         0.03 24.0
+                                 ours 0.00 2.1   0.01 2.3        0.04 4.0         0.44 21.8
+                                 knobs 0.00 2.1  0.01 2.2        0.04 4.0         0.41 21.9
+    /.*b/ on a...                perl 0.00 5.3   0.00 5.2        0.01 6.0         0.02 14.7
+                                 ours 0.01 2.2   0.01 2.1        0.03 3.0         0.30 12.3
+                                 knobs 0.00 2.1  0.01 2.1        0.04 3.0         0.31 12.3
+    /^a*$/ on a...               perl 0.01 5.2   0.00 5.4        0.00 6.1         0.01 14.8
+                                 ours 0.01 2.0   0.00 2.1        0.01 2.9         0.06 11.5
+                                 knobs 0.00 2.1  0.00 2.0        0.01 2.9         0.08 11.5
+    /needle/ on hay ... needle   perl 0.00 5.2   0.00 5.4        0.00 6.8         0.02 24.0
+                                 ours 0.00 2.0   0.00 2.3        0.01 3.8         0.01 21.0
+                                 knobs 0.00 2.1  0.01 2.1        0.01 3.9         0.01 20.9
+    /(\w+)/g on words of four    perl 0.00 5.4   0.01 7.5        0.04 25.9        0.45 213.8
+                                 ours 0.00 2.3   0.01 4.2        0.07 24.2        0.49 225.1
+                                 knobs 0.02 2.2  0.74 4.2        cut at 120 s     cut at 120 s
+    /(\w+)/g on words of 999     perl 0.00 5.4   0.00 5.5        0.01 7.0         0.10 25.2
+                                 ours 0.00 2.0   0.00 2.1        0.03 3.8         0.13 22.0
+                                 knobs 0.00 2.1  0.01 2.1        0.02 4.0         0.47 22.0
+
+Time and memory grow with the string and no faster, but in two places.
+**`/(\w+)/g` on two hundred thousand words under the tests' knobs** is
+quadratic, and is the stress knob's and not the matcher's: each of the
+strings made is a collection of all the others (a `push` loop of
+20,000 strings is 2.4 s under the stress knob and 0.01 s without; this
+`/g` of 20,000 matches 0.8 s and 0.007 s). **`/(?:a|b)*c/` on ten
+megabytes** is linear in time but holds 24 bytes of stack a character
+(242 MB), and is `out of memory` under the tests' cap of 256 MB:
+loud, and the one shape to dislike. And T574's `/((?: hay)+)$/`,
+which perl is cut at after two minutes on a megabyte, is 0.03 s.
+
+**What still faults `pattern match too long`**: a pattern with a
+backreference on a long subject (`/(y?)x+\1z/` on 12,000 `x`, 5509),
+and one of T568's kind whose memory would be more than 64 MB or more
+than the cap has room for (5511). `out of memory`: a stack that
+outgrows the cap (5510). Each is tested at its edge.
+
+**The breakages** (`briefs/step19-mutations.py limit:`), run again
+whole on this tree: **36 of 36 caught**, the first run's two holes
+having been closed by lines of 5507.
+
+**The census** moved by four probes, all `pvm/` and `son-audit/`
+programs with `m /.../` in them: refused before at a later method call
+for step 17, they are refused now where the `m` is, by T571's message,
+and are open. No WRONG, and none left SAME.
+
+**Doubtful or left**: a lazy quantifier on one character is not a run,
+so `/a*?b/` is a frame a character (counted, and linear with the
+memory); a loop of a group is a frame or two a time round; the limit's
+constant (4 a word at each byte) rests on the argument above and on
+the generators, which never met it without a backreference.
+
 ### 21. Files and the outside
 
 Referee: perl. Size: large.
