@@ -1497,6 +1497,9 @@ class Typed:
             if ('&' + pm) not in self.mstack:
                 return [f'say("hid ", $self->&{pm}({self.iexpr(1)}));']
         if k < 9:
+            if self.where.startswith('method') and self.p(0.15):
+                # a die through the frames of method calls, maybe caught
+                return [f'die "stopped in {cls.name}\\n" if {self.bexpr(1)};']
             return [f'say("in {cls.name} ", {self.sexpr(1) if self.p(0.5) else self.iexpr(1)});']
         return None
 
@@ -1568,6 +1571,12 @@ class Typed:
             ms = [m for m, v in self.classes[c].all_methods(self.classes).items() if v[1] in ('int', 'str') and v[0] == 0]
             if ms:
                 body.append([f'for my $ob ({a}) {{\n', blk([[f'say("each ", $ob->{self.ch(ms)});']]), '}'])
+            ims = [m for m, v in self.classes[c].all_methods(self.classes).items() if v[1] == 'int' and v[0] in (0, [])]
+            if ims:
+                # methods called from a sort's block, in perl's order of comparing (D82, D83)
+                m1, m2 = self.ch(ims), self.ch(ims)
+                body.append([f'say("sorted ", join(",", map {{ $_->{m1} }} sort {{ $a->{m1} <=> $b->{m1} || $b->{m2} <=> $a->{m2} }} {a}));'])
+                body.append([f'say("best ", join(",", map {{ ref($_) }} grep {{ $_->{m2} > {self.r.randint(-2, 5)} }} {a}));'])
         # the last word: every variable, in a form that cannot fault
         tail = []
         for v, k in sorted(self.scopes[0].items()):
