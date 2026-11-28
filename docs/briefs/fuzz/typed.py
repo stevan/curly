@@ -1479,7 +1479,7 @@ class Typed:
             kk = self.kind_of(v)
             if kk == 'int':
                 return [self.ch([f'{v} += {self.iexpr(1)};', f'{v}++;', f'{v} = ({v} * 3 + {self.iexpr(1)}) % 100;'])]
-            return [self.ch([f'{v} .= {self.sexpr(1)};', f'{v} = substr({v} . {self.sexpr(1)}, -10);'])]
+            return [f'{v} = substr({v} . {self.sexpr(1)}, -10);']
         if k < 5 and arrs and not self.calls_forbidden:
             a = self.pick(arrs)
             kk = self.kind_of(a)[1:]

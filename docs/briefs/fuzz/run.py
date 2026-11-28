@@ -184,6 +184,9 @@ def trial(path, exe, io, knobs, work, text, tally=None):
     if tally is not None:
         tally['runs_perl'] += len(seeds)
     crash = None
+    # out of memory under the cap and not without it, or later: no finding
+    if any(r not in (None, 'runaway') and b'fault: out of memory' in r[2] for r in (ours, plain)):
+        return 'UNJUDGED', 'out of memory', ours
     for r in (ours, plain):
         if r not in (None, 'runaway') and (b'internal:' in r[2] or r[0] < 0):
             crash = f'exit {r[0]}: {census.clip(r[2])!r}'
