@@ -3556,3 +3556,20 @@ refused with D76's message, naming `this array` or `this hash`
 does (the walk already refuses the same shapes in a list, and the
 answer is one only perl's aliasing explains).
 
+**D321. An empty method with no signature is a fault where a list is
+wanted.** *(The builder's default; T781.)* perl compiles `method m { }`
+with the unpacking of `$self` as its one statement, and gives that
+back: the object, where a list is wanted (`say "each ", $o->m;` prints
+`each A=OBJECT(0x...)`), and undef where one value is. With a
+signature, `method m() { }`, and for a sub, the value is the empty
+list, as the language has it (D79). The language gave the empty list:
+found by the fuzzer, seed 4001046, a WRONG. What is done: such a
+method's body faults where a list is wanted, `A->m has an empty block
+and no signature, which perl gives back as the object where a list is
+wanted`, at the method's line (codegen.ts, `genSub`); for nothing and
+for one value it is as perl has it (7404; 7405 what stays in).
+Rejected: agreeing with perl (an object out of a body with nothing in
+it, a quirk of how perl unpacks `$self`, which D179 does not want
+repeated); refusing the empty method (a stub a subclass overrides is
+common, and called for nothing it is right).
+

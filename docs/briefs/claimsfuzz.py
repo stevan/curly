@@ -37,6 +37,10 @@ FUZZ = [
     c('T780-hash', 'TRAPS; D320', 'my $x = 3; my $r = {a => $x, b => ($x = 5)}; say $r->{a};', out='5\n'),
     c('T780-call', 'TRAPS; D320', 'my $y = 2; sub f() { $y = 7; return 1 } my $s = [$y, f()]; say $s->[0];', out='7\n'),
     c('T780-early', 'TRAPS; D320', 'my $x = 3; my $r = [$x + 0, ($x = 5)]; say "@{$r}";', out='3 5\n'),
+    # ---- T781: an empty method with no signature gives back the object
+    c('T781', 'TRAPS; D321', 'use experimental "class"; class A { method add { } } my $o = A->new; my @l = $o->add; say scalar(@l), " ", ref($l[0]);', out='1 A\n'),
+    c('T781-scalar', 'TRAPS; D321', 'use experimental "class"; class A { method add { } } my $s = A->new->add; say defined($s) ? "def" : "undef";', out='undef\n'),
+    c('T781-signature', 'TRAPS; D321', 'use experimental "class"; class A { method add() { } } my @l = A->new->add; say scalar(@l);', out='0\n'),
     # ---- T601: a sort given back to a call for nothing is skipped
     c('T601', 'TRAPS; D245', 'sub f() { return sort { say "cmp"; $a <=> $b } (2, 1); } f(); say "end";', out='end\n'),
     c('T601-list-worked-out', 'TRAPS; D245', 'sub p($x) { say "p$x"; $x } sub f() { return sort { say "cmp"; $a <=> $b } (p(2), p(1)); } f(); say "end";', out='p2\np1\nend\n'),

@@ -1,0 +1,3 @@
+undef
+fault: A->add has an empty block and no signature, which perl gives back as the object where a list is wanted at t/7404-fuzz-fault-empty-method-list.pl line 9.
+exit: 1

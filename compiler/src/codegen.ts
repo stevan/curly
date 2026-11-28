@@ -1490,7 +1490,12 @@ const genSub = (s: Sub, fn: number, strings: string[], names: Resolution): strin
         || (last.expr.kind === 'assign' && (last.expr.target.kind === 'array' || last.expr.target.kind === 'myarray')));
     const before = last?.kind === 'do' && !listAssigned ? s.body.slice(0, -1) : s.body;
     lines.push(...before.flatMap(t => genStmt(t, out)));
-    if (last === undefined) {
+    if (last === undefined && s.method?.how === 'method' && s.params.length === 1 && s.params[0]!.slurpy && s.params[0]!.my === undefined && s.params[0]!.rest === undefined) {
+        // D321: an empty method with no signature is the object to perl
+        // where a list is wanted (its unpacking of `$self` is its last
+        // statement), and undef where one value is (T781).
+        lines.push('if (want == RT_LIST) {', `    cx->line = ${s.pos.line};`, `    rt_fault(cx, ${cString(`${label(s)} has an empty block and no signature, which perl gives back as the object where a list is wanted`)});`, '}');
+    } else if (last === undefined) {
         lines.push('if (want == RT_LIST) r = rt_absent();');
     } else if (listAssigned) {
         lines.push(`if (want != RT_VOID) {`, `    cx->line = ${last.pos.line};`, `    rt_fault_sub(cx, ${name}, RT_NO_VALUE);`, '}');
