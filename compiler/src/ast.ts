@@ -40,7 +40,7 @@ export type Binary = { kind: 'binary'; op: string; left: Expr; right: Expr; pos:
 export type Expr = Int | Num | Str | Interp | Constant | Var | My | Assign | Step | Unary | Binary | Ternary | Apply | Invoke
     | ArrayVar | MyArray | Elem | LastIndex | List | Slice | ArrayOp | ListAssign | ListOp | Binder | Sort | HashOp
     | Chain | Anon | Ref | Deref | Sderef | AnonSub | CallRef | SubRef | CurSub
-    | MethCall | New | CurClass | Isa;
+    | MethCall | New | CurClass | Isa | Readline | StdinEof;
 
 // Step 17a (D170 to D178, D187). A method call, `EXPR->NAME(ARGS)` or
 // `EXPR->NAME`: the invocant is worked out first, then the arguments, and
@@ -60,6 +60,14 @@ export type CurClass = { kind: 'curclass'; pos: Pos; bracketed?: true };
 
 // `EXPR isa NAME`, NAME a class of the program's (T52). `pos` is `isa`'s.
 export type Isa = { kind: 'isa'; left: Expr; cls: string; pos: Pos; bracketed?: true };
+
+// `<STDIN>` (step 21a; D211): the next line, or undef, where one value is
+// wanted, and every line that is left where a list is, as an array is its
+// count or its elements. `eof(STDIN)` (D214).
+// With `handle`, `<$fh>`: of the file handle the scalar variable holds
+// (step 21b; D281).
+export type Readline = { kind: 'readline'; handle?: Var; pos: Pos; bracketed?: true };
+export type StdinEof = { kind: 'stdineof'; pos: Pos; bracketed?: true };
 
 // A sub with no name, where a value may begin (step 14; D161): `sub
 // (PARAMETERS) { ... }` and `sub { ... }`. Its value is a reference to the
@@ -208,11 +216,22 @@ export type Use = { kind: 'use'; version: string; pos: Pos };
 export type Pragma = { kind: 'pragma'; name: string; args: readonly Expr[]; pos: Pos };
 
 // A builtin that is a statement, `say` and `print`, and its arguments.
-// With `stderr`, `say STDERR LIST;` (15b).
-export type Call = { kind: 'call'; name: string; args: readonly Expr[]; stderr?: true; pos: Pos };
+// With `handle`, `say STDERR LIST;` (15b), and STDOUT, and `printf` to
+// either (step 21a; D218).
+// With `to`, `print $fh LIST;` and `print { EXPR } LIST;` (step 21b; D278):
+// the first of `args` is then what gives the file handle written to, an
+// `apply` of `print handle`, worked out before the list as any first item
+// is (T683).
+export type Call = { kind: 'call'; name: string; args: readonly Expr[]; handle?: string; to?: true; pos: Pos };
+
+// `exit;` and `exit EXPR;` (step 21a; D217).
+export type Exit = { kind: 'exit'; value?: Expr; pos: Pos };
 
 // An expression as a statement: an assignment, a `++` or `--`, a `my`.
-export type Do = { kind: 'do'; expr: Expr; pos: Pos };
+// (`novalue`: `chomp(my $x = EXPR);`, which is one statement for its `my`'s
+// sake and is worth nothing to a sub or a block that ends in it: perl's
+// value would be how many characters `chomp` took, D130, T522.)
+export type Do = { kind: 'do'; expr: Expr; novalue?: true; pos: Pos };
 
 // `{ ... }`: a scope.
 export type Block = { kind: 'block'; body: readonly Stmt[]; pos: Pos };
@@ -295,7 +314,7 @@ export type Return = { kind: 'return'; value?: Expr; pos: Pos };
 export type Try = { kind: 'try'; body: readonly Stmt[]; var: My; handler: readonly Stmt[]; pos: Pos };
 
 export type Loop = While | For | Foreach;
-export type Stmt = Use | Pragma | Call | Do | Block | If | While | For | Foreach | Jump | Sub | Return | Try | Class;
+export type Stmt = Use | Pragma | Call | Do | Block | If | While | For | Foreach | Jump | Sub | Return | Try | Class | Exit;
 
 // `end` is where the file ends, for a diagnostic about what isn't there.
 export type Program = { kind: 'program'; body: readonly Stmt[]; end: Pos };

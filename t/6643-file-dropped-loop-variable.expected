@@ -1,0 +1,4 @@
+f.txt: foreach
+1
+g.txt: map
+k.txt: for it

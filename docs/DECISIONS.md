@@ -2944,3 +2944,318 @@ answer is noted whatever errno says, for macOS's library, which sets
 none. (8) A shift by -2^63 has its test. (9) `atan2(` joins `substr(`
 and `index(` in the file-handle guess, as a function of the table.
 Rejected: perl's fold, modelled, for (1).
+
+## Step 21: files and the outside
+
+**D210 to D221. Step 21a, the outside but files: each question
+answered with its recommendation.** *(User, 2026-11-27: "I pre-approve
+all your recommendations, so do not ask me for confirmation and just
+keep building." The recommendations are Fable 5.2's, 2026-11-27; each
+is his to overturn. `PLAN.md`, step 21, has the text and what was
+rejected; `TRAPS.md`, T500 to T515, the programs; `briefs/claims21.py`,
+the claims.)*
+**D210. Step 21 is three sub-steps**: 21a stdin, `@ARGV`, `%ENV`,
+`exit`, STDOUT, `printf` to a handle and one environment for the
+checks; 21b `open`, `close`, handles as values, `<$fh>`, `print
+{$fh}`, `$!`, a clean directory per run; 21c file tests and
+directories. Each is proposed in full, reviewed and built before the
+next. Rejected: one step.
+**D211. `<STDIN>` is the one readline of 21a**: a line, or undef at
+the end, where one value is wanted, and every line that is left where
+a list is, wherever an array is its count or its elements; each byte a
+character without `use open`, UTF-8 with it, and every sequence perl's
+`:encoding(UTF-8)` warns of a fault, `malformed UTF-8 read`, a
+character cut short at the end too, which perl drops in silence
+(T502). `readline`, `<>`, `<<>>`, `<FH>`, `<$fh>` and globs are
+refused. Rejected: `readline(STDIN)` beside it; decoding without `use
+open`.
+**D212. `while (... = <STDIN>) { }` is tested with `defined`, as perl
+tests it; a readline, or `=` of one, as the whole test of `until`, a
+C-style `for` or a loop modifier is refused, and `while (<STDIN>)`
+(perl's global `$_`)** (T501, T511). Elsewhere a line is tested for
+truth. Rejected: following perl into the other shapes.
+**D213. An element assigned a readline is refused when working out
+which element could read a line or call a sub**: perl reads the line
+into the element after working it out, against D80 (T508-order).
+Rejected: generating that assignment in perl's order; refusing every
+element there.
+**D214. `eof(STDIN)`, brackets always**; `eof()` and `eof` alone are
+refused (T509).
+**D215. `@ARGV` is an ordinary array, filled as the program starts**,
+each argument a string of its bytes; `my @ARGV` is refused (T503,
+T505).
+**D216. `%ENV` is a hash filled as the program starts, and read-only**:
+a store, a `delete`, an assignment, through a reference too, is the
+fault `%ENV is read-only`; `my %ENV` is refused (T504, T505). Its keys
+are in the environment's order (D27). Rejected: a writable `%ENV`
+that makes strings of what is stored, as perl's does.
+**D217. `exit` is a statement**: `exit;`, `exit EXPR;`, `exit(EXPR);`,
+with an `if` or `unless`; its argument a named unary operator's, an
+operator after it refused; the status the low eight bits of a whole
+number; stdout and stderr flushed; no `try` catches it (T506, T507).
+Rejected: a fault outside 0 to 255.
+**D218. STDOUT is a handle beside STDERR after `say`, `print` and
+`printf`, and `printf` to either formats** (T500: the compiler took
+`printf STDERR` since the merge of 15b and 16b, and printed the
+format as text). A handle in brackets, `printf(STDOUT ...)`, is
+refused.
+**D219. `chomp(my $x = EXPR);` and `chomp($x = EXPR);`**: the variable
+is assigned what `chomp` makes of the value (T512).
+**D220. One environment for perl and the program in every check**:
+`PATH`, the collector's knobs and the test's `# env:` (perl has its
+seed beside them, T514); `t/oracle/Warned.pm` marks `exit`, so a
+`dies` test that ends by `exit 255` fails; a claim may give perl
+stdin, arguments and an environment. Closes the step-21 items of
+`TRAPS.md`, "The checks themselves", but the clean directory per run,
+which is 21b's. Rejected: the machine's whole environment for the
+program.
+**D221. `finally` and `defer` stay refused** (D144 stands): nothing in
+21a needs cleanup, and 21b's handles are closed when collected or at
+the end. Rejected: taking them now (perl warns of `finally`; `defer`
+needs `use feature`, which D16 cuts).
+
+**D222 and D223. The adversarial review of step 21a: the reviewer's
+defaults.** *(Fable 5.2, 2026-11-28, a reader who did not build 21a,
+under the user's standing instruction of 2026-11-27; each is his to
+overturn. `briefs/step21-review/README.md` has the findings, `TRAPS.md`
+T517 to T522 the programs.)*
+**D222. A line assigned is tested for truth only where perl says
+nothing, and a line read stands beside no constant test.** Two
+refusals. (1) `TARGET = <STDIN>` as the left operand of `&&`, `||`,
+`and` or `or`, or as the whole test of an `if` or `unless` that has no
+`else` and no `elsif`, block or modifier: perl warns `Value of <HANDLE>
+construct can be "0"; test with defined()` (T518). It stays in as the
+test of an `if` with an `else`, of an `elsif`, of `? :`, under `!`, and
+on the right of `&&` and `||`, where perl is silent; D212's `while` is
+untouched. `//` is refused with `&&` and `||`, where perl is silent:
+no pass tells the three apart, and nobody is known to write it.
+(2) `<STDIN>`, or `=` of one, as the operand that is left when perl
+folds a constant test away, `1 && ...`, `0 || ...`, `1 ? ... : ...`:
+perl then reads it as if it stood alone, the element before the line
+(T519, against D213's check) and a loop's test with `defined` (T520,
+against D212's). "Constant" is D53's `folds`, which says yes to a
+little more than perl folds. Rejected: following perl's folding and
+giving its answers (a folder of the compiler's own, to be held to
+perl's, for programs nobody writes); a fault as the program runs for
+(1) (the shapes are known as it compiles). T521 and T522 change no
+rule: the first agrees with perl, the second is D130 kept.
+**D223. `PATH` is `/usr/bin:/bin` for perl and the program in every
+check**, not the machine's (D220 gave both the machine's): a test that
+prints `$ENV{PATH}` passed on the machine that wrote its `.expected`
+and would fail on the next. Neither perl nor the program is found by
+it. Rejected: no `PATH` at all (a program that asks whether it is set
+is a fair test).
+
+**D270 to D283. Step 21b, files and handles: each question answered
+with its recommendation.** *(Fable 5.2, 2026-11-28, under the user's
+standing instruction of 2026-11-27, "I pre-approve all your
+recommendations"; each is his to overturn. `PLAN.md`, step 21, "21b,
+the proposal", has the text and what was rejected; `TRAPS.md`, T680 to
+T699, the programs; `briefs/claims21.py`, `STEP21B`, the claims.)*
+**D270. 21b is text files through lexical handles**: `open` with three
+arguments, `close`, `<$fh>`, `eof($fh)`, `print`, `say` and `printf` to
+a handle, and `$!`. Refused for good or until asked for: `open` with
+two arguments, a mode with a layer or a `+`, a mode that is not a
+literal, pipes, `binmode`, `seek`, `tell`, `readline`, `local $/`,
+`$.`. 21c keeps file tests, `unlink`, `rename` and directories.
+Rejected: all of it in one step.
+**D271. A file handle is a reference**, of a fifth kind beside an
+array's, a hash's, a scalar's and a sub's: true, defined, `==` and `!=`
+by identity, D112's fault wherever a number or a string is wanted
+(perl writes `GLOB(0x...)`), `ref` gives `GLOB`, a `die` throws one as
+itself. `open`'s first argument is `my $x` or a scalar variable: undef
+there is given a new handle, a handle is opened again in place, as
+perl opens the same glob again (T685), anything else is the fault `not
+a file handle`. A failed `open` leaves a handle too (T686). Rejected: a
+kind apart with faults of its own (every operator would name it);
+refusing `open` of a variable that holds a handle (perl's answer is one
+line of the runtime).
+**D272. The language keeps perl's errno.** Three things change it: an
+`open` that works sets it to what asking whether the file is a
+terminal leaves (ENOTTY, 25: the runtime asks too, with `isatty`); an
+`open` that fails sets it to the system's reason; a readline that
+meets the end of its input, a file's or stdin's, for the first time
+sets it to 0 (`eof()` does not, and the end once met is not looked for
+again). An uncaught `die` exits with it when it is not 0, as perl does
+(T680, T681). D151 stands beside it: after a number underflowed an
+uncaught `die` is still a fault. The claim this rests on, that nothing
+else in the language moves perl's errno, is held by
+`briefs/step21b-review/errno.py` over every golden test perl runs to
+its end, and every step that adds something that could (step 22's
+`sqrt`, `log`, `exp`; 21c's file tests) must rerun it. Rejected: a
+fault for every uncaught `die` after an `open` (D151's way: it takes
+away the message of `open(...) or die "...: $!"`).
+**D273. `$!` is a string, and is read only while the last `open`
+failed**: the system's words for the reason, as perl gives them
+(`strerror`). Read when no `open` has been tried, or when the last one
+worked, or after a read met the end of its input, it is the fault `$!
+where no open has just failed` (perl gives the empty string, or
+`Inappropriate ioctl for device`, by its past). Where a number is
+wanted it is a string that is no number, D40's fault (perl gives the
+number of the error, which differs between systems). In double quotes
+`$!` is a piece; before `[`, `{` or an arrow and one of them it is
+refused (perl reads `@!` or `%!`, T689). Refused: `$! = ...`, `${!}`,
+`%!`, `@!`. Rejected: only in the `die` of `open(...) or die`; perl's
+text whatever the past.
+**D274. `open(...) or die LIST;` and `open(...) || die LIST;` are
+statements, and so after `close(...)`**: the one place a statement is
+joined to another (against D56, D146), because it is how Perl opens a
+file. `open` is a value like any builtin's, `1` or undef, and stands
+where one may (`die ... unless open(...)`, the test of an `if`); as a
+statement alone it is done for what it does. A `my` in its first
+argument is the statement's own, or an `if`'s, `unless`'s or `while`'s
+test's. Rejected: `open(...) or return`, `or warn`, `or next` (an `if`
+says them).
+**D275. Only plain files.** `open` of a directory (which perl opens,
+and then reads nothing from, T688), a device or a pipe is the fault
+`open of what is not a plain file`; a NUL in a name (perl warns) and a
+character past ASCII in one (perl's bytes for it depend on the
+string's past) are faults; undef for a name is D48's (perl opens a
+file with no name). Rejected: `/dev/null` and the like (a program that
+wants no output prints none).
+**D276. No file is open twice when one of the two is for writing**:
+the `open` that would make it so is the fault `open of a file the
+program has open, one of the two for writing`, by the file itself (its
+device and number), after a collection has closed every handle nothing
+holds. perl holds back what is written (8192 bytes) and frees a handle
+the moment its last reference goes (T692); with this rule nothing a
+program reads can tell when a write reached its file, so the runtime
+buffers as it likes and a handle dropped without `close` is closed
+when it is collected, or as the program ends, whichever way it ends.
+Rejected: perl's buffer and its moment of freeing, copied (the second
+needs a count of references).
+**D277. What perl warns of, or answers in silence, for a handle used
+the wrong way is a fault**: a read or `eof` of one that is not open or
+is open for writing, a write to one that is not open or is open for
+reading (perl warns of all but `eof` of a closed one, which is true in
+silence); `close` of one that is not open (perl: false, errno 9, in
+silence); a write the system refuses. Rejected: perl's silent answers
+(each is a mistake in the program, and the second needs errno 9).
+**D278. `print $fh LIST`, and `print { EXPR } LIST`**, and so `say`
+and `printf`. A scalar variable first after the word is a handle when
+a blank follows it and then what begins a value: a quote, a digit, `$`
+or `@`, a word that is no operator, `!` not before `=` or `~`, a
+heredoc, `(`; the last is then refused as it is after `STDERR` (the
+list has no brackets of its own), and so is `\` (perl warns). T111's
+refusals stand (`print $fh -1`). In the braces one expression. The
+handle is worked out, and looked at, before the list (T683). Rejected: the braces only (D21's
+wariness: the plain form is what is written).
+**D279. A `die` or a `warn` whose message does not end in a newline,
+while the handle read last is a file's, still open, that has given a
+line, is a fault.** perl adds `, <$fh> line N` to the message while
+that handle lives (T682), and when a handle dies is perl's count of
+references. Exact where it can be: stdin's is named as before (T516);
+a handle that was closed is not named; `eof($fh)` makes `$fh` the
+handle read last, as in perl. Rejected: always naming an open handle
+(WRONG once perl has freed it); refusing every such `die` in a program
+that reads a file.
+**D280. A file's bytes and characters are stdin's and stdout's**
+(D39, D211): without `use open ':std', ':encoding(UTF-8)'` each byte
+read is a character and a character past ASCII written is a fault;
+with it both ways are UTF-8 and every malformation is a fault.
+Rejected: `'<:encoding(UTF-8)'` in the mode (one way to say it).
+**D281. `<$fh>` is `<STDIN>` with another handle**: one scalar
+variable in the angle brackets, and D211 to D213 and D222 hold of it
+word for word, a list where a list is wanted too. `eof($fh)` has
+brackets, as `eof(STDIN)` has. Rejected: `<$h{fh}>` (a glob to perl),
+`readline($fh)` (a second spelling).
+**D282. Every run of a test is in a directory of its own**, perl's
+and the program's: empty but for the files the test's `# file:
+NAME=BYTES` headers name (as `# stdin:` writes bytes), made before the
+run and removed after it, the test's own source at the path it has in
+the repository so that every message names it as before. And with at
+most 256 files open at once, whatever the machine allows. Rejected: a
+directory a test names (two runs of perl, eight seeds each, would
+share it).
+**D283. `close $fh;` without brackets is in, as a statement on one
+scalar variable**, with `or die` or a modifier after it; `close(EXPR)`
+takes one value. Rejected: `close` with no argument (the handle
+selected last, to perl).
+
+**D284 to D286. The review of step 21b: the builder's defaults.** *(Fable
+5.2, 2026-11-28, under the user's standing instruction of 2026-11-27;
+each is his to overturn. `PLAN.md`, step 21, "What the review found
+(21b)"; `TRAPS.md`, T694 to T696.)*
+**D284. `$!` stands in a string, or alone on the right of `=` to a
+scalar variable, and nowhere else.** `$!` is perl's own variable, and
+perl reads a variable when the operator it is an operand of runs (D14):
+`say $!, f();` and `$! . f()` say what `f` left there, `$h{f()} = $!`
+too, and a sum that underflows between changes it as well (T695). A
+value of the language is made where it stands; so `$!` is refused
+wherever the two could differ, which is everywhere but a string
+(`"$!"`, made where it stands, T196) and `my $why = $!;`. D273's rule
+for when it may be read stands. Rejected: a slot of its own that the
+runtime keeps, read late as a variable is (every operator would have to
+know the value that says "no open has just failed"); refusing only
+when something after it in the statement could move errno (which
+something is, is a list as long as the language).
+**D285. `open`'s third argument is one value by how it is written.**
+To perl it is a list (T694): an array there is its elements, each an
+argument, and a line read reads every line. So an array, a hash, a
+list, a slice, a range, a line read, `map`, `grep`, `sort`, `reverse`,
+`keys`, `values`, and a `? :` or `||` with such an arm, are refused
+there; a call that gives a list is D18's fault as the program runs.
+Rejected: perl's list (one name is the file's, two are a death: nothing
+is gained by an array of one).
+**D286. T111's refusal holds after `die`, `warn`, `join`, `reverse`
+and `sprintf` too.** perl guesses that a scalar variable first after a
+list operator is a file handle when a blank and then what could begin a
+value follow it, after every list operator (T696): `warn $x -1;` and
+`join $x -1, ...` do not compile. Steps 10a, 15 and 16b took them, and
+ran them as a subtraction. Refused, with T111's message, brackets
+between or not. Rejected: nothing; they are no Perl.
+
+**D287. The independent review of step 21b: perl has a handle in its
+hand before the rest of its statement is worked out, and counts no
+reference for it.** *(Fable 5.2, 2026-11-28, a reader who did not build
+21b, under the user's standing instruction of 2026-11-27; his to
+overturn. `briefs/step21b-review/INDEPENDENT.md`; `TRAPS.md`, T697 to
+T699.)* Two statements take a handle first and work something out
+after: `print`, `say` and `printf` to a handle, whose list comes after
+(T683), and `open`, whose name does. perl's stack counts no references,
+so what is worked out after may free the handle perl is holding: a
+print's list that assigns the handle's variable, deletes its key or
+drops the reference it was reached through leaves `print() on unopened
+filehandle` and an empty file (T697); an `open` whose name assigns its
+variable dies, or opens another variable's handle (T698). And `open`
+has made its handle, or looked at what its variable holds, before the
+name is worked out: the name sees a handle there (T699). So:
+(1) **`open` makes or takes its handle first, then works its name
+out**, as perl does; what the variable holds that is no handle is the
+fault it was, before the name. (2) **`open`'s name may not change the
+variable the file is opened in**, by an assignment, through a sub it
+calls or through a reference: refused, for `open(my $fh, ...)` too,
+whose `my` a sub written below it can assign. (3) **No item of the list
+of a `print`, `say` or `printf` to a handle may change what gives the
+handle**: the variable, the array or hash of an element, the head of a
+chain and what references reach, as D76 names them; refused. A handle
+that a call gives (`print { out() } ...`) is held by the call's value,
+and is in. Rejected: counting, for these two statements only, whether
+another reference to the handle lives (a collector does not know, D276
+and D279 are the same wall); a fault as the program runs when the
+variable no longer holds the handle that was taken (it catches the
+assignment, and not a key deleted or a reference dropped while a copy
+is held elsewhere, where perl is right and the fault would be noise);
+letting a list that only opens the handle again through (perl writes to
+the new file, and so would the language: it is refused because an
+`open` is an assignment to its variable for every walk there is, and no
+program was found that wants it).
+
+## The merge of step 21 into main
+
+**D290. At the merge of step 21 (2026-11-28), D274 is D260's.** *(The
+merger's default, under Stevan's standing instruction of 2026-11-27;
+his to overturn.)* Step 21b made `open(...) or die LIST;` the one
+statement that is two joined (D274), beside a main that had since taken
+`EXPR or die LIST;`, `or return`, `or last`, `or next` and `and` for
+every statement (D260). One rule is kept, D260's: after `open(...)` or
+`close(...)` as a statement, what may follow is what may follow any
+statement, so `open(...) or return;` and `open(...) or next;` are in
+(perl runs each as written; `docs/briefs/merge-21/`), and anything else
+after the word is refused with D274's message, which names both. The
+`my` of `open(my $fh, ...)` is the statement's own, as D260 has a `my`
+on its left. And `do { } while ($x = <$fh>);` is tested with
+`defined`, as perl tests it, as `while ($x = <$fh>)` is (D212): main's
+`do { } while` (D253) had not met a line. Rejected: two rules for one
+shape; D274's refusal of `or return` and `or next`, which D260 had
+already overturned for every other statement.

@@ -37,14 +37,16 @@ import type { ArrayOp, Binder, Chain, Class, Deref, Expr, If, Program, Sderef, S
 import type { ClassInfo } from './resolver.ts';
 import { behind } from './shapes.ts';
 import type { Resolution } from './resolver.ts';
-import { handsOn, shaped, voidOneValue } from './shapes.ts';
+import { handsOn, readsLine, shaped, voidOneValue } from './shapes.ts';
 import type { Gives } from './shapes.ts';
 
 // The context an expression is worked out in (D18): one of perl's three,
 // or the one its own sub was called in, which a `return` and a last
 // statement hand on.
-type Want = 'void' | 'scalar' | 'list' | 'pass';
-const WANT: Readonly<Record<Want, string>> = { void: 'RT_VOID', scalar: 'RT_SCALAR', list: 'RT_LIST', pass: 'want' };
+// (`given`: an item of the list a sub gives back, which is a list unless
+// the sub was called for nothing: perl hands that on too, T521.)
+type Want = 'void' | 'scalar' | 'list' | 'pass' | 'given';
+const WANT: Readonly<Record<Want, string>> = { void: 'RT_VOID', scalar: 'RT_SCALAR', list: 'RT_LIST', pass: 'want', given: '(want == RT_VOID ? RT_VOID : RT_LIST)' };
 
 // A C string literal of `text`'s UTF-8 bytes. Octal, three digits, for
 // whatever isn't plain: a shorter escape would swallow a digit after it.
@@ -89,6 +91,23 @@ const temp = (b: Code, call: string): C => {
     b.frame.temporaries = Math.max(b.frame.temporaries, b.values);
     b.lines.push(`${t} = ${call};`);
     return { c: t, place: true };
+};
+
+// Before a call of a sub, or an `open` (step 21b, T700): which slots of
+// the frame are in use while it runs, so that a collection may empty the
+// rest; a handle that only a slot nothing will read again holds is then
+// closed, as perl closes it at the brace. The variables in scope come
+// first (`live`), and then the temporaries made so far (`top`); a
+// temporary made in a branch not taken is counted, which keeps what it
+// held. `disarm`, as the call returns: every slot is kept again.
+const arm = (b: Code, site: Expr): boolean => {
+    const k = b.names.live.get(site);
+    if (k === undefined) return false;
+    b.lines.push(`frame.live = ${(b.fn === 0 ? b.names.file : 0) + k}; frame.top = ${b.names.frames[b.fn]! + b.values};`);
+    return true;
+};
+const disarm = (b: Code, armed: boolean): void => {
+    if (armed) b.lines.push('frame.top = 0;');
 };
 
 // A pointer to an expression's value, which is put in a temporary first
@@ -170,7 +189,7 @@ const isRepeat = (e: Expr): boolean => e.kind === 'binary' && infixOp(e.op)?.lis
 // What is more values than one, or fewer, where a list is wanted.
 const listy = (in_: Expr): boolean => {
     const e = through(in_);
-    return e.kind === 'array' || (e.kind === 'deref' && !e.last) || e.kind === 'list' || isRange(e) || isRepeat(e)
+    return e.kind === 'array' || (e.kind === 'deref' && !e.last) || e.kind === 'list' || isRange(e) || isRepeat(e) || e.kind === 'readline'
         || e.kind === 'slice'
         || (e.kind === 'arrayop' && e.op === 'splice')
         || (e.kind === 'listop' && e.op === 'reverse')
@@ -215,13 +234,19 @@ const genArguments = (args: readonly Expr[], room: number, b: Code): number => {
 
 // A list, built in a temporary: made empty, and each item added to it in
 // turn, a value or the values of what is itself a list.
-const genList = (items: readonly Expr[], b: Code, strict: Strict = 0): C => {
+// `given`: the list is what a sub gives back (a `return`'s, or its last
+// statement's). To a call for nothing perl hands "nothing wanted" on to
+// each item that takes its context from where it stands, and a readline
+// there reads one line, not all that are left (T521); so do the calls
+// among the items. An item that makes a list whatever is wanted of it (a
+// slice, a `sort`, a call's arguments) is not `given`.
+const genList = (items: readonly Expr[], b: Code, strict: Strict = 0, given = false): C => {
     const list = temp(b, 'rt_array_new(cx)');
-    items.forEach(item => addItem(item, list.c, b, strict));
+    items.forEach(item => addItem(item, list.c, b, strict, given));
     return list;
 };
 
-const addItem = (in_: Expr, list: string, b: Code, strict: Strict): void => {
+const addItem = (in_: Expr, list: string, b: Code, strict: Strict, given = false): void => {
     const e = through(in_);
     if (e.kind === 'array') {
         // A hash where a list is wanted: its keys and values by turns.
@@ -239,7 +264,13 @@ const addItem = (in_: Expr, list: string, b: Code, strict: Strict): void => {
         const c = e.op === 'keys' ? unfrozen(b, () => box(b, e, false)) : box(b, e, false);
         b.lines.push(`rt_list_add_${e.op}(cx, ${list}, ${c});`);
     } else if (e.kind === 'list') {
-        e.items.forEach(item => addItem(item, list, b, strict));
+        e.items.forEach(item => addItem(item, list, b, strict, given));
+    } else if (e.kind === 'readline') {
+        // Where a list is wanted, every line that is left (T508).
+        // (Of a file handle, step 21b: the variable is read here.)
+        const [one, all] = e.handle === undefined ? ['rt_readline(cx)', `rt_list_add_lines(cx, ${list})`]
+            : [`rt_readline_fh(cx, ${genExpr(e.handle, b).c})`, `rt_list_add_lines_fh(cx, ${list}, ${genExpr(e.handle, b).c})`];
+        b.lines.push(given ? `if (want == RT_VOID) { ${one}; } else { ${all}; }` : `${all};`);
     } else if (e.kind === 'binary' && isRange(e)) {
         const from = genExpr(e.left, b);
         const to = genExpr(e.right, b);
@@ -258,7 +289,7 @@ const addItem = (in_: Expr, list: string, b: Code, strict: Strict): void => {
             b.lines.push(`rt_list_add_slice(cx, ${list}, ${from.c}, ${indexes.c}, 1);`);
         }
     } else if (e.kind === 'binary' && isRepeat(e)) {
-        const values = genList([e.left], b, strict === 2 ? 2 : 0);
+        const values = genList([e.left], b, strict === 2 ? 2 : 0, given);
         const count = genExpr(e.right, b);
         b.lines.push(`rt_list_add_repeat(cx, ${list}, ${values.c}, ${count.c});`);
     } else if (e.kind === 'arrayop' && e.op === 'splice') {
@@ -274,9 +305,9 @@ const addItem = (in_: Expr, list: string, b: Code, strict: Strict): void => {
     } else if (e.kind === 'ternary' && (listy(e) || strict === 2)) {
         const test = genExpr(e.test, b);
         b.lines.push(`if (rt_is_true(cx, ${test.c})) {`);
-        addItem(e.then, list, b, strict);
+        addItem(e.then, list, b, strict, given);
         b.lines.push('} else {');
-        addItem(e.else, list, b, strict);
+        addItem(e.else, list, b, strict, given);
         b.lines.push('}');
     } else if (e.kind === 'binary' && infixOp(e.op)?.when !== undefined && (listy(e) || strict === 2)) {
         // The left side is one value, an array's count too (T150); the
@@ -284,7 +315,7 @@ const addItem = (in_: Expr, list: string, b: Code, strict: Strict): void => {
         const left = genExpr(e.left, b);
         const kept = left.place ? left : temp(b, left.c);
         b.lines.push(`if (${infixOp(e.op)!.when}(cx, ${kept.c})) {`);
-        addItem(e.right, list, b, strict);
+        addItem(e.right, list, b, strict, given);
         b.lines.push('} else {', `rt_list_add(cx, ${list}, ${kept.c});`, '}');
     } else if (e.kind === 'elem' && strict === 2) {
         const at = genExpr(e.index, b);
@@ -297,7 +328,7 @@ const addItem = (in_: Expr, list: string, b: Code, strict: Strict): void => {
         b.lines.push(`rt_list_add(cx, ${list}, ${value.c});`);
     } else {
         // One value, or none: a sub that returned nothing (D79).
-        b.lines.push(`rt_list_add(cx, ${list}, ${genExpr(in_, b, 'list').c});`);
+        b.lines.push(`rt_list_add(cx, ${list}, ${genExpr(in_, b, given ? 'given' : 'list').c});`);
     }
 };
 
@@ -350,7 +381,9 @@ const genBinder = (e: Binder, b: Code, list: string): void => {
     } else {
         addItem(last.expr, list, b, 0);
     }
-    b.lines.push('}', ...thaws, `cx->line = ${b.line};`);
+    // What the list and `$_` hold is let go (T700): a declaration of the
+    // statement may have its slot after theirs, which keeps them in scope.
+    b.lines.push('}', ...thaws, `${held} = rt_undef();`, `${it} = rt_undef();`, `cx->line = ${b.line};`);
     b.frozen = outer;
 };
 
@@ -392,7 +425,9 @@ const genSort = (e: Sort, b: Code, list: string): void => {
     b.lines.push(...statements, `cx->line = ${last.pos.line};`);
     const answer = genExpr(last.expr, b);
     b.lines.push(`rt_sort_answer(cx, ${so}, ${answer.c});`, '}', `rt_sort_end(cx, ${so}, ${list});`,
-        ...each.arrays.map(a => `rt_thaw(cx, ${slot(a)});`), ...(frozen ? [`rt_thaw_all(cx, ${frozen});`] : []), `cx->line = ${b.line};`);
+        ...each.arrays.map(a => `rt_thaw(cx, ${slot(a)});`), ...(frozen ? [`rt_thaw_all(cx, ${frozen});`] : []),
+        // (Let go, as a `map`'s are.)
+        ...[held, slot(b.names.of.get(e.a!)!), slot(b.names.of.get(e.b!)!)].map(v => `${v} = rt_undef();`), `cx->line = ${b.line};`);
     b.frozen = outer;
 };
 
@@ -568,6 +603,10 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
         return { c: name.c, place: false };
     }
     case 'var': return { c: variable(b, e), place: true };
+    // `<STDIN>` where one value is wanted: the next line, or undef (step
+    // 21a, D211); `eof(STDIN)` (D214).
+    case 'readline': return temp(b, e.handle === undefined ? 'rt_readline(cx)' : `rt_readline_fh(cx, ${genExpr(e.handle, b).c})`);
+    case 'stdineof': return temp(b, 'rt_eof_stdin(cx)');
     // `my $x`: an undef, each time the `my` is reached, whatever the slot
     // held for a variable before it.
     // One whose reference is taken is a new cell (step 13c; T240).
@@ -897,10 +936,13 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
         const args = e.args.map(a => genExpr(a, b).c);
         const name = NAMES.get(e.name);
         const rt = name?.kind === 'unary' ? (e.args.length === 0 ? name.bare : name.rt)
-            : name?.kind === 'changer' || name?.kind === 'term' ? name.rt
+            : name?.kind === 'changer' || name?.kind === 'term' || name?.kind === 'errno' ? name.rt
             : name?.kind === 'function' ? name.rt[e.args.length - name.min] : undefined;
         if (rt === undefined) throw new Error(`no runtime function for ${e.name}`);
-        return temp(b, `${rt}(${['cx', ...args].join(', ')})`);
+        const armed = name?.kind === 'function' && name.opens === true && arm(b, e);
+        const result = temp(b, `${rt}(${['cx', ...args].join(', ')})`);
+        disarm(b, armed);
+        return result;
     }
     // A call of a sub. Every argument is worked out, left to right, each
     // a list to perl; then the count is looked at, as perl does it; then
@@ -910,7 +952,9 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
         const called = b.names.subs[b.names.calls.get(e)! - 1]!;
         const most = called.params.length;
         const n = genArguments(e.args, Math.max(1, most, e.args.length), b);
+        const armed = arm(b, e);
         const result = temp(b, `${cFn(b.names, b.names.calls.get(e)!)}(cx, ${WANT[want]}, ac${n}, av${n}, fl${n}, NULL)`);
+        disarm(b, armed);
         b.lines.push(`cx->line = ${b.line};`);
         return result;
     }
@@ -923,7 +967,9 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
         const n = genArguments(e.args, Math.max(1, e.args.length), b);
         const head = genExpr(e.head, b);
         const code = temp(b, `rt_code(cx, ${head.c})`);
+        const armed = arm(b, e);
         const result = temp(b, `RT_CODE_FN(${code.c})(cx, ${WANT[want]}, ac${n}, av${n}, fl${n}, &${code.c})`);
+        disarm(b, armed);
         b.lines.push(`cx->line = ${b.line};`);
         return result;
     }
@@ -972,7 +1018,9 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
             b.lines.push(`${f} = ${fn};`);
             call = f;
         }
+        const armed = arm(b, e);
         const result = temp(b, `${call}(cx, ${WANT[want]}, ac${n}, av${n}, fl${n}, ${kept})`);
+        disarm(b, armed);
         b.lines.push(`cx->line = ${b.line};`);
         return result;
     }
@@ -990,7 +1038,9 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
         } else {
             fn = `new_${b.names.newOf.get(e)!}`;
         }
+        const armed = arm(b, e);
         const result = temp(b, `${fn}(cx, RT_SCALAR, ac${n}, av${n}, fl${n}, NULL)`);
+        disarm(b, armed);
         b.lines.push(`cx->line = ${b.line};`);
         return result;
     }
@@ -1052,9 +1102,9 @@ const genWhole = (e: Expr, line: number, out: Out, use: (c: string) => string[],
 };
 
 // The same for a list: `say`'s.
-const genListWhole = (items: readonly Expr[], line: number, out: Out, use: (c: string) => string[]): { code: string[] } => {
+const genListWhole = (items: readonly Expr[], line: number, out: Out, use: (c: string) => string[], given = false): { code: string[] } => {
     const b: Code = { vars: [], decls: [], lines: [], temps: 0, values: out.base, out, strings: out.strings, names: out.names, frame: out.frame, fn: out.fn, line };
-    const c = genList(items, b).c;
+    const c = genList(items, b, 0, given).c;
     return { code: [`cx->line = ${line};`, ...b.decls, ...b.lines, ...use(c)] };
 };
 
@@ -1094,7 +1144,7 @@ const genArms = (s: If, n: number, out: Out): string[] => {
 // a list to a call that wants one and a value to any other. Anything else
 // is one value, or what a call it hands on gave.
 const genGiven = (e: Expr, line: number, out: Out, after: readonly string[]): string[] => {
-    const asList = (): string[] => genListWhole([e], line, out, c => [`r = ${c};`, ...after]).code;
+    const asList = (): string[] => genListWhole([e], line, out, c => [`r = ${c};`, ...after], true).code;
     const asValue = (): string[] => genWhole(e, line, out, c => [`r = ${c};`, ...after], 'pass').code;
     if (shaped(e, gives(out.names))) {
         const listed = ['if (want == RT_SCALAR) {', `    cx->line = ${line};`, `    rt_fault_sub(cx, ${cString(label(out.sub!))}, RT_LISTED);`, '}'];
@@ -1156,7 +1206,9 @@ const genVoid = (in_: Expr, b: Code): void => {
         return;
     default: break;
     }
-    genList([e], b);
+    // (As an item of what is given back, `given`: a line read here is one
+    // line, the call wanting nothing, T521. The merge of 21 with D245.)
+    genList([e], b, 0, true);
 };
 
 // What a `return` gives back on its way out: everything the loops it is
@@ -1176,9 +1228,12 @@ const genStmt = (s: Stmt, out: Out): string[] => {
     case 'call': {
         const name = NAMES.get(s.name);
         if (name?.kind !== 'statement') throw new Error(`no runtime function for ${s.name}`);
-        // `say STDERR LIST` (15b).
-        const handle = NAMES.get('STDERR');
-        const rt = s.stderr && handle?.kind === 'handle' ? (s.name === 'say' ? handle.say : handle.print) : name.rt;
+        // `say STDERR LIST` (15b), and STDOUT, and `printf` to either
+        // (step 21a, D218).
+        const handle = s.handle === undefined ? undefined : NAMES.get(s.handle);
+        // To a file handle, the list's first item (step 21b, D278).
+        const rt = s.to ? `rt_${s.name}_fh${s.name === 'printf' ? '' : '_list'}`
+            : handle?.kind === 'handle' ? (s.name === 'say' ? handle.say : s.name === 'printf' ? handle.printf : handle.print) : name.rt;
         // A block of its own keeps each statement's temporaries out of the
         // next one's way: a C compiler is slow over ten thousand locals in
         // one scope.
@@ -1199,17 +1254,22 @@ const genStmt = (s: Stmt, out: Out): string[] => {
     // the loop's line, and under a modifier the statement's, which is
     // where the node is (D62).
     case 'while': {
+        // `while (my $line = <STDIN>)` is tested with `defined`, as perl
+        // tests it (D212, T501), and so `do { } while ($x = <STDIN>)`;
+        // the checker refuses the other shapes.
+        const defined = readsLine(s.test) === 'assigned';
+        const failed = (c: string): string[] => [`if (${defined ? 'rt_is_undef' : s.negate ? 'rt_is_true' : 'rt_is_false'}(cx, ${c})) break;`];
         // `do { } while` (D253): the block, then the test; nothing jumps
         // to it, so it has no labels.
         if (s.post) {
-            const after = genWhole(s.test, s.pos.line, out, c => [`if (${s.negate ? 'rt_is_true' : 'rt_is_false'}(cx, ${c})) break;`]);
+            const after = genWhole(s.test, s.pos.line, out, failed);
             return [
                 'for (;;) {',
                 ...indent([...s.body.flatMap(t => genStmt(t, out)), '{', ...indent([...after.vars, ...after.code]), '}']),
                 '}',
             ];
         }
-        const test = genWhole(s.test, s.pos.line, out, c => [`if (${s.negate ? 'rt_is_true' : 'rt_is_false'}(cx, ${c})) break;`]);
+        const test = genWhole(s.test, s.pos.line, out, failed);
         const id = out.names.loops.get(s);
         return [
             'for (;;) {',
@@ -1338,6 +1398,14 @@ const genStmt = (s: Stmt, out: Out): string[] => {
     // The value into the C local that is returned, and out by the one
     // way there is. `return;` is undef to a scalar, and to a list it is
     // nothing at all, which the language can't yet say (D71).
+    // `exit` (step 21a, D217): the process ends there, and nothing is
+    // given back or thawed.
+    case 'exit':
+        if (s.value === undefined) return ['{', ...indent([`cx->line = ${s.pos.line};`, 'rt_exit(cx, rt_int(0));']), '}'];
+    {
+        const whole = genWhole(s.value, s.pos.line, out, c => [`rt_exit(cx, ${c});`]);
+        return [...whole.vars, '{', ...indent(whole.code), '}'];
+    }
     case 'return': {
         if (s.value === undefined) {
             return ['{', ...indent([`cx->line = ${s.pos.line};`, 'r = want == RT_LIST ? rt_absent() : rt_undef();', ...leaving(out), 'goto done;']), '}'];
@@ -1395,7 +1463,9 @@ const genSub = (s: Sub, fn: number, strings: string[], names: Resolution): strin
     // and has no value (D78): perl gives the count of its right side to a
     // call that wants one value, and the language has no count to give
     // (T257). So it ends a sub as an `if` does.
-    const listAssigned = last?.kind === 'do' && (last.expr.kind === 'listassign'
+    // (And so does `chomp(my $x = EXPR)`, whose value to perl is a count
+    // of characters: D130, T522.)
+    const listAssigned = last?.kind === 'do' && (last.novalue === true || last.expr.kind === 'listassign'
         || (last.expr.kind === 'assign' && (last.expr.target.kind === 'array' || last.expr.target.kind === 'myarray')));
     const before = last?.kind === 'do' && !listAssigned ? s.body.slice(0, -1) : s.body;
     lines.push(...before.flatMap(t => genStmt(t, out)));
@@ -1439,6 +1509,7 @@ const closeSub = (s: Sub, fn: number, names: Resolution, out: Out, lines: string
         ...(s.params.at(-1)?.hash ? [`    if (argc > ${s.params.length - 1} && (argc - ${s.params.length - 1}) % 2 != 0) rt_fault_odd_arguments(cx, ${name});`] : []),
         ...s.params.map((_, n) => `    rt_value *a${n} RT_UNUSED = argc > ${n} ? (flat != NULL ? &flat[${n}] : argv[${n}]) : NULL;`),
         `    rt_enter(cx, &frame, f, ${slots});`,
+        `    frame.base = ${names.frames[fn]};`,
         ...indent(lines),
         'done: RT_UNUSED;',
         '    rt_leave(cx, &frame);',
@@ -1576,10 +1647,14 @@ export const generate = (program: Program, names: Resolution, file: string): str
         `    rt_value f[${slots}];`,
         '    rt_frame frame;',
         `    rt_enter(cx, &frame, f, ${slots});`,
+        `    frame.base = ${names.frames[0]};`,
         // The file's variables: undef before anything runs, a sub
         // included, and reached by the subs through the context (T134).
         ...names.names.flatMap((_, id) => (names.owner[id] === 0 && names.slots[id]! < names.file && isFileSlot(names, id)
             ? [`    f[${names.slots[id]}] = ${names.isHash[id] ? 'rt_hash_new(cx)' : names.isArray[id] ? 'rt_array_new(cx)' : 'rt_undef()'};`,
+                // `@ARGV` and `%ENV`, filled (step 21a; D215, D216).
+                ...(names.builtins.get(id) === 'ARGV' ? [`    rt_argv(cx, &f[${names.slots[id]}]);`] : []),
+                ...(names.builtins.get(id) === 'ENV' ? [`    rt_environ(cx, &f[${names.slots[id]}]);`] : []),
                 // One whose reference is taken has one cell from the start
                 // (step 13c; T255).
                 ...(inCell(names, id) ? [`    rt_cell_wrap(cx, &f[${names.slots[id]}]);`] : [])] : [])),
@@ -1592,8 +1667,8 @@ export const generate = (program: Program, names: Resolution, file: string): str
         '    rt_leave(cx, &frame);',
         '}',
         '',
-        'int main(void) {',
-        `    return rt_run(curly_main, ${cString(file)});`,
+        'int main(int argc, char **argv) {',
+        `    return rt_run_args(curly_main, ${cString(file)}, argc, argv);`,
         '}',
         '',
     ].join('\n');

@@ -142,6 +142,16 @@ test('every frame is walked, the older as the newest', () => {
     ].join('\n') });
 });
 
+// ---- the slots a frame in a call says are dead (step 21b, T700): four
+// strings made, two in slots it uses, so two freed; then all four kept.
+test('a collection empties the slots a frame in a call does not use, and no others', () => {
+    assert.deepEqual(run('collect', 'dead-slots'), { status: 0, output: [
+        'in a call: 2 on the heap, 4 made, 1 collections', 'ab0', 'ab2', 'emptied: 0 0',
+        'back: 4 on the heap, 6 made, 2 collections', '',
+    ].join('\n') });
+    assert.deepEqual(run('collect', 'dead-slots-wrong'), { status: 2, output: 'internal: a frame says it uses slots it does not have at collect.pl line 1.\n' });
+});
+
 test('a string used after it was collected is an internal error, every way one is read', () => {
     const dead = 'ab1\ninternal: a string was used after it was collected at collect.pl line 1.\n';
     for (const which of ['used-after', 'number-after', 'truth-after']) {
@@ -537,5 +547,21 @@ test("a constructor's pairs are looked at before anything is made, and a call's 
     for (const which of ['add', 'neg', 'lt', 'eq-num-right', 'concat', 'length', 'say', 'key', 'eq-str']) {
         const what = ['add', 'neg', 'lt', 'eq-num-right'].includes(which) ? 'number' : 'string';
         assert.deepEqual(run('obj', `op-${which}`), { status: 1, output: `2\nfault: a reference where a ${what} is wanted at obj.pl line 1.\n` }, which);
+    }
+});
+
+// Step 21b (D276, D277, D279): what a collection does with a file whose
+// handle nothing holds, a write the system refuses, and a message after
+// the handle read last was collected.
+test('a collection closes the file of a handle nothing holds, and what it held back is written', () => {
+    const each: Record<string, string>[] = [{}, { CURLY_GC_STRESS: '1', CURLY_GC_POISON: '1' }];
+    for (const knobs of each) {
+        assert.deepEqual(run('file', 'reap', knobs), { status: 0, output: 'open: 1\nafter a collection: 0\nopens to read: 1\nkept\nopen: 1\nclosed: 0\n' });
+        assert.deepEqual(run('file', 'twice', knobs), { status: 1, output: 'opens to read: 1\nkept\n'
+            + 'fault: open of a file the program has open, one of the two for writing at file.pl line 1.\n' });
+        assert.deepEqual(run('file', 'write-failed', knobs), { status: 1, output: 'written\nfault: write to a file failed at file.pl line 1.\n' });
+        assert.deepEqual(run('file', 'last-read-lines', knobs), { status: 1, output: 'open after the collection: 0\n'
+            + 'fault: a die or a warn with no newline at its end while a file a line was read from is open at file.pl line 1.\n' });
+        assert.deepEqual(run('file', 'last-read-none', knobs), { status: 0, output: 'open after the collection: 0\nmsg at file.pl line 1.\nwarned\n' });
     }
 });

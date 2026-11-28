@@ -1,0 +1,2 @@
+fault: open of a file the program has open, one of the two for writing at t/6647-fault-file-held-array.pl line 7.
+exit: 1

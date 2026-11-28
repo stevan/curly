@@ -1129,7 +1129,13 @@ slash hard against what follows, or a `*`, `%`, `<` or `&` hard
 against a name. `say $x - 1;` and `say $x-1;` are what they look
 like, to perl and here. perl makes the same guess about the first
 argument of `substr` and `index`, so `substr($x -1, 0)` is refused
-too; `substr($x - 1, 0)` is fine.
+too; `substr($x - 1, 0)` is fine. And about the first thing after
+`die`, `warn`, `join`, `reverse` and `sprintf`: `warn $x -1;` is no
+Perl, and is refused.
+
+Where the variable does hold a file handle, that is how one is written
+to: `print $out "text";` ("Files", below). The shapes above stay
+refused for a handle too; `print { $out } -1;` says them.
 
 ## Blocks, if and unless
 
@@ -3088,9 +3094,274 @@ Its value is `true`.
     warn "skipping line $n\n" if $line eq "";
 
 `say STDERR LIST;` and `print STDERR LIST;` print to stderr as `say`
-and `print` print to stdout. `STDERR` is the one file handle, and its
-list is not in brackets of its own. What goes to stderr follows
-`say`'s rules for characters past ASCII: it needs `use open`.
+and `print` print to stdout, and `printf STDERR FORMAT, LIST;` prints
+what `sprintf` makes there. `STDOUT` may be written the same way, and
+is where `say` goes anyway. The list is not in brackets of its own, and
+the handle is not in brackets either: `printf STDOUT "%d\n", $n;`,
+never `printf(STDOUT ...)`. What goes to stderr follows `say`'s rules
+for characters past ASCII: it needs `use open`.
+
+Each stream is what perl writes to it. When both go to one pipe or one
+file, their order there is not perl's: a compiled program writes what
+it had for stdout before each thing it writes to stderr, so the two are
+in the order the program wrote them, and perl holds stdout back until
+its buffer fills or the program ends (to a terminal, until a line
+ends). The tests keep the two apart.
+
+## The outside
+
+A program reads its arguments, its environment and its stdin, and it
+may say what status it exits with; and it reads and writes files
+("Files", below).
+
+### Reading stdin
+
+**`<STDIN>`** reads stdin. Where one value is wanted it is the next
+line, its newline kept (the last line of the input may have none), or
+undef when no line is left, and undef every time after that:
+
+    my $name = <STDIN>;
+    chomp($name);
+    say "hello, $name";
+
+Where a list is wanted, it is every line that is left, read at once:
+on the right of a list assignment, among a call's arguments, in the
+list of a `for`, in a `map`'s block, after `say` and `print`, in
+brackets before `x`. That is the split an array has between its count
+and its elements, in the same places.
+
+    my @lines = <STDIN>;
+    say scalar(@lines), " lines";
+
+To read a line at a time, test the line in a `while`:
+
+    while (my $line = <STDIN>) {
+        chomp($line);
+        say length($line);
+    }
+
+There, and only there, the test is whether a line was read, not
+whether it is true, as perl has it: a last line `0` with no newline is
+read. A `<STDIN>` alone in a loop's test is refused (perl would store
+the line in its own `$_`), and so is a line read in the test of
+`until`, of a `for (;;)`, or of a loop modifier: write the `while`.
+Anywhere else a line is tested as any string is, so the test of `if
+(my $l = <STDIN>) { ... } else { ... }` is false for a line `0`.
+
+perl warns that a line assigned can be `"0"` where it is the left
+operand of `&&` or `||`, and an `if` or an `unless` with no `else` is
+that to perl; so those are refused, and `//` with them:
+
+    if (my $l = <STDIN>) { print $l }          # refused: no else
+    print "more" if $l = <STDIN>;              # refused
+    my $x = ($l = <STDIN>) || "nothing";       # refused
+
+Read the line in a statement of its own and test it with `defined`.
+With an `else` or an `elsif` after the block, in an `elsif`'s own test,
+as the test of `? :`, under `!`, and on the right of `&&` and `||`,
+perl says nothing and the line is tested as a string.
+
+A line read may not stand beside a test that is a constant, `1 &&
+<STDIN>`, `1 ? <STDIN> : 0`: perl folds the constant away as it
+compiles and reads the line as if it stood alone, which in a loop's
+test is the test above and on the right of an element is the other
+order.
+
+`chomp(my $line = <STDIN>);` reads and chomps in one statement, and
+`chomp($line = <STDIN>);` does it to a variable declared before. Like
+`chomp($line);` it has no value: a sub that ends in one gives nothing
+back, and it is not the value of a `map`'s block.
+
+A sub that gives `<STDIN>` back, `return <STDIN>;`, gives every line
+that is left to a call that wants a list, and is a fault for one that
+wants one value. Called for nothing, `lines();` as a statement, it
+reads one line, as perl does.
+
+**`eof(STDIN)`** is true when no line is left. It is written with its
+brackets and `STDIN` in them.
+
+A line is bytes. Without `use open ':std', ':encoding(UTF-8)';` each
+byte is one character, so `é` read is two characters; with it, the
+input is UTF-8, and what is not UTF-8, a surrogate, a noncharacter, or
+a character cut short by the end of the input, is the fault
+`malformed UTF-8 read`. A line read with its newline is a number where
+a number is wanted, as perl has it.
+
+Once a line has been read, the message a `die` or a `warn` makes for
+itself names the handle and how many lines it has given, as perl's
+does: `oops at prog.pl line 7, <STDIN> line 2.`
+
+An element may be assigned a line, `$lines[$n] = <STDIN>;`, but not
+when working out which element would read a line or call a sub: perl
+works the element out first and reads after, which is the other way
+round from every other assignment.
+
+`readline`, `<>`, `<<>>`, a bareword handle such as `<FH>`, and a glob
+such as `<*.txt>` are not in the language.
+
+### @ARGV
+
+**`@ARGV`** holds the program's arguments, each a string of its bytes,
+one character to a byte. It is an array like any other, and the
+program may change it: `my $first = shift @ARGV;`. A program does not
+declare it, and may not declare an `@ARGV` of its own.
+
+### %ENV
+
+**`%ENV`** holds the environment, each name and value a string of its
+bytes. It is read-only: a store, a `delete` or an assignment to it is
+the fault `%ENV is read-only`. Its keys are in the order the
+environment had them; sort them, as for any hash, before printing.
+
+    my $home = $ENV{HOME} // "nowhere";
+
+### exit
+
+**`exit;`** and **`exit EXPR;`** end the program there, with status 0
+or the low eight bits of the whole number given (`exit 256` is 0,
+`exit -1` is 255), after what it printed. It is a statement, with an
+`if` or `unless`:
+
+    exit 1 unless @ARGV;
+
+Its argument is a named unary operator's: `exit 1 + 1` exits 2, and an
+operator that binds more loosely after it is refused, `exit $x || 1`;
+write `exit($x || 1)`. A sign after it is the sign of its argument,
+`exit -1`; `exit - 1` and `exit-1` are refused, as after `length`:
+perl warns that they are ambiguous. A `try` does not catch an `exit`, and it leaves
+from anywhere, a sub or a `sort`'s block too.
+
+### Files
+
+A file is read and written through a **file handle**, which is a value:
+`open` puts one in a scalar variable.
+
+    open(my $in, '<', 'names.txt') or die "cannot open names.txt: $!\n";
+    while (my $line = <$in>) {
+        chomp($line);
+        say length($line);
+    }
+    close($in);
+
+**`open(my $fh, MODE, PATH)`** has brackets and three arguments, always.
+The first is `my $fh`, or a scalar variable declared before. MODE is one
+of three string literals: `'<'` reads a file that is there, `'>'` writes
+one, emptying it first, `'>>'` adds to its end, and both make a file that
+is not there. PATH is one value, a string, the file's name (an array or
+a line read there is refused: to perl it would be a list of names). `open` is worth 1, or
+undef when the system refuses, and the variable holds a handle either
+way. A variable that already holds a handle has that same handle opened
+again, so every copy of it sees the new file. The handle is made, or
+the variable looked at, before the name is worked out, as in perl: a
+name that reads the variable finds a handle there. A name that could
+change the variable, by an assignment, a sub it calls or a reference,
+is refused: perl would open a handle that nothing holds any more.
+
+The statement **`open(...) or die LIST;`** is the usual way to write it,
+and `open(...) || die LIST;` says the same. It is any statement joined
+to `die`, `return`, `last` or `next` by `or` or `and` (D260, D290):
+`open(my $fh, '<', $path) or return;` and `open(...) or next;` too;
+anything else after the `or` is refused, and an `if` says it: `if
+(open(my $fh, '<', $path)) { ... } else { ... }`, `die "..." unless
+open($fh, '<', $path);`. A `my` in `open` is the
+statement's own, or stands in the test of an `if`, an `unless` or a
+`while`; it does not stand under a modifier or inside another call.
+
+**`$!`** is why the last `open` failed, in the system's words (`No such
+file or directory`). It stands in a string, `"cannot open $path: $!"`,
+or alone on the right of an assignment to a scalar variable, `my $why =
+$!;`, and nowhere else: it is perl's own variable, which perl reads as
+late as it reads any variable, so `say $!, f();` says what `f` left in
+it. And it may be read only while the last `open` is one that failed: read after an `open`
+that worked, or before any, or after a read met the end of its input, it
+is the fault `$! where no open has just failed`, where perl gives
+whatever was left there. It is a string; the number of the error is not
+in the language.
+
+**`<$fh>`** reads the handle in the scalar variable, and is `<STDIN>` in
+every way: a line or undef where one value is wanted, every line that is
+left where a list is, `while (my $line = <$fh>)` tested for whether a line
+was read, and the same refusals. Only a scalar variable stands in the
+angle brackets: for a handle in a hash or an array, take it into a `my`
+first. **`eof($fh)`** is true when no line is left.
+
+**`print $fh LIST;`**, `say $fh LIST;` and `printf $fh FORMAT, LIST;`
+write to the handle: the variable, a blank, and the list, with no comma
+after the handle and no brackets round the list. **`print { EXPR } LIST;`**
+takes the handle from any one expression:
+
+    open(my $out, '>', 'report.txt') or die "cannot write report.txt: $!\n";
+    print $out "total ", $n, "\n";
+    printf $out "%5.1f%%\n", $share;
+    say { $log{out} } "done";
+    close($out) or die "cannot close report.txt: $!\n";
+
+The handle is worked out before the list, and the list may not change
+what gave it: an item that assigns the handle's variable, changes the
+array or hash it was an element of, or stores through a reference it
+was reached by, is refused, itself or in a sub it calls (perl would
+write to a handle that is no more, `print() on unopened filehandle`).
+Take the handle into a `my` of its own first. `print $fh;` and `print $fh,
+"x";` print the handle itself, to perl, and are faults here.
+
+**`close($fh)`** writes what is not yet written and closes the file;
+`close $fh;` is the same, as a statement. What a program writes reaches
+its file when the handle is closed, or when the program ends, however it
+ends; a handle that is dropped without `close` is closed for it, at some
+time before the file is next opened.
+
+**A handle is a reference** (`ref` gives `GLOB`): it is copied, stored
+in arrays and hashes, handed to subs and given back, captured by subs
+with no name, and thrown by `die`. It is true, defined, and `==` to
+another by identity; where a number or a string is wanted it is the
+fault a reference is, since perl would write its address.
+
+**Bytes and characters** are as stdin's and stdout's: without `use open
+':std', ':encoding(UTF-8)';` each byte read is one character, and a
+character past ASCII written is a fault; with it a file is UTF-8 both
+ways, and a malformed or cut sequence read is the fault `malformed UTF-8
+read`.
+
+What is stricter than perl, each a fault as the program runs:
+
+- **A file is not open twice when one of the two writes.** perl holds
+  back what is written until there is enough of it, so a second handle on
+  the file sees it late; here the second `open` is the fault `open of a
+  file the program has open, one of the two for writing`. Close the
+  first. A handle nothing in the program can reach any more (its `my`'s
+  block has ended, the array that held it was emptied, the closure that
+  had it dropped) is closed before that is asked, as perl closes it, so
+  `open(my $fh, '>>', 'log.txt')` in a loop's block, written to and not
+  closed, runs.
+- **Only plain files open**: a directory, a device or a pipe is the fault
+  `open of what is not a plain file`. A file's name holds no NUL and no
+  character past ASCII.
+- **A handle is used the way it was opened**: a read or `eof` of one that
+  is closed or was opened to write, a write to one that is closed or was
+  opened to read, and `close` of one that is not open are faults. perl
+  warns of most, and of a second `close` says nothing.
+- **A `die` or a `warn` with no newline at the end of its message, while
+  a file is being read.** perl adds the handle and its line to such a
+  message, `bad line at FILE line 9, <$in> line 3.`, for as long as the
+  handle that was read last lives, and when a handle stops living is
+  something only perl's counting of references knows. So once a line has
+  been read from a file's handle, a message with no newline is a fault
+  until that handle is closed, or another handle (stdin too) is read
+  that has no line to name. End the message in a newline, or close the
+  file first.
+
+**An uncaught `die` exits with perl's status**, which is not always 255:
+perl exits with the system's last error number when there is one, and an
+`open` sets it, to 2 when a file is not there, and to 25 when the `open`
+*worked* (perl asks whether the file is a terminal, and the answer no is
+an error number too). A read that meets the end of its input sets it back
+to 0. So `open(...) or die` of a file that is not there exits with 2, a
+`die` after reading a file to its end with 255, and a `die` after an
+`open` and no read to the end with 25, here as under perl.
+
+Not in the language: `open` with two arguments, a mode with a layer or a
+`+` in it, a bareword handle, pipes, `binmode`, `seek`, `tell`,
+`readline`, `$/`, `$.`. File tests, `unlink` and directories are to come.
 
 ## Numbers and time
 
@@ -3226,7 +3497,7 @@ and exit status 2.
 ## When a program stops
 
 A program that reaches its end exits with status 0, having printed
-what it printed.
+what it printed, and one that says `exit` with the status it gives.
 
 A **fault** stops it early: whatever it had printed, then one line on
 stderr,

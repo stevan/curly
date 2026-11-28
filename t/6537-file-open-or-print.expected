@@ -1,0 +1,2 @@
+t/6537-file-open-or-print.pl:4:29: 'or' after open(...): what may follow it as a statement is 'or die ...', 'or return', 'or last' or 'or next' (D274, D260); for anything else, test it with an if or an unless
+exit: 1

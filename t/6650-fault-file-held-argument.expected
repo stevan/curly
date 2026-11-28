@@ -1,0 +1,3 @@
+reading for the argument
+fault: open of a file the program has open, one of the two for writing at t/6650-fault-file-held-argument.pl line 12.
+exit: 1

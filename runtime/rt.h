@@ -26,7 +26,9 @@
 // which no program sees, and then what the sub captured, each a cell or a
 // container, in the order the compiler numbered them.
 enum { RT_TAG_INT = 1, RT_TAG_NUM = 2, RT_TAG_STR = 3, RT_TAG_UNDEF = 4, RT_TAG_BOOL = 5, RT_TAG_ARRAY = 6, RT_TAG_ABSENT = 7, RT_TAG_HASH = 8,
-       RT_TAG_AREF = 9, RT_TAG_HREF = 10, RT_TAG_CELL = 11, RT_TAG_SREF = 12, RT_TAG_CODE = 13, RT_TAG_FN = 14, RT_TAG_OBJ = 15 };
+       RT_TAG_AREF = 9, RT_TAG_HREF = 10, RT_TAG_CELL = 11, RT_TAG_SREF = 12, RT_TAG_CODE = 13, RT_TAG_FN = 14, RT_TAG_OBJ = 15,
+       // A file handle (step 21b; D271): a reference, to perl a glob's.
+       RT_TAG_GLOB = 16 };
 // An object (step 17a; D176, runtime/obj.c) is OBJ, its payload an
 // instance, a block of the collector's: its class, then its fields. It is
 // a reference by D112, true, `==` by identity, and a fault as a number or
@@ -35,7 +37,7 @@ enum { RT_TAG_INT = 1, RT_TAG_NUM = 2, RT_TAG_STR = 3, RT_TAG_UNDEF = 4, RT_TAG_
 // Whether a tag is one of the references, each true, defined, `==` by
 // identity, and a fault as a number or a string (D112).
 static inline int rt_ref_tag(uint64_t tag) {
-    return tag == RT_TAG_AREF || tag == RT_TAG_HREF || tag == RT_TAG_SREF || tag == RT_TAG_CODE || tag == RT_TAG_OBJ;
+    return tag == RT_TAG_AREF || tag == RT_TAG_HREF || tag == RT_TAG_SREF || tag == RT_TAG_CODE || tag == RT_TAG_OBJ || tag == RT_TAG_GLOB;
 }
 
 // An array (D80): a row of values that grows and shrinks in place, the
@@ -147,10 +149,18 @@ static inline rt_value rt_bool(int truth) {
 // frames are a list from the context, the newest first; the generated C
 // opens one as a function begins and closes it as it returns, and a
 // runtime function that makes more than one value opens one too.
+// While a frame of the generated code's is in a call of a sub, or in an
+// `open` (step 21b, T700), it says which of its slots are in use: those
+// before `live`, the variables in scope, and those from `base`, its first
+// temporary, to `top`, the temporaries made so far. A collection empties
+// the others first, so that a handle left in one by a statement or a
+// block that has ended is closed, as perl closes it then. `top` is 0
+// otherwise: every slot is kept.
 typedef struct rt_frame {
     struct rt_frame *prev;
     uint64_t count;
     rt_value *slots;
+    uint64_t live, base, top;
 } rt_frame;
 
 // The context (D28): everything the runtime knows that isn't a value,
@@ -207,12 +217,33 @@ typedef struct rt_ctx {
     uint64_t rand_state;
     uint64_t rand_seeded;
     uint64_t clock;
+    // Step 21 (io.c): the program's arguments, and the bytes of the last
+    // line read from stdin, kept here so that a fault leaves none to free.
+    int argc;
+    char **argv;
+    char *read_buf;
+    size_t read_room;
+    uint64_t stdin_lines;   // how many lines have been read: perl's `$.` for STDIN, which a `die` names
+    // Step 21b (file.c). The files the program's handles are for, each
+    // closed when its handle is collected; perl's errno, which an uncaught
+    // `die` exits with (D272), and whether the last `open` failed, which
+    // is when `$!` may be read (D273); the handle read last, which a
+    // message names (D279): 0 none, 1 stdin, 2 the file `last_file`, 3 a
+    // file that had given a line and whose handle was collected since
+    // (perl may have freed it, and may not).
+    struct rt_file *files;
+    int perl_errno;
+    int open_failed;
+    int stdin_ended;        // the end of stdin was met: no read looks again
+    int last_read;
+    rt_array *last_file;
 } rt_ctx;
 enum { RT_CORE_OBJECT = 0, RT_CORE_ROLE = 1, RT_CORE_CLASS = 2 };
 
 // Run a compiled program: make its context, call its body, return the
 // status main should. The generated C's main is this and nothing else.
 int rt_run(void (*body)(rt_ctx *cx), const char *file);
+int rt_run_args(void (*body)(rt_ctx *cx), const char *file, int argc, char **argv);
 
 // Open a frame of `count` slots, all holding no value, and close it: the
 // newest must be the one closed.
@@ -223,6 +254,32 @@ void rt_leave(rt_ctx *cx, rt_frame *frame);
 // holds is freed. The runtime runs one by itself inside an allocation,
 // when the knobs or the bytes allocated say so; this is for its tests.
 void rt_collect(rt_ctx *cx);
+
+// Files and handles (step 21b; D270 to D283; file.c).
+// `rt_handle`: what `open` puts in its variable, a new handle for an
+// undef and a handle itself; `rt_handle_new` for a `my`. The three
+// `open`s: 1, or undef when the system refuses, the path first, as it is
+// worked out first. `rt_close`: 1. A line, every line, and `eof`, of a
+// handle. `rt_handle_out`: the handle `print` is given, looked at before
+// its list is worked out (T683), the list's first item; and the three
+// ways to write the rest of the list to it.
+// `rt_errstr`: `$!`. `rt_file_count`: how many files are open, for the
+// runtime's own tests.
+rt_value rt_handle_new(rt_ctx *cx);
+rt_value rt_handle(rt_ctx *cx, rt_value v);
+rt_value rt_open_read(rt_ctx *cx, rt_value handle, rt_value path);
+rt_value rt_open_write(rt_ctx *cx, rt_value handle, rt_value path);
+rt_value rt_open_append(rt_ctx *cx, rt_value handle, rt_value path);
+rt_value rt_close(rt_ctx *cx, rt_value handle);
+rt_value rt_readline_fh(rt_ctx *cx, rt_value handle);
+void rt_list_add_lines_fh(rt_ctx *cx, rt_value list, rt_value handle);
+rt_value rt_eof_fh(rt_ctx *cx, rt_value handle);
+rt_value rt_handle_out(rt_ctx *cx, rt_value handle);
+void rt_say_fh_list(rt_ctx *cx, rt_value list);
+void rt_print_fh_list(rt_ctx *cx, rt_value list);
+void rt_printf_fh(rt_ctx *cx, rt_value list);
+rt_value rt_errstr(rt_ctx *cx);
+uint64_t rt_file_count(rt_ctx *cx);
 
 // `use open ':std', ':encoding(UTF-8)';` (D39): from here a character
 // past ASCII may be printed.
@@ -628,4 +685,20 @@ void rt_fault(rt_ctx *cx, const char *what) __attribute__((noreturn));
 // `internal: WHAT at FILE line N.` on stderr, after what the program
 // printed, and exit status 2. Never the program's doing.
 void rt_internal(rt_ctx *cx, const char *what) __attribute__((noreturn));
+// Step 21 (io.c): the outside. `rt_readline` is the next line of stdin or
+// undef, and `rt_list_add_lines` every line that is left; `rt_eof_stdin`
+// is `eof(STDIN)`; `rt_argv` and `rt_environ` fill `@ARGV` and `%ENV`,
+// in slots, as the program starts, `%ENV` then read-only; `rt_exit`
+// flushes and exits with the low eight bits of a whole number; and
+// `rt_printf_err` is `printf STDERR`.
+// A hash with this bit in its count of freezes may not be changed at all
+// (D216): `%ENV`.
+#define RT_FROZEN_READONLY ((uint64_t)1 << 61)
+rt_value rt_readline(rt_ctx *cx);
+void rt_list_add_lines(rt_ctx *cx, rt_value list);
+rt_value rt_eof_stdin(rt_ctx *cx);
+void rt_argv(rt_ctx *cx, rt_value *argv);
+void rt_environ(rt_ctx *cx, rt_value *env);
+void rt_exit(rt_ctx *cx, rt_value status) __attribute__((noreturn));
+void rt_printf_err(rt_ctx *cx, rt_value list);
 #endif

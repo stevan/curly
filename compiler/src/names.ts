@@ -71,14 +71,27 @@ export type Name =
     // variable the call changes, as a statement of its own: `substr` of
     // four (step 16d, D254), whose last runtime function makes the new
     // string.
-    | { kind: 'function'; min: number; rt: readonly string[]; changes?: number }
+    // `opens`: an `open` (step 21b), which may close what nothing holds
+    // first, and so has the code say which of its slots are in use (T700).
+    | { kind: 'function'; min: number; rt: readonly string[]; changes?: number; opens?: true }
     // Step 15 (D143, D145, 15b): `try BLOCK catch ($e) BLOCK`; `...`, a
     // statement alone that dies; and `STDERR`, the one file handle, after
     // `say` or `print`, whose `err` is the runtime function then.
     | { kind: 'try' }
     | { kind: 'catch' }
     | { kind: 'yada' }
-    | { kind: 'handle'; say: string; print: string }
+    | { kind: 'handle'; say: string; print: string; printf: string }
+    // Step 21a (D211, D214, D217, D218): `STDIN`, read by `<STDIN>` and
+    // asked of by `eof(STDIN)`, and nowhere else; `eof`; `exit`, a
+    // statement whose argument is a named unary operator's. STDOUT is a
+    // `handle` beside STDERR.
+    | { kind: 'stdin' }
+    | { kind: 'eof'; rt: string }
+    // Step 21b (D270 to D283): `open`, whose three arguments the parser
+    // reads; `$!`, a value with no arguments.
+    | { kind: 'open' }
+    | { kind: 'errno'; rt: string }
+    | { kind: 'exit'; rt: string }
     // `chomp` and `chop` (step 16c, D130): a statement on one scalar
     // variable, built as the variable assigned what `rt` makes of it.
     | { kind: 'changer'; rt: string }
@@ -177,7 +190,26 @@ export const NAMES: ReadonlyMap<string, Name> = new Map<string, Name>([
     ['try', { kind: 'try' }],
     ['catch', { kind: 'catch' }],
     ['...', { kind: 'yada' }],
-    ['STDERR', { kind: 'handle', say: 'rt_say_err_list', print: 'rt_print_err_list' }],
+    ['STDERR', { kind: 'handle', say: 'rt_say_err_list', print: 'rt_print_err_list', printf: 'rt_printf_err' }],
+    ['STDOUT', { kind: 'handle', say: 'rt_say_list', print: 'rt_print_list', printf: 'rt_printf' }],
+    ['STDIN', { kind: 'stdin' }],
+    ['eof', { kind: 'eof', rt: 'rt_eof_stdin' }],
+    // Step 21b. `open(TARGET, MODE, PATH)` is built as the builtin named
+    // for its mode, of the target assigned its handle (`open handle`: a
+    // new one, or the one the variable holds) and then of the path, the
+    // order perl works them out in (T698, D287); no
+    // program can write a name with a blank in it. `eof handle` is `eof`
+    // of a handle that is not STDIN.
+    ['open', { kind: 'open' }],
+    ['open <', { kind: 'function', min: 2, rt: ['rt_open_read'], opens: true }],
+    ['open >', { kind: 'function', min: 2, rt: ['rt_open_write'], opens: true }],
+    ['open >>', { kind: 'function', min: 2, rt: ['rt_open_append'], opens: true }],
+    ['open handle', { kind: 'function', min: 0, rt: ['rt_handle_new', 'rt_handle'] }],
+    ['close', { kind: 'function', min: 1, rt: ['rt_close'] }],
+    ['eof handle', { kind: 'function', min: 1, rt: ['rt_eof_fh'] }],
+    ['print handle', { kind: 'function', min: 1, rt: ['rt_handle_out'] }],
+    ['$!', { kind: 'errno', rt: 'rt_errstr' }],
+    ['exit', { kind: 'exit', rt: 'rt_exit' }],
     ['index', { kind: 'function', min: 2, rt: ['rt_index2', 'rt_index3'] }],
     ['rindex', { kind: 'function', min: 2, rt: ['rt_rindex2', 'rt_rindex3'] }],
     ['chomp', { kind: 'changer', rt: 'rt_chomp' }],

@@ -43,6 +43,11 @@ export type ClassInfo = {
     methods: Map<string, number>; lexicals: Map<string, { fn: number; item: number }>; table: Map<string, number>; slot: number;
 };
 
+const opens = (name: string): boolean => {
+    const found = NAMES.get(name);
+    return found?.kind === 'function' && found.opens === true;
+};
+
 // A declaration is a number, in the order the `my`s are met; `of` says
 // which one each variable in the tree means, and `names` what each is
 // called. A loop is a number too: `loops` gives each its own, and `jumps`
@@ -66,6 +71,9 @@ export type ClassInfo = {
 // has every node that names one: an array, an element, a slice, `$#x`, a
 // builtin that takes one.
 export type Resolution = {
+    // `@ARGV` and `%ENV` (step 21a): the declarations no `my` made, to the
+    // name of each.
+    builtins: ReadonlyMap<number, string>;
     of: ReadonlyMap<Expr, number>;
     names: readonly string[];
     isArray: readonly boolean[];
@@ -130,6 +138,13 @@ export type Resolution = {
     selfOf: readonly (number | undefined)[];
     fnClass: readonly number[];
     fieldOf: ReadonlyMap<number, { cls: number; index: number }>;
+    // Step 21b (T700): for each call of a sub, by name or through a
+    // reference, and each `open`, how many of its function's slots that
+    // are numbered by depth are in scope while it runs, the statement's own
+    // declarations and a `map`'s in it counted. The slots past them are
+    // dead then, and a collection may empty them: a handle left in one by
+    // a block that has ended is closed, as perl closes it at the brace.
+    live: ReadonlyMap<Expr, number>;
 };
 
 // What a `foreach` has beside its variable: `list`, a declaration no
@@ -161,6 +176,7 @@ export const resolve = (program: Program): Resolution => {
     const hash = (e: Expr, name: string, counted = false): void => {
         // (A builtin's hash is at its own place, after the word.)
         const at = e.kind === 'hashop' ? e.at : e.pos;
+        if (name === 'ENV') builtin(name, true);
         const found = [...scopes].reverse().find(scope => scope.has('%' + name));
         if (found === undefined) return refuse(`%${name} is not declared: my %${name}`, at);
         of.set(e, found.get('%' + name)!);
@@ -175,6 +191,7 @@ export const resolve = (program: Program): Resolution => {
     // stands in holds the reference, which no change to the array changes.
     const array = (e: Expr, name: string, counted = false): void => {
         if ((e.kind === 'array' || e.kind === 'elem' || e.kind === 'slice') && e.hash) return hash(e, name, counted);
+        if (name === 'ARGV') builtin(name, false);
         const found = [...scopes].reverse().find(scope => scope.has('@' + name));
         if (found === undefined) {
             // In a string, what was read may not be what was meant.
@@ -202,6 +219,10 @@ export const resolve = (program: Program): Resolution => {
     // The most slots in use since the statement in hand began: a `map`
     // in it has slots of its own while it runs.
     let peak = 0;
+    // The calls and `open`s of the statement in hand (T700), and what is
+    // known of each.
+    let sites: Expr[] | undefined;
+    const live = new Map<Expr, number>();
     const slots: number[] = [];
     const owner: number[] = [];
     const frames: number[] = [0];
@@ -360,6 +381,25 @@ export const resolve = (program: Program): Resolution => {
         }
     };
 
+    // `@ARGV` and `%ENV` (step 21a; D215, D216): the program does not
+    // declare them. Each is a file variable, made the first time it is
+    // named, wherever that is, and filled as the program starts.
+    const builtins = new Map<number, string>();
+    const builtin = (name: string, hash: boolean): void => {
+        const k = (hash ? '%' : '@') + name;
+        if (fileScope.has(k)) return;
+        const id = names.length;
+        names.push(name);
+        isArray.push(true);
+        isHash.push(hash);
+        fileScope.set(k, id);
+        owner[id] = 0;
+        fileSlots.add(id);
+        slots[id] = file;
+        file += 1;
+        builtins.set(id, name);
+    };
+
     // A declaration comes into scope: a file variable in a slot of its
     // own, any other at its depth among those in scope.
     const declare = (d: My | MyArray): void => {
@@ -432,6 +472,7 @@ export const resolve = (program: Program): Resolution => {
             return;
         }
         case 'callref':
+            sites?.push(e);
             e.args.forEach(a => walk(a, declared));
             return walk(e.head, declared);
         case 'subref': {
@@ -454,6 +495,11 @@ export const resolve = (program: Program): Resolution => {
         }
         case 'my':
         case 'myarray':
+            // perl takes `my @ARGV` and `my %ENV` in silence, and the
+            // program's own then hides perl's (T505).
+            if (e.kind === 'myarray' && ((e.name === 'ARGV' && !e.hash) || (e.name === 'ENV' && e.hash))) {
+                refuse(`my ${e.hash ? '%' : '@'}${e.name}: perl takes it, and the program's own then hides the ${e.hash ? 'environment' : 'arguments'} (D${e.hash ? 216 : 215}); give it another name`, e.pos);
+            }
             of.set(e, names.length);
             isArray.push(e.kind === 'myarray');
             isHash.push(e.kind === 'myarray' && e.hash === true);
@@ -570,7 +616,10 @@ export const resolve = (program: Program): Resolution => {
         case 'step': return walk(e.target, declared);
         // Step 17a: a method call, its invocant first (T429); `new`; the
         // class of the object; `isa`.
+        // A method call and a `new` (step 17a) are calls too, for T700's
+        // watermark: the frame says which of its slots are in use.
         case 'methcall': {
+            sites?.push(e);
             walk(e.invocant, declared);
             e.args.forEach(a => walk(a, declared));
             const self = e.invocant.kind === 'var' && e.invocant.name === 'self' && inClass >= 0;
@@ -596,6 +645,7 @@ export const resolve = (program: Program): Resolution => {
             return;
         }
         case 'new': {
+            sites?.push(e);
             e.args.forEach(a => walk(a, declared));
             const chain = (c: number): number[] => (c < 0 ? [] : [...chain(classes[c]!.parent), c]);
             const runs = (c: number): number[] => {
@@ -634,8 +684,13 @@ export const resolve = (program: Program): Resolution => {
             walk(e.test, declared);
             walk(e.then, declared);
             return walk(e.else, declared);
-        case 'apply': return e.args.forEach(a => walk(a, declared));
+        case 'apply':
+            if (opens(e.name)) sites?.push(e);
+            return e.args.forEach(a => walk(a, declared));
+        // `<$fh>` reads the variable (step 21b).
+        case 'readline': return e.handle === undefined ? undefined : walk(e.handle, declared);
         case 'invoke': {
+            sites?.push(e);
             e.args.forEach(a => walk(a, declared));
             // Step 17a: in a class a call by name is of the class's package
             // to perl, `P::helper`, which dies (T422); `main::helper(...)`
@@ -659,8 +714,11 @@ export const resolve = (program: Program): Resolution => {
     const whole = (...es: Expr[]): void => {
         const declared: (My | MyArray)[] = [];
         const before = peak;
+        const outerSites = sites;
+        if (outerSites === undefined) sites = [];
         peak = inScope;
         es.forEach(e => walk(e, declared));
+        const most = peak;
         // What this declares is stored to as the statement begins, and a
         // `map` in the statement had slots of its own while it was read:
         // so these come after them (the slots between are let go with
@@ -677,6 +735,13 @@ export const resolve = (program: Program): Resolution => {
             const scope = scopes.at(-1)!;
             if (scope.has(key(d))) refuse(`my ${d.kind === 'myarray' ? (d.hash ? '%' : '@') : '$'}${d.name} again in one scope: perl warns that it masks the first`, d.pos);
             declare(d);
+        }
+        // The calls in it, a `map`'s block's included, have every slot in
+        // use since it began, and what it declares.
+        if (outerSites === undefined) {
+            const k = Math.max(most, inScope);
+            for (const site of sites!) live.set(site, k);
+            sites = undefined;
         }
     };
 
@@ -721,7 +786,8 @@ export const resolve = (program: Program): Resolution => {
     // sub is, with the fields above it in a scope round its own, and its
     // `$self` first, read-only (D175).
     const function_ = (s: Sub, number?: number, inside?: { cls: number; fields: Map<string, number>; item: number }): void => {
-        const outer = { fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, inClass, inItem };
+        const outer = { fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, inClass, inItem, sites };
+        sites = undefined;
         const lists = naming.splice(0);
         const chained = chains.splice(0);
         fn = number ?? called.get(s.name)!;
@@ -775,7 +841,7 @@ export const resolve = (program: Program): Resolution => {
         if (s.method?.how === 'init') fields(inside!);
         else s.body.forEach(statement);
         frames[fn] = variables;
-        ({ fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, inClass, inItem } = outer);
+        ({ fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, inClass, inItem, sites } = outer);
         naming.push(...lists);
         chains.push(...chained);
     };
@@ -842,7 +908,7 @@ export const resolve = (program: Program): Resolution => {
             }
             return;
         }
-        case 'return': return s.value === undefined ? undefined : whole(s.value);
+        case 'return': case 'exit': return s.value === undefined ? undefined : whole(s.value);
         case 'call': return s.args.forEach(a => whole(a));
         case 'do': return whole(s.expr);
         case 'block':
@@ -1001,7 +1067,7 @@ export const resolve = (program: Program): Resolution => {
         if (owner[id] === 0 && !fileSlots.has(id)) slots[id]! += file;
     }
     frames[0] = file + variables;
-    return { of, names, isArray, isHash, slots, owner, frames, file, fileIds: fileSlots, subs, calls, lists: listSubs(subs, calls, targets, targetsOf), loops, jumps, each, readonly, taken,
+    return { builtins, of, names, isArray, isHash, slots, owner, frames, file, fileIds: fileSlots, subs, calls, lists: listSubs(subs, calls, targets, targetsOf), loops, jumps, each, readonly, taken,
         anonOf, parents, captures, captured, constants, subrefs, targets, capturedAt, loopVars,
-        classes, classOf, methodIds, targetsOf, newOf, isaOf, selfOf, fnClass, fieldOf };
+        classes, classOf, methodIds, targetsOf, newOf, isaOf, selfOf, fnClass, fieldOf, live };
 };

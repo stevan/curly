@@ -1,0 +1,3 @@
+before
+fault: repeated is called for nothing, and gives back a range, (LIST) x N or reverse, which perl works out for one value then at t/6903-merge21-fault-repeated-line-for-nothing.pl line 7.
+exit: 1

@@ -1,0 +1,2 @@
+t/6562-file-print-handle-isa.pl:5:10: isa Foo: the program has no class called Foo; perl gives false for any other name (17-isa)
+exit: 1

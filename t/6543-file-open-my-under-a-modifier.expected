@@ -1,0 +1,2 @@
+t/6543-file-open-my-under-a-modifier.pl:5:43: 'if' after 'or die ...': a statement joined by or ends there here; write it as two statements, or with an if
+exit: 1

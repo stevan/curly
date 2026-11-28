@@ -11,7 +11,7 @@ strings, booleans, variables, control, subs, arrays and lists, `map`,
 `grep`, `sort`, interpolation, hashes, references to arrays, hashes and
 scalars, with elements, the whole container and the scalar through them, in code and in strings, subs with no name and closures, `die`, `try`, `catch` and `warn`, and `q`,
 `qq`, `qw`, heredocs, `sprintf`, `printf` and the rest of the string
-builtins. What is decided and not built is at the end.
+builtins; and from step 21a stdin, `@ARGV`, `%ENV` and `exit`. What is decided and not built is at the end.
 
 ## How this file is kept
 
@@ -127,6 +127,12 @@ every one under both.
 | `my %h = (a => 1, b => 2); for my $v (values %h) { $h{new} = 1; } say scalar(%h);` | `3` | Fault: `a hash was changed while a foreach is over it` |
 | `my %h = (a => 1, b => 2); for my $k (sort keys %h) { delete $h{$k}; } say scalar(%h);` | `0` | Same |
 | `my %h = ("a b" => 1); say "$h{'a b'}";` | `1` | Refused |
+| `if (open(my $fh, '<', 'no-such-file.txt')) { say "yes" } else { say "no: $!" }` | `no: No such file or directory` | Same |
+| `open(my $fh, 'no-such-file.txt'); say "two";` | `two` | Refused |
+| `open(my $fh, '<', 'no-such-file.txt') or say "no";` | `no` | Refused |
+| `open(my $fh, '<', 'no-such-file.txt'); close($fh); say "closed";` | `closed` | Fault: `close of a file handle that is not open` |
+| `open(my $d, '<', '.'); say "opened";` | `opened` | Fault: `open of what is not a plain file` |
+| `say "[$!]";` | `[]` | Fault: `$! where no open has just failed` |
 | `my %h = (a => 1); my $k = "a"; say "$h{a} $h{$k}";` | `1 1` | Same |
 | `use experimental 'class'; class P { field $x :param :reader; method twice { $x * 2 } } say P->new(x => 4)->twice;` | `8` | Same |
 | `use experimental 'class'; class P { field $x :param :reader; } say P->new(x => 1, x => 2)->x;` | `2` | Fault: `P->new was given x twice` |
@@ -135,6 +141,9 @@ every one under both.
 | `say ~0;` | `18446744073709551615` | Fault: `a bitwise answer of 2^63 or more` |
 | `my $y = 3; say 6 & $y == 3;` | `0`, and warns | Refused |
 | `srand(42); say rand(); say int(1e17);` | `0.744525000061007` `100000000000000000` | Same |
+| `while (<STDIN>) { print; }` | nothing, stdin being empty | Refused |
+| `my $l = <STDIN>; say defined $l ? "line" : "undef";` | `undef` | Same |
+| `$ENV{CURLY_X} = 1; say $ENV{CURLY_X};` | `1` | Fault: `%ENV is read-only` |
 | `my $r = {a => [1, 2]}; say "$r->{a}[1] @{$r->{a}} $r->{a}->$#*";` | `2 1 2 1` | Same |
 | `my @l = (1, 2); say "count: @{[ scalar(@l) ]}";` | `count: 2` | Refused |
 | `my $h = {}; say "<$h->{a}{b}>";` | `<>`, and warns | Fault: `undef where a reference is wanted` |
@@ -222,7 +231,12 @@ is where the feel changes.
 | A set or an index built by `map`: `my %seen = map { $_ => 1 } @list;` | Refused, for the comma in the block (perl has to guess whether the braces are a block or a hash): `map { ($_ => 1) } @list` | idiom | sometimes | data | D102 † |
 | `BEGIN`, `eval STRING`, a `require` at run time, `do FILE`, `__DATA__` | Cut: the compiler sees the whole program before any of it runs | idiom | sometimes | layout | D20 |
 | A dereference without braces: `@$r`, `%$r`, `$$r`, `$$r[0]`, `$#$r`, the commonest spelling in old Perl | The arrow: `$r->[0]`, `$r->{k}`; for the whole container `$r->@*` or `@{ $r }`, and for a scalar `$r->$*` or `${ $r }`. (237 of the 795 census programs that wait for references use a spelling without braces) | idiom | often | data, old code | D108 |
-| `chomp(my $line = <STDIN>)`, `my $n = chomp($s)`, `chomp(@lines)`, `chomp;` | `chomp` and `chop` are statements on one scalar variable, `chomp $line;` (about 20 of the census's programs use the rest) | idiom | sometimes | strings | D130, D131 |
+| `my $n = chomp($s)`, `chomp(@lines)`, `chomp;` | `chomp` and `chop` are statements on one scalar variable, `chomp $line;`, or of its assignment, `chomp(my $line = <STDIN>);` (about 20 of the census's programs use the rest) | idiom | sometimes | strings | D130, D131, D219 |
+| `while (<STDIN>) { chomp; ... }`, `while (<$fh>) { ... }`, `print while <STDIN>;`: each line in `$_` | Refused: `while (my $line = <$fh>) { chomp($line); ... }`, which perl tests with `defined` as it does the other; a file's handle is read by the rules stdin is | idiom | often | loops | D212, D281 |
+| `while (<>) { ... }`: the files named in `@ARGV`, or stdin | Refused, and `<<>>` too; `<STDIN>` reads stdin, and `<$fh>` a file that `open` opened | idiom | sometimes | loops | D211 |
+| `open(FH, $file)`, `open(my $fh, "<$file")`, `open(my $fh, '<:encoding(UTF-8)', $file)`: a bareword handle, two arguments, a layer in the mode | `open(my $fh, '<', $file)`: three arguments, in brackets, and one of `'<'`, `'>'`, `'>>'`; `use open ':std', ':encoding(UTF-8)';` says UTF-8, for every file. The name is one value: `open($fh, '<', @names)` is refused, where perl opens the array's one element | idiom | sometimes | old code | D270, D280, D285 |
+| `die "bad line"` or `warn "odd"`, no newline at its end, while a file is read: perl adds `, <$fh> line 3.` | Fault, once a line has been read from a file's handle and until it is closed: perl names the handle only while it lives, which a collector cannot know. End the message in a newline, or close the file first (a guess at how often: every program that checks its input as it reads it) | idiom | sometimes | errors | D279 † |
+| `binmode`, `seek`, `tell`, `$.`, `local $/;` to read a whole file, `read`, `getc` | Not in: a file is read by lines, `my @lines = <$fh>;` for all of them, and written from its start or its end | idiom | sometimes | data | D270 |
 | `sprintf($fmt, @args)`, a format made as the program runs | A format is a string literal with no variable in it; pick between literals, or join | idiom | sometimes | printing | D124 |
 | `~0` for all ones, `$flags & ~$mask` to clear bits: `~` of a number of 0 or more | Fault: perl's answer is an unsigned integer from 2^63 up, which Curly does not have; every bit operator's answer is a fault there (`-1 \| 0`, `1 << 63`). `$flags - ($flags & $mask)` clears the bits | idiom | sometimes | numbers | D204, D208 |
 | Code in a string: `"@{[ scalar(@a) ]}"`, `"${\ join(",", @a) }"`, and anything in `"@{ ... }"` but a scalar variable and its subscripts | Refused: work the value out first, into a `my`, and put that in the string | idiom | sometimes | strings | D111 |
@@ -240,6 +254,7 @@ feels like.
 
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
+| `$!` read whenever: after an `open` that worked, as a number (`$! + 0`, `$! == 2`), `$!{ENOENT}`; and anywhere: `die "no: ", $!;`, `"no: " . $!`, `if ($!)` | `$!` is a string, the system's words, and is read only while the last `open` is one that failed, else a fault (perl gives what was left there: `Inappropriate ioctl for device` after an `open` that worked). It stands in a string, `"no: $!"`, or alone on the right of `my $why = $!;`: perl reads it late, as it reads any variable, and `say $!, f();` says what `f` left | habit | sometimes | errors | D273, D284 † |
 | `use strict; use warnings;`, and any pragma | Refused: `use v5.42;` is both. Then `use utf8;`, `use open ':std', ':encoding(UTF-8)';`, `no warnings 'recursion';`, `use experimental 'class';`, and nothing else (57 of the census's programs) | habit | often | layout, old code | D16 |
 | A call of the program's sub from a method: `helper($x)` in a class | `main::helper($x)`: to perl a bare name in a class is the class's own sub, and the call dies (a guess at how often) | habit | sometimes | objects | D178 |
 | A method, a reader or a `my method` named `floor`, `trim`, `blessed` or another of `use v5.42`'s functions, or `new`, `isa`, `END`, a class's name | Refused: perl does not install the method, or takes the name for its own (a guess at how often) | habit | sometimes | objects | D178 |
@@ -290,8 +305,16 @@ someone.
 | A reader of an array or a hash field where one value is wanted: `my $n = $p->items;` | Fault: `P->items returned a list where one value is wanted`; `my @l = $p->items; my $n = scalar(@l);` | habit | rarely | objects | D18, D172 |
 | A method call whose method in some class returns a list, where one value is wanted | Fault where the method reached is list-shaped, whichever class it is; a call's arguments are built as one list if any method of a name among them may give one | idiom | rarely | objects | D172 |
 | `$o->m (1)`, a blank before a method's bracket; `: param`, `:param( x)` | Refused: hard against the name, and hard against the colon and brackets (a guess at how often) | habit | rarely | objects, layout | D178 |
+| A file open twice at once, one handle to write it: a log read back while it is written | Fault at the second `open`: perl holds back what is written, and what the other handle then sees depends on how much. Close the first | habit | rarely | data | D276 |
+| `open(my $d, '<', $dir)` of a directory, `open(my $n, '>', '/dev/null')`, a pipe's name | Fault: only plain files open | habit | rarely | data | D275 |
+| `close($fh)` twice, `close` after an `open` that failed, `eof` of a closed handle: false or true, in silence | Fault; and what perl warns of, a read or a write of a closed handle or the wrong way, is one too | habit | rarely | errors | D277 † |
+| `open($h{log}, '>', $f)`, `<$h{log}>`, `close $h{log};`: a handle made or read in an element | `open(my $fh, ...)` and then store it; `my $fh = $h{log};` and then `<$fh>`; `close($h{log})` with its brackets | habit | rarely | data | D271, D281, D283 |
 | String increment: `"aa"++` is `"ab"`, `"Az"++` is `"Ba"` | Fault. A numeric string that is stepped becomes a number | idiom | rarely | strings | D52 |
 | A list assignment has a value, its right side's count: `my $n = () = f();`, `if ((my @r = f()))` | A statement, and refused as a value | idiom | rarely | data | D78 |
+| `$ENV{TZ} = "UTC";`, `delete $ENV{X}`: a change to the environment, for a child process | `%ENV` is read-only: a change is a fault (a guess: there are no child processes yet) | habit | rarely | data | D216 |
+| `eof()` for the end of `<>`'s files, `eof` alone for the handle read last | `eof(STDIN)` | habit | rarely | loops | D214 |
+| `$0`, the program's own name | Refused: the compiled program's path is not perl's | habit | rarely | printing | D211 |
+| `printf(STDERR "%s\n", $x)`, a handle inside the brackets | `printf STDERR "%s\n", $x;` | habit | rarely | printing | D218 † |
 | A bare block is a loop that runs once: `{ ...; last if $x; ... }` | A scope and nothing else; an unlabelled `last` nearest one is refused. Label the loop that is meant | idiom | rarely | control | D59 † |
 | `for my $i (0 .. $#a, 9) { ... push @a, ... }`, `for my $i (reverse 0 .. $#a)`: a range that is not the whole list | The freeze's fault: a loop over one range alone freezes nothing (D259) | habit | rarely | loops | D81, D259 |
 | `int` or `abs` of an answer from 2^63 to 2^64: `int(1e19)`, `abs(-2**63)` | Fault: perl's integer there is unsigned | idiom | rarely | numbers | D201 |
@@ -323,7 +346,7 @@ someone.
 | No limit on recursion | `recursion too deep`, about 3,800 calls for a small sub today. The number is the implementation's | habit | rarely | subs | D68 |
 | The file's last statement needs no semicolon | It does; the last of a block doesn't | habit | rarely | layout | D75 † |
 | `use open qw(:std :encoding(UTF-8));`, `':utf8'` | The one spelling | habit | rarely | layout | D39 † |
-| `try { ... } catch ($e) { ... } finally { ... }`; `defer { ... }` | Not in: `finally` is experimental in 5.42 and `defer` needs `use feature` | idiom | rarely | errors | D144 |
+| `try { ... } catch ($e) { ... } finally { ... }`; `defer { ... }` | Not in: `finally` is experimental in 5.42 and `defer` needs `use feature` | idiom | rarely | errors | D144, D221 |
 | A sub that ends in a `try`, worth its last statement's value | A fault where its value is used, as for a sub that ends in an `if` | idiom | rarely | errors, subs | D143, D18 |
 | Two heredocs on a line, `<< "END"`, `<<""`, a terminator with a blank in it | One heredoc on a line, its terminator a word hard against `<<` | habit | rarely | strings | D123 † |
 | `%i`, `%ld`, `%F`, `%2$s`, `%v`, `%n` in a format; a flag perl ignores | `%d`, `%f`; no argument by its number | habit | rarely | printing | D125 |
@@ -344,13 +367,15 @@ quiet has met few of them.
 | `P->new(x => 1, x => 2)`; `P->new("x")`; a name that is no parameter; a required one missing | Each a fault, found before any of the construction runs: perl lets the last win in silence, warns of the odd count, and dies of the others only after the defaults and `ADJUST` blocks have run | accident | rarely | objects | D178, D187 |
 | An object printed or made a hash's key: `say $obj;`, `$seen{$obj} = 1` | Fault: `a reference where a string is wanted`, where perl uses its address | accident | sometimes | objects | D176 |
 | `$self = ...` in a method | Refused: `$self` is read-only | accident | rarely | objects | D175 |
+| `print $fh (1 + 2) * 3;` prints 9 to the file; `print $fh \@a;` warns; `print($fh "a")` | After a handle the list has no brackets of its own, and `\` is refused; `print { $fh } ...` takes anything | accident | rarely | printing | D278 |
 | `say (1 + 2) * 3;` prints 3 | A builtin's brackets and then an operator: refused. `say +(1 + 2) * 3;` is perl's own way round | accident | sometimes | printing | D21 |
 | `my $x = 10 if $c;` leaves in `$x` what it last held | `my` under a modifier, or in an operand that may not be worked out: refused | accident | sometimes | variables | D56 |
 | `if ($x = 5)`: perl warns that `==` was meant | Refused, wherever a `=` with a constant on its right is tested for truth | accident | sometimes | control | D53 |
 | A second `my` of a name in one scope; a statement that only has a value; `$x = 1 and $y = 2;` | Each refused. A value alone is a sub's last statement | accident | sometimes | variables | D56 |
 | `*=`, `/=`, `**=`, `%=`, `x=` on an undef: a warning | Fault | accident | sometimes | numbers | D56 |
 | `say 0 or 2;` is `(say 0) or 2`; `not (0) \|\| 1` is `(not 0) \|\| 1` | A word operator after `say`'s argument or bare among arguments, a tighter operator after `not (...)`: refused | accident | rarely | printing | D51 |
-| `say $x -1;` takes `$x` for a file handle | Refused | accident | rarely | printing | D56 |
+| `say $x -1;` takes `$x` for a file handle; `warn $x -1;`, `join $x -1, ...` do not compile, for the same guess | Refused | accident | rarely | printing | D56, D286 |
+| `print $fh next_line(), "\n";` where the sub, or the list itself, assigns `$fh` (or changes the array, hash or reference the handle was taken from); `open($fh, '<', pick())` where `pick` assigns `$fh` | Refused: perl has taken the handle before the list or the name is worked out, and writes to, or opens, one that nothing holds (`print() on unopened filehandle`). Take the handle, or the name, into a `my` first | accident | rarely | data | D287 |
 | `undef * 2` is undef of a glob named `2`, in silence | Bare `undef` only where perl can't take what follows for its argument; else `(undef)` | accident | rarely | variables | D48 |
 | A sub named for a word of perl's is never called: after `sub q($x) {...}`, `q(5)` is the string `5` | A sub may have no name perl gives a meaning to (266 words) | accident | rarely | subs | D21 |
 | `-e(2)` is a file test | A minus hard against one letter: refused | accident | rarely | subs | D73 |
@@ -359,6 +384,12 @@ quiet has met few of them.
 | `srand(-1)` is `srand(1)`, `srand(1.5)` is `srand(1)`, `srand("1e3")` overflows: perl reads the seed as a string | Fault: an Int of 0 or more, a whole float below 10^15, or digits alone | accident | rarely | numbers | D205 † |
 | `sqrt(-1)` and `log(0)` die, and `try` catches them; a negative zero to `atan2` is pi or 0 by its past | Faults, which nothing catches | accident | rarely | numbers | D202 |
 | `rand * 2` is `rand(*2)`, `rand < 1` a glob; `say $x ~5` takes `$x` for a file handle | Refused: `rand()` before any other operator; a blank after the `~` | accident | rarely | numbers | D207 |
+| `exit $x \|\| 1` is `(exit $x) \|\| 1`, and perl warns | An operator after `exit`'s argument that binds more loosely than a named unary operator: refused | accident | rarely | control | D217 |
+| `my @ARGV`, `my %ENV` hide the arguments and the environment, in silence | Refused | accident | rarely | variables | D215 |
+| `if (my $line = <STDIN>) { ... }` with no `else`, `print ... if $l = <STDIN>;`, `($l = <STDIN>) \|\| ...`: perl runs each and warns that the line can be `"0"` | Refused, and before `//` too; with an `else`, in an `elsif`, and in `while (my $line = <STDIN>)` it is in (a guess: sometimes) | accident | sometimes | loops | D222 |
+| `while (1 && ($l = <STDIN>))`, `$h{<STDIN>} = 1 ? <STDIN> : 2`: perl folds the constant away, and tests the line with `defined`, or works the element out first | A line read beside a constant test is refused | accident | rarely | loops | D222 † |
+| `$h{<STDIN>} = <STDIN>` reads the key's line first, against the order of every other assignment | Refused when working out the element reads a line or calls a sub | accident | rarely | data | D213 † |
+| A line with a malformed or cut UTF-8 character under `use open`: perl warns, or drops a cut one in silence | Fault: `malformed UTF-8 read` | accident | rarely | strings | D211 |
 | `!$x == $y` is `(!$x) == $y`, and 5.42 warns | Refused | accident | rarely | control | D50 |
 | `"ab" x3`; `length - 5`; `$x =- $y`; `65.66.67`, which is `ABC` | Each refused | accident | rarely | strings, numbers | D44, D41, D56, D38 |
 | `{ }` alone is an anonymous hash; `while ()` loops for ever | Each refused | accident | rarely | control | D56, D62 |
@@ -401,7 +432,7 @@ quiet has met few of them.
 | `sprintf("%d", 1e30)` is `-1`; `%g` of `-$x` is `-0` or `0` by what `$x` was; `%3c` pads a wide character by its bytes | A fault where perl's conversion is the machine's or has two answers; `%c` takes no width | accident | rarely | printing | D127, D131 |
 | `qq[$x\[0\]]` is an element of `@x`: the backslash before the bracket goes before the variables are read | A backslash before a `qq`'s own bracket is refused | accident | rarely | strings | D131 |
 | `uc` of a U+0345 before a combining mark moves the U+0399 past the marks, and makes one of two | Fault; every other character by perl's own tables | accident | rarely | strings | D257 |
-| `my ($n) = f() or die "...";`, `$x = f() or die "..." if $y;`: a list assignment before `or die`, a modifier after it | Refused: perl tests the list assignment's count (T670); the modifier is over the whole | accident | rarely | errors | D260 |
+| `my ($n) = f() or die "...";`, `$x = f() or die "..." if $y;`: a list assignment before `or die`, a modifier after it | Refused: perl tests the list assignment's count (T670); the modifier is over the whole | accident | rarely | errors | D260, D274, D290 |
 | `"\Uab\Lcd\E"`, `"\Ua\Qb\E"`, `"\Uh\lello"`, `"x\E"`, `"\F..."`: case escapes in each other, or past a run's start | Refused: a run of `\U`, `\L` or `\Q` ends at `\E`, and none is inside another | accident | rarely | strings | D256 |
 | `undef @a[0, 1]` makes only the last element undef; `my $y = undef $x;` | Refused: `undef $x;` is a statement | accident | rarely | variables | D252 |
 | `scalar @a + 1` is `scalar(@a + 1)` | Refused: `scalar(@a) + 1` | accident | rarely | data | D250 † |
@@ -425,9 +456,11 @@ the same program under perl. None is on stdout but hash order.
   perl's. Only stdout and the exit status are promised, and the text
   of a `die` and a `warn`, which is perl's byte for byte (D148). A fault
   names the line its statement starts on (D34).
-- **A fault exits 1**, where perl, when it dies itself, exits 255;
-  an uncaught `die` exits 255 always, where perl takes the status
-  from `$!` when it is set (D12, D13).
+- **A fault exits 1**, where perl, when it dies itself, exits 255
+  (D12, D13). An uncaught `die` exits as perl's does: 255, or the
+  system's last error number when an `open` left one (D272); after a
+  number underflowed, where perl's status is that error's, it is a
+  fault (D151).
 - **A hash keeps its keys in the order they were first stored**
   (D27). perl's order changes with every run, so any order agrees
   with it; a program that is to print the same under both sorts.
@@ -473,6 +506,14 @@ took work, and was done.
   a block's last statement may leave its semicolon out (D75).
 - **A string is characters** (D24), and what perl does to a string
   in silence stays (D15).
+- **A file handle is a reference**, as perl's is (D271): copied,
+  stored, handed to subs, thrown; `open` of a variable that holds one
+  opens the same handle again, and every copy sees it. A file's bytes
+  and characters are stdin's and stdout's (D280).
+- **An uncaught `die` exits with perl's status** (D272): 2 after
+  `open(...) or die` of a file that is not there, 25 after an `open`
+  that worked, 255 once a read has met the end of its input. The
+  language keeps perl's errno to say so.
 - **A `die`'s message is perl's, byte for byte** (D142, D148): the
   list joined, `Died` when it is empty, ` at FILE line N.` when it
   does not end in a newline, on the line perl names; `return`, `last`
@@ -484,9 +525,9 @@ took work, and was done.
 What the decisions already say of steps to come. Each is proposed in
 full when its step is, and its rows join the sections above then.
 
-- **Strings, the rest** (D120): `printf` to a handle (step 21). 16a to
-  16d (D121 to D131, D254 to D258) are built, and their rows are in the
-  sections above.
+- **Strings, the rest** (D120): 16a to 16d (D121 to D131, D254 to
+  D258) are built, and their rows are in the sections above; `printf`
+  to a handle came with step 21a (D218).
 - **Numbers and time, 22d** (D200): `localtime`, `gmtime`, `sleep`,
   `times`, `use integer`, `ceil` and `floor`. 22a to 22c are built.
 - **Objects, the rest** (step 17; D19). 17a is built, and its rows
@@ -523,8 +564,9 @@ full when its step is, and its rows join the sections above then.
   as a pattern. **How `s///` and a match read with `$_` read-only
   and always written is the largest open question for the feel**,
   and is not decided.
-- **The core is small** (D22): files, the environment and processes
-  are libraries, each by proposal.
+- **The core is small** (D22): processes are libraries, each by
+  proposal. Of files, step 21c is left (D210): file tests, `unlink`,
+  `rename` and directories.
 - **What perl doesn't have** (D5): gradual types, erased before perl
   sees the file; a metaobject protocol; concurrency.
 
@@ -536,7 +578,7 @@ decisions since retired.
 
 D1, D3, D4, D6, D7, D8, D9, D10, D11, D25, D28, D29, D30, D31, D32,
 D64, D71, D86, D90, D94, D96, D97, D98, D106, D140, D141, D149, D161, D164,
-D186, D170.
+D186, D170, D210, D220, D223, D282.
 
 ## What this leaves out
 

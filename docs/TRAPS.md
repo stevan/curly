@@ -942,6 +942,109 @@ D200 to D208 answer them.
 | T489 | `my $y = 3; say 6 & $y == 3; say $y == 3 & 6;` | `0`, `0`, and `Possible precedence problem on bitwise & operator` for each; not for `eq` and its kin, nor for `&=` (the review's finding 1) | 22 | D208: a numeric comparison without brackets as an operand of `&`, `\|` or `^` refused, constants too |
 | T488 | `my $x = rand == 2;` and `!=`, `>`, `>=`, `\|`, `^`, `>>`, `&&`, `\|\|`, `? :`; and `rand < 1`, `rand << 1`, `rand & 1` | the first are operators, in silence; then `Unterminated <> operator`, `Use of bare <<`, and a call of `&1` | 22 | D207: `rand` and `srand` bare before the first list, refused before any other |
 
+## Found proposing step 21
+
+Each a row of `briefs/claims21.py`, which may give perl its stdin,
+arguments and environment. D210 to D221 answer them.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T500 | `printf STDERR "%d-%s\n", 5, "a";` | `5-a` on stderr; the compiler took it since the merge of 15b and 16b and wrote `%d-%s` and the values after it: a WRONG | 21a | `printf` to a handle formats (D218); 4713 |
+| T501 | `while (my $l = <STDIN>)`, `while ($l = <STDIN>)`, with brackets or `+`, an element on the left, `for (;$l = <STDIN>;)`, `... while $l = <STDIN>`, a last line `0` | `[0]` read: perl tests these with `defined`; not `until ($l = <STDIN>)`, `if (my $l = <STDIN>)`, `$go && ($l = <STDIN>)` | 21a | `defined` in the block `while`, the other loop shapes refused (D212); 4700, 4716, 4800 to 4808 |
+| T502 | A line `\xC3\xA9` without `use open`; with it `\xE9`, a surrogate, past U+10FFFF, an overlong form, U+FFFF, U+FDD0; `\xC3` at the end of the input | `2` and `195`; with `use open` a warning for each; the cut character dropped in silence (`a\xC3` reads `a`, `\xC3` alone undef) | 21a | Bytes as characters; under `use open` every one a fault (D211); 4707, 4708, 4740 to 4749 |
+| T503 | `@ARGV` and `%ENV` holding `é` | `2`: bytes, `use open` or not | 21a | Bytes as characters (D215, D216) |
+| T504 | `$ENV{Z} = [1]; say ref $ENV{Z};` | the empty string: a store to `%ENV` is made a string | 21a | `%ENV` read-only (D216); 4750 to 4755, 4762 |
+| T505 | `my @ARGV = (5);`, `my %ENV;` | taken in silence, the arguments and the environment hidden | 21a | Refused (D215, D216); 4838 to 4840 |
+| T506 | `exit 256`, `exit -1`, `exit 2**40 + 5`, `exit 1.9`, `exit 1 + 1`, `exit 2 < 3`, `exit 0 \|\| 3` | `0`, `255`, `5`, `1`, `2`; `2` and `0` with a warning: exit is a named unary operator | 21a | The low eight bits; an operator after the argument refused (D217); 4720 to 4733, 4831 to 4834 |
+| T507 | `try { exit 4 } catch ($e) { say "caught" }`; `exit` in a sub in a `map` | exits 4, nothing caught; exits | 21a | No `try` sees it (D217); 4727, 4728, 4733 |
+| T508 | `f(<STDIN>)`, `my ($p, $q) = <STDIN>`, `(<STDIN>) x 2`, `map { <STDIN> } ...`, and **`$h{<STDIN>} = <STDIN>`** | every line that is left where a list is; and the key read first, where `$h{k()} = v()` calls `v` first (D80): perl reads the line into the element it has worked out | 21a | A readline is a list where an array is one (D211); the element refused when working it out reads or calls (D213); 4701 to 4706, 4809 to 4813 |
+| T509 | `eof()`, `eof` | `eof()` is the files of `@ARGV`, or stdin; `eof` the handle read last | 21a | `eof(STDIN)` only (D214); 4709, 4826 to 4830 |
+| T510 | `say $0;` | the path perl was given, which is not the compiled program's | 21a | Refused (D211); 4841 |
+| T511 | `while (<STDIN>) { print "[$_]" }` | stores each line in perl's global `$_` | 21a | Refused (D212); 4800, 4801, 4806 |
+| T512 | `chomp(my $l = <STDIN>);` | the line less its newline; at the end of the input `Use of uninitialized value $l in chomp` | 21a | In (D219); 4714, 4760 |
+| T513 | `readline(STDIN)`, `<*.x>`, `<>`, `<FH>` | a line; a glob; the files of `@ARGV` or stdin; refused under `use v5.42` | 21a | Refused but `<STDIN>` (D211); 4814 to 4820 |
+| T514 | `say exists $ENV{PERL_HASH_SEED} ? 1 : 0;` under the oracle | `1`: the oracle's perl has its seed in `%ENV` | 21a | One environment for both, the seed aside (D220) |
+| T515 | `use open`, `while (my $l = <STDIN>) { print length($l), $l }`, `é` and `☺` | each line's characters | 21a | 4708 |
+
+## Found by the review of step 21
+
+The builder's own pass (no second agent could be started in the session
+that built 21a): `briefs/step21-review/contexts.py`, 74 places a
+readline stands, with and without `use open`, each under seven inputs,
+held to perl. Its first run, `first-run.txt`: 860 the same, 90 faults,
+70 refusals, and one WRONG under both `use open`s.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T516 | `my $l = <STDIN>; try { die $l } catch ($e) { print "caught $e" }` with stdin `0` | `caught 0 at FILE line 2, <STDIN> line 1.`: once a line has been read, a message of `die` or `warn` names the handle and how many lines it has given (not after `eof` alone, nor a read that found nothing) | 21a | Agree: the runtime counts the lines read and the message says so (D211); 4717, 4718 |
+
+And then by a reader who did not write it (2026-11-28;
+`briefs/step21-review/README.md`, with its programs): 3,829 runs of
+about 2,400 programs beside perl, each given the same stdin, arguments and
+environment, stdout, stderr and the exit status compared apart. Six ways
+to be WRONG, T517 to T522; D222 and D223 are the reviewer's defaults on
+them.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T517 | `exit - 1;`, `exit-1;`, `exit + 1;` | exits 255, 255, 1, and warns `Use of "exit" without parentheses is ambiguous` (`exit -1;` and `exit +1;` are silent): T94 again, `exit`'s argument being a named unary operator's. The compiler said nothing | 21a | Refused, by T94's rule (D217); 4851 to 4853 |
+| T518 | `if (my $l = <STDIN>) { ... }` with no `else`; `unless ($l = <STDIN>) { ... }`; `... if $l = <STDIN>;`; `($l = <STDIN>) && 1`, `\|\| "f"`, in a `while`'s test and a `sort`'s block too | runs, and warns `Value of <HANDLE> construct can be "0"; test with defined()`: a line assigned as the left operand of `&&` or `\|\|`, which an `if` or `unless` with nothing after its block is. Silent for an `if` with an `else` or an `elsif`, in an `elsif`'s own test, as the test of `? :`, under `!`, on the right of `&&`, and before `//`. The compiler said nothing | 21a | Refused where perl warns, and before `//` (D222); 4854 to 4864; where perl is silent, 4892 |
+| T519 | `my %h; $h{<STDIN>} = 1 ? <STDIN> : 2;` with stdin `a`, `b` | the key `a` and the value `b`: perl folds the constant test away as it compiles, and what is left is T508-order's assignment, the element first. `1 && <STDIN>`, `0 \|\| <STDIN>`, `2 > 1 ? ...`, `length("a") ? ...` the same. The compiler read the value first: key `b`, value `a` | 21a | A line read beside a constant test is refused (D222); 4865 to 4867, 4872 |
+| T520 | `my $l; while (1 && ($l = <STDIN>)) { print "[$l]" }` with stdin `a`, `0`; `while (1 ? <STDIN> : 0)`; the same in `for (;;)` and under the `while` modifier | `[a\n][0]`: the constant folded away, the test is T501's and is tested with `defined`, so the last line `0` is read (and a bare `<STDIN>` left is stored in `$_`). The compiler tested for truth and stopped before the `0` | 21a | Refused, T519's rule (D222); 4868 to 4871 |
+| T521 | `sub f() { return <STDIN> } f(); print <STDIN>;` with three lines | the last two: a call for nothing hands "nothing wanted" on to the `return`, and a readline there reads one line. Through a last statement, `(<STDIN>, 1)` (one), `(<STDIN>, <STDIN>)` (two), `(<STDIN>) x 2` (one), `? :`, `\|\|`, and a call handed on; `(<STDIN>)[0]`, `sort <STDIN>` and `[<STDIN>]` read all. The compiler read every line | 21a | Agree: an item of a given list reads one line when the sub was called for nothing, and a call among them is called for nothing (D211); 4890 |
+| T522 | `sub f() { chomp(my $x = <STDIN>) } say f();`; `map { chomp(my $x = $_) } LIST` | `1`, what `chomp` took. The compiler gave the line: D219's assignment was the statement, and so the sub's value | 21a | No value, as `chomp($x);` is none (D130, D219): a fault when it is used, and refused as the value of a block; 4873, 4874, 4880, 4881, 4891 |
+
+## Found proposing step 21b
+
+Files and handles. Each is a row or several of `briefs/claims21.py`
+(`STEP21B`); D270 to D283 are what was done.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T680 | `open(my $fh, "<", "in.txt"); die "x\n";`; `open(my $fh, "<", "nope.txt") or die "cannot: $!";` | exits 25: an `open` that works leaves errno at ENOTTY (perl asks whether the file is a terminal), and an uncaught `die` exits with errno. The second exits 2, with `cannot: No such file or directory at ...` | 21b | The language keeps perl's errno (D272); the model's `dies` through each |
+| T681 | `my $l = <$fh>;` at the end of the file, then `die "x\n";`; `eof($fh)` there instead | exits 255: a readline that meets the end of its input sets errno to 0, for one value and for a list, stdin's too; `eof()` does not, and after either the end is not looked for again | 21b | Kept so (D272) |
+| T682 | `my $l = <$fh>; warn "w";`, then `close($fh); warn "w";`, and `{ open(my $in, ...); my $l = <$in>; } warn "w";` | `w at FILE line 2, <$fh> line 1.`; after the `close`, and after the block that held the handle, no handle is named. `eof($fh)` makes `$fh` the handle read last; a read of stdin that finds nothing names none | 21b | A fault while a file's handle that has given a line is open; exact for stdin and for a closed handle (D279) |
+| T683 | `print $fh f();` where `f` stores another handle in `$fh`; `print { print "block "; $a } g();` | to the first handle; `block` before `g` runs: the handle is worked out before the list | 21b | The handle first, copied (D278) |
+| T684 | `print $o (1+2)*3;`, `print $o ("a") x 2;`, `print $o -1;`, `print $o !1;`; `print $x - 1;`, `print $x if $y;`, `print $x x 2;`; `print $o, "a";`; `print $o"a";`, `print $o \@a;` | `9`, `aa`, `-1` and nothing, to the file: after a handle the brackets are no argument list. The second three print `$x`. The comma prints `GLOB(0x...)a`. The last two warn `... found where operator expected` | 21b | perl's guess, narrowed: `(` and `\` after a handle refused, T111's refusals kept (D278) |
+| T685 | `open(my $fh, "<", "in.txt"); my $g = $fh; my $l = <$fh>; open($fh, "<", "n.txt"); print scalar(<$g>); warn "w";` | the first line of `n.txt`, and `w at FILE line 2, <$fh> line 2.`: `open` of a variable that holds a handle opens that handle again, a copy sees it, and the count of lines goes on. Of a variable holding `5`, or `[1]`, it dies | 21b | Opened again in place; anything else a fault (D271) |
+| T686 | `my $r = open(my $fh, "<", "nope"); say defined $fh ? "def" : "undef", " ", ref($fh);` | `def GLOB`: a failed `open` leaves a handle | 21b | So here (D271) |
+| T687 | `close($fh); close($fh);`, `eof($fh)` of a closed handle; `<$fh>` and `print $fh` of one; `print` to a handle opened with `<`, `<$o>` of one opened with `>` | `1`, then the empty string and errno 9, in silence; `eof` true in silence; `readline() on closed filehandle $fh`, `print() on closed filehandle $fh`, `Filehandle $fh opened only for input`, `... only for output` | 21b | Each a fault (D277) |
+| T688 | `open(my $fh, "<", undef)`; `open(my $f, "<", "in.txt\0x")`; `open(my $d, "<", ".")` and `<$d>` | `1`: a file with no name; a warning, `Invalid \0 character in pathname`, and false; `1`, and the read gives undef with `$!` `Is a directory` | 21b | Faults: D48's, a NUL in a name, what is not a plain file (D275) |
+| T689 | `"e2: $!.\n"`, `"$!::x"`, `"$!->"`; `"$!{ENOENT}"`, `"$![0]"`, `"$!->[0]"`; `say "[$!]"` before any `open` and after one that worked | the words, then the text after them; an element of `%!`, of `@!` (a warning), a death; `[]` and `[Inappropriate ioctl for device]` | 21b | A string while the last `open` failed, else a fault; a subscript after it in a string refused (D273) |
+| T690 | `open(my $a, "in.txt")`, `"<in.txt"`, `"<:raw"`, `"+<"`, `"< "`, a mode in a variable, `open my $g, "<", "in.txt" or die;` | each opens the file, in silence; a bareword handle does not compile under `use v5.42` | 21b | Three literals for the mode, three arguments, brackets (D270) |
+| T691 | A file `caf\xC3\xA9`; `print $o chr(233);`; `print $o chr(9786);`; with `use open`, the same, and `x\xE9y`, `a\xC3` | 6 characters and one byte written, then `Wide character in print`; with `use open` 5 characters, UTF-8 written, `does not map to Unicode`, and the cut character dropped in silence | 21b | As stdin and stdout (D280) |
+| T692 | `print $o "abc\n"; open(my $in, "<", "o.txt"); my $l = <$in>;`; `print $p "x" x 8191; say -s "p.txt"; print $p "y"; say -s "p.txt";`; a sub that opens, prints and returns, and the file read after it | undef: not in the file yet; `0` and `8192`; the dropped handle's text is there, perl having closed it as the sub returned | 21b | No file open twice when one writes (D276) |
+| T693 | `while (my $l = <$fh>)` with a last line `0`; `if (my $l = <$fh>) { }`; `<$h{fh}>` | `[0]` read; `Value of <HANDLE> construct can be "0"`; a glob, of the handle's address | 21b | `<STDIN>`'s rules (D281) |
+
+## Found by the review of step 21b
+
+The builder's own pass, after the build (no second agent could be
+started in the session): `briefs/step21b-review/hunt.py`, programs by
+rule and by chance, each run by perl and by the compiler in a directory
+of its own, stdout, stderr and the exit status compared; and two found
+by reading perl's own account of `open` and of `$!` against the build,
+and one, in steps before this one, by reading perl's own lexer for what
+it takes for a handle. D284 to D286 are what was done.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T694 | `my @n = ("in.txt"); open(my $fh, "<", @n);`; `open(my $fh, "<", <STDIN>)`; with two names in `@n` | opens `in.txt`: what follows `open`'s mode is a list, to perl, an array there its elements and a line read every line; of two names it dies, `More than one argument to open`. The compiler took the array for its count, and tried to open a file called `1`: a WRONG | 21b | A name that is a list by how it is written is refused (D285); 6592 to 6596 |
+| T696 | `warn $x -1;`, `die $x -1;`, `join $x -1, "a", "b"`, `reverse($x -1, 2)`, `sprintf($x -1)` | none compiles: `Missing comma after first argument to warn function`. perl's guess that a variable first after a list operator is a file handle (T111, T125) is made after every list operator. The compiler took each, since steps 10a and 15, and warned `4`, joined with `4`: programs that are no Perl | 21b (10a, 15, 16b) | Refused, by T111's rule (D286); 6605 to 6608 |
+| T697 | `sub drop { $w = undef; return "s" } print $w drop(), "t";`, where `$w` holds the handle's one reference; `say { $h{fh} } forget(), "t";` where `forget` deletes the key; `printf $w "%s%s", $f->(), "t";` where the closure assigns `$w` | nothing is written, and stderr has `print() on unopened filehandle at FILE line N.` (`say()`, `printf()`): perl has the handle in its hand before the list is worked out (T683) and counts no reference for it, so a list that drops the last one frees the handle, and the file with it. With a copy of the handle elsewhere perl writes `st`. The compiler kept the handle and wrote `st` to the file: a WRONG (the file, and stderr) | 21b | Refused: no item of the list may change what gives the handle, a variable, an element's container or what references reach, itself or through a sub it calls (D287); 6609 to 6614, and 6632 for what stays in |
+| T698 | `my $fh; sub pick { $fh = $o; return "nonl.txt" } open($fh, "<", pick()); print scalar(<$fh>);`; `open(my $fh, "<", name())` where `name`, written below, assigns `$fh`; `open($fh, "<", ($fh = undef) // "in.txt")` | perl dies as the `open` runs, `Can't use an undefined value as filehandle reference`, or (when the name left `$fh` undef and another copy lives) opens the copy's handle and leaves `$fh` undef: it makes the handle, or takes the one the variable holds, before the name is worked out, and then opens what it took. The compiler worked the name out first and opened what the variable held after it: it read `x` from `nonl.txt` through `$o`'s handle, where perl died: a WRONG | 21b | The handle first, as perl has it; and a name that can change the variable, itself or through a sub or a reference, is refused, for a `my` too (D287); 6615 to 6618 |
+| T699 | `my $fh; sub pick { return defined($fh) ? "in.txt" : "nonl.txt" } open($fh, "<", pick());`; `open($g, "<", $g ? "in.txt" : "nonl.txt")`; `open(my $late, "<", below())` with `below` reading `$late`; `my $fh = 5; open($fh, "<", name());` where `name` prints | `in.txt` is opened each time: the variable holds its handle by the time the name is worked out, defined, true, `ref` `GLOB`. And a variable that holds a number stops perl, `Can't use string ("5") as a symbol ref`, before `name` is called. The compiler worked the name out first: it opened `nonl.txt`, a WRONG, and printed what `name` prints before its fault | 21b | The handle is made, or the variable looked at, before the name is worked out (D287); 6630 (`same`), 6631 (the fault before the name) |
+| T695 | `say $!, g();`, `$! . g()`, `my @l = ($!, g());`, `$h{g()} = $!;`, where `g` opens something that fails another way; `say $!, $s + 0;` where the sum underflows | what `g` left in `$!`, `Is a directory`, and `Numerical result out of range`: `$!` is a variable of perl's own, read when the operator it is an operand of runs (D14). In a string it is made where it stands, and `my $e = $!;` reads it there. The compiler made the string where `$!` stood: a WRONG | 21b | `$!` stands in a string, or alone on the right of `=` to a scalar variable, and nowhere else (D284); 6597 to 6603 |
+| T700 | `for my $i (1 .. 3) { open(my $fh, '>>', 'log.txt') or die "no\n"; print $fh "$i\n"; }`; the same with `>`, a handle opened in a bare block, an `if` or a `try` and then the file opened again, a handle passed to a sub that prints, held by a closure that is dropped, in an array emptied, a hash's key deleted, a `foreach`'s or a `map`'s list | runs: perl closes the handle as its block ends, and `log.txt` holds `1`, `2`, `3`. The compiler faulted at the second `open` (D276): the `print` left the handle in a temporary slot, and a block's `my` in its slot, which no later statement wrote, so the collection D276 runs first still reached it. Loud, not WRONG | 21b | A frame in a call or an `open` says which slots it uses, and a collection empties the others (the variables past those in scope, the temporaries past those made); a `map`'s, a `grep`'s or a `sort`'s list and variable are let go as it ends; 6633 to 6645 (`same`), 6646 to 6650 (the faults that stay: a handle still held, by a variable, an array, a return, a caller, an argument) |
+
+## Found merging step 21 into main
+
+Found by the golden suite on the merged tree (2026-11-28); perl's
+output is in `t/6904-merge21-void-call-gives-a-line.expected`.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T720 | `sub plain() { return <STDIN> } plain(); my $l = <STDIN>; print $l;`, and `return (@a, <STDIN>)`, a branch of `? :`, the right of `\|\|` or `//` given back to a call for nothing | `2`: a call for nothing hands "nothing wanted" on to the readline, which reads one line (T521). Step 21a built that (`given`); main's D245 had since given a call for nothing code of its own (`genVoid`), which built what is given back as a list, and on the merged tree the call read every line left: a WRONG of the merge alone, in neither branch | 21, D245 | `genVoid` builds what it reaches as an item given back (`given`), as `return` does; a sort's list stays a list, as perl works it out whole (6904; 4890) |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only
@@ -1011,7 +1114,9 @@ D200 to D208 answer them.
     not the program's own `warn` marked (`t/oracle/Warned.pm`, which
     overrides `warn` to tell the two apart), and `t/checks/dies-perl-warns`
     goes red if the mark is not looked for. One that exits 255 without
-    a `die` would need `exit`, which is step 21's.
+    a `die` would need `exit`, which is step 21's. **Closed at step 21a** (D220):
+    `Warned.pm` marks `exit`, and `t/checks/dies-exits` goes red if the
+    mark is not looked for.
   - A test that writes a file leaves it for the next of perl's nine
     runs (one to compile, eight seeds), so the check fails it the
     first time, blaming the seed, and passes it ever after. Step 21:
@@ -1020,6 +1125,12 @@ D200 to D208 answer them.
     for stdin; the compiled program gets the whole environment and a
     file. `%ENV`, `-t`, `localtime` and `time` show the difference.
     Steps 21 and 22: one environment for both, and `TZ` pinned.
+    **Closed at step 21a for the environment** (D220): perl and the
+    program are given `PATH`, the knobs and the test's `# env:`, perl
+    its seed beside them; `t/checks/same-env-machine` and
+    `same-env-knob` go red if either sees more. stdin is a pipe for
+    perl and a file for the program still (`-t` is not in the
+    language); `TZ` is step 22's.
   - `-CSDA` is not `perl FILE` for a character past ASCII: closed at
     step 3 (D39).
   - A `new` test is not checked at all. The first two are step 12a's,

@@ -7871,6 +7871,7 @@ backtracking matcher with perl's order of trying. Decides: the subset
 on backtracking, since a regex is the one place a small program can
 run for ever by accident. Traps: T66, T67.
 
+
 ### 21. Files and the outside
 
 Referee: perl. Size: large.
@@ -7880,6 +7881,836 @@ Referee: perl. Size: large.
 `print $fh LIST` or only `print {$fh} LIST` (D21); what an error from
 the system is (`$!`'s text comes from the C library and differs
 between machines, so a `same` test can't print it).
+
+**Proposed 2026-11-27, by Fable 5.2, under Stevan's standing
+instruction of 2026-11-27 ("I pre-approve all your recommendations"):
+each question is answered by its recommendation, D210 to D221, his to
+overturn.** Its statements about perl are `briefs/claims21.py`, which
+`claims.py` reads (85 programs, each run under perl 5.42.0 as it was
+written; a row there may give perl its stdin, arguments and
+environment, as a golden test's headers do). The size matches the
+workbench's model for a step that adds a kind of value and a harness
+change: large, so it is split (D210), and 21a is proposed in full,
+21b and 21c in outline, each to be proposed again in full when it is
+built.
+
+**The census**: 31 refused probes stop at `%ENV`, 19 at `@ARGV`, 3 at
+`exit`, 2 at `STDOUT`, 22 at `open` (21b).
+
+#### The picture
+
+**The outside is four things a program reads and one it does**: its
+arguments, its environment, its stdin, the files (21b and 21c), and
+the status it exits with. The first two are a perl array and a perl
+hash filled before the program starts, so they are 9's and 12's
+containers with a name the program does not declare. Stdin is read by
+one new expression, `<STDIN>`, which is a line where one value is
+wanted and every line that is left where a list is: the same split as
+an array's count and its elements, so it goes wherever an array goes
+in the compiler's notion of a list (`listy`, `shaped`, `addItem`).
+`exit` is a statement. What a program reads from outside is bytes;
+perl makes each byte a character unless `use open` says UTF-8, and so
+does the language.
+
+**The harness** has given a test its stdin, arguments and environment
+since step 0 (`# stdin:`, `# args:`, `# env:`), but not the same
+environment to perl and to the compiled program: perl got `PATH` and
+the seed, the program everything. 21a gives both the same (D220), and
+21b adds a clean directory for each run, with files a test names.
+
+#### The language at 21a
+
+- **`@ARGV`**: the program's arguments, an array the program may
+  change (`shift @ARGV`), each a string of the argument's bytes, one
+  character each (T503). Everything an array takes. `my @ARGV` is
+  refused (perl takes it in silence and hides the arguments, T505).
+- **`%ENV`**: the environment, a hash, each name and value a string
+  of bytes, one character each. **Read-only**: a store, a `delete`, an
+  assignment to it, through a reference too, is the fault `%ENV is
+  read-only` (perl makes a string of what is stored, T504, and a child
+  process would see it; the language has no child processes). Its
+  keys are in the order the environment had them (D27). `my %ENV` is
+  refused.
+- **`<STDIN>`**: where one value is wanted, the next line with its
+  newline, or the last line without one, or undef at the end of the
+  input, every time after; where a list is wanted (a call's arguments,
+  `say`, the right of a list assignment, a loop's list, `(<STDIN>) x
+  N`, `return`), every line that is left (T508). Without `use open
+  ':std', ':encoding(UTF-8)'` each byte is a character (`é` is two,
+  T502); with it the input is UTF-8, and a malformed sequence, a
+  surrogate, a character past U+10FFFF, an overlong form, a
+  noncharacter, or a character cut short by the end of the input is a
+  fault, `malformed UTF-8 read` (perl warns of all but the last, and
+  drops that one in silence, T502).
+- **A loop's test** (T501): `while (my $line = <STDIN>) { ... }` and
+  `while (TARGET = <STDIN>) { ... }`, brackets or a unary plus
+  between or not, are tested with `defined`, as perl tests them, so a
+  last line `0` is read. A readline, or `=` of one, as the whole test
+  of `until`, of a C-style `for`, or under the `while` or `until`
+  modifier, is refused, and `while (<STDIN>)` (perl's global `$_`,
+  T511) too: write the `while` above. Anywhere else a line is tested
+  for truth as any string is (`if (my $l = <STDIN>)` is false for
+  `0`, as in perl).
+- **An element assigned a line** (T508-order): perl works the element
+  out before it reads, against D80's order for a value with a call in
+  it; so `ELEMENT = <STDIN>` is refused when the element's index, key
+  or head reads stdin or calls a sub, and is otherwise the same in
+  either order.
+- **`eof(STDIN)`**: true at the end of the input, brackets always.
+  `eof()` (the files of `@ARGV`, T509) and `eof` alone (the handle
+  last read) are refused.
+- **`exit;`, `exit EXPR;`, `exit(EXPR);`**, with an `if` or `unless`:
+  a statement. Its argument is a named unary operator's (`exit 1 + 1`
+  is 2; an operator after it that binds more loosely is refused, as
+  perl warns, T506); a whole number as D40 and the `whole number
+  wanted` rule make one; the status is its low eight bits (`exit 256`
+  is 0, `exit -1` 255). stdout and stderr are flushed; a `try` does not
+  catch it (T507), and it leaves from anywhere.
+- **`say STDOUT LIST;`, `print STDOUT LIST;`, `printf STDOUT FORMAT,
+  LIST;`, `printf STDERR FORMAT, LIST;`**: STDOUT is the second handle
+  beside 15b's STDERR, and `printf` to either formats (T500: the
+  compiler took `printf STDERR` and printed the format as text and
+  the values after it, a WRONG of the merge of 15b and 16b).
+- **`chomp(my $x = EXPR);` and `chomp($x = EXPR);`**: the assignment,
+  then `chomp($x)`, a statement as 16c's `chomp` is (T512).
+
+**Refused in 21a**, each with a message: `readline`, `<>`, `<<>>`,
+`<FH>`, `<$fh>` (21b), `<*.c>` (a glob, T513); `STDIN` anywhere but in
+`<STDIN>` and `eof(STDIN)`; `$0` (T510: perl's is the path it was
+given); the loop shapes above; `my @ARGV`, `my %ENV`.
+
+#### What perl does that the obvious build gets wrong
+
+T500 to T515, each a row of `claims21.py`: the printf to a handle the
+compiler already took (T500); `defined` added to exactly some loop
+tests and not to others (T501); bytes as characters, and perl's
+silent loss of a cut character (T502, T503); stores to `%ENV` made
+strings (T504); `my @ARGV` taken in silence (T505); exit's status
+(T506) and a `try` that does not catch it (T507); a readline in list
+context reads all (T508), and **an element assigned a readline is
+worked out before the line is read** (T508-order, found writing this:
+`$h{<STDIN>} = <STDIN>` takes the first line for its key, where
+`$h{k()} = v()` calls `v` first); `eof()` and `eof` are not
+`eof(STDIN)` (T509); `$0` (T510); `while (<STDIN>)` and `$_` (T511);
+the oracle's perl sees `PERL_HASH_SEED` (T514).
+
+#### The decisions, each the recommendation
+
+- **D210: three sub-steps**: 21a stdin, `@ARGV`, `%ENV`, `exit`,
+  STDOUT and `printf` to a handle, and the harness's one environment;
+  21b `open` with three arguments and a lexical handle, `close`,
+  `<$fh>`, `eof($fh)`, `print {$fh}`, handles as values, `$!`, and a
+  clean directory per run; 21c file tests, `unlink`, `rename`,
+  `mkdir`, `rmdir`, `opendir` and its kin. Each is proposed in full,
+  reviewed, built, green and committed before the next. Rejected: one
+  step (the review could not hold it all).
+- **D211: `<STDIN>` is the one readline of 21a**, a line or undef
+  where one value is wanted and every line where a list is, wherever
+  an array is the one or the other; bytes as characters, UTF-8 under
+  `use open`, every malformation a fault. Rejected: `readline(STDIN)`
+  as a second spelling (21b decides `readline`); decoding UTF-8
+  without `use open` (WRONG: perl counts bytes); perl's silent drop of
+  a cut character (a fault is safe).
+- **D212: `while (... = <STDIN>)` is tested with `defined`, and the
+  other loop shapes perl rewrites are refused.** Rejected: following
+  perl into the C-style `for` and the modifiers too (each one more
+  shape to get right, and the `while` says them all); refusing `if
+  (my $l = <STDIN>)` (perl's answer is the string's truth, which the
+  language gives).
+- **D213: an element assigned a readline is refused when working its
+  place out could read stdin or call a sub.** Rejected: generating
+  that one assignment in perl's order (a second order for one shape);
+  refusing every element on the left of a readline (`$lines[$i] =
+  <STDIN>` is common and safe).
+- **D214: `eof(STDIN)`, brackets always; `eof()` and `eof` refused.**
+- **D215: `@ARGV` is an ordinary array, filled as the program starts;
+  `my @ARGV` refused.**
+- **D216: `%ENV` is a hash filled as the program starts, and
+  read-only: a change is the fault `%ENV is read-only`; `my %ENV`
+  refused.** Rejected: a writable `%ENV` that makes strings of what is
+  stored (machinery for nothing a program here can see); refusing
+  `%ENV` whole.
+- **D217: `exit` is a statement whose argument is a named unary
+  operator's, its status the low eight bits of a whole number; it
+  flushes, and no `try` catches it.** Rejected: a fault outside 0 to
+  255 (perl's answer is fixed and easy to give).
+- **D218: STDOUT is a handle beside STDERR, after `say`, `print` and
+  `printf`; `printf` to either formats.** Rejected: refusing `printf
+  STDERR` (16b's note had it Later; it is one line now, and the
+  compiler took it already, wrongly).
+- **D219: `chomp(my $x = EXPR);` and `chomp($x = EXPR);`.** The
+  idiom that goes with reading a line.
+- **D220: one environment for perl and the program in every check**:
+  `PATH`, the collector's knobs, and the test's `# env:`, nothing
+  else of the machine's (perl has the seed beside them, T514); the
+  oracle marks an `exit` in a `dies` test (`Warned.pm` overrides
+  `exit`), closing "The checks themselves"'s item for step 21; a claim
+  may give perl stdin, arguments and an environment. Rejected: leaving
+  the program the machine's environment (a test that reads `HOME`
+  would pass here and fail elsewhere).
+- **D221: `finally` and `defer` stay refused** (D144 stands): 21a
+  has nothing to clean up, and 21b's handles are closed when they are
+  collected or the program ends; `try`/`catch` and `close` say it.
+  Rejected: taking them for 21b (perl 5.42 warns of `finally`, and
+  `defer` needs `use feature`, which D16 cuts).
+
+#### Tests
+
+A model, `t/models/io.py`, writes `same` tests with stdin, arguments
+and an environment in their headers (lines in each context, `@ARGV`
+changed, `%ENV` read, `eof`, `exit` at its edges, STDOUT, `printf` to
+both handles as a `warns` test), and each fault's edge (malformed
+UTF-8 of each kind, `%ENV` changed each way, `exit` of undef and of a
+non-number, undef where a string is wanted from a line read past the
+end). Refusals from a table by hand (`briefs/step21-refusals.py`).
+The harness's own: a `t/checks/` fixture for a `dies` test that
+exits 255, and one for a test that reads a variable it did not set.
+Numbers 4700 to 5099.
+
+#### How it moves the other files
+
+`SURFACE.md`: `@ARGV`, `%ENV`, `exit`, stdin, `printf` to a handle to
+In; `$0` Cut; `open` and the rest stay Later for 21b and 21c.
+`DIFFERENCES.md` gains: `%ENV` read-only (a guess: accident, rarely);
+`while (<STDIN>)` refused (habit, often); `eof()` refused (habit,
+rarely); a cut character a fault. The census: its step-21 rows for
+`exit` and `STDOUT` go, and `%ENV` and `@ARGV` stop being "not
+declared".
+
+#### 21b and 21c, in outline
+
+21b: `open(my $fh, '<', $path)` and `'>'`, `'>>'`, three arguments
+always; a handle is a new kind of value, true, `==` by identity, D112's
+fault where a number or a string is wanted; `print {$fh} LIST` (and
+`print $fh LIST`, which T111 refuses today, to be decided with D21);
+`<$fh>`, `eof($fh)`, `close($fh)`; an `open` that fails returns false
+and sets `$!`, whose text is the C library's, so `$!` is a string no
+`same` test prints; `open ... or die` is D146's refusal, so `die ...
+unless open(...)`; each run of a test in a directory of its own, with
+files a header names. 21c: `-e -f -d -s -r -w -x -z`, `unlink`,
+`rename`, `mkdir`, `rmdir`, `opendir`, `readdir` (sorted by the test,
+since the order is the system's), `closedir`.
+
+#### What the review found
+
+No second agent could be started in the session that built 21a (the
+tools it had did not include one), so the review was the builder's
+own, done as a pass apart from the proposal and held to perl:
+`briefs/step21-review/contexts.py` puts a readline in 74 places
+(every context the compiler distinguishes: assignments of one value
+and of a list, brackets, call arguments, `return` and a sub's last
+statement, `map`, `grep` and `sort` blocks, a loop's list and test,
+`x` both ways, slices, the logical operators, an element on the left,
+`eof`), each with and without `use open`, under seven inputs (empty,
+a last line `0`, an empty line, blanks), and runs each under perl and
+the compiler. Its first run, before anything was mended
+(`first-run.txt`): 860 the same, 90 faults, 70 refusals, and **two
+WRONGs, one program under both `use open`s: T516**. Once a line has
+been read, perl's message for a `die` or a `warn` that does not end
+in a newline names the handle and how many lines it has given, `oops
+at FILE line 7, <STDIN> line 2.`; not after `eof(STDIN)` alone, nor
+after a read that found nothing. Mended by agreeing: the runtime
+counts the lines read, and `unwind.c`'s message says so (4717, 4718,
+and four claims, T516 to T516-newline). Rerun after the build: see
+"21a, as built".
+
+**And then a second reader** (2026-11-28, Fable 5.2 in a session of its
+own, which did not write 21a; `briefs/step21-review/README.md` has the
+account, `reader/` its driver and ten files of cases): 3,829 runs of
+about 2,400 programs beside perl, stdout, stderr and the exit status
+each compared. **Six ways to be WRONG, T517 to T522**, all mended:
+perl warns of `exit - 1` as of `length - 5` (refused, T94's rule);
+perl warns `Value of <HANDLE> construct can be "0"` of a line assigned
+on the left of `&&` or `||`, which an `if` with no `else` is, the
+`if (my $l = <STDIN>) { ... }` this section had given as its example
+(refused there, in where perl is silent); perl folds a constant test
+away and then reads the element first, or tests a loop's line with
+`defined` (a line read beside a constant test is refused); **a sub
+called for nothing that gives `<STDIN>` back reads one line, not all**
+(agreed: `codegen.ts` builds a given list so); and `chomp(my $x =
+EXPR)` at the end of a sub or a block was worth the string, where
+perl's is a count (no value now, as `chomp($x)` is none). **D222** is
+the two refusals, and **D223** a `PATH` that is the same on every
+machine for perl and the program; both the reviewer's defaults, his to
+overturn. Tests 4851 to 4874 (refusals, `step21-refusals.py --review`),
+4880 and 4881 (faults), 4890 to 4892 (`same`), a fixture
+`same-env-path`, and 42 claims. After the mending: 2,572 the same, 621
+faults, 634 refusals, no WRONG. What it did not do is at the end of
+its README: the builder's `contexts.py` was not rerun, and the
+breakages' script not extended.
+
+#### 21a, as built
+
+**Built 2026-11-27, by Fable 5.2, under Stevan's standing
+instruction.** Everything proposed above, and T516 from the review.
+
+**In the compiler.** The lexer has a token for `<STDIN>` where a value
+may begin (`readline`), and refuses every other `<...>` there by what
+it holds; `<<>>` too. The tree gains `readline` and `stdineof`, and a
+statement `exit`; a `call` has `handle`, the handle's name, where it
+had `stderr`. `names.ts` gains `STDIN` (`stdin`), `eof`, `exit`, and
+STDOUT as a `handle` beside STDERR, each with its `printf`. The parser
+reads `exit` as a named unary operator's argument, `eof(STDIN)`, and
+`chomp(my $x = EXPR)` as the assignment of what `chomp` makes of the
+value, one statement, so that the `my` is the enclosing block's. The
+resolver makes `@ARGV` and `%ENV` file variables the first time either
+is named (`builtins`), and refuses a `my` of either. `shapes.ts` has
+`readsLine`, the loop test perl tests with `defined`; `shaped` and the
+code generator's `listy` count a readline as an array is counted; the
+checker refuses the loop shapes, D213's element, and counts a readline
+as no constant for D53. The code generator: `rt_readline` where one
+value is wanted, `rt_list_add_lines` where a list is, `rt_is_undef` for
+the `while`'s test, `rt_argv` and `rt_environ` as the program starts,
+`main(argc, argv)` and `rt_run_args`.
+
+**In the runtime** (`runtime/io.c`, included by rt.c): a line is read
+with `getc` into a buffer kept in the context (so a fault leaves none
+to free); a byte past ASCII is made two bytes of UTF-8, or under `use
+open` the line is checked as perl's `:encoding(UTF-8)` checks it;
+`eof(STDIN)` looks at a character and puts it back; `%ENV` is filled
+with the name kept in a frame of its own while the value is made, then
+marked `RT_FROZEN_READONLY`, a bit `hash.c`'s one gate for changes
+looks at; `rt_exit` flushes and exits; `rt_printf_err` is `sprintf`
+written as `print STDERR` writes. The context counts the lines read,
+for T516.
+
+**The harness** (D220): `t/run.sh` runs a test's program under `env
+-i` with `PATH`, the knobs and the test's `# env:` (and what the
+sanitizers are told); `t/checks.py` gives perl and the program the
+same (`program_environment`), perl its seed beside; `Warned.pm` marks
+`exit`. Three fixtures: `same-env-machine`, `same-env-knob`,
+`dies-exits`, each seen to go red with its mend taken out.
+`claims.py` gives a row its `stdin`, `args` and `env`.
+
+**The builder's defaults**, each Stevan's to overturn: `printf(STDOUT
+...)`, a handle in the brackets, is refused (perl takes it); `chop(my
+$x = ...)` stays refused, D219 being `chomp`'s; the D213 rule counts
+`eof(STDIN)` as a read; `print STDIN` is refused with a message of its
+own; a `# args:` or `# env:` header cannot hold a byte past ASCII (a
+header comes before `use utf8;`, T73), so the bytes of `@ARGV` and
+`%ENV` past ASCII are held to perl by claims (T503) and by the line
+read without `use open`, which goes through the same function.
+
+**Tests.** 4700 to 4716, 4719 and 4720 to 4733 from `t/models/io.py` (lines
+in every context, bytes, UTF-8, `eof`, `@ARGV`, `%ENV`, STDOUT,
+`printf STDERR` as a `warns` test, `chomp` of an assignment, numbers
+read, a line tested, a sub that gives the lines back, and `exit` at
+each of its edges; 4719 and 4763 to 4766 close the breakages' holes);
+4717 (`dies`)
+and 4718 (`warns`) by hand, written by `make oracle`, for T516; the
+faults 4740 to 4762 from the model (each kind of malformed UTF-8, the
+cut character alone and after text, in a line and in a list; `%ENV`
+changed seven ways; `exit` of a string, undef and a reference; a line
+past the end printed and chomped; a byte past ASCII printed without
+`use open`); 4800 to 4850 refusals from a table by hand
+(`briefs/step21-refusals.py`). 2788, 2846 and 3144, refusals of steps
+15 and 16 that named step 21, are `same` tests now.
+
+**The review, rerun after the build** (`second-run.txt`): 862 the
+same, 90 faults, 70 refusals, no WRONG.
+
+**Broken on purpose** (`briefs/step21-mutations.py`, 55 breakages of
+the runtime and every pass): 51 of 55 caught the first time.
+Three holes, closed: an overlong form of three bytes (4763), `printf
+STDERR` not looking at what it prints for a character past ASCII
+(4765), and a sub that gives `<STDIN>` back counted as one value
+(4719, 4766). One breakage nothing can see: a sequence begun by F5 to
+F7 is past U+10FFFF, which the check of the character refuses too
+(4764 holds the fault all the same). Run again whole, after the holes
+were closed (in two pieces, `--to 28` and `--from 28`, under the
+machine's time limit): 54 of 55 caught, the 55th that one.
+
+**The census** (`make census`, sorted): 49 probes are SAME that were refused (45 at `%ENV`, `@ARGV` or `exit`, four of step 21's rows), 4 LOUD (three change `%ENV`, D216), 11 that stopped at `open` stop at `<$fh>` now, still 21b's, and 3 are refused by design (D211: `<DATA>` and a glob) and moved; **1,349 SAME, 182 LOUD, 1,195 REFUSED (435 for a later step, 760 open), 4 UNJUDGED, of 2,730 run, 2,850 by design, no WRONG**, no probe left SAME.
+
+**Doubtful or left.** No second reader looked at the proposal: the
+review is the builder's, which is weaker than step 14's, and the next
+to take step 21 should have 21a read again by one. Each default above.
+`%ENV` is read-only where perl lets a program change it; `while
+(<STDIN>)`, the commonest way to read lines in Perl, is refused for
+`$_`. **21b and 21c are not built**: files, handles as values (the
+choice between `print {$fh}` and `print $fh`, D21 and T111), `$!` and
+the clean directory per run; file tests and directories. The next to
+take step 21 starts with 21b's proposal. Not yet run on Stevan's Mac.
+
+#### 21b, the proposal
+
+**Proposed 2026-11-28, by Fable 5.2, under Stevan's standing
+instruction of 2026-11-27: each question is answered by its
+recommendation, D270 to D283, his to overturn.** Its statements about
+perl are the `STEP21B` rows of `briefs/claims21.py` (66 programs; a row
+may name files, which stand in the directory perl runs in), and
+`briefs/step21b-review/errno.py`. Size: large, as the outline said; cut
+to text files through lexical handles, with what is left listed as 21c.
+
+**The picture.** A file is read and written through a *handle*, which
+is a value: to perl a reference to a glob, and here a reference of a
+fifth kind, so that everything D112 says of a reference is said of it
+(true, defined, `==` by identity, a fault where a number or a string is
+wanted, `ref` gives `GLOB`). `open` puts one in a scalar variable; a
+line is read with `<$fh>`, which is `<STDIN>` with another handle and
+keeps every rule 21a and its review gave that (D211 to D213, D222);
+`print`, `say` and `printf` write to one. The hard part is not the
+files: it is three pieces of state perl keeps beside them, each of
+which shows in what a program prints or exits with, and each of which
+has a past.
+
+1. **errno.** An uncaught `die` exits with errno when it is not 0
+   (T319), and an `open` that *works* leaves it at 25, ENOTTY: perl
+   asks whether the new file is a terminal (T680). So `open(...); die
+   "x\n";` exits 25. A readline that meets the end of its input sets it
+   back to 0 (T681), `eof()` does not, and the end once met is not
+   looked for again. So the language keeps perl's errno (D272), which
+   it had refused to (D151), and stdin's reads are part of it.
+2. **The handle read last.** A `die` or `warn` whose message does not
+   end in a newline names the handle read last and its line, `<$fh>
+   line 3`, *while that handle lives and is not closed* (T682, T516 was
+   stdin's). Whether a handle lives is perl's count of references,
+   which a collector cannot know. So: exact for stdin, nothing for a
+   handle that was closed, and a fault for one that is still open
+   (D279).
+3. **What is written and not yet in the file.** perl holds 8192 bytes
+   back, and frees a handle, writing what it held, the moment its last
+   reference goes (T692). A collector closes it later. So no file is
+   open twice when one of the two writes: the second `open` is a fault,
+   after a collection (D276); and then nothing a program reads can tell
+   when a write reached its file.
+
+**The language at 21b.**
+
+- **`open(TARGET, MODE, PATH)`**, brackets always, three arguments
+  always. TARGET is `my $fh` (where a `my` may stand: the statement's
+  own, or in the test of an `if`, an `unless` or a `while`) or a scalar
+  variable. MODE is one of the string literals `'<'`, `'>'`, `'>>'`
+  (either quotes). PATH is one value, a string. Its value is `1`, or
+  undef when the system refuses, as perl's is. The variable is given a
+  handle either way (T686): a new one when it holds undef, the one it
+  holds, opened again, when it holds a handle (T685: every copy sees
+  the new file); anything else in it is a fault, `not a file handle`
+  (perl dies).
+- **`open(...) or die LIST;`, `open(...) || die LIST;`** and the same
+  after `close(...)`: statements (D274). `die ... unless open(...)`,
+  `if (open(...)) { } else { }` and `open(...)` alone are what they
+  were already.
+- **`close($fh)`**, and `close $fh;` as a statement: what was written
+  reaches the file, and the value is `1`. Closing a handle that is not
+  open is a fault (perl gives false, in silence: D277).
+- **`<$fh>`**: a scalar variable in the angle brackets, and everything
+  `<STDIN>` is: a line or undef where one value is wanted, every line
+  left where a list is, `while (my $l = <$fh>)` tested with `defined`,
+  the same refusals (D281). **`eof($fh)`**, brackets always, one value
+  in them.
+- **`print $fh LIST;`, `say $fh LIST;`, `printf $fh FORMAT, LIST;`**: a
+  scalar variable first after the word, a blank, and what begins a
+  value, by perl's own guess narrowed (D278); and **`print { EXPR }
+  LIST;`**, one expression in the braces. The handle is worked out
+  before the list (T683). The list is not in brackets of its own, as
+  after `STDERR`.
+- **`$!`**: a string, the system's words for why the last `open`
+  failed. It may be read only while the last `open` is one that failed
+  (D273); anywhere else it is the fault `$! where no open has just
+  failed`. In double quotes too.
+- **Bytes and characters** as stdin and stdout have them (D280):
+  without `use open ':std', ':encoding(UTF-8)'` a line read is bytes,
+  one character each, and a character past ASCII written is a fault
+  (D39); with it a file is UTF-8 both ways, a malformed or cut sequence
+  read is `malformed UTF-8 read`, a noncharacter written a fault.
+- **Only plain files** (D275): a directory, a device or a pipe that
+  `open` reaches is the fault `open of what is not a plain file`; a
+  NUL or a character past ASCII in a name is a fault.
+
+**Faults** (D277): `not a file handle`; `read of a file handle that is
+not open`, `read of a file handle opened for writing`; `write to a file
+handle that is not open`, `write to a file handle opened for reading`;
+`close of a file handle that is not open`; `eof of a file handle that
+is not open`, `... opened for writing`; `open of a file the program has
+open, one of the two for writing`; `open of what is not a plain file`;
+`a NUL in a file's name`, `a character past ASCII in a file's name`;
+`$! where no open has just failed`; `a die or a warn with no newline
+at its end while a file a line was read from is open`; `write to a
+file failed`.
+
+**Refused**, each with a message: `open` with two arguments, without
+brackets, with a mode that is not one of the three literals (`'+<'`,
+`'<:raw'`, `'< '`, a variable, a pipe), with a first argument that is
+not `my $x` or `$x`; a bareword handle (perl 5.42 refuses it too);
+`<$h{fh}>` and anything in angle brackets but `STDIN` or one scalar
+variable (a glob to perl, T693-element); `print $fh` before `(`, `\`
+(perl warns), or with no blank; `print {$fh};` with nothing to print;
+`print($fh ...)`; `close` of more than one value; `eof $fh` without
+brackets; `$!` assigned to, `${!}`, `%!`, `$!` in a string before `[`,
+`{` or an arrow and one of them (T689); `binmode`, `seek`, `tell`,
+`readline`, `fileno`, `opendir` and the rest of perl's words for files,
+as words not in the language; `local $/`, `$.`, `$,`, `$\`.
+
+**Left for 21c**: file tests (`-e -f -d -s`), `unlink`, `rename`,
+`mkdir`, `rmdir`, `opendir` and its kin. 21c must see D276: a file
+test or an `unlink` of a file the program has open for writing would
+see what perl has already written and the language has not.
+
+#### What perl does that the obvious build gets wrong (21b)
+
+T680 to T693, each a row or several of `claims21.py`: errno after an
+open that worked, and what an uncaught `die` then exits with (T680);
+a read that meets the end zeroes it, `eof()` does not (T681); the
+handle read last in a message, while it lives (T682); the handle worked
+out before the list (T683); after a handle, brackets are no argument
+list, and the guess of what is a handle (T684); `open` of a variable
+that holds a handle opens the same one again (T685); a failed `open`
+leaves a handle (T686); what perl says, and does not say, of a handle
+that is closed (T687); `open` of undef, of a name with a NUL, of a
+directory (T688); `$!` in a string (T689); the forms of `open` perl
+takes in silence (T690); bytes and characters (T691); what is written
+is held back (T692); a line assigned and tested (T693).
+
+#### The questions, each with its recommendation (21b)
+
+- **Q1. What is a handle?** (a) a reference of a new kind, with every
+  rule of D112; (b) a kind apart, with faults of its own. **(a)**
+  (D271): perl's is a reference, `ref` says `GLOB`, and every place a
+  value can stand already says what a reference does there.
+- **Q2. errno**: (a) keep perl's, by the three things that change it;
+  (b) fault every uncaught `die` once a file was opened (D151's way).
+  **(a)** (D272): (b) takes away the message of `open(...) or die
+  "...: $!"`, which is the reason to write it. The cost is a claim
+  about the whole language, that nothing else moves errno, held by
+  `errno.py` over every golden test perl runs.
+- **Q3. Where may `$!` be read?** (a) anywhere, as a string, while the
+  last `open` failed, a fault otherwise; (b) only in the `die` of
+  `open(...) or die`; (c) anywhere, perl's text whatever it is. **(a)**
+  (D273): (c) prints `Inappropriate ioctl for device` after an open
+  that worked, which is perl's past showing; (b) refuses `unless
+  (open(...)) { warn "...: $!"; return }`.
+- **Q4. `open(...) or die`**: (a) in, as a statement, with `||` too
+  and after `close`; (b) refused as D56 and D146 refuse `$x or die`.
+  **(a)** (D274): it is how Perl opens a file.
+- **Q5. `print $fh LIST` or only `print {$fh} LIST`?** (a) both; (b)
+  the braces only (D21's wariness). **(a)** (D278): the plain form is
+  what is written, and the lexer already knew perl's guess, to refuse
+  it (T111).
+- **Q6. A file open twice**: (a) a fault when one of the two writes;
+  (b) perl's buffer of 8192 bytes and its moment of freeing, copied.
+  **(a)** (D276): (b) cannot be had without counting references.
+- **Q7. The handle read last, in a message**: (a) exact for stdin and
+  for a closed handle, a fault for an open one; (b) always name an open
+  one (WRONG when perl has freed it); (c) refuse `die` without a
+  newline in any program that reads a file. **(a)** (D279).
+- **Q8. What perl answers in silence for a handle not open** (`close`
+  false, `eof` true): (a) faults; (b) perl's answers, and errno 9.
+  **(a)** (D277): each is a mistake in the program.
+- **Q9. List context for `<$fh>`**: in, since 21a built it for stdin
+  and the review held it (D281).
+- **Q10. The harness**: each run of perl and of the program in a
+  directory of its own, with the files the test's `# file:` headers
+  name and nothing else (D282).
+
+#### Tests (21b)
+
+A model, `t/models/file.py`, in which a file is a Python `bytes` and a
+handle a record, writes `same` tests (reading in every context, writing
+and reading back, appending, handles as values, `open or die` both
+ways, errno through a `die`'s exit status, the message's handle) and
+each fault's edge; refusals from a table by hand
+(`briefs/step21b-refusals.py`); a unit test in C for the collector
+closing a dropped handle and a failed write. Numbers 6400 to 6699.
+
+#### How it moves the other files (21b)
+
+`SURFACE.md`: `open`, `close`, `<$fh>`, `eof($fh)`, `print $fh`, `$!`
+to In; two-argument `open`, bareword handles, `binmode`, `seek` Cut or
+Later. `DIFFERENCES.md` gains: a `die` with no newline while a file is
+being read (a guess: habit, often); a file open twice; `$!` only after
+a failed open; `close` twice a fault; only plain files. The census: the
+rows for `open` and `<$fh>` go.
+
+#### What the review found (21b)
+
+No second agent could be started in the session that built 21b, as
+none could in 21a's; so the review is the builder's, in two passes held
+to perl, and 21a's lesson stands (its builder's pass found one WRONG,
+and the reader who came after found six): **21b wants a second reader
+too**. `briefs/step21b-review/README.md` has the account.
+
+**The claim under D272**, that nothing else in the language moves
+perl's errno, is `errno.py`: every golden test that perl runs to its
+end, run again with `$! = 77;` after its pragmas. 258 of 295 end with
+77; the 17 that end with 0 each read stdin to its end, the 4 with 34
+each underflow (D151), and 16 end by `exit`.
+
+**The hunt**, `hunt.py`: 3,453 programs in seven families (21a's 74
+places for a readline, with `<$fh>`; a handle wherever a value stands;
+what follows `print $x `; `$!` and a `die`'s status after each thing
+that moves errno; files of bytes; sequences drawn by chance; and, written
+after T696 was found, a variable first after each list operator), each run
+by perl and by the compiler in directories of their own, stdout, stderr
+and the exit status compared. Of 21b's own it found nothing, before
+the mending below or after it.
+
+**Three WRONGs were found by reading**, two of them 21b's own, asking of
+each argument what a value of the language loses that perl's has, and
+each was then shown with perl:
+
+- **T694**: what follows `open`'s mode is a list, to perl. `open($fh,
+  '<', @names)` opens the file the array's one element names; the
+  compiler took the array for its count and tried a file called `1`.
+  A name that is a list by how it is written is refused (D285).
+- **T695**: `$!` is perl's own variable, read when the operator it is
+  an operand of runs, so `say $!, f();` and `$! . f()` say what `f`
+  left there. The compiler made the string where `$!` stood. `$!` now
+  stands in a string, or alone on the right of `=` to a scalar
+  variable, and nowhere else (D284).
+
+- **T696**, in steps before this one: perl's guess that a variable
+  first after a list operator is a file handle (T111, T125) is made
+  after every list operator, and `warn $x -1;`, `die $x -1;`, `join $x
+  -1, ...` and `reverse($x -1, 2)` do not compile. The compiler had
+  taken each since steps 10a and 15 and run it as a subtraction. Found
+  reading perl's lexer for what it takes for a handle; refused now, by
+  T111's rule (D286).
+
+All three are the reviewer's defaults, Stevan's to overturn. Tests 6592
+to 6608 (refusals), and the claims T694 to T696.
+
+#### 21b, as built
+
+**Built 2026-11-28, by Fable 5.2, under Stevan's standing instruction.**
+Everything proposed above, with the review's amendments. Nothing of
+the proposal was cut.
+
+**In the compiler.** The lexer: `<$name>` is a `readline` token with
+the variable's name; `$!` is a word of its own, and in a string a piece
+(`errno`), refused before a subscript; a scalar variable right after
+`say`, `print` or `printf` is marked `handle` when a blank and then what
+begins a value follow it, by perl's own guess narrowed (the lexer then
+expects a value after it), and a brace right after one of those words
+is a `handle` brace, whose closing ends no value. `names.ts` gains
+`open` (a kind of its own, which the parser reads), `close`, `$!`, and
+six names no program can write: `open <`, `open >`, `open >>`, `open
+handle`, `eof handle`, `print handle`. **`open(TARGET, MODE, PATH)` is
+built as nodes the tree already had**: the builtin named for its mode,
+applied to the path and then to the target assigned its handle (`$fh =
+open handle($fh)`, a new one for a `my`), so that the resolver, the
+walks and the code generator read it as they read any builtin and any
+assignment, and the path is worked out first. `print` to a handle is a
+`call` with `to`, whose first argument is `print handle` of the handle:
+the handle is the list's first item, worked out first, and kept there.
+`<$fh>` is the `readline` node with a `handle`; `eof($fh)` and
+`close($fh)` are builtins; `open(...) or die LIST;` is a `do` of a
+`binary`. The checker: a file statement is done for what it does, its
+`my` the statement's own; `$!` only where D284 has it (`errnoRead`);
+`open`'s path one value (D285); what opens, closes or asks of a file is
+a read for D213. The resolver reads a readline's variable. The code
+generator gained four lines.
+
+**In the runtime** (`runtime/file.c`, which rt.c includes): a handle is
+`RT_TAG_GLOB`, a reference, its payload an array's block that holds
+nothing; what it is for is an `rt_file` on the context's list (the
+`FILE *`, the mode, the lines given, the file's device and number). A
+collection closes the file of every handle it did not reach, between
+its mark and its sweep; the program's end closes the rest. `open` asks
+whether the file is open already (D276), collecting first; opens with
+`open(2)`; faults for what is no plain file; sets perl's errno to the
+system's on failure and to what `isatty` leaves on success. `io.c`'s
+reading takes a `FILE *`, and its end, once met, is not looked for
+again; a read that meets it zeroes perl's errno, `eof` does not.
+`unwind.c`: an uncaught `die` exits with perl's errno when it is not 0;
+a message with no newline faults when the handle read last is a file's
+that has given a line (D279). `format.c`'s format may be an item of its
+list other than the first.
+
+**The harness** (D282): `t/run.sh` runs each test's program in
+`build/t/NAME.dir`, made empty, with the files its `# file:` headers
+name; `t/checks.py` runs perl and the program in a directory of the
+run's own with the same files and the test's source at its path
+(`run_dir`), and the census does too. Four fixtures of the oracle
+(`same-file-header`, `same-file-not-the-repository`, which the check
+would pass if perl ran in the repository's root, `same-file-header-name`,
+`same-file-header-twice`). Every run has at most 256 files open at once
+(the cloud machine allows 20,000, and no test met the limit). The census's judge takes an uncaught `die`
+that exits with perl's own status for what it is.
+
+**The builder's defaults**, each Stevan's to overturn:
+
+- A `die` or `warn` with no newline while a file is being read is a
+  fault (D279). The alternative that agrees with perl more often, always
+  naming the handle, is WRONG whenever perl has freed it.
+- `$!` only in a string or alone on the right of `=` (D284), and only
+  while the last `open` failed (D273).
+- No file open twice when one of the two writes (D276); only plain
+  files (D275): `/dev/null` is refused.
+- `close` of a handle that is not open, and `eof` of one, are faults
+  where perl is silent (D277).
+- `print $fh (...)` and `print $fh -1` are refused where perl prints to
+  the handle (D278); `print($fh ...)` too.
+- `open(...) or die` is the only statement joined to another; `or
+  return`, `or next`, `or warn` are refused (D274).
+- `open`'s first argument is `my $fh` or a scalar variable: not an
+  element, not a field (D271).
+- `<$fh>` takes a scalar variable only; `scalar(<$fh>)` and
+  `readline($fh)` are refused (D281, and 21a's rule for `scalar`).
+- `open(my $fh, '<', \$text)`, a file in memory, is D112's fault (the
+  name is a reference): 15 of the census's probes use it, having no
+  files to read. It is cheap, and wants a decision.
+- 2656 (step 16a's refusal of `say $x <<EOT`) is a fault test now:
+  the heredoc after a variable is a list after a handle, as in perl.
+- The messages of 1937, 3145, 4818, 4819 and 4827 to 4830 changed with
+  what they refuse.
+
+**Tests.** 6400 to 6412 (`same`, and 6410 `warns`) and 6420 to 6433
+(what a program exits with: `dies` when 255, `warns` otherwise) from
+`t/models/file.py`, in which a file is bytes and a handle a record;
+6440 to 6500 the faults, from the model; 6520 to 6608 refusals from a
+table by hand (`briefs/step21b-refusals.py`); `runtime/tests/file.c`
+(a collection closes a dropped handle's file and writes what it held; a
+second open after a collection; a write the system refuses; a message
+after the handle read last was collected). 6409 opens 1,500 handles and
+drops them, with the stress knob off, so that an `open` meets the
+system's limit and collects. **2,490 golden tests, 161 unit
+tests, 1,567 statements about perl.**
+
+**Broken on purpose** (`briefs/step21b-mutations.py`): 104 of 115 caught the first time. Eight holes, closed: a handle a sub dropped, with no collection at every allocation (6409, and the runtime's own test run without the knobs too); a handle opened again while it is open for writing (6403); the system's limit on open files, which no test met on a machine that allows 20,000 (a run has 256 now, D282); `printf` to a handle not looked at for a character past ASCII (6500); the end of a file looked for again (6433); `print $x if`, `print $x x 2` and `print $x != 2` taken for a handle (6411). Two lines nothing read, taken out. One breakage nothing can see: `open` worth `true` where perl's is `1`. Run again whole, after the holes were closed and T696 mended: 113 of 114, the 114th that one.
+
+**The census** (`make census`, sorted): the census's probes have no files to read, and 20 of those that stopped at `open` or `<$fh>` open one in memory, `open($fh, '<', \$text)`, which is not in the language: 5 are LOUD (D112's fault, the name being a reference), 15 are refused by design (D110) and moved, with 3 more (2 D270, 1 D55); 2 wait for step 19 and 1 for 21c; none is SAME that was not. **1,349 SAME, 187 LOUD, 1,172 REFUSED (426 for a later step, 746 open), 4 UNJUDGED, of 2,712 run, 2,868 by design, no WRONG**, no probe left SAME.
+
+**What was run on the final tree, and what was not.** Green: `make
+check`; `make test` (161 unit tests, 2,490 golden tests, the oracle over
+all of them, the census's check, `DIFFERENCES.md`); `make census`,
+sorted; `claims.py` (1,567, the 20 that differ each a `roles` row with no
+roles perl); `make commits`; `make decisions`; both runs of the
+breakages; the hunt. **Not finished when the session ended**: `make
+golden-clang` had passed 2,333 of 2,490 with none failed and was still
+running; `make sanitize` had not begun on the final tree (the sanitizers
+had passed the model's tests of 21b, with poison on and off, before the
+review's three amendments, which changed the lexer, the checker and one
+line of `runtime/file.c`). Both are the next reader's to run.
+
+**Doubtful or left.**
+
+- No second reader (above).
+- **errno is the riskiest thing here.** The language now says what an
+  uncaught `die` exits with after any `open`, by three rules read out
+  of perl's source and held by 295 programs; a fourth thing that moves
+  perl's errno, not yet met, would be a WRONG exit status. Steps 21c
+  and 22 add such things (file tests set errno when they fail; `log`
+  and `sqrt` of a bad number).
+- Nothing was run on a Mac. The error numbers met here (2, 21, 25) are
+  the same there; the runtime asks `isatty` rather than assuming 25.
+- D279 will be met by ordinary programs; whether to give perl's message
+  where the handle is surely alive is Stevan's to say.
+- A handle dropped in a block that has ended, and its file opened again
+  in the same function, can be a fault (the collector still sees the
+  slot), where perl closed the file at the brace.
+- A program whose own stdout or stdin is a file it also opens is
+  outside D276.
+- The order of the two streams and of files on disk while a program
+  runs is the runtime's; only what a program reads back, and what it
+  has written by its end, is perl's.
+
+#### What the independent review found (21b)
+
+**2026-11-28, by Fable 5.2 in a session of its own that did not build
+21b.** `briefs/step21b-review/INDEPENDENT.md` has the account, the
+numbers and what stood; its driver and ten files of cases are in
+`briefs/step21b-review/reader/`. The driver compares stdout, stderr,
+the exit status and, which the builder's hunt did not, every file a run
+leaves behind.
+
+**Three WRONGs, one cause** (T697 to T699; D287, the reviewer's default,
+Stevan's to overturn): perl takes a handle before the rest of its
+statement is worked out, and its stack counts no references.
+
+- **T697.** `print $w drop(), "t";` where `drop` assigns `$w`, the
+  handle's one holder: perl writes nothing and warns `print() on
+  unopened filehandle`; the compiler wrote `st` to the file. So `say`,
+  `printf`, and a handle from an element or through a reference whose
+  container the list changes. *Refused*: no item of the list may change
+  what gives the handle, as D76 names things (6609 to 6614; 6632 is
+  what stays in, with perl's answers).
+- **T698.** `open($fh, '<', f())` where `f` assigns `$fh`: perl dies,
+  `Can't use an undefined value as filehandle reference`, having made
+  its handle before `f` ran; the compiler worked the name out first and
+  opened whatever handle `f` had put in `$fh`, another variable's.
+  *Refused*: the name may not change the variable, for a `my` too (6615
+  to 6618).
+- **T699.** `open($fh, '<', defined($fh) ? 'in.txt' : 'nonl.txt')`:
+  perl opens `in.txt`, the variable holding its handle by then; the
+  compiler opened `nonl.txt`. *Agreed*: `open` is built as its mode's
+  builtin of the target assigned its handle **and then** of the path;
+  the runtime's three functions take the handle first (6630, `same`;
+  6631, the fault for a variable that holds a number, before the name's
+  sub is called).
+
+The builder's breakage "the path is worked out after the handle is
+made" had put the two in perl's order and been caught only because the
+runtime took its arguments the other way round. It is the other way
+about now, and five more breakages stand beside it in
+`briefs/step21b-mutations.py`, each caught by a test above.
+
+**What stood**: perl's errno (D272), over 1,240 sequences taken whole
+and 1,500 by chance; `$!` (D273, D284); a file open twice (D276); the
+handle a message names (D279); perl's guess of a handle (D278); 21a's
+rules over a file's handle; the files a program leaves.
+
+**Not WRONG, and to be met**: a `my $fh` in a loop's block, written to
+and not closed, is D276's fault the second time round when the file is
+the same one (`open(my $fh, '>>', 'log.txt')` in a `for`), because the
+`print` leaves the handle in a temporary that the collection still
+sees; a `close` mends it.
+
+**Mended since** (T700): a frame of the generated code says, while it
+is in a call of a sub or in an `open`, which of its slots are in use (the
+variables in scope, by the resolver's count for that call, and the
+temporaries its statement has made), and a collection empties the rest,
+so a handle that only a block that has ended, or a statement that has
+finished, still had in a slot is closed before D276 looks, as perl closes
+it at the brace (6633 to 6645 `same`, 6646 to 6650 the faults that stay,
+for a handle the program can still reach). It costs three stores a call
+and a line a function, about 3 per cent on a loop that calls a sub every
+time round, and nothing on one that calls none; no rule changed.
+
+**What was run on the final tree** (2026-11-28, `JOBS=3 TIMEOUT=300`,
+the machine shared): `make check`; `make test` (161 unit tests, 2,503
+golden tests, the oracle over all of them, the census's check,
+`DIFFERENCES.md`: `all: 0 failed`); `make golden-clang` (2,503 tests, 0
+failed), which the builder had left unfinished; `make sanitize`, both
+passes, poison on and off (2,503 tests, 0 failed, each), which the
+builder had not run on the final tree; `make census` (1,349 SAME, 187
+LOUD, 1,172 REFUSED, 4 UNJUDGED, no WRONG: nothing moved);
+`claims.py` (1,579, the 20 that differ each a `roles` row with no roles
+perl); `step21b-mutations.py` whole (118 of 119, the 119th the
+builder's `open` worth `true`); the builder's `hunt.py` whole (3,453
+programs, its README's counts again, nothing).
+
+**Left for 21c**: file tests (`-e -f -d -s`), `unlink`, `rename`,
+`mkdir`, `rmdir`, `opendir` and its kin. It must see D276 (a file test
+or an `unlink` of a file open for writing sees what perl has written
+and the runtime has not), D272 (each sets errno when it fails), and
+D282 (a directory per run is there already).
+
+#### 21 merged with 17a, 16d and 22
+
+Merged into main on 2026-11-28, after 17a, 16d, the census's reading,
+the examples, the fuzzer's D245 to D247 and step 22 had landed there.
+What the merge had to decide: **T700's watermark** (`frame.live`,
+`frame.top`) is set before a method call and a `new` as before a sub's
+call (the resolver's `sites`; a class's function numbers its `$self` as
+its first depth slot and its fields are no slots of a frame, so the
+count holds), and `new_N`, the field initialisers and `ADJUST` are
+called with their frames unarmed, which keeps every slot (6900, 6901,
+each failing with the arming taken out); **D290**: `open(...) or die`
+is D260's rule, so `or return`, `or next` and `or last` after `open`
+are in, and a modifier after `or die` is refused as D260 refuses it
+(6412's model, 6538 a `same` test now, 6902); `do { } while ($l =
+<$fh>)` is tested with `defined`, as perl tests it; **T720**, a WRONG
+of the merge alone: D245's code for a call for nothing built what a
+sub gives back as a list, so `sub f() { return <STDIN> } f();` read
+every line, and it builds it as an item given back now (6904); a sub
+called for nothing that gives back `(<STDIN>) x N` is D245's fault
+(6903, and 4890 lost that line); `RT_TAG_GLOB` is 16, `RT_TAG_OBJ`
+keeping 15; the lexer reads `<` after `rand` or `srand` as the operator
+D207 refuses, and a heredoc right after `say $x`, `print $x` or `printf
+$x` is written to the handle (2656 is 21b's fault test again; T478's
+refusal holds for `<<1` and `<<(`). Programs: `docs/briefs/merge-21/`.
+
 
 ### 22. Numbers and time
 
