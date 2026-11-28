@@ -408,7 +408,10 @@ class Typed:
             opts += ['he']
         if self.names({'rhs'}):
             opts += ['rhe']
+        opts += ['env']
         k = self.ch(opts)
+        if k == 'env':
+            return self.ch(['($ENV{FZ_A} // "unset")', '($ENV{FZ_NONE} // "unset")', '($ARGV[0] // "noarg")', 'scalar(@ARGV)'])
         if k == 'lit':
             return self.ch(SLIT)
         if k == 'v':
@@ -1515,6 +1518,12 @@ class Typed:
         decls = []
         for _ in range(self.r.randint(2, 6)):
             decls.append([self.my_stmt(1)])
+        if self.p(0.3):
+            v = self.fresh('@args')
+            decls.append([f'my {v} = @ARGV;'])
+            self.declare(v, 'astr')
+            if self.p(0.5):
+                decls.append([self.ch(['say("first ", shift(@ARGV) // "none");', 'push(@ARGV, "more"); say(scalar(@ARGV));', 'say(join("|", reverse(@ARGV)));'])])
         if self.p(0.4):
             v = self.fresh('$c')
             decls.append([f'my {v} = sub ($x) {{ return $x + {self.ileaf()}; }};'])
