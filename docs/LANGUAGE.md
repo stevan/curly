@@ -2168,6 +2168,7 @@ whole program, and refuses:
     say $a[0] + shift(@a);        # refused: shift changes @a
     my @b = ($x, bump());         # refused: bump changes $x
     push @a, $a[0], grow();       # refused, if grow changes @a
+    my $r = [$x, ($x = 5)];       # refused: [ ] and { } are lists too
 
 The message says to take the value into a `my` first, which says
 which value is meant:

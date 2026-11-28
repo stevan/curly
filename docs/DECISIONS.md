@@ -3531,3 +3531,28 @@ under `/g` too, before any of it is worked out, with a message of its
 own (`voidGlobal`, shapes.ts; 6905). Rejected: perl's `pos`, kept for
 this one shape (D233 cut it); refusing every sub that gives back a `/g`
 match (whether a call wants nothing is known only as it runs).
+
+## The second fuzzer
+
+*D320 on are the builder's defaults (2026-11-28, in the worktree
+`fuzz2`), from what the extended differential fuzzer found
+(`briefs/fuzz/`), under Stevan's standing instruction of 2026-11-27;
+each his to overturn.*
+
+**D320. A later item of `[ ]` or `{ }` may not change what an earlier
+item names, as for a list (D76).** *(The builder's default; T780.)*
+perl builds an anonymous array or hash from the items as they stand
+when the last is worked out: a variable among them, or what stands for
+the variable itself (an assignment, `//=`, `++$x`), is read then, so
+`my $r = [($x //= 1), ($x = 5)];` holds `5 5`, and `[$y, f()]` with
+`f` assigning `$y` holds what `f` left. D76's walk was run for a list
+in brackets and not for the items of `[ ]` and `{ }`, which the parser
+keeps without one, and the compiler copied each item as it came: `3 5`.
+Found by the first run of the fuzzer on main, seed 3000017, as a WRONG
+(`.8401` where perl printed `.101`). What is done: `checkOrder` is run
+over an `anon`'s items as over a list's (checker.ts), so the program is
+refused with D76's message, naming `this array` or `this hash`
+(7400 to 7402; 7403 what stays in). Rejected: reading late as perl
+does (the walk already refuses the same shapes in a list, and the
+answer is one only perl's aliasing explains).
+

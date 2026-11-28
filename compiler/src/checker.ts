@@ -791,6 +791,9 @@ const checkExpr = (w: World, e: Expr, my: boolean, ctx: Ctx = 'scalar', root = f
     if (e.kind === 'binary' && !infixOp(e.op)?.when) checkOrder(w, `'${e.op}'`, [e.left, e.right], ctx === 'list' && isRepeat(e));
     if (e.kind === 'apply') checkOrder(w, e.name, e.args, false);
     if (e.kind === 'list') checkOrder(w, 'this list', e.items, true);
+    // D320: `[ ]` and `{ }` copy their items when the last is worked out,
+    // so a variable among them is read late, as in a list (T780).
+    if (e.kind === 'anon') checkOrder(w, e.hash ? 'this hash' : 'this array', e.items, true);
     if (e.kind === 'slice') checkOrder(w, 'this slice', [...e.indexes, ...(e.items ?? []), ...(e.deref !== undefined ? [e.deref] : [])], true);
     // (Through a reference the container comes first: step 13b.)
     if (e.kind === 'arrayop') checkOrder(w, e.op, [...(e.deref !== undefined ? [e.deref] : []), ...e.args], true);
