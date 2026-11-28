@@ -42,7 +42,7 @@ there; the counts of the first runs are in each finding).
 | `cases11.py` | a brace where a value may begin | 4,845 | 2,822 | 398 | 1,625 | 0 |
 | | all | 18,548 | 7,769 | 1,766 | 9,013 | 0 |
 
-(Two programs of cases7 more are counted as faults after a difference:
+(Two of cases7's faults come after a difference:
 a default and an `ADJUST` that make their own class without end, where
 perl 5.42 dies of a segmentation fault with nothing printed, T440, and
 the language prints what came before and faults `recursion too deep`.)
