@@ -1001,6 +1001,9 @@ CLAIMS += FUZZ
 # And step 16d's, docs/briefs/claims16d.py.
 from claims16d import STEP16D  # noqa: E402
 CLAIMS += STEP16D
+# And step 22's, docs/briefs/claims22.py.
+from claims22 import STEP22  # noqa: E402
+CLAIMS += STEP22
 
 def run(perl, prelude, code, flags):
     with tempfile.TemporaryDirectory() as d:
