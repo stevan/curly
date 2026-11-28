@@ -103,6 +103,9 @@ void rt_throw(rt_ctx *cx, rt_value v) {
     }
     sorts_release_to(cx, t->sorts);
     cx->frames = t->frames;
+    // The frame of the `try` was in a call, maybe, and is not now: every
+    // slot of it is kept again (T700).
+    if (cx->frames != NULL) cx->frames->top = 0;
     cx->deep = t->deep;
     cx->tries = t->outer;
     cx->thrown = v;

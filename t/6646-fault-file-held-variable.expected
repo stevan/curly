@@ -1,0 +1,2 @@
+fault: open of a file the program has open, one of the two for writing at t/6646-fault-file-held-variable.pl line 8.
+exit: 1

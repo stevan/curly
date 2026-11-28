@@ -145,10 +145,18 @@ static inline rt_value rt_bool(int truth) {
 // frames are a list from the context, the newest first; the generated C
 // opens one as a function begins and closes it as it returns, and a
 // runtime function that makes more than one value opens one too.
+// While a frame of the generated code's is in a call of a sub, or in an
+// `open` (step 21b, T700), it says which of its slots are in use: those
+// before `live`, the variables in scope, and those from `base`, its first
+// temporary, to `top`, the temporaries made so far. A collection empties
+// the others first, so that a handle left in one by a statement or a
+// block that has ended is closed, as perl closes it then. `top` is 0
+// otherwise: every slot is kept.
 typedef struct rt_frame {
     struct rt_frame *prev;
     uint64_t count;
     rt_value *slots;
+    uint64_t live, base, top;
 } rt_frame;
 
 // The context (D28): everything the runtime knows that isn't a value,

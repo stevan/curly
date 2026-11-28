@@ -92,6 +92,23 @@ const temp = (b: Code, call: string): C => {
     return { c: t, place: true };
 };
 
+// Before a call of a sub, or an `open` (step 21b, T700): which slots of
+// the frame are in use while it runs, so that a collection may empty the
+// rest; a handle that only a slot nothing will read again holds is then
+// closed, as perl closes it at the brace. The variables in scope come
+// first (`live`), and then the temporaries made so far (`top`); a
+// temporary made in a branch not taken is counted, which keeps what it
+// held. `disarm`, as the call returns: every slot is kept again.
+const arm = (b: Code, site: Expr): boolean => {
+    const k = b.names.live.get(site);
+    if (k === undefined) return false;
+    b.lines.push(`frame.live = ${(b.fn === 0 ? b.names.file : 0) + k}; frame.top = ${b.names.frames[b.fn]! + b.values};`);
+    return true;
+};
+const disarm = (b: Code, armed: boolean): void => {
+    if (armed) b.lines.push('frame.top = 0;');
+};
+
 // A pointer to an expression's value, which is put in a temporary first
 // if it has no address.
 const pointTo = (b: Code, v: C): string => `&${v.place ? v.c : temp(b, v.c).c}`;
@@ -341,7 +358,9 @@ const genBinder = (e: Binder, b: Code, list: string): void => {
     } else {
         addItem(last.expr, list, b, 0);
     }
-    b.lines.push('}', ...thaws, `cx->line = ${b.line};`);
+    // What the list and `$_` hold is let go (T700): a declaration of the
+    // statement may have its slot after theirs, which keeps them in scope.
+    b.lines.push('}', ...thaws, `${held} = rt_undef();`, `${it} = rt_undef();`, `cx->line = ${b.line};`);
     b.frozen = outer;
 };
 
@@ -383,7 +402,9 @@ const genSort = (e: Sort, b: Code, list: string): void => {
     b.lines.push(...statements, `cx->line = ${last.pos.line};`);
     const answer = genExpr(last.expr, b);
     b.lines.push(`rt_sort_answer(cx, ${so}, ${answer.c});`, '}', `rt_sort_end(cx, ${so}, ${list});`,
-        ...each.arrays.map(a => `rt_thaw(cx, ${slot(a)});`), ...(frozen ? [`rt_thaw_all(cx, ${frozen});`] : []), `cx->line = ${b.line};`);
+        ...each.arrays.map(a => `rt_thaw(cx, ${slot(a)});`), ...(frozen ? [`rt_thaw_all(cx, ${frozen});`] : []),
+        // (Let go, as a `map`'s are.)
+        ...[held, slot(b.names.of.get(e.a!)!), slot(b.names.of.get(e.b!)!)].map(v => `${v} = rt_undef();`), `cx->line = ${b.line};`);
     b.frozen = outer;
 };
 
@@ -875,7 +896,10 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
         const name = NAMES.get(e.name);
         const rt = name?.kind === 'unary' || name?.kind === 'changer' || name?.kind === 'errno' ? name.rt : name?.kind === 'function' ? name.rt[e.args.length - name.min] : undefined;
         if (rt === undefined) throw new Error(`no runtime function for ${e.name}`);
-        return temp(b, `${rt}(${['cx', ...args].join(', ')})`);
+        const armed = name?.kind === 'function' && name.opens === true && arm(b, e);
+        const result = temp(b, `${rt}(${['cx', ...args].join(', ')})`);
+        disarm(b, armed);
+        return result;
     }
     // A call of a sub. Every argument is worked out, left to right, each
     // a list to perl; then the count is looked at, as perl does it; then
@@ -885,7 +909,9 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
         const called = b.names.subs[b.names.calls.get(e)! - 1]!;
         const most = called.params.length;
         const n = genArguments(e.args, Math.max(1, most, e.args.length), b);
+        const armed = arm(b, e);
         const result = temp(b, `${cFn(b.names, b.names.calls.get(e)!)}(cx, ${WANT[want]}, ac${n}, av${n}, fl${n}, NULL)`);
+        disarm(b, armed);
         b.lines.push(`cx->line = ${b.line};`);
         return result;
     }
@@ -898,7 +924,9 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
         const n = genArguments(e.args, Math.max(1, e.args.length), b);
         const head = genExpr(e.head, b);
         const code = temp(b, `rt_code(cx, ${head.c})`);
+        const armed = arm(b, e);
         const result = temp(b, `RT_CODE_FN(${code.c})(cx, ${WANT[want]}, ac${n}, av${n}, fl${n}, &${code.c})`);
+        disarm(b, armed);
         b.lines.push(`cx->line = ${b.line};`);
         return result;
     }
@@ -1296,6 +1324,7 @@ const genSub = (s: Sub, fn: number, strings: string[], names: Resolution): strin
         ...(s.params.at(-1)?.hash ? [`    if (argc > ${s.params.length - 1} && (argc - ${s.params.length - 1}) % 2 != 0) rt_fault_odd_arguments(cx, ${name});`] : []),
         ...s.params.map((_, n) => `    rt_value *a${n} RT_UNUSED = argc > ${n} ? (flat != NULL ? &flat[${n}] : argv[${n}]) : NULL;`),
         `    rt_enter(cx, &frame, f, ${slots});`,
+        `    frame.base = ${names.frames[fn]};`,
         ...indent(lines),
         'done: RT_UNUSED;',
         '    rt_leave(cx, &frame);',
@@ -1334,6 +1363,7 @@ export const generate = (program: Program, names: Resolution, file: string): str
         `    rt_value f[${slots}];`,
         '    rt_frame frame;',
         `    rt_enter(cx, &frame, f, ${slots});`,
+        `    frame.base = ${names.frames[0]};`,
         // The file's variables: undef before anything runs, a sub
         // included, and reached by the subs through the context (T134).
         ...names.names.flatMap((_, id) => (names.owner[id] === 0 && names.slots[id]! < names.file && isFileSlot(names, id)

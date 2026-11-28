@@ -59,7 +59,9 @@ export type Name =
     // A builtin whose arguments are in brackets, always (D41): `min` to
     // `min + rt.length - 1` of them, each count with a runtime function
     // of its own.
-    | { kind: 'function'; min: number; rt: readonly string[] }
+    // `opens`: an `open` (step 21b), which may close what nothing holds
+    // first, and so has the code say which of its slots are in use (T700).
+    | { kind: 'function'; min: number; rt: readonly string[]; opens?: true }
     // Step 15 (D143, D145, 15b): `try BLOCK catch ($e) BLOCK`; `...`, a
     // statement alone that dies; and `STDERR`, the one file handle, after
     // `say` or `print`, whose `err` is the runtime function then.
@@ -154,9 +156,9 @@ export const NAMES: ReadonlyMap<string, Name> = new Map<string, Name>([
     // program can write a name with a blank in it. `eof handle` is `eof`
     // of a handle that is not STDIN.
     ['open', { kind: 'open' }],
-    ['open <', { kind: 'function', min: 2, rt: ['rt_open_read'] }],
-    ['open >', { kind: 'function', min: 2, rt: ['rt_open_write'] }],
-    ['open >>', { kind: 'function', min: 2, rt: ['rt_open_append'] }],
+    ['open <', { kind: 'function', min: 2, rt: ['rt_open_read'], opens: true }],
+    ['open >', { kind: 'function', min: 2, rt: ['rt_open_write'], opens: true }],
+    ['open >>', { kind: 'function', min: 2, rt: ['rt_open_append'], opens: true }],
     ['open handle', { kind: 'function', min: 0, rt: ['rt_handle_new', 'rt_handle'] }],
     ['close', { kind: 'function', min: 1, rt: ['rt_close'] }],
     ['eof handle', { kind: 'function', min: 1, rt: ['rt_eof_fh'] }],

@@ -3000,7 +3000,11 @@ What is stricter than perl, each a fault as the program runs:
   back what is written until there is enough of it, so a second handle on
   the file sees it late; here the second `open` is the fault `open of a
   file the program has open, one of the two for writing`. Close the
-  first.
+  first. A handle nothing in the program can reach any more (its `my`'s
+  block has ended, the array that held it was emptied, the closure that
+  had it dropped) is closed before that is asked, as perl closes it, so
+  `open(my $fh, '>>', 'log.txt')` in a loop's block, written to and not
+  closed, runs.
 - **Only plain files open**: a directory, a device or a pipe is the fault
   `open of what is not a plain file`. A file's name holds no NUL and no
   character past ASCII.

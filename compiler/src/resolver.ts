@@ -24,6 +24,12 @@
 import { refuse } from './errors.ts';
 import type { AnonSub, Binder, CallRef, Expr, Foreach, Sort, Invoke, Jump, Loop, My, MyArray, Pos, Program, Stmt, Sub, SubRef } from './ast.ts';
 import { listSubs } from './shapes.ts';
+import { NAMES } from './names.ts';
+
+const opens = (name: string): boolean => {
+    const found = NAMES.get(name);
+    return found?.kind === 'function' && found.opens === true;
+};
 
 // A declaration is a number, in the order the `my`s are met; `of` says
 // which one each variable in the tree means, and `names` what each is
@@ -99,6 +105,13 @@ export type Resolution = {
     targets: readonly number[];
     capturedAt: ReadonlyMap<number, Pos>;
     loopVars: ReadonlyMap<number, Each>;
+    // Step 21b (T700): for each call of a sub, by name or through a
+    // reference, and each `open`, how many of its function's slots that
+    // are numbered by depth are in scope while it runs, the statement's own
+    // declarations and a `map`'s in it counted. The slots past them are
+    // dead then, and a collection may empty them: a handle left in one by
+    // a block that has ended is closed, as perl closes it at the brace.
+    live: ReadonlyMap<Expr, number>;
 };
 
 // What a `foreach` has beside its variable: `list`, a declaration no
@@ -173,6 +186,10 @@ export const resolve = (program: Program): Resolution => {
     // The most slots in use since the statement in hand began: a `map`
     // in it has slots of its own while it runs.
     let peak = 0;
+    // The calls and `open`s of the statement in hand (T700), and what is
+    // known of each.
+    let sites: Expr[] | undefined;
+    const live = new Map<Expr, number>();
     const slots: number[] = [];
     const owner: number[] = [];
     const frames: number[] = [0];
@@ -309,6 +326,7 @@ export const resolve = (program: Program): Resolution => {
             return;
         }
         case 'callref':
+            sites?.push(e);
             e.args.forEach(a => walk(a, declared));
             return walk(e.head, declared);
         case 'subref': {
@@ -454,10 +472,13 @@ export const resolve = (program: Program): Resolution => {
             walk(e.test, declared);
             walk(e.then, declared);
             return walk(e.else, declared);
-        case 'apply': return e.args.forEach(a => walk(a, declared));
+        case 'apply':
+            if (opens(e.name)) sites?.push(e);
+            return e.args.forEach(a => walk(a, declared));
         // `<$fh>` reads the variable (step 21b).
         case 'readline': return e.handle === undefined ? undefined : walk(e.handle, declared);
         case 'invoke': {
+            sites?.push(e);
             e.args.forEach(a => walk(a, declared));
             const found = called.get(e.name);
             if (found === undefined) return refuse(`the program has no sub called ${e.name}`, e.pos);
@@ -474,8 +495,11 @@ export const resolve = (program: Program): Resolution => {
     const whole = (...es: Expr[]): void => {
         const declared: (My | MyArray)[] = [];
         const before = peak;
+        const outerSites = sites;
+        if (outerSites === undefined) sites = [];
         peak = inScope;
         es.forEach(e => walk(e, declared));
+        const most = peak;
         // What this declares is stored to as the statement begins, and a
         // `map` in the statement had slots of its own while it was read:
         // so these come after them (the slots between are let go with
@@ -491,6 +515,13 @@ export const resolve = (program: Program): Resolution => {
             const scope = scopes.at(-1)!;
             if (scope.has(key(d))) refuse(`my ${d.kind === 'myarray' ? (d.hash ? '%' : '@') : '$'}${d.name} again in one scope: perl warns that it masks the first`, d.pos);
             declare(d);
+        }
+        // The calls in it, a `map`'s block's included, have every slot in
+        // use since it began, and what it declares.
+        if (outerSites === undefined) {
+            const k = Math.max(most, inScope);
+            for (const site of sites!) live.set(site, k);
+            sites = undefined;
         }
     };
 
@@ -530,7 +561,8 @@ export const resolve = (program: Program): Resolution => {
     // reading (a loop's list, the slots in use) is put aside while it is
     // read.
     const function_ = (s: Sub, number?: number): void => {
-        const outer = { fn, inScope, variables, scopes, round, peak, quoted, nest, hidden };
+        const outer = { fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, sites };
+        sites = undefined;
         const lists = naming.splice(0);
         const chained = chains.splice(0);
         fn = number ?? called.get(s.name)!;
@@ -571,7 +603,7 @@ export const resolve = (program: Program): Resolution => {
         }
         s.body.forEach(statement);
         frames[fn] = variables;
-        ({ fn, inScope, variables, scopes, round, peak, quoted, nest, hidden } = outer);
+        ({ fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, sites } = outer);
         naming.push(...lists);
         chains.push(...chained);
     };
@@ -715,5 +747,5 @@ export const resolve = (program: Program): Resolution => {
     }
     frames[0] = file + variables;
     return { builtins, of, names, isArray, isHash, slots, owner, frames, file, fileIds: fileSlots, subs, calls, lists: listSubs(subs, calls, targets), loops, jumps, each, readonly, taken,
-        anonOf, parents, captures, captured, constants, subrefs, targets, capturedAt, loopVars };
+        anonOf, parents, captures, captured, constants, subrefs, targets, capturedAt, loopVars, live };
 };

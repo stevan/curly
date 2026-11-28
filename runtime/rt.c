@@ -122,6 +122,7 @@ void rt_enter(rt_ctx *cx, rt_frame *frame, rt_value *slots, uint64_t count) {
     frame->prev = cx->frames;
     frame->count = count;
     frame->slots = slots;
+    frame->live = frame->base = frame->top = 0;
     cx->frames = frame;
 }
 
@@ -171,6 +172,12 @@ void rt_collect(rt_ctx *cx) {
     // references a million long takes no more of C's stack than one.
     cx->marking = 0;
     for (rt_frame *frame = cx->frames; frame; frame = frame->prev) {
+        // The slots nothing will read again, emptied (T700).
+        if (frame->top != 0) {
+            if (frame->live > frame->base || frame->base > frame->top || frame->top > frame->count) rt_internal(cx, "a frame says it uses slots it does not have");
+            memset(frame->slots + frame->live, 0, (frame->base - frame->live) * sizeof(rt_value));
+            memset(frame->slots + frame->top, 0, (frame->count - frame->top) * sizeof(rt_value));
+        }
         for (uint64_t k = 0; k < frame->count; k++) mark(cx, frame->slots[k]);
     }
     while (cx->marking > 0) {

@@ -150,6 +150,33 @@ static void body(rt_ctx *cx) {
             printf("held %d\n", k + 1);
         }
     }
+    if (is("dead-slots")) {
+        // A frame in a call says which slots it uses (step 21b, T700): a
+        // variable in scope, slot 0, and a temporary made, slot 2. The
+        // others are emptied by a collection, and what they held freed;
+        // and once the call is back, every slot is kept again.
+        for (int k = 0; k < 4; k++) slots[k] = rt_concat(cx, ab, rt_int(k));
+        frame.live = 1;
+        frame.base = 2;
+        frame.top = 3;
+        rt_collect(cx);
+        report(cx, "in a call");
+        rt_say(cx, slots[0]);
+        rt_say(cx, slots[2]);
+        printf("emptied: %d %d\n", slots[1].tag, slots[3].tag);
+        frame.top = 0;
+        slots[1] = rt_concat(cx, ab, rt_int(1));
+        slots[3] = rt_concat(cx, ab, rt_int(3));
+        rt_collect(cx);
+        report(cx, "back");
+    }
+    if (is("dead-slots-wrong")) {
+        // Variables past the first temporary: the code that said so is wrong.
+        frame.live = 3;
+        frame.base = 2;
+        frame.top = 3;
+        rt_collect(cx);
+    }
     if (is("left-open")) return;
     if (is("closed-out-of-turn")) {
         rt_value inner[1];

@@ -142,6 +142,16 @@ test('every frame is walked, the older as the newest', () => {
     ].join('\n') });
 });
 
+// ---- the slots a frame in a call says are dead (step 21b, T700): four
+// strings made, two in slots it uses, so two freed; then all four kept.
+test('a collection empties the slots a frame in a call does not use, and no others', () => {
+    assert.deepEqual(run('collect', 'dead-slots'), { status: 0, output: [
+        'in a call: 2 on the heap, 4 made, 1 collections', 'ab0', 'ab2', 'emptied: 0 0',
+        'back: 4 on the heap, 6 made, 2 collections', '',
+    ].join('\n') });
+    assert.deepEqual(run('collect', 'dead-slots-wrong'), { status: 2, output: 'internal: a frame says it uses slots it does not have at collect.pl line 1.\n' });
+});
+
 test('a string used after it was collected is an internal error, every way one is read', () => {
     const dead = 'ab1\ninternal: a string was used after it was collected at collect.pl line 1.\n';
     for (const which of ['used-after', 'number-after', 'truth-after']) {

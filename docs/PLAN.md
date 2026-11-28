@@ -7983,6 +7983,17 @@ the same one (`open(my $fh, '>>', 'log.txt')` in a `for`), because the
 `print` leaves the handle in a temporary that the collection still
 sees; a `close` mends it.
 
+**Mended since** (T700): a frame of the generated code says, while it
+is in a call of a sub or in an `open`, which of its slots are in use (the
+variables in scope, by the resolver's count for that call, and the
+temporaries its statement has made), and a collection empties the rest,
+so a handle that only a block that has ended, or a statement that has
+finished, still had in a slot is closed before D276 looks, as perl closes
+it at the brace (6633 to 6645 `same`, 6646 to 6650 the faults that stay,
+for a handle the program can still reach). It costs three stores a call
+and a line a function, about 3 per cent on a loop that calls a sub every
+time round, and nothing on one that calls none; no rule changed.
+
 **What was run on the final tree** (2026-11-28, `JOBS=3 TIMEOUT=300`,
 the machine shared): `make check`; `make test` (161 unit tests, 2,503
 golden tests, the oracle over all of them, the census's check,
