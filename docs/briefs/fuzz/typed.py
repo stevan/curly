@@ -431,7 +431,7 @@ class Typed:
     def interp(self):
         out = []
         for _ in range(self.r.randint(1, 3)):
-            out.append(self.ch(['<', ' ', '-', ':', '=', 'v ']))
+            out.append(self.ch(['<', ' ', '-', ':', '=', ' v ']))
             opts = []
             sc = self.names({'int', 'str', 'num'})
             if sc:
@@ -775,7 +775,7 @@ class Typed:
         return [st] if st else None
 
     def modifier(self, st):
-        if not st.endswith(';') or st.startswith(('my ', 'return', 'print {', 'say {')):
+        if not st.endswith(';') or st.startswith(('my ', 'return', 'print {', 'say {')) or ' if ' in st or ' unless ' in st or ' or die' in st:
             return st
         return st[:-1] + f' {self.ch(["if", "unless"])} {self.bexpr(1)};'
 
@@ -1591,7 +1591,7 @@ class Typed:
                                                     ['method done { close($fh); return $n }']]), '}'])
         top['stmts'] = decls + subs + classes + objdecls + body + tail
         head = 'use v5.42;\n'
-        if self.order:
+        if self.order or self.has_log:
             head += "use experimental 'class';\n"
         if self.uses_rand:
             head += f'srand({self.r.randint(1, 1000)});\n'
