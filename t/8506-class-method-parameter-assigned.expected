@@ -1,0 +1,2 @@
+t/8506-class-method-parameter-assigned.pl:5:36: $class is read-only: a class method's first parameter names the class it is called on (D323); perl lets it be assigned, and a call on it then reaches another class or none
+exit: 1

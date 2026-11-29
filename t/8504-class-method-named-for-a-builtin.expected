@@ -1,0 +1,2 @@
+t/8504-class-method-named-for-a-builtin.pl:5:15: sub length: a class method named for a word of perl's, which perl warns is an ambiguous call wherever the class uses the word (D21, T28, D323)
+exit: 1

@@ -3686,3 +3686,82 @@ change, and the project prefers it, so it is the follow-up); no fault
 for it at run time (a refusal is what D76 already gives). The runtime's
 out-of-bounds read in `rindex` and the signed overflow in `$#a =` are
 bugs of the implementation, fixed to what perl does, and decide nothing.
+
+
+**D323. Class methods: a `sub` in a class's block, called on a class.**
+*(Stevan, 2026-11-29: "Add class methods, then finish the port", after
+the grey-static ports found D171 their largest cost: 9 class methods in
+the streams, 14 in the numeric classes. The shape below is the
+recommendation he asked to be built, his to overturn.)* Amends D171 (a
+class's block holds `sub` too) and D173 (`new` on one more invocant).
+What perl does, run under 5.42 (claims17.py, `D323-...`; TRAPS T785 to
+T790, the review's): a `sub` in a
+class is a sub of the class's package; `T->of(3)` calls it with `"T"`
+first, `M->of` with `"M"` where `M :isa(T)` and only `T` has it, and the
+class's name is a string (`ref` gives the empty string); `$class->new`
+makes an object of the class it names; `__CLASS__->of` in a method
+passes the object's class; `$obj->of` passes the object;
+`T->m` of a method `m` dies `Cannot invoke method "m" on a non-instance`; a field
+in such a sub, and `__CLASS__`, do not compile; a bare `of(...)` in the
+class is a call of the sub with no class first; a `sub` and a `method`
+of one name are one sub, redefined with a warning.
+What is decided:
+- **Where it stands.** `sub NAME SIGNATURE BLOCK`, or with no signature
+  (D105), in a class's block. Its body sees no field, no `$self` and no
+  `__CLASS__` (perl does not compile them), and the rules of a named
+  sub's body otherwise, D178's among them (a bare call in a class is
+  refused).
+- **How it is called**, and nothing else: `NAME->m(...)`, NAME a class
+  of the program, the sub found along `:isa` as the program compiles,
+  NAME given first; `__CLASS__->m(...)` in a method, an `ADJUST` or a
+  field's default, the object's class's name given first;
+  `$c->m(...)`, where `$c` is the first parameter of the class method
+  being run (the declaration itself, in a sub with no name inside the
+  class method too, not another variable of its name), its value given
+  first. NAME is the class's name as declared (`main::T->m` is refused).
+  The last two are found as the program runs: the class method that the
+  class the name names answers to, its own or a parent's, among the
+  classes at or below the one written in; the walks (D69, D76, D77,
+  D172) take every such class method, a parent's too (T789). A class
+  that answers to none is a fault, where perl dies "Can't locate object
+  method".
+- **`$c->new(...)`**, `$c` again the first parameter of the class
+  method being run: the constructor of the class it names (D173's other
+  forms stand: no other value names a class). The walks see it as
+  `__CLASS__->new`: the defaults and `ADJUST`s of every class at or below
+  the one written in (T790).
+- **That parameter is read-only**, as `$self` is (D175): it always
+  holds the name of a class of the program, which is what lets the two
+  calls above be found. A class method whose first parameter is not a
+  scalar (`@a`, `%h`) or has no name, or that has no signature, has no
+  such variable; the count of its arguments includes the class's name,
+  as perl's does.
+- **Its name** takes a method's checks (D178: not a class's name, nor
+  `N` of `C` beside `C::N`, T785; not one of perl's own method names,
+  T786) and a top-level sub's (no word of perl's, D21, T28: perl warns of
+  an ambiguous call, T787); a `my method`, a method and a class method of
+  one name in a class are redefinitions (T409, T788).
+- **A name is a method or a class method, in the whole program, never
+  both** (refused): perl makes the two one sub in a class, and across
+  classes D172 makes `$x->m` reach every method of its name, and the
+  language cannot tell at `$x->m` an object from a class's name.
+  So `$obj->of` is refused (perl passes the object), and `NAME->m` and
+  `$c->m` of a method are refused (perl dies).
+- **Refused besides**: `$c->SUPER::m` (later, if wanted); `NAME::m(...)`
+  (T411 stands); `\&m` and a bare `m(...)` in the class (D178).
+- **A sub with an empty body and no signature** gives what a sub gives,
+  the empty list or undef: D321's fault is a method's alone.
+*The review* (2026-11-29, before the build, given this text and perl)
+found six programs that would have differed (T785 to T790): four
+names a class method could take, and the classes the walks see for
+`$c->m`, `__CLASS__->m` and `$c->new`. The text above is amended for
+each, and the build refuses or agrees with perl on all six.
+Rejected: a class method as a sub of the program with the class's name
+given by hand, `stream_of(...)` (the bend the ports used, which changes
+the API every caller sees); `$c` as any value that holds a class's
+name, `my $d = $c; $d->new` (D173's reason stands: a class named by
+what a value holds as the program runs, and the language would have to
+know every string); `state` with it (D160 stands: Comparator's
+singletons wait on it); calling a class method on an object, as perl
+does (two meanings for one arrow, which the language cannot tell apart
+before types).

@@ -34,7 +34,7 @@
 // again (D34).
 import { NAMES, PRAGMAS, infixOp, prefixOp, stepOp } from './names.ts';
 import type { ArrayOp, Binder, CallRef, Chain, Class, Deref, Expr, If, Invoke, Match, Program, Sderef, Sort, Stmt, Sub } from './ast.ts';
-import type { ClassInfo } from './resolver.ts';
+import type { ClassInfo, ClassReach } from './resolver.ts';
 import { behind } from './shapes.ts';
 import type { Resolution } from './resolver.ts';
 import { handsOn, listy, readsLine, shaped, voidGlobal, voidOneValue } from './shapes.ts';
@@ -207,6 +207,42 @@ const gives = (names: Resolution): Gives => call => (call.kind === 'invoke' ? na
     : call.kind === 'callref' ? names.targets.some(t => names.lists[t] === true)
     : call.kind === 'new' ? false
     : names.targetsOf.get(call)!.some(t => names.lists[t] === true));
+
+// A class method's call (D323): what stands before the arrow, which is the
+// class's name given first, then the arguments, as a sub's; on a class's
+// name the one class method found as the program compiled, and otherwise
+// the one of the class the name names, chosen as the program runs.
+const genClassCall = (inv: Expr, name: string, args: readonly Expr[], reach: ClassReach, want: Want, e: Expr, b: Code): C => {
+    let f: string;
+    if (reach.literal !== undefined) {
+        f = cFn(b.names, reach.reach[0]!.fn);
+    } else {
+        const named = genExpr(inv, b);
+        f = chooseByName(named.c, reach.reach.map(x => ({ cls: x.cls, c: cFn(b.names, x.fn) })), name, b);
+    }
+    const n = genArguments([inv, ...args], 1 + Math.max(1, args.length), b);
+    const armed = arm(b, e);
+    const result = temp(b, `${f}(cx, ${WANT[want]}, ac${n}, av${n}, fl${n}, NULL)`);
+    disarm(b, armed);
+    b.lines.push(`cx->line = ${b.line};`);
+    return result;
+};
+
+// The function of the class a class's name names, among `choices`, as the
+// program runs (D323): the name is always one of the program's classes',
+// and a class that has no such function is a fault, where perl dies
+// "Can't locate object method".
+const chooseByName = (named: string, choices: readonly { cls: number; c: string }[], name: string, b: Code): string => {
+    const f = `mf${++b.temps}`;
+    b.decls.push(`rt_code_fn ${f} RT_UNUSED;`);
+    b.lines.push(`${f} = NULL;`);
+    for (const { cls, c } of choices) {
+        const k = genExpr({ kind: 'str', text: b.names.classes[cls]!.name, value: b.names.classes[cls]!.name, pos: { line: b.line, col: 0 } }, b);
+        b.lines.push(`if (${f} == NULL && rt_is_true(cx, rt_str_eq(cx, ${named}, ${k.c}))) ${f} = ${c};`);
+    }
+    b.lines.push(`if (${f} == NULL) rt_fault(cx, ${cString(`the class has no class method ${name}`)});`);
+    return f;
+};
 
 // The arguments of a call, worked out left to right, each a list to perl;
 // the number that names the C locals they are handed over in (`av`, `ac`,
@@ -1027,6 +1063,8 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
     // T429); then the call, handed where the invocant is as `self`. A `my
     // method` and `SUPER::` are called with no dispatch (T424, T431).
     case 'methcall': {
+        // On a class method's first parameter, a class method's call (D323).
+        if (b.names.classCalls.has(e)) return genClassCall(e.invocant, e.name, e.args, b.names.classCalls.get(e)!, want, e, b);
         const inv = genExpr(e.invocant, b);
         const where = pointTo(b, inv);
         const kept = `iv${++b.temps}`;
@@ -1052,7 +1090,24 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
     // `NAME->new(...)` (step 17a): the arguments, places, then the class's
     // constructor; `__CLASS__->new(...)` the constructor of the object's
     // own class.
+    case 'classcall': {
+        const inv: Expr = e.cls === undefined ? { kind: 'curclass', pos: e.pos } : { kind: 'str', text: e.cls, value: e.cls, pos: e.pos };
+        return genClassCall(inv, e.name, e.args, b.names.classCalls.get(e)!, want, e, b);
+    }
     case 'new': {
+        // `$c->new(...)` (D323): the constructor of the class `$c` names,
+        // chosen among the classes it may name.
+        if (e.via !== undefined) {
+            const classes = b.names.newVia.get(e)!;
+            const named = genExpr(e.via, b);
+            const f = chooseByName(named.c, classes.map(k => ({ cls: k, c: `new_${k}` })), 'new', b);
+            const n = genArguments(e.args, Math.max(1, e.args.length), b);
+            const armed = arm(b, e);
+            const result = temp(b, `${f}(cx, RT_SCALAR, ac${n}, av${n}, fl${n}, NULL)`);
+            disarm(b, armed);
+            b.lines.push(`cx->line = ${b.line};`);
+            return result;
+        }
         const n = genArguments(e.args, Math.max(1, e.args.length), b);
         let fn: string;
         if (e.cls === undefined) {

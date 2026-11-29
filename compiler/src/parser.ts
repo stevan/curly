@@ -485,8 +485,8 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
     const arrowable = (e: Expr): boolean =>
         e.kind === 'var' || e.kind === 'elem' || e.kind === 'chain' || e.kind === 'invoke' || e.kind === 'anon' || (e.bracketed === true && e.kind !== 'list')
         || e.kind === 'callref' || e.kind === 'anonsub' || e.kind === 'cursub'
-        // (Step 17a: and a method call, and `new`.)
-        || e.kind === 'methcall' || e.kind === 'new';
+        // (Step 17a: and a method call, and `new`; D323, a class method's.)
+        || e.kind === 'methcall' || e.kind === 'classcall' || e.kind === 'new';
 
     // A method's name, after its arrow, and its arguments (step 17a): in
     // brackets hard against the name, or none. `$o->m (1)` is perl's too,
@@ -577,7 +577,14 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
                         : `->${name.text}: a method named with its class is called with no dispatch, and is not in the language (T431); $self->SUPER::m(...) calls the parent's`, name.pos);
                 }
                 const method = name.text.startsWith('SUPER::') ? name.text.slice(7) : name.text;
-                if (!lexical && method === 'new') refuse(`->${name.text}: new is called on a class's name (D173): NAME->new(...), or __CLASS__->new(...) in a method`, name.pos);
+                // `$c->new(...)`, which the resolver allows on a class
+                // method's first parameter alone (D323).
+                if (!lexical && name.text === 'new' && e.kind === 'var' && !e.bracketed) {
+                    const args = methodArguments(name);
+                    e = { kind: 'new', via: e, args, pos: e.pos };
+                    continue;
+                }
+                if (!lexical && method === 'new') refuse(`->${name.text}: new is called on a class's name (D173): NAME->new(...), or __CLASS__->new(...) in a method, or $c->new(...) on a class method's first parameter (D323)`, name.pos);
                 if (!lexical && ['isa', 'can', 'DOES', 'VERSION'].includes(method)) refuse(`->${method}: the methods UNIVERSAL gives every object are not in the language (T416)${method === 'isa' ? ': the operator says it, $o isa NAME' : ''}`, name.pos);
                 const args = methodArguments(name);
                 e = name.text.startsWith('SUPER::') ? { kind: 'methcall', invocant: e, name: method, args, super: true, pos: name.pos }
@@ -945,17 +952,17 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
     };
 
     // A class's name, or `__CLASS__` (`cls` undefined), and the arrow
-    // after it (step 17a): `new` and its arguments, and no other method
-    // (T411, D173).
+    // after it (step 17a): `new` and its arguments (D173), or a class
+    // method's name and its (D323); which names are class methods is the
+    // resolver's to say.
     const classCall = (head: Token, cls: string | undefined): Expr => {
         const arrow = next();
         const shown = cls ?? '__CLASS__';
         if (arrow.text === '->&' || tokens[i]!.kind !== 'word') refuse(`${shown}${arrow.text}...: after a class's name comes ->new(...)`, arrow.pos);
         const name = next();
-        if (name.text !== 'new') {
-            refuse(`${shown}->${name.text}: a method called on a class's name, which perl calls with the name for its object and which ${name.text.includes('::') ? 'is not in the language' : 'dies "Cannot invoke method on a non-instance" for a method of a class (T411)'}; ${shown}->new(...) makes an object`, name.pos);
-        }
+        if (name.text.includes('::')) refuse(`${shown}->${name.text}: a method named with its class is called with no dispatch, and is not in the language (T431)`, name.pos);
         const args = methodArguments(name);
+        if (name.text !== 'new') return cls === undefined ? { kind: 'classcall', name: name.text, args, pos: name.pos } : { kind: 'classcall', cls, name: name.text, args, pos: name.pos };
         return cls === undefined ? { kind: 'new', args, pos: head.pos } : { kind: 'new', cls, args, pos: head.pos };
     };
 
@@ -2120,7 +2127,7 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
         depth += 1;
         const body: (Field | Sub)[] = [];
         const defaults: Stmt[] = [];
-        const method = (how: 'method' | 'lexical' | 'adjust', at: Token, word: Token): Sub => {
+        const method = (how: 'method' | 'lexical' | 'adjust' | 'classsub', at: Token, word: Token): Sub => {
             const outer = { inSub, blocks, inList };
             inSub = true;
             blocks = 0;
@@ -2130,14 +2137,15 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
             if (how !== 'adjust') {
                 const open = peek();
                 bare = open.kind === '{';
-                if (open.kind === ';') refuse(`method ${word.text}; with no block: perl takes it, and dies when it is called (T419); a role's required method is step 17b's`, open.pos);
-                if (open.kind !== '{' && open.kind !== '(') refuse(`after method ${word.text} comes its signature or its block, found ${show(open)}: an attribute is not in the language`, open.pos);
+                const said = how === 'classsub' ? 'sub' : 'method';
+                if (open.kind === ';') refuse(how === 'classsub' ? `sub ${word.text}; with no block: a declaration of a sub is not in the language` : `method ${word.text}; with no block: perl takes it, and dies when it is called (T419); a role's required method is step 17b's`, open.pos);
+                if (open.kind !== '{' && open.kind !== '(') refuse(`after ${said} ${word.text} comes its signature or its block, found ${show(open)}: an attribute is not in the language`, open.pos);
                 params = signature();
             }
             if (peek().kind !== '{') unexpected(peek(), how === 'adjust' ? "'{' after ADJUST" : "'{' after the signature");
             const block_ = block();
             ({ inSub, blocks, inList } = outer);
-            return { kind: 'sub', name: how === 'adjust' ? 'ADJUST' : word.text, params, body: block_, pos: at.pos, named: word.pos, end: tokens[i - 1]!.pos, method: bare ? { cls, how, bare } : { cls, how } };
+            return { kind: 'sub', name: how === 'adjust' ? 'ADJUST' : word.text, params, body: block_, pos: at.pos, named: word.pos, end: tokens[i - 1]!.pos, method: bare && how !== 'classsub' ? { cls, how, bare } : { cls, how } };
         };
         while (peek().kind !== '}' && peek().kind !== 'eof') {
             const t = peek();
@@ -2173,9 +2181,14 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
                 next();
                 if (peek().kind !== '{') refuse('ADJUST takes a block and nothing else: ADJUST { ... }', peek().pos);
                 body.push(method('adjust', t, t));
+            } else if (kind === 'sub') {
+                // A class method (D323), called on a class's name.
+                next();
+                const word = next();
+                if (word.kind !== 'word') refuse(`after sub comes its name, found ${show(word)}: a sub with no name is a value, and a class's block holds declarations (D171)`, word.pos);
+                body.push(method('classsub', t, word));
             } else {
-                const what = kind === 'sub' ? `a sub in a class, which perl calls as a method with the class's name or an object first (D171, T411); a method says it`
-                    : kind === 'my' ? 'a my in a class\'s block, which perl runs where the block stands, so that it is undef until then (D171, T408); a field says it'
+                const what = kind === 'my' ? 'a my in a class\'s block, which perl runs where the block stands, so that it is undef until then (D171, T408); a field says it'
                     : kind === 'use' || kind === 'no' ? 'a pragma in a class\'s block (D171): the pragmas go at the top of the file'
                     : kind === 'class' ? 'a class in a class (D171)'
                     : `${show(t)} in a class's block: it holds field, method, my method and ADJUST, and perl runs anything else where the block stands (D171, T408)`;

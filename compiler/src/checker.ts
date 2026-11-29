@@ -87,6 +87,9 @@ const parts = (e: Expr): readonly Expr[] =>
     // A method call works out its invocant, then its arguments (T405,
     // T429); `new` its arguments; `isa` its left side (step 17a).
     : e.kind === 'methcall' ? [e.invocant, ...e.args]
+    // A class method's call its arguments, its class's name read first
+    // (D323).
+    : e.kind === 'classcall' ? e.args
     : e.kind === 'new' ? e.args
     : e.kind === 'isa' ? [e.left]
     : e.kind === 'assign' ? [e.value, e.target]
@@ -155,7 +158,7 @@ const folds = (e: Expr): boolean =>
     // `if (my $f = sub { 1 })`, step 14.)
     : e.kind === 'anonsub' || e.kind === 'subref' || e.kind === 'cursub' || e.kind === 'callref' ? false
     // (An object, and what is asked of one, step 17a.)
-    : e.kind === 'methcall' || e.kind === 'new' || e.kind === 'curclass' || e.kind === 'isa' ? false
+    : e.kind === 'methcall' || e.kind === 'classcall' || e.kind === 'new' || e.kind === 'curclass' || e.kind === 'isa' ? false
     // (A new container, and a reference, are made as the program runs:
     // perl does not warn of `if (my $r = [1])`.)
     : e.kind === 'chain' || e.kind === 'anon' || e.kind === 'ref' || e.kind === 'deref' || e.kind === 'sderef' ? false
@@ -224,7 +227,7 @@ const calleeChanges = (w: World, e: Call): ReadonlySet<number> => new Set(callee
 const calleeDefaults = (w: World, e: Call): ReadonlySet<number> =>
     e.kind === 'new' ? new Set(calleeTargets(w, e).filter(t => w.names.subs[t - 1]!.method?.how === 'init').flatMap(t => [...w.changed[t]!]))
     : new Set(calleeTargets(w, e).flatMap(t => [...w.defaults[t]!]));
-const callName = (e: Call): string => (e.kind === 'invoke' ? e.name : e.kind === 'callref' ? 'a sub through a reference' : e.kind === 'new' ? `${e.cls ?? '__CLASS__'}->new` : `the method ${e.name}`);
+const callName = (e: Call): string => (e.kind === 'invoke' ? e.name : e.kind === 'callref' ? 'a sub through a reference' : e.kind === 'new' ? `${e.cls ?? '__CLASS__'}->new` : e.kind === 'classcall' ? `${e.cls ?? '__CLASS__'}->${e.name}` : `the method ${e.name}`);
 
 // A declaration that is named or changed, and what references reach with
 // it when its reference is taken anywhere (D109).
@@ -497,6 +500,7 @@ const children = (e: Expr, ctx: Ctx): [Expr, Ctx][] => {
     case 'callref': return [...all(e.args, 'list'), [e.head, 'scalar']];
     // Step 17a.
     case 'methcall': return [[e.invocant, 'scalar'], ...all(e.args, 'list')];
+    case 'classcall': return all(e.args, 'list');
     case 'new': return all(e.args, 'list');
     case 'isa': return [[e.left, 'scalar']];
     case 'assign': return [[e.value, e.target.kind === 'array' || e.target.kind === 'myarray' || e.target.kind === 'deref' ? 'list' : 'scalar'], [e.target, 'list']];
@@ -850,6 +854,10 @@ const checkExpr = (w: World, e: Expr, my: boolean, ctx: Ctx = 'scalar', root = f
     // their fields' turns, after the defaults above them (T427, D178).
     if (e.kind === 'methcall') {
         checkOrder(w, `the call of the method ${e.name}`, [e.invocant, ...e.args], e.args.some(a => listy(a) || handsOn(a, gives(w))), { changes: calleeDefaults(w, e), at: e });
+    }
+    // D323: a class method's call as a method's, its class's name first.
+    if (e.kind === 'classcall') {
+        checkOrder(w, `the call of the class method ${e.name}`, e.args, e.args.some(a => listy(a) || handsOn(a, gives(w))), { changes: calleeDefaults(w, e), at: e });
     }
     if (e.kind === 'new') {
         checkOrder(w, `the arguments of ${e.cls ?? '__CLASS__'}->new`, e.args, e.args.some(a => listy(a) || handsOn(a, gives(w))), { changes: calleeDefaults(w, e), at: e });
@@ -1261,6 +1269,7 @@ const checkReadOnly = (program: Program, names: Resolution): void => {
     const guard = (e: Expr): void => {
         for (const id of changesItself(w, e, true)) {
             if (variables.has(id) && names.selfOf.includes(id)) refuse('$self is read-only (D175, T413): perl lets a method assign it, and the object is lost to the rest of the method', e.pos);
+            if (variables.has(id) && names.classParams.has(id)) refuse(`$${names.names[id]} is read-only: a class method's first parameter names the class it is called on (D323); perl lets it be assigned, and a call on it then reaches another class or none`, e.pos);
             if (variables.has(id)) refuse(['_', 'a', 'b'].includes(names.names[id]!) ? `$${names.names[id]} is read-only: in perl, changing it changes the list's own element; take the value into a my`
                 : `$${names.names[id]} is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my`, e.pos);
         }
@@ -1326,7 +1335,7 @@ const changedBy = (names: Resolution): ReadonlySet<number>[] => {
         if (e.kind === 'callref') names.targets.forEach(t => callees[fn]!.add(t));
         // A method call, of every method of its name; `new`, of its fields'
         // defaults and `ADJUST` blocks (D172, D178).
-        if (e.kind === 'methcall' || e.kind === 'new') names.targetsOf.get(e)!.forEach(t => callees[fn]!.add(t));
+        if (e.kind === 'methcall' || e.kind === 'classcall' || e.kind === 'new') names.targetsOf.get(e)!.forEach(t => callees[fn]!.add(t));
         parts(e).forEach(p => expr(p, fn));
     };
     const stmt = (s: Stmt, fn: number): void => {
