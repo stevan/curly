@@ -33,6 +33,7 @@ static rt_value rfind(rt_ctx *cx, rt_value a, rt_value b, int has_position, rt_v
     // place it may begin, backwards.
     for (int64_t at = (int64_t)offset_of(s, (uint64_t)last); at >= 0; at--) {
         if (continues(s->bytes[at])) continue;
+        if ((uint64_t)at + t->len > s->len) continue;
         if (memcmp(s->bytes + at, t->bytes, t->len) == 0) return rt_int((int64_t)chars_in(s, (uint64_t)at));
     }
     return rt_int(-1);
