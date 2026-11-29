@@ -55,4 +55,14 @@ FUZZ = [
     c('T601-call', 'TRAPS; D245', 'sub g() { return sort { say "c"; $a <=> $b } (2, 1) } sub f() { return (g(), 1) } f(); say "end";', out='end\n'),
     c('T601-call-range', 'TRAPS; D245', 'sub g() { return (1 .. 2) } sub f() { return (g(), 1) } f(); say "end";', out='end\n', err=r'in range \(or flip\)'),
     c('T601-map', 'TRAPS; D245', 'sub f() { return map { say "m"; 1 } (2, 1); } f(); say "end";', out='m\nm\nend\n'),
+    # ---- T782 to T784: a match or a readline is a list among a call's
+    # arguments and as a slice's one index (the review of 2026-11-29, D322)
+    c('T782', 'TRAPS; D322', 'sub f($p, $q, @r) { return "$p $q @r" } my $x = 1; say f($x, ($x = 5), "ab" =~ /(a)(b)/);', out='5 5 a b\n'),
+    c('T782-sub', 'TRAPS; D322', 'my $x = 1; sub g() { $x = 7; 0 } sub f($p, $q, @r) { return "$p $q @r" } say f($x, g(), "ab" =~ /(a)(b)/);', out='7 0 a b\n'),
+    c('T782-method', 'TRAPS; D322', 'use experimental "class"; class C { method m($p, $q, @r) { return "$p $q @r" } } my $o = C->new; my $x = 1; say $o->m($x, ($x = 5), "ab" =~ /(a)(b)/);', out='5 5 a b\n'),
+    c('T782-ref', 'TRAPS; D322', 'my $f = sub ($p, $q, @r) { return "$p $q @r" }; my $x = 1; say $f->($x, ($x = 5), "ab" =~ /(a)(b)/);', out='5 5 a b\n'),
+    c('T782-readline', 'TRAPS; D322', 'sub f($p, $q, @r) { return "$p $q @r" } my $x = 1; say f($x, ($x = 5), <STDIN>);', stdin=b'a', out='5 5 a\n'),
+    c('T782-places', 'TRAPS; D322', 'sub f($p, $q) { return "$p $q" } my $x = 1; say f($x, ($x = 5));', out='5 5\n'),
+    c('T783', 'TRAPS; D322', 'my $v = (5,6,7)["2 0" =~ /(\\d)/g]; say $v;', out='5\n'),
+    c('T784', 'TRAPS; D322', 'my $v = (5,6)[<STDIN>]; say "[$v]";', stdin=b'1\n0\n', out='[5]\n'),
 ]
