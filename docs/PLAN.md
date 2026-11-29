@@ -4010,7 +4010,7 @@ ratchet broken on purpose); the first `census.json`; the check in
 at step 18.
 (b) Two: the import first.
 
-### 12. Hashes
+### 12. Hashes (done)
 
 Referee: perl. Size: medium.
 

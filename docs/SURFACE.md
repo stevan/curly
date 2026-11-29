@@ -20,7 +20,7 @@ What a row can say:
 - **Cut**: refused, and not planned. Reopening one is a proposal.
 - **New**: perl doesn't have it; an exception to D2.
 
-Steps 0 to 5 are built, 6 is being built, and nothing after them, so "In" is a plan and
+Steps 0 to 16, 16d, 17a, 19, 21a, 21b, and 22a to 22c are built; 17b, 17c, 18, 20, 21c and 23 onward are not, so "In" is a plan for those and
 not a fact; [`LANGUAGE.md`](LANGUAGE.md) is what works.
 [`TRAPS.md`](TRAPS.md) has the programs that show why a row says
 what it does.
@@ -38,7 +38,7 @@ comparison: *in*, *out*, or *n/a*.
 | A line that starts `#!`, the first or any other | Cut | | | D33: perl takes switches from it when it is line 1, and a `# line 1` comment makes any line that (T72). After code on its line: a comment |
 | A version literal hard against a comment, `use v5.42#c` | Cut | | | perl then asks for a module called `v5` (T75) |
 | A comment that is a line directive, `# line 100 "file"` | Cut | | | D147, T74, T311: it changes the line and file a `die` reports. A line whose first character is `#`, then blanks, `line`, blanks and a digit |
-| A carriage return, a form feed, any other control character; ^D or ^Z | Cut | | | perl takes the first two for white space, and ends the program at either of the last. Windows line endings are converted first |
+| A carriage return, a form feed, any other control character; ^D or ^Z | Cut | | | perl takes the first two for white space, and ends the program at either of the last. Windows line endings are refused like any other carriage return; nothing converts them |
 | `use Module;` of the program's own | Later | 18 | in | Compile time only |
 | `use Module qw(names)`, `Exporter` | Later | 18 | in | To be proposed |
 | `no strict`, `no warnings`, `use integer`, `use bytes` | Cut | | | D16 |
