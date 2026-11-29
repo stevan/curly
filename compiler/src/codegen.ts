@@ -1643,9 +1643,11 @@ const genNew = (c: number, names: Resolution, strings: string[]): string[] => {
 const isFileSlot = (names: Resolution, id: number): boolean => names.fileIds.has(id);
 
 // Every sub's is one type, `rt_code_fn` (step 14), so that a reference
-// may hold any of them.
+// may hold any of them. RT_UNUSED: a sub the program never calls is still
+// compiled (it is the program's, and perl compiles it too), and gcc's
+// -Wunused-function would put the C compiler's words on the user's stderr.
 const prototype = (names: Resolution, n: number): string =>
-    `static rt_value ${cFn(names, n)}(rt_ctx *cx, int want RT_UNUSED, int64_t argc, rt_value **argv RT_UNUSED, rt_value *flat RT_UNUSED, rt_value *self RT_UNUSED)`;
+    `static RT_UNUSED rt_value ${cFn(names, n)}(rt_ctx *cx, int want RT_UNUSED, int64_t argc, rt_value **argv RT_UNUSED, rt_value *flat RT_UNUSED, rt_value *self RT_UNUSED)`;
 
 // `file` is the program's path as the driver was given it, which is the
 // path perl is given too (D10): a fault names it.
