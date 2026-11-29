@@ -134,4 +134,4 @@ Invalid 'has_next' parameter for Stream::Source::FromIterator: Expected a Predic
 1 2 3 4: found 1, 2, 3
 1 2 4: 
 2 3: 
-Cannot call 'followed_by' without calling 'starts_with' first at examples/grey-stream.pl line 662.
+Cannot call 'followed_by' without calling 'starts_with' first at examples/grey-stream.pl line 689.

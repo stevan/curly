@@ -846,6 +846,22 @@ collector whose result is a list or a string, by a ternary, faults where
 one value is wanted). The language caught nothing; the port found a bug
 of grey-static's (`None()->or_else(...)` is always `None()`).
 
+**Class methods, and the third part** (2026-11-29). Stevan asked for
+class methods: **D323**, a `sub` in a class called on a class's name, on
+`__CLASS__`, or on its own read-only first parameter, which may call
+`new` too; reviewed before it was built (TRAPS T785 to T790, six programs
+the first text would have let differ, each now refused or agreeing),
+built with golden tests 8500 to 8509 (and 4120, which it was refused
+by). The three programs above were written again with it, as grey-static
+wrote them. Then `datatypes/numeric/`, Tensor, Scalar, Vector, Matrix
+and `Tensor::Ops`, as `examples/grey-tensor.pl`, `grey-vector.pl` and
+`grey-matrix.pl` with all of their tests but those of the overloaded
+operators (2,342 checks, the tests turned by
+`docs/briefs/grey-numeric-tests.py`): each prints what perl prints. The
+port found three more bugs of grey-static's, two of its own tests
+failing under perl among them (`BENDS.md`, "grey-static's numeric
+classes").
+
 ### 25, 26. Gradual types
 
 Referee: perl, through the erasure. Size: large, twice.
@@ -996,8 +1012,10 @@ in `SURFACE.md`, with no decision of its own.
 
 **As compiled, 2026-11-29** (the counts below were made by pattern
 before step 17, and are kept as they were written): `functional/`,
-`stream/` less Throttle, Debounce and Timeout, and `datatypes/util/`
-are built, as step 24's second part. What the rest meets, compiled
+`stream/` less Throttle, Debounce and Timeout, `datatypes/util/` and
+`datatypes/numeric/` are built, as step 24's second and third parts,
+the last two after class methods came in (D323). Of what follows, the
+numeric classes are done and D171 holds nothing back any more. What the rest meets, compiled
 file by file: the five collections each have a class method (`of`,
 `empty`, D171), `use overload '""'`, and `any`/`all` (Later); `Map`
 prints `keys` in perl's order, which a test can't show; the four
@@ -1096,4 +1114,4 @@ steps 21 and 22.
 | `Chalk::Grammar::Symbol`, `Rule` | Chalk `lib/Chalk/Grammar/` | step 17 | waits |
 | About 25 small programs: subs, classes, references, `try` | Crayon `docs/superpowers/plans/2026-03-31-crayon-interpreter.md` | steps 8 to 17 | waits; their expected values were written by hand and some are wrong, so perl writes them (D7); four must bend (`show 42`, `:writer`, roles, a subclass reading a parent's field). Not on the machine of 2026-11-27, and not ported; 44 programs of the examples' own cover their subs, references and `try` |
 | The graded corpus, tier by tier | perl5-son `t/corpus/mdtest/pvm/` | step 11 | waits on D11 |
-| Streams, the functional classes, datatypes, concurrency: 98 modules, about 4,000 lines | `stevan/grey-static`, `lib/grey/static/` (`stream/`, `time/stream/`, `io/stream/`, `functional/`, `datatypes/`, `concurrency/`) | steps 12 to 17, 18, 22 | `functional/`, `stream/` (27 of 30) and `datatypes/util/` built (2026-11-29): `examples/grey-functional.pl`, `grey-stream.pl`, `grey-util.pl`, as "Built, the second part" in step 24 has them; the rest waits, as the plan of it under Proposals says. Surveyed by pattern, 2026-11-26, a sub with no signature allowed (D105): 59 modules as written, 4 with small edits, 13 held only by `use overload`, 22 by something cut (`@_` in 7, `Time::HiRes` in 5, `Scalar::Util` in 5, which `use v5.42` imports already). The loader, `error`, `source`, `mop`, `logging` and `tty` are not wanted (Stevan) |
+| Streams, the functional classes, datatypes, concurrency: 98 modules, about 4,000 lines | `stevan/grey-static`, `lib/grey/static/` (`stream/`, `time/stream/`, `io/stream/`, `functional/`, `datatypes/`, `concurrency/`) | steps 12 to 17, 18, 22 | `functional/`, `stream/` (27 of 30), `datatypes/util/` and `datatypes/numeric/` built (2026-11-29): `examples/grey-functional.pl`, `grey-stream.pl`, `grey-util.pl`, `grey-tensor.pl`, `grey-vector.pl`, `grey-matrix.pl`, as step 24 has them; the rest waits, as the plan of it under Proposals says. Surveyed by pattern, 2026-11-26, a sub with no signature allowed (D105): 59 modules as written, 4 with small edits, 13 held only by `use overload`, 22 by something cut (`@_` in 7, `Time::HiRes` in 5, `Scalar::Util` in 5, which `use v5.42` imports already). The loader, `error`, `source`, `mop`, `logging` and `tty` are not wanted (Stevan) |

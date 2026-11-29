@@ -3,19 +3,25 @@
 # with their tests, t/grey/static/01-functional/, as a program that prints
 # what each test compared. The classes are as written but for the bends
 # (D8), each marked "bend:" and recorded in examples/BENDS.md: the Error
-# class's throw is a die with its message and hint, and Comparator's two
-# singletons, a sub and a state variable in the class, are subs of the
-# program.
+# class is the port's own, and Comparator's two singletons are variables
+# of the file, for want of state.
 use v5.42;
 use experimental 'class';
+
+# bend: grey::static::error's Error class is not ported (Stevan: not
+# wanted); the port's own has the one class method the classes call
+class Error {
+    sub throw ($class, %opts) { die "$opts{message}: $opts{hint}\n" }
+}
 
 class Supplier {
     field $f :param :reader;
 
     ADJUST {
-        # bend: Error->throw(message => ..., hint => ...), a class method (D171)
-        die "Invalid 'f' parameter for Supplier: Expected a CODE reference, got: " . (ref($f) || 'scalar') . "\n"
-            unless ref($f) eq 'CODE';
+        Error->throw(
+            message => "Invalid 'f' parameter for Supplier",
+            hint => "Expected a CODE reference, got: " . (ref($f) || 'scalar')
+        ) unless ref($f) eq 'CODE';
     }
 
     method get { return $f->(); }
@@ -25,8 +31,10 @@ class Function {
     field $f :param :reader;
 
     ADJUST {
-        die "Invalid 'f' parameter for Function: Expected a CODE reference, got: " . (ref($f) || 'scalar') . "\n"
-            unless ref($f) eq 'CODE';
+        Error->throw(
+            message => "Invalid 'f' parameter for Function",
+            hint => "Expected a CODE reference, got: " . (ref($f) || 'scalar')
+        ) unless ref($f) eq 'CODE';
     }
 
     method apply ($t) { return $f->($t); }
@@ -40,8 +48,10 @@ class BiFunction {
     field $f :param :reader;
 
     ADJUST {
-        die "Invalid 'f' parameter for BiFunction: Expected a CODE reference, got: " . (ref($f) || 'scalar') . "\n"
-            unless ref($f) eq 'CODE';
+        Error->throw(
+            message => "Invalid 'f' parameter for BiFunction",
+            hint => "Expected a CODE reference, got: " . (ref($f) || 'scalar')
+        ) unless ref($f) eq 'CODE';
     }
 
     method apply ($t, $u) { return $f->($t, $u); }
@@ -55,8 +65,10 @@ class Predicate {
     field $f :param :reader;
 
     ADJUST {
-        die "Invalid 'f' parameter for Predicate: Expected a CODE reference, got: " . (ref($f) || 'scalar') . "\n"
-            unless ref($f) eq 'CODE';
+        Error->throw(
+            message => "Invalid 'f' parameter for Predicate",
+            hint => "Expected a CODE reference, got: " . (ref($f) || 'scalar')
+        ) unless ref($f) eq 'CODE';
     }
 
     method test ($t) { return (!!$f->($t)); }
@@ -70,11 +82,13 @@ class Consumer {
     field $f :param :reader;
 
     ADJUST {
-        die "Invalid 'f' parameter for Consumer: Expected a CODE reference, got: " . (ref($f) || 'scalar') . "\n"
-            unless ref($f) eq 'CODE';
+        Error->throw(
+            message => "Invalid 'f' parameter for Consumer",
+            hint => "Expected a CODE reference, got: " . (ref($f) || 'scalar')
+        ) unless ref($f) eq 'CODE';
     }
 
-    method accept ($t) { $f->($t); return }
+    method accept($t) { $f->($t); return }
 
     method and_then ($g) {
         __CLASS__->new( f => sub ($t) { $f->($t); $g->accept($t); return } )
@@ -85,23 +99,29 @@ class BiConsumer {
     field $f :param :reader;
 
     ADJUST {
-        die "Invalid 'f' parameter for BiConsumer: Expected a CODE reference, got: " . (ref($f) || 'scalar') . "\n"
-            unless ref($f) eq 'CODE';
+        Error->throw(
+            message => "Invalid 'f' parameter for BiConsumer",
+            hint => "Expected a CODE reference, got: " . (ref($f) || 'scalar')
+        ) unless ref($f) eq 'CODE';
     }
 
-    method accept ($t, $u) { $f->($t, $u); return }
+    method accept($t, $u) { $f->($t, $u); return }
 
     method and_then ($g) {
         __CLASS__->new( f => sub ($t, $u) { $f->($t, $u); $g->accept($t, $u); return } )
     }
 }
 
+my ($numeric_singleton, $alpha_singleton);
+
 class Comparator {
     field $f :param :reader;
 
     ADJUST {
-        die "Invalid 'f' parameter for Comparator: Expected a CODE reference, got: " . (ref($f) || 'scalar') . "\n"
-            unless ref($f) eq 'CODE';
+        Error->throw(
+            message => "Invalid 'f' parameter for Comparator",
+            hint => "Expected a CODE reference, got: " . (ref($f) || 'scalar')
+        ) unless ref($f) eq 'CODE';
     }
 
     method compare ($l, $r) { return $f->($l, $r) }
@@ -114,18 +134,18 @@ class Comparator {
             return 0;
         })
     }
-}
 
-# bend: sub numeric ($class) { state $singleton = $class->new(...) } in the
-# class, called Comparator->numeric (D171; state, D160)
-my ($numeric, $alpha);
-sub comparator_numeric () {
-    $numeric = Comparator->new( f => sub ($l, $r) { $l <=> $r } ) unless defined $numeric;
-    return $numeric;
-}
-sub comparator_alpha () {
-    $alpha = Comparator->new( f => sub ($l, $r) { $l cmp $r } ) unless defined $alpha;
-    return $alpha;
+    # bend: state $singleton = $class->new(...) (state, D160): a variable of
+    # the file, above the class
+    sub numeric ($class) {
+        $numeric_singleton = $class->new( f => sub ($l, $r) { $l <=> $r } ) unless defined $numeric_singleton;
+        return $numeric_singleton;
+    }
+
+    sub alpha ($class) {
+        $alpha_singleton = $class->new( f => sub ($l, $r) { $l cmp $r } ) unless defined $alpha_singleton;
+        return $alpha_singleton;
+    }
 }
 
 # ---- the tests: each prints what its eq_or_diff compared, and its isa_ok
@@ -160,16 +180,16 @@ sub got ($name) { say "$name: ", join(",", map { $_ eq "" ? "''" : $_ } @got); @
     my $c2 = $c1->reversed;
     isa_ok($c2, 'Comparator');
     push @got => $c2->compare(2, 3), $c2->compare(2, 2), $c2->compare(2, 1);
-    my $c3 = comparator_numeric();
+    my $c3 = Comparator->numeric;
     isa_ok($c3, 'Comparator');
     push @got => $c3->compare(2, 3), $c3->compare(2, 2), $c3->compare(2, 1);
-    my $c4 = comparator_alpha();
+    my $c4 = Comparator->alpha;
     isa_ok($c4, 'Comparator');
     push @got => $c4->compare('a', 'b'), $c4->compare('a', 'a'), $c4->compare('b', 'a');
     my $c5 = $c4->reversed;
     isa_ok($c5, 'Comparator');
     push @got => $c5->compare('a', 'b'), $c5->compare('a', 'a'), $c5->compare('b', 'a');
-    say "  singleton: ", comparator_numeric() == $c3 ? "same" : "new";
+    say "  singleton: ", Comparator->numeric == $c3 ? "same" : "new";
     got('002-comparator');
 }
 
@@ -330,4 +350,4 @@ try { BiFunction->new(f => 123) }             catch ($e) { print "BiFunction: $e
 try { BiConsumer->new(f => "x") }             catch ($e) { print "BiConsumer: $e" }
 try { Supplier->new(f => undef) }             catch ($e) { print "Supplier: $e" }
 try { Comparator->new(f => [1]) }             catch ($e) { print "Comparator: $e" }
-say "sorted: ", join " ", sort { comparator_numeric()->reversed->compare($a, $b) } 3, 10, 1, 7, 2;
+say "sorted: ", join " ", sort { Comparator->numeric->reversed->compare($a, $b) } 3, 10, 1, 7, 2;

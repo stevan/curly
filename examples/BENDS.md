@@ -23,10 +23,12 @@ What perl does with each construct below is a row of
 `docs/briefs/claims24.py` (`python3 docs/briefs/claims.py E24-...`),
 run, not remembered: three of the rows were wrong as first written.
 
-Three later programs are ports, not programs written for the language:
-grey-functional, grey-stream and grey-util, from `stevan/grey-static`.
-They are counted apart, at the end ("grey-static: three ports"), since
-the code was written for perl by someone who had not read the Status.
+Six later programs are ports, not programs written for the language:
+grey-functional, grey-stream and grey-util, and grey-tensor, grey-vector
+and grey-matrix, from `stevan/grey-static`. They are counted apart, at
+the end ("grey-static: three ports" and "grey-static's numeric
+classes"), since the code was written for perl by someone who had not
+read the Status.
 
 ## The count
 
@@ -398,11 +400,11 @@ This is a different measure from the 54 above: a codebase in modern
 Perl (`class`, signatures, `->@*` nearly everywhere, no `@_` in what
 was ported) written by someone who had not read the Status. Compiled, it met
 very little of what the 54 met, and one thing they never did: classes
-with class methods.
+with class methods, which D323 then took into the language (below).
 
 | What | Decision | Places | Resented? |
 |---|---|---|---|
-| a sub in a class, called as a class method: `Stream->of(...)`, `Comparator->numeric`, `Stream::Collectors->ToList`, `Error->throw(...)` | D171 | 9 subs, and the throw at 13 places | **yes, most of all**: it changes the API every caller sees; 81 calls in grey-stream read `stream_of(...)` where the tests wrote `Stream->of(...)` |
+| a sub in a class, called as a class method: `Stream->of(...)`, `Comparator->numeric`, `Stream::Collectors->ToList`, `Error->throw(...)` | D171, until D323 | was 9 subs, and the throw at 13 places | was **yes, most of all**, and is gone: D323 (2026-11-29) takes class methods in, and the ports call each as grey-static wrote it. What is left of it: `package Stream::Collectors` is a class; grey::static::error's `Error`, not ported, is a class of the port's own with `throw`; Comparator's two singletons are variables of the file, for want of `state` |
 | `$finisher ? $finisher->(@acc) : @acc` taken where one value is wanted; `wantarray` | D18 | 1, met by 5 calls; 1 | yes: a fault at run time where perl picks the branch, and the class has to be read to see why |
 | `use overload '""'` | overloading, Cut with no decision of its own | 2 | a little here (`->to_string` is written); more in the collections, all five of which have it |
 | `state` | D160 | 2 in a class, 6 in the tests | a little: a variable the closure sees does it |
@@ -418,20 +420,20 @@ with class methods.
 What perl does with each is a row of `docs/briefs/claims24.py`,
 `E24-gs-...`. The rows under them:
 
-- **D171** (E24-gs-class-method, E24-gs-class-state). perl calls
-  `S->of(3)` with `S` first, and `$class->new` makes an `S`; a `state`
-  in such a sub is one value for the run. Written: the constructors as
-  subs of the program after the class (`stream_of`, `stream_range`,
-  `stream_iterate`, `stream_generate`, `stream_concat`), Comparator's
-  two singletons as subs over a variable of the file, `ToList()` and
-  `JoinWith($sep)` as subs, and each `Error->throw(message => M, hint =>
-  H)` as `die "M: H\n"`. A Perl `class` has `new` and nothing else to
-  make an object with, so a class method is how such code spells a
-  second constructor: of the 48 files of these three directories, 12
-  have one (the collections and the numeric classes too, 7 in
-  `Tensor`, with 28 more in its `package Tensor::Ops`). Loosening D171 for a sub that is called only as
-  `NAME->sub(...)` would take the most back of anything here; it is a
-  proposal, and nothing is decided by this file.
+- **D171, and then D323** (E24-gs-class-method, E24-gs-class-state;
+  claims17.py, `D323-...`). perl calls `S->of(3)` with `S` first, and
+  `$class->new` makes an `S`; a `state` in such a sub is one value for
+  the run. First written: the constructors as subs of the program
+  (`stream_of(...)` in 81 calls), `ToList()` and `JoinWith($sep)` as subs,
+  and each `Error->throw(...)` as a `die`. A Perl `class` has `new` and
+  nothing else to make an object with, so a class method is how such
+  code spells a second constructor: of the 48 files of these three
+  directories, 12 have one. Stevan asked for class methods the same
+  day, and D323 took them in, reviewed first (TRAPS T785 to T790); the
+  three programs were then written again with them, and print what they
+  printed. What D323 does not give: `state` (Comparator's singletons
+  are variables of the file, set the first time), and `package`, so
+  `Stream::Collectors` is a class whose two subs are class methods.
 - **D18** (E24-gs-ternary-list, E24-gs-wantarray). `method result {
   $finisher ? $finisher->(@acc) : @acc }`: in perl a scalar caller gets
   the joined string from a collector with a finisher, and the count
@@ -491,6 +493,58 @@ language does too, since it prints what perl prints:
   })->take(5)` prints 1 to 5. It prints 2 to 6: the seed is not
   given, as `014-sources.t` says ("iterate does not include the seed
   value") and `grey-stream.pl` shows.
+
+## grey-static's numeric classes
+
+`examples/grey-tensor.pl`, `grey-vector.pl` and `grey-matrix.pl`
+(2026-11-29): `stevan/grey-static`'s `datatypes/numeric/` at a2f7ad5,
+Tensor, Scalar, Vector, Matrix and `Tensor::Ops`, the same classes in
+each, with the tests of `t/grey/static/05-datatypes/` split three ways:
+`000-tensor` and `010-core` (812 checks), `100-vector` (497) and
+`200-matrix` (1,033). The tests are 6,489 lines of `Test::More`, too
+many to write out by hand as the streams' were: a script
+(`docs/briefs/grey-numeric-tests.py`) turns each `subtest`,
+`throws_ok`, `like` and `$_[N]` into the language, mechanically, and a
+`Test::More` of the program's own prints what each check saw. Every
+check prints what it prints under perl; perl's run is the expected
+output. Ported after D323, so every class method (`Tensor->initialize`,
+`->construct`, `->ones`, `Matrix->eye`, `Vector->concat`,
+`Scalar->initialize` and the rest, 14) is as written; before it, a
+measure of the same port found D171 its largest cost, since these
+constructors are inherited, and `Matrix->ones` makes a Matrix only
+because a parent's class method calls `$class->initialize`.
+
+| What | Decision | Places | Resented? |
+|---|---|---|---|
+| `use overload`: `+ - * / % ** ! == != < <= > >= <=> neg ""` on Tensor, `0+` and `bool` on Scalar | overloading, Cut with no decision of its own | 2 classes; 31 subtests and all of `010-core/001-scalar.t` that test them, left out | yes, for this code: a numeric class is what overloading is for. The methods (`add`, `mul`, `eq`, ...) say each operator, and the tests mostly call those; 17 subtests are named for an operator, 14 more use one (11 found by reading, 3 by perl, where each dies with an object's address for a class's name) |
+| `my sub` in a class | D160 | 4 | a little: subs of the program, called `main::tensor_...(...)` in the class (D178) |
+| `package Tensor::Ops { sub add ... }`, passed as `\&Tensor::Ops::add` | step 18 | 28 subs, 32 references and a call | a little: `sub ops_add` and `\&main::ops_add` |
+| `List::Util`'s `reduce`; POSIX's `floor` and `ceil` | step 18; 22d | 3; 2 | a little: loops, and `int` |
+| `@$data`, `@$shape` | D108 | 30 | no: mechanical, and not marked one by one |
+| `die` over two lines with no newline at the end of its message | D150 | 4 | a little |
+| `sub concat ($class, $a, $b)` | D55 | 3 | a little |
+| `Tensor::binary_op($self, $f, $other)`: a parent's method called as a sub | T411 | 1 | no: `$self->SUPER::binary_op(...)` says it |
+| `return $self->slice_data_array($i) if ...` where one value is wanted (`shift_horz`) | D18 | 1 | a little: perl gives the slice's last value; `(...)[0]` |
+| `map { $f->($_) } @$data` where `$f` is any code reference | D77, D163 | 1 | a little: the closed world sees a test's closure that changes the array; the elements are taken into a `my` first |
+| `map { (0) x ($_ - 1), 1, ... }` | D113 | 1 | no |
+| `╭─`, `╰─` printed by `to_string` | D39 | 1 | no: `use open ':std', ':encoding(UTF-8)';`, where perl warns "Wide character" |
+| the tests: `sub { $_[0] * 2 }`; `throws_ok { ... } qr/.../`, `like($e, qr/.../)`; `Test::More`, `Test::Exception` | D17; step 20; step 18 | 89; 28; every file | little: a signature; the message printed instead of matched; a `Test::More` of the program's |
+
+**What the port found in grey-static**, which perl agrees with:
+
+- `at` checks only the flat index, so on a 2×2 tensor `at(0, 2)` is the
+  element at `(1, 0)`. The tests expect an error there
+  (`010-access.t`, `210-access.t`), and both fail under perl: the two
+  `not ok` lines in the expected outputs are grey-static's, and run
+  against grey-static's own loader `Tensor->initialize([2, 2], [1, 2, 3,
+  4])->at(0, 2)` is 3.
+- `construct` for three dimensions and more gives each element the
+  coordinates `int($i / $stride)` over the reversed strides, with no
+  modulus: element 5 of a 2×2×2 is handed `(5, 2, 1)`, not `(1, 0, 1)`.
+  No test reaches it.
+- `Matrix->concat` and `->stack` name the first matrix's rows (or
+  columns) twice in their message: `Rows must be equal to concat (2) !=
+  (2)`.
 
 ## Not on this machine
 

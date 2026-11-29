@@ -6,21 +6,26 @@
 # t/grey/static/02-stream/, as a program that prints what each test
 # compared. The classes are as written but for the bends (D8), each marked
 # "bend:" and recorded in examples/BENDS.md; one file, so no use lines
-# (step 18), and the Error class's throw is a die with its message and
-# hint (D171). Stream->of(...) is stream_of(...): a class method is a sub
-# in a class, which the language refuses (D171).
+# (step 18), and the Error class is the port's own.
 use v5.42;
 use experimental 'class';
 
 # ---- functional/, as examples/grey-functional.pl has them
 
+# bend: grey::static::error's Error class is not ported (Stevan: not
+# wanted); the port's own has the one class method the classes call
+class Error {
+    sub throw ($class, %opts) { die "$opts{message}: $opts{hint}\n" }
+}
+
 class Supplier {
     field $f :param :reader;
 
     ADJUST {
-        # bend: Error->throw(message => ..., hint => ...), a class method (D171)
-        die "Invalid 'f' parameter for Supplier: Expected a CODE reference, got: " . (ref($f) || 'scalar') . "\n"
-            unless ref($f) eq 'CODE';
+        Error->throw(
+            message => "Invalid 'f' parameter for Supplier",
+            hint => "Expected a CODE reference, got: " . (ref($f) || 'scalar')
+        ) unless ref($f) eq 'CODE';
     }
 
     method get { return $f->(); }
@@ -30,8 +35,10 @@ class Function {
     field $f :param :reader;
 
     ADJUST {
-        die "Invalid 'f' parameter for Function: Expected a CODE reference, got: " . (ref($f) || 'scalar') . "\n"
-            unless ref($f) eq 'CODE';
+        Error->throw(
+            message => "Invalid 'f' parameter for Function",
+            hint => "Expected a CODE reference, got: " . (ref($f) || 'scalar')
+        ) unless ref($f) eq 'CODE';
     }
 
     method apply ($t) { return $f->($t); }
@@ -45,8 +52,10 @@ class BiFunction {
     field $f :param :reader;
 
     ADJUST {
-        die "Invalid 'f' parameter for BiFunction: Expected a CODE reference, got: " . (ref($f) || 'scalar') . "\n"
-            unless ref($f) eq 'CODE';
+        Error->throw(
+            message => "Invalid 'f' parameter for BiFunction",
+            hint => "Expected a CODE reference, got: " . (ref($f) || 'scalar')
+        ) unless ref($f) eq 'CODE';
     }
 
     method apply ($t, $u) { return $f->($t, $u); }
@@ -60,8 +69,10 @@ class Predicate {
     field $f :param :reader;
 
     ADJUST {
-        die "Invalid 'f' parameter for Predicate: Expected a CODE reference, got: " . (ref($f) || 'scalar') . "\n"
-            unless ref($f) eq 'CODE';
+        Error->throw(
+            message => "Invalid 'f' parameter for Predicate",
+            hint => "Expected a CODE reference, got: " . (ref($f) || 'scalar')
+        ) unless ref($f) eq 'CODE';
     }
 
     method test ($t) { return (!!$f->($t)); }
@@ -75,11 +86,13 @@ class Consumer {
     field $f :param :reader;
 
     ADJUST {
-        die "Invalid 'f' parameter for Consumer: Expected a CODE reference, got: " . (ref($f) || 'scalar') . "\n"
-            unless ref($f) eq 'CODE';
+        Error->throw(
+            message => "Invalid 'f' parameter for Consumer",
+            hint => "Expected a CODE reference, got: " . (ref($f) || 'scalar')
+        ) unless ref($f) eq 'CODE';
     }
 
-    method accept ($t) { $f->($t); return }
+    method accept($t) { $f->($t); return }
 
     method and_then ($g) {
         __CLASS__->new( f => sub ($t) { $f->($t); $g->accept($t); return } )
@@ -90,11 +103,13 @@ class BiConsumer {
     field $f :param :reader;
 
     ADJUST {
-        die "Invalid 'f' parameter for BiConsumer: Expected a CODE reference, got: " . (ref($f) || 'scalar') . "\n"
-            unless ref($f) eq 'CODE';
+        Error->throw(
+            message => "Invalid 'f' parameter for BiConsumer",
+            hint => "Expected a CODE reference, got: " . (ref($f) || 'scalar')
+        ) unless ref($f) eq 'CODE';
     }
 
-    method accept ($t, $u) { $f->($t, $u); return }
+    method accept($t, $u) { $f->($t, $u); return }
 
     method and_then ($g) {
         __CLASS__->new( f => sub ($t, $u) { $f->($t, $u); $g->accept($t, $u); return } )
@@ -128,8 +143,10 @@ class Stream::Source::FromArray :isa(Stream::Source) {
     field $index = 0;
 
     ADJUST {
-        die "Invalid 'array' parameter for Stream::Source::FromArray: Expected an ARRAY reference, got: " . (ref($array) || 'scalar') . "\n"
-            unless ref($array) eq 'ARRAY';
+        Error->throw(
+            message => "Invalid 'array' parameter for Stream::Source::FromArray",
+            hint => "Expected an ARRAY reference, got: " . (ref($array) || 'scalar')
+        ) unless ref($array) eq 'ARRAY';
     }
 
     method     next { $array->[$index++]  }
@@ -163,12 +180,16 @@ class Stream::Source::FromIterator :isa(Stream::Source) {
     field $current;
     ADJUST {
         # bend: blessed($next) && $next->can('apply'), and ->can('test') below (T416)
-        die "Invalid 'next' parameter for Stream::Source::FromIterator: Expected a Function object or CODE reference\n"
-            unless ($next isa Function) || ref($next) eq 'CODE';
+        Error->throw(
+            message => "Invalid 'next' parameter for Stream::Source::FromIterator",
+            hint => "Expected a Function object or CODE reference"
+        ) unless ($next isa Function) || ref($next) eq 'CODE';
 
         if (defined $has_next) {
-            die "Invalid 'has_next' parameter for Stream::Source::FromIterator: Expected a Predicate object or CODE reference\n"
-            unless ($has_next isa Predicate) || ref($has_next) eq 'CODE';
+            Error->throw(
+                message => "Invalid 'has_next' parameter for Stream::Source::FromIterator",
+                hint => "Expected a Predicate object or CODE reference"
+            ) unless ($has_next isa Predicate) || ref($has_next) eq 'CODE';
         }
         $current = $seed;
     }
@@ -189,14 +210,20 @@ class Stream::Source::FromRange :isa(Stream::Source) {
 
     field $current;
     ADJUST {
-        die "Invalid 'start' parameter for Stream::Source::FromRange: Expected a number, got: " . (defined $start ? "'$start'" : "undef") . "\n"
-            unless defined $start && $start =~ /^-?\d+(?:\.\d+)?$/;
+        Error->throw(
+            message => "Invalid 'start' parameter for Stream::Source::FromRange",
+            hint => "Expected a number, got: " . (defined $start ? "'$start'" : "undef")
+        ) unless defined $start && $start =~ /^-?\d+(?:\.\d+)?$/;
 
-        die "Invalid 'end' parameter for Stream::Source::FromRange: Expected a number, got: " . (defined $end ? "'$end'" : "undef") . "\n"
-            unless defined $end && $end =~ /^-?\d+(?:\.\d+)?$/;
+        Error->throw(
+            message => "Invalid 'end' parameter for Stream::Source::FromRange",
+            hint => "Expected a number, got: " . (defined $end ? "'$end'" : "undef")
+        ) unless defined $end && $end =~ /^-?\d+(?:\.\d+)?$/;
 
-        die "Invalid 'step' parameter for Stream::Source::FromRange: Step must be a non-zero number, got: " . (defined $step ? "'$step'" : "undef") . "\n"
-            unless defined $step && $step =~ /^-?\d+(?:\.\d+)?$/ && $step != 0;
+        Error->throw(
+            message => "Invalid 'step' parameter for Stream::Source::FromRange",
+            hint => "Step must be a non-zero number, got: " . (defined $step ? "'$step'" : "undef")
+        ) unless defined $step && $step =~ /^-?\d+(?:\.\d+)?$/ && $step != 0;
 
         $current = $start;
     }
@@ -675,6 +702,20 @@ class Stream::Match::Builder {
 
 # ---- Stream/Collectors.pm
 
+# bend: package Stream::Collectors, two subs called as class methods, is a
+# class (package, step 18; class methods, D323)
+class Stream::Collectors {
+
+    sub ToList { Stream::Collectors::Accumulator->new }
+
+    sub JoinWith($, $sep='') {
+        Stream::Collectors::Accumulator->new(
+            finisher => sub (@acc) { join $sep, @acc }
+        )
+    }
+
+}
+
 class Stream::Collectors::Accumulator {
     field $finisher :param = undef;
     field @acc;
@@ -684,22 +725,11 @@ class Stream::Collectors::Accumulator {
     method result { $finisher ? $finisher->( @acc ) : @acc }
 }
 
-# bend: package Stream::Collectors { sub ToList { ... } sub JoinWith ($, $sep = '') { ... } },
-# called as Stream::Collectors->ToList (package, step 18; a class method, D171)
-sub ToList () { Stream::Collectors::Accumulator->new }
-sub JoinWith ($sep = '') {
-    Stream::Collectors::Accumulator->new(
-        finisher => sub (@acc) { join $sep, @acc }
-    )
-}
-
 # ---- Stream.pm
 
 class Stream {
-    # bend: the constructors of, generate, range, iterate and concat are subs of
-    # the program, after the class (D171); flat_map_as, which names its class
-    # by a value, is left out (D173), as are throttle, debounce and timeout,
-    # which want the concurrency classes
+    # bend: flat_map_as, which names its class by a value, is left out (D173),
+    # as are throttle, debounce and timeout, which want the concurrency classes
     field $source :param :reader;
     field $prev   :param :reader = undef;
 
@@ -728,6 +758,68 @@ class Stream {
         $on_close = blessed $f ? $f : Consumer->new( f => $f );
         return $self;
     }
+    sub of ($class, @list) {
+
+        @list = $list[0]->@*
+            if scalar @list == 1 && ref $list[0] eq 'ARRAY';
+        $class->new(
+            source => Stream::Source::FromArray->new( array => \@list )
+        )
+    }
+    sub generate ($class, $f) {
+
+        $class->new(
+            source => Stream::Source::FromSupplier->new(
+                supplier => blessed $f ? $f : Supplier->new(
+                    f => $f
+                )
+            )
+        )
+    }
+    sub range ($class, $start, $end, $step=1) {
+
+        $class->new(
+            source => Stream::Source::FromRange->new(
+                start => $start,
+                end   => $end,
+                step  => $step,
+            )
+        )
+    }
+    sub iterate ($class, $seed, @args) {
+
+        my ($next, $has_next);
+
+        if (scalar @args == 1) {
+            $next = blessed $args[0] ? $args[0]
+                    : Function->new( f => $args[0] );
+        }
+        else {
+            $has_next = blessed $args[0] ? $args[0]
+                      : Predicate->new( f => $args[0] );
+            $next     = blessed $args[1] ? $args[1]
+                      : Function->new( f => $args[1] );
+        }
+
+        $class->new(
+            source => Stream::Source::FromIterator->new(
+                seed     => $seed,
+                next     => $next,
+                has_next => $has_next,
+            )
+        )
+    }
+
+    # bend: map $_->source, @sources (D85)
+    sub concat ($class, @sources) {
+
+        $class->new(
+            source => Stream::Source::FromArray::OfStreams->new(
+                sources => [ map { $_->source } @sources ]
+            )
+        )
+    }
+
     # bend: my sub execute ($self, $terminal), called with $self first (my sub, D160)
     my method execute ($terminal) {
 
@@ -932,66 +1024,6 @@ class Stream {
 
 }
 
-sub stream_of (@list) {
-    @list = $list[0]->@*
-        if scalar @list == 1 && ref $list[0] eq 'ARRAY';
-    Stream->new(
-        source => Stream::Source::FromArray->new( array => \@list )
-    )
-}
-
-sub stream_generate ($f) {
-    Stream->new(
-        source => Stream::Source::FromSupplier->new(
-            supplier => blessed $f ? $f : Supplier->new(
-                f => $f
-            )
-        )
-    )
-}
-
-sub stream_range ($start, $end, $step=1) {
-    Stream->new(
-        source => Stream::Source::FromRange->new(
-            start => $start,
-            end   => $end,
-            step  => $step,
-        )
-    )
-}
-
-sub stream_iterate ($seed, @args) {
-    my ($next, $has_next);
-
-    if (scalar @args == 1) {
-        $next = blessed $args[0] ? $args[0]
-                : Function->new( f => $args[0] );
-    }
-    else {
-        $has_next = blessed $args[0] ? $args[0]
-                  : Predicate->new( f => $args[0] );
-        $next     = blessed $args[1] ? $args[1]
-                  : Function->new( f => $args[1] );
-    }
-
-    Stream->new(
-        source => Stream::Source::FromIterator->new(
-            seed     => $seed,
-            next     => $next,
-            has_next => $has_next,
-        )
-    )
-}
-
-# bend: map $_->source, @sources (D85)
-sub stream_concat (@sources) {
-    Stream->new(
-        source => Stream::Source::FromArray::OfStreams->new(
-            sources => [ map { $_->source } @sources ]
-        )
-    )
-}
-
 # ---- the tests, t/grey/static/02-stream/: each subtest prints what its
 # eq_or_diff or is compared. Their bends: state $x in a supplier is a
 # variable the closure sees (D160); sub open and sub close, named for
@@ -1012,12 +1044,12 @@ class TreeNode {
 
 say "# 001-basic.t";
 for my $case (
-    [ 'array',    sub { stream_of( 1 .. 16 ) } ],
-    [ 'range',    sub { stream_range( 1, 16 ) } ],
-    [ 'supplier', sub { my $x = 0; stream_generate(sub { ++$x })->take(16) } ],
-    [ 'infinite iterator', sub { stream_iterate(0, sub ($x) { $x + 1 })->take(16) } ],
-    [ 'finite iterator',   sub { stream_iterate(0, sub ($x) { $x < 16 }, sub ($x) { $x + 1 }) } ],
-    [ 'concat',   sub { stream_concat( stream_of( 1 .. 16 ), stream_of( 1 .. 16 ) ) } ],
+    [ 'array',    sub { Stream->of( 1 .. 16 ) } ],
+    [ 'range',    sub { Stream->range( 1, 16 ) } ],
+    [ 'supplier', sub { my $x = 0; Stream->generate(sub { ++$x })->take(16) } ],
+    [ 'infinite iterator', sub { Stream->iterate(0, sub ($x) { $x + 1 })->take(16) } ],
+    [ 'finite iterator',   sub { Stream->iterate(0, sub ($x) { $x < 16 }, sub ($x) { $x + 1 }) } ],
+    [ 'concat',   sub { Stream->concat( Stream->of( 1 .. 16 ), Stream->of( 1 .. 16 ) ) } ],
 ) {
     my ($name, $make) = $case->@*;
     my (@all, @after_grep, @after_map);
@@ -1027,7 +1059,7 @@ for my $case (
         ->peek(sub ($x) { push @after_grep => $x })
         ->map(sub ($x) { $x * $x })
         ->peek(sub ($x) { push @after_map => $x })
-        ->collect( ToList() );
+        ->collect( Stream::Collectors->ToList );
     show("$name all", @all);
     show("$name after grep", @after_grep);
     show("$name after map", @after_map);
@@ -1035,78 +1067,78 @@ for my $case (
 }
 
 say "# 002-basic.t";
-show('flatten', stream_of(map { [0 .. 5] } 0 .. 5)->flatten(sub ($arr) { $arr->@* })->collect( ToList() ));
-show('flat_map', stream_of(map { [0 .. 5] } 0 .. 5)->flat_map(sub ($arr) { stream_of( $arr->@* ) })->collect( ToList() ));
+show('flatten', Stream->of(map { [0 .. 5] } 0 .. 5)->flatten(sub ($arr) { $arr->@* })->collect( Stream::Collectors->ToList ));
+show('flat_map', Stream->of(map { [0 .. 5] } 0 .. 5)->flat_map(sub ($arr) { Stream->of( $arr->@* ) })->collect( Stream::Collectors->ToList ));
 
 say "# 003-basic.t";
 {
     my (@opened, @closed);
     my $open  = sub ($s) { push @opened => blessed $s->source };
     my $close = sub ($s) { push @closed => blessed $s->source };
-    my @result = stream_of( 0 .. 10 )      ->on_open($open)->on_close($close)
+    my @result = Stream->of( 0 .. 10 )      ->on_open($open)->on_close($close)
         ->grep(sub ($i) { ($i % 2) == 0 }) ->on_open($open)->on_close($close)
         ->map(sub ($i) { $i * 2 })         ->on_open($open)->on_close($close)
         ->peek(sub {})                     ->on_open($open)->on_close($close)
-        ->collect( ToList() );
+        ->collect( Stream::Collectors->ToList );
     show('opened', @opened);
     show('closed', @closed);
     show('result', @result);
 }
 
 say "# 004-basic.t";
-show('gather', stream_of( 1 .. 25 )->gather(
+show('gather', Stream->of( 1 .. 25 )->gather(
     sub { [] },
     sub ($i, $acc) {
         push $acc->@* => $i;
         return true if scalar $acc->@* == 10;
         return false;
     },
-)->collect( ToList() ));
+)->collect( Stream::Collectors->ToList ));
 
 say "# 005-reduce.t";
-show('sum', stream_of( 1 .. 10 )->reduce(0, sub ($acc, $x) { $acc + $x }));
-show('product', stream_of( 1 .. 5 )->reduce(1, sub ($acc, $x) { $acc * $x }));
-show('concatenation', stream_of( qw(a b c d e) )->reduce('', sub ($x, $acc) { $acc . $x }));
-show('max', stream_of( 3, 7, 2, 9, 1, 5 )->reduce(0, sub ($acc, $x) { $x > $acc ? $x : $acc }));
-show('sum with BiFunction', stream_of( 1 .. 10 )->reduce(0, BiFunction->new( f => sub ($acc, $x) { $acc + $x } )));
+show('sum', Stream->of( 1 .. 10 )->reduce(0, sub ($acc, $x) { $acc + $x }));
+show('product', Stream->of( 1 .. 5 )->reduce(1, sub ($acc, $x) { $acc * $x }));
+show('concatenation', Stream->of( qw(a b c d e) )->reduce('', sub ($x, $acc) { $acc . $x }));
+show('max', Stream->of( 3, 7, 2, 9, 1, 5 )->reduce(0, sub ($acc, $x) { $x > $acc ? $x : $acc }));
+show('sum with BiFunction', Stream->of( 1 .. 10 )->reduce(0, BiFunction->new( f => sub ($acc, $x) { $acc + $x } )));
 
 say "# 006-foreach.t";
 {
     my @collected;
-    stream_of( 1 .. 10 )->foreach(sub ($x) { push @collected => $x });
+    Stream->of( 1 .. 10 )->foreach(sub ($x) { push @collected => $x });
     show('foreach', @collected);
     @collected = ();
-    stream_of( 1 .. 10 )->grep(sub ($x) { ($x % 2) == 0 })->foreach(sub ($x) { push @collected => $x });
+    Stream->of( 1 .. 10 )->grep(sub ($x) { ($x % 2) == 0 })->foreach(sub ($x) { push @collected => $x });
     show('foreach after grep', @collected);
     @collected = ();
-    stream_of( 1 .. 5 )->foreach(Consumer->new( f => sub ($x) { push @collected => $x * 2 } ));
+    Stream->of( 1 .. 5 )->foreach(Consumer->new( f => sub ($x) { push @collected => $x * 2 } ));
     show('foreach with Consumer', @collected);
     my $sum = 0;
-    stream_of( 1 .. 10 )->foreach(sub ($x) { $sum += $x });
+    Stream->of( 1 .. 10 )->foreach(sub ($x) { $sum += $x });
     show('side effect', $sum);
 }
 
 say "# 007-take-until.t";
-show('take_until > 5', stream_of( 1 .. 20 )->take_until(sub ($x) { $x > 5 })->collect( ToList() ));
-show('take_until Predicate', stream_of( 1 .. 20 )->take_until(Predicate->new( f => sub ($x) { $x > 10 } ))->collect( ToList() ));
+show('take_until > 5', Stream->of( 1 .. 20 )->take_until(sub ($x) { $x > 5 })->collect( Stream::Collectors->ToList ));
+show('take_until Predicate', Stream->of( 1 .. 20 )->take_until(Predicate->new( f => sub ($x) { $x > 10 } ))->collect( Stream::Collectors->ToList ));
 {
     my $x = 0;
-    show('take_until infinite', stream_generate(sub { ++$x })->take_until(sub ($x) { $x > 5 })->collect( ToList() ));
+    show('take_until infinite', Stream->generate(sub { ++$x })->take_until(sub ($x) { $x > 5 })->collect( Stream::Collectors->ToList ));
 }
-show('take_until never', stream_of( 1 .. 5 )->take_until(sub ($x) { $x > 100 })->collect( ToList() ));
-show('take_until at once', stream_of( 1 .. 10 )->take_until(sub ($x) { true })->collect( ToList() ));
+show('take_until never', Stream->of( 1 .. 5 )->take_until(sub ($x) { $x > 100 })->collect( Stream::Collectors->ToList ));
+show('take_until at once', Stream->of( 1 .. 10 )->take_until(sub ($x) { true })->collect( Stream::Collectors->ToList ));
 
 say "# 008-every.t";
 for my $case ([3, [1 .. 10]], [2, [1 .. 10]], [1, [1 .. 5]]) {
     my ($n, $list) = $case->@*;
     my @collected;
-    my @result = stream_of( $list->@* )->every($n, sub ($x) { push @collected => $x })->collect( ToList() );
+    my @result = Stream->of( $list->@* )->every($n, sub ($x) { push @collected => $x })->collect( Stream::Collectors->ToList );
     show("every $n", @collected);
     show("every $n result", @result);
 }
 {
     my @collected;
-    my @result = stream_of( qw(a b c d e f g h i j) )->every(5, Consumer->new( f => sub ($x) { push @collected => uc($x) } ))->collect( ToList() );
+    my @result = Stream->of( qw(a b c d e f g h i j) )->every(5, Consumer->new( f => sub ($x) { push @collected => uc($x) } ))->collect( Stream::Collectors->ToList );
     show('every 5 with Consumer', @collected);
     show('every 5 result', @result);
 }
@@ -1114,24 +1146,24 @@ for my $case ([3, [1 .. 10]], [2, [1 .. 10]], [1, [1 .. 5]]) {
 say "# 009-when.t";
 {
     my @collected;
-    my @result = stream_of( 1 .. 10 )->when(sub ($x) { ($x % 2) == 0 }, sub ($x) { push @collected => $x })->collect( ToList() );
+    my @result = Stream->of( 1 .. 10 )->when(sub ($x) { ($x % 2) == 0 }, sub ($x) { push @collected => $x })->collect( Stream::Collectors->ToList );
     show('when even', @collected);
     show('when result', @result);
     @collected = ();
-    @result = stream_of( 1 .. 10 )->when(
+    @result = Stream->of( 1 .. 10 )->when(
             Predicate->new( f => sub ($x) { $x > 5 } ),
             Consumer->new( f => sub ($x) { push @collected => $x * 2 } )
-        )->collect( ToList() );
+        )->collect( Stream::Collectors->ToList );
     show('when Predicate and Consumer', @collected);
     my (@evens, @odds);
-    @result = stream_of( 1 .. 10 )
+    @result = Stream->of( 1 .. 10 )
         ->when(sub ($x) { ($x % 2) == 0 }, sub ($x) { push @evens => $x })
         ->when(sub ($x) { ($x % 2) == 1 }, sub ($x) { push @odds => $x })
-        ->collect( ToList() );
+        ->collect( Stream::Collectors->ToList );
     show('evens', @evens);
     show('odds', @odds);
     @collected = ();
-    @result = stream_of( 1 .. 5 )->when(sub ($x) { $x > 100 }, sub ($x) { push @collected => $x })->collect( ToList() );
+    @result = Stream->of( 1 .. 5 )->when(sub ($x) { $x > 100 }, sub ($x) { push @collected => $x })->collect( Stream::Collectors->ToList );
     show('when never', @collected);
     show('when never result', @result);
 }
@@ -1145,36 +1177,36 @@ say "# 010-recurse.t";
             TreeNode->new( value => 3, children => [ TreeNode->new(value => 5) ] ),
         ]
     );
-    show('tree', stream_of($tree)
+    show('tree', Stream->of($tree)
         ->recurse(
             sub ($node) { scalar $node->children->@* > 0 },
             sub ($node) { Stream::Source::FromArray->new( array => $node->children ) }
         )
         ->map(sub ($node) { $node->value })
-        ->collect( ToList() ));
+        ->collect( Stream::Collectors->ToList ));
     my $nested = [ 1, [2, 3], [4, [5, 6]], 7 ];
-    my @all_items = stream_of($nested->@*)
+    my @all_items = Stream->of($nested->@*)
         ->recurse(
             sub ($item) { ref($item) eq 'ARRAY' },
             sub ($item) { Stream::Source::FromArray->new( array => $item ) }
         )
-        ->collect( ToList() );
+        ->collect( Stream::Collectors->ToList );
     show('nested scalars', grep { !ref($_) } @all_items);
     show('nested arrays', grep { ref($_) eq 'ARRAY' } @all_items);
-    show('no recursion', stream_of(1, 2, 3)->recurse(sub ($x) { 0 }, sub ($x) { Stream::Source::FromArray->new( array => [] ) })->collect( ToList() ));
-    show('empty', stream_of()->recurse(sub ($x) { 1 }, sub ($x) { Stream::Source::FromArray->new( array => [] ) })->collect( ToList() ));
-    show('conditional', stream_of(4)
+    show('no recursion', Stream->of(1, 2, 3)->recurse(sub ($x) { 0 }, sub ($x) { Stream::Source::FromArray->new( array => [] ) })->collect( Stream::Collectors->ToList ));
+    show('empty', Stream->of()->recurse(sub ($x) { 1 }, sub ($x) { Stream::Source::FromArray->new( array => [] ) })->collect( Stream::Collectors->ToList ));
+    show('conditional', Stream->of(4)
         ->recurse(
             sub ($n) { $n % 2 == 0 && $n > 0 },
             sub ($n) { Stream::Source::FromArray->new( array => [ $n - 1, $n - 2 ] ) }
         )
         ->take(10)
-        ->collect( ToList() ));
+        ->collect( Stream::Collectors->ToList ));
 }
 
 say "# 011-buffered.t";
 {
-    my $source = stream_of( 1 .. 5 )->buffered->source;
+    my $source = Stream->of( 1 .. 5 )->buffered->source;
     $source->start_buffering;
     my @first_read;
     push @first_read => $source->next while @first_read < 3;
@@ -1187,7 +1219,7 @@ say "# 011-buffered.t";
     push @remaining => $source->next while $source->has_next;
     show('remaining', @remaining);
 
-    $source = stream_of( 1 .. 5 )->buffered->source;
+    $source = Stream->of( 1 .. 5 )->buffered->source;
     $source->start_buffering;
     my $val1 = $source->next;
     my $val2 = $source->next;
@@ -1198,7 +1230,7 @@ say "# 011-buffered.t";
     show('third', $source->next);
     show('buffer', $source->buffer);
 
-    $source = stream_of( 1 .. 5 )->buffered->source;
+    $source = Stream->of( 1 .. 5 )->buffered->source;
     $source->start_buffering;
     $source->next;
     $source->next;
@@ -1209,69 +1241,69 @@ say "# 011-buffered.t";
 }
 
 say "# 012-collectors.t";
-show('ToList', stream_of( 1 .. 5 )->collect( ToList() ));
+show('ToList', Stream->of( 1 .. 5 )->collect( Stream::Collectors->ToList ));
 for my $case ([ '', qw(a b c d e) ], [ ', ', 1 .. 5 ], [ ' | ', 'foo', 'bar', 'baz' ], [ ', ' ]) {
     my ($sep, @items) = $case->@*;
-    my ($result) = stream_of( @items )->collect( JoinWith($sep) );
+    my ($result) = Stream->of( @items )->collect( Stream::Collectors->JoinWith($sep) );
     say "JoinWith '$sep': '$result'";
 }
 {
-    my ($result) = stream_of( 1 .. 5 )->map(sub ($x) { $x * $x })->collect( JoinWith('-') );
+    my ($result) = Stream->of( 1 .. 5 )->map(sub ($x) { $x * $x })->collect( Stream::Collectors->JoinWith('-') );
     say "JoinWith with map: '$result'";
 }
 
 say "# 013-edge-cases.t";
-show('empty', stream_of()->collect( ToList() ));
-show('empty through operations', stream_of()->map(sub ($x) { $x * 2 })->grep(sub ($x) { true })->collect( ToList() ));
-show('single', stream_of(42)->collect( ToList() ));
-show('single through operations', stream_of(5)->map(sub ($x) { $x * 2 })->grep(sub ($x) { ($x % 2) == 0 })->collect( ToList() ));
-show('maps', stream_of( 1 .. 5 )->map(sub ($x) { $x + 1 })->map(sub ($x) { $x * 2 })->map(sub ($x) { $x - 1 })->collect( ToList() ));
-show('greps', stream_of( 1 .. 20 )->grep(sub ($x) { ($x % 2) == 0 })->grep(sub ($x) { $x > 5 })->grep(sub ($x) { $x < 15 })->collect( ToList() ));
-show('grep nothing', stream_of( 1 .. 10 )->grep(sub ($x) { false })->collect( ToList() ));
-show('take more', stream_of( 1 .. 5 )->take(100)->collect( ToList() ));
-show('take one', stream_of( 1 .. 10 )->take(1)->collect( ToList() ));
-show('reduce empty', stream_of()->reduce(0, sub ($acc, $x) { $acc + $x }));
-show('reduce single', stream_of(42)->reduce(0, sub ($acc, $x) { $acc + $x }));
+show('empty', Stream->of()->collect( Stream::Collectors->ToList ));
+show('empty through operations', Stream->of()->map(sub ($x) { $x * 2 })->grep(sub ($x) { true })->collect( Stream::Collectors->ToList ));
+show('single', Stream->of(42)->collect( Stream::Collectors->ToList ));
+show('single through operations', Stream->of(5)->map(sub ($x) { $x * 2 })->grep(sub ($x) { ($x % 2) == 0 })->collect( Stream::Collectors->ToList ));
+show('maps', Stream->of( 1 .. 5 )->map(sub ($x) { $x + 1 })->map(sub ($x) { $x * 2 })->map(sub ($x) { $x - 1 })->collect( Stream::Collectors->ToList ));
+show('greps', Stream->of( 1 .. 20 )->grep(sub ($x) { ($x % 2) == 0 })->grep(sub ($x) { $x > 5 })->grep(sub ($x) { $x < 15 })->collect( Stream::Collectors->ToList ));
+show('grep nothing', Stream->of( 1 .. 10 )->grep(sub ($x) { false })->collect( Stream::Collectors->ToList ));
+show('take more', Stream->of( 1 .. 5 )->take(100)->collect( Stream::Collectors->ToList ));
+show('take one', Stream->of( 1 .. 10 )->take(1)->collect( Stream::Collectors->ToList ));
+show('reduce empty', Stream->of()->reduce(0, sub ($acc, $x) { $acc + $x }));
+show('reduce single', Stream->of(42)->reduce(0, sub ($acc, $x) { $acc + $x }));
 {
     my $count = 0;
-    stream_of()->foreach(sub ($x) { $count++ });
+    Stream->of()->foreach(sub ($x) { $count++ });
     show('foreach empty', $count);
 }
-show('chain', stream_of( 1 .. 20 )
+show('chain', Stream->of( 1 .. 20 )
     ->grep(sub ($x) { ($x % 2) == 0 })
     ->map(sub ($x) { $x * 2 })
     ->grep(sub ($x) { $x > 10 })
     ->map(sub ($x) { $x / 2 })
     ->take(3)
-    ->collect( ToList() ));
+    ->collect( Stream::Collectors->ToList ));
 
 say "# 014-sources.t";
-show('range step 2', stream_range(0, 10, 2)->collect( ToList() ));
-show('range step 3', stream_range(1, 10, 3)->collect( ToList() ));
-show('range single', stream_range(5, 5)->collect( ToList() ));
-show('range step 5', stream_range(0, 20, 5)->collect( ToList() ));
-show('concat three', stream_concat( stream_of( 1 .. 3 ), stream_of( 4 .. 6 ), stream_of( 7 .. 9 ) )->collect( ToList() ));
-show('concat empty', stream_concat( stream_of( 1 .. 3 ), stream_of(), stream_of( 4 .. 6 ) )->collect( ToList() ));
+show('range step 2', Stream->range(0, 10, 2)->collect( Stream::Collectors->ToList ));
+show('range step 3', Stream->range(1, 10, 3)->collect( Stream::Collectors->ToList ));
+show('range single', Stream->range(5, 5)->collect( Stream::Collectors->ToList ));
+show('range step 5', Stream->range(0, 20, 5)->collect( Stream::Collectors->ToList ));
+show('concat three', Stream->concat( Stream->of( 1 .. 3 ), Stream->of( 4 .. 6 ), Stream->of( 7 .. 9 ) )->collect( Stream::Collectors->ToList ));
+show('concat empty', Stream->concat( Stream->of( 1 .. 3 ), Stream->of(), Stream->of( 4 .. 6 ) )->collect( Stream::Collectors->ToList ));
 {
     my $x = 6;
-    show('concat kinds', stream_concat(
-        stream_of( 1 .. 3 ),
-        stream_range(4, 6),
-        stream_generate(sub { ++$x })->take(3)
-    )->collect( ToList() ));
+    show('concat kinds', Stream->concat(
+        Stream->of( 1 .. 3 ),
+        Stream->range(4, 6),
+        Stream->generate(sub { ++$x })->take(3)
+    )->collect( Stream::Collectors->ToList ));
     my $y = 0;
-    show('generate', stream_generate(sub { ++$y })->take(5)->collect( ToList() ));
+    show('generate', Stream->generate(sub { ++$y })->take(5)->collect( Stream::Collectors->ToList ));
     my $z = 10;
-    show('generate Supplier', stream_generate( Supplier->new( f => sub { --$z } ) )->take(5)->collect( ToList() ));
+    show('generate Supplier', Stream->generate( Supplier->new( f => sub { --$z } ) )->take(5)->collect( Stream::Collectors->ToList ));
 }
-show('iterate Function', stream_iterate( 1, Function->new( f => sub ($x) { $x * 2 } ) )->take(5)->collect( ToList() ));
-show('iterate Predicate', stream_iterate(
+show('iterate Function', Stream->iterate( 1, Function->new( f => sub ($x) { $x * 2 } ) )->take(5)->collect( Stream::Collectors->ToList ));
+show('iterate Predicate', Stream->iterate(
         1,
         Predicate->new( f => sub ($x) { $x < 100 } ),
         Function->new( f => sub ($x) { $x * 2 } )
-    )->collect( ToList() ));
-show('of array ref', stream_of([1 .. 5])->collect( ToList() ));
-show('of mixed', stream_of( 1, 'foo', 2.5, undef, 'bar' )->collect( ToList() ));
+    )->collect( Stream::Collectors->ToList ));
+show('of array ref', Stream->of([1 .. 5])->collect( Stream::Collectors->ToList ));
+show('of mixed', Stream->of( 1, 'foo', 2.5, undef, 'bar' )->collect( Stream::Collectors->ToList ));
 
 say "# 030-validation.t";
 show('FromArray', ref Stream::Source::FromArray->new(array => [1, 2, 3]));
@@ -1292,7 +1324,7 @@ for my $list ([1, 2, 3, 4], [1, 2, 4], [2, 3]) {
         ->followed_by( predicate => sub ($x) { $x == 2 }, on_match => sub ($x) { "two" } )
         ->matches_on(  predicate => sub ($x) { $x == 3 }, on_match => sub ($x) { "found 1, 2, 3" } )
         ->build;
-    my @found = stream_of($list->@*)->match($matcher);
+    my @found = Stream->of($list->@*)->match($matcher);
     show(join(" ", $list->@*), @found);
 }
 try { Stream::Match::Builder->new->followed_by( predicate => sub ($x) { 1 } ) } catch ($e) { print $e }

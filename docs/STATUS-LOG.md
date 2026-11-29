@@ -559,5 +559,24 @@ wanted); nothing was caught; the port found that grey-static's
 grey-static, made by pattern before step 17, keeps its numbers under a
 paragraph of what compiling showed.
 
+**D323, class methods, and grey-static's numeric classes**
+(2026-11-29, Stevan: "Add class methods, then finish the port"). A
+`sub` in a class is a class method: called on a class's name (found as
+the program compiles, along `:isa`), on `__CLASS__` in a method, or on
+the class method's own first parameter, which is read-only and may
+call `new` (both found as the program runs, by the class's name, among
+the classes at or below the one written in). A name is a method or a
+class method in the whole program. An independent review before the
+build found six programs the first text would have let differ (T785 to
+T790: four names a class method could take, and the classes the walks
+see); the decision was amended and the build refuses or agrees with
+perl on each. Tests: golden 8500 to 8509, 4120 turned from a refusal
+into a `same` test, four refusals' messages, unit tests of the parser
+and resolver, 16 claims (`D323-...`, all as said). The three grey-static
+programs were written again with class methods; then
+`examples/grey-tensor.pl`, `grey-vector.pl` and `grey-matrix.pl`, the
+numeric classes and their tests (812, 497 and 1,033 checks), each
+printing what perl prints.
+
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).
