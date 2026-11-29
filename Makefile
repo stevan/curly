@@ -110,7 +110,11 @@ decisions:
 clean:
 	rm -rf build
 
-.PHONY: test unit golden golden-clang sanitize checks oracle census models doctor commits hooks check decisions clean
+# make index: docs/INDEX.md, one line per decision, plan step and trap
+index:
+	@python3 tools/index.py
+
+.PHONY: test unit golden golden-clang sanitize checks oracle census models doctor commits hooks check decisions index clean
 
 # make exe SRC=examples/a.pl [NAME=n]: build each program of SRC (blank
 # separated, no blanks inside a path) to build/exe/NAME, NAME being the
