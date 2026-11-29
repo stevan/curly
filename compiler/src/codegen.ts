@@ -37,7 +37,7 @@ import type { ArrayOp, Binder, CallRef, Chain, Class, Deref, Expr, If, Invoke, M
 import type { ClassInfo } from './resolver.ts';
 import { behind } from './shapes.ts';
 import type { Resolution } from './resolver.ts';
-import { handsOn, readsLine, shaped, voidGlobal, voidOneValue } from './shapes.ts';
+import { handsOn, listy, readsLine, shaped, voidGlobal, voidOneValue } from './shapes.ts';
 import type { Gives } from './shapes.ts';
 
 // The context an expression is worked out in (D18): one of perl's three,
@@ -196,20 +196,6 @@ const regexOf = (e: Match, b: Code): string => {
 const through = (e: Expr): Expr => (e.kind === 'unary' && prefixOp(e.op)?.rt === undefined ? through(e.operand) : e);
 const isRange = (e: Expr): boolean => e.kind === 'binary' && infixOp(e.op)?.range === true;
 const isRepeat = (e: Expr): boolean => e.kind === 'binary' && infixOp(e.op)?.list === true && (e.left.kind === 'list' || e.left.bracketed === true);
-// What is more values than one, or fewer, where a list is wanted.
-const listy = (in_: Expr): boolean => {
-    const e = through(in_);
-    return e.kind === 'array' || (e.kind === 'deref' && !e.last) || e.kind === 'list' || isRange(e) || isRepeat(e) || e.kind === 'readline'
-        || e.kind === 'slice'
-        || (e.kind === 'arrayop' && e.op === 'splice')
-        || (e.kind === 'listop' && e.op === 'reverse')
-        || (e.kind === 'hashop' && (e.op === 'keys' || e.op === 'values' || e.keys !== undefined))
-        || e.kind === 'binder' || e.kind === 'sort'
-        || (e.kind === 'match' && e.negate !== true)
-        || (e.kind === 'ternary' && (listy(e.then) || listy(e.else)))
-        || (e.kind === 'binary' && infixOp(e.op)?.when !== undefined && listy(e.right));
-};
-
 // Where perl would make an element that is not there, and so the language
 // faults for one past either end (T161): nowhere; a slice among a call's
 // arguments; a slice or an element in a `foreach`'s list, through what
