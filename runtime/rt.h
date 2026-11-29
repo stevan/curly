@@ -192,6 +192,22 @@ typedef struct rt_ctx {
     // as they are, as perl writes them (D322), and the check of D39 is on
     // the program's own text before them.
     uint64_t path_tail;
+    // Which collection this is: one more at the start of every
+    // `rt_collect`, the only place a string is freed and its memory may be
+    // handed out again (D322).
+    uint64_t generation;
+    // Where the last string past ASCII was indexed by character (D322,
+    // review R6): its bytes, its length and the generation it was read in,
+    // which say which string it is, and then character `cursor_k` begins at
+    // byte `cursor_at`. It holds no reference and is no root: a string is
+    // freed only in a collection, which moves the generation, and a string
+    // never changes (D24), so while all three match it is the same string.
+    // When they don't, it is not used.
+    const char *cursor_bytes;
+    uint64_t cursor_len;
+    uint64_t cursor_generation;
+    uint64_t cursor_k;
+    uint64_t cursor_at;
     struct rt_block *heap;  // every string made and not yet collected
     struct rt_block *dead;  // under poison, the collected: kept, never handed out again
     uint64_t held;          // the bytes of both, headers and all: what the cap is on

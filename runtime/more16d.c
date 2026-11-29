@@ -190,8 +190,8 @@ rt_value rt_substr4(rt_ctx *cx, rt_value a, rt_value offset, rt_value count, rt_
     if (start < 0) start = 0;
     if (end > size) end = size;
     if (end < start) end = start;
-    uint64_t from = offset_of(s, (uint64_t)start);
-    uint64_t to = offset_of(s, (uint64_t)end);
+    uint64_t from = offset_of(cx, s, (uint64_t)start);
+    uint64_t to = offset_of(cx, s, (uint64_t)end);
     uint64_t len = from + r->len + (s->len - to);
     uint64_t chars = (uint64_t)start + r->chars + ((uint64_t)size - (uint64_t)end);
     char *bytes;

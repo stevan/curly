@@ -196,7 +196,7 @@ static void format_string(rt_ctx *cx, buffer *b, const spec *s, rt_value v) {
     const rt_str *str = to_str(cx, v, &x);
     uint64_t chars = str->chars;
     if (s->precision >= 0 && (uint64_t)s->precision < chars) chars = (uint64_t)s->precision;
-    uint64_t len = offset_of(str, chars);
+    uint64_t len = offset_of(cx, str, chars);
     int64_t pad = s->width > (int64_t)chars ? s->width - (int64_t)chars : 0;
     if (!s->left) put_fill(cx, b, s->zero ? '0' : ' ', pad);
     put(cx, b, str->bytes, len, chars);
@@ -287,7 +287,7 @@ static void run_format(rt_ctx *cx, rt_array *a, buffer *b, uint64_t from) {
     while (p < end) {
         const char *q = p;
         while (q < end && *q != '%') q++;
-        if (q > p) put(cx, b, p, (uint64_t)(q - p), chars_in(f, (uint64_t)(q - f->bytes)) - chars_in(f, (uint64_t)(p - f->bytes)));
+        if (q > p) put(cx, b, p, (uint64_t)(q - p), chars_in(cx, f, (uint64_t)(q - f->bytes)) - chars_in(cx, f, (uint64_t)(p - f->bytes)));
         if (q >= end) break;
         q++;
         if (*q == '%') {
