@@ -1671,6 +1671,11 @@ export const generate = (program: Program, names: Resolution, file: string): str
     const slots = Math.max(1, names.frames[0]! + out.frame.temporaries);
     return [
         '#include "rt.h"',
+        // A sub whose only ways out are a `die` and a call of itself is a
+        // Perl program perl compiles in silence (t/3010), and gcc 13 calls
+        // it infinite recursion, as rt_die is noreturn. The program's C
+        // only: the runtime keeps the warning.
+        '#pragma GCC diagnostic ignored "-Winfinite-recursion"',
         '',
         ...out.strings,
         ...(out.strings.length ? [''] : []),
