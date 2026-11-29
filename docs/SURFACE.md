@@ -20,7 +20,7 @@ What a row can say:
 - **Cut**: refused, and not planned. Reopening one is a proposal.
 - **New**: perl doesn't have it; an exception to D2.
 
-Steps 0 to 5 are built, 6 is being built, and nothing after them, so "In" is a plan and
+Steps 0 to 16, 16d, 17a, 19, 21a, 21b, and 22a to 22c are built; 17b, 17c, 18, 20, 21c and 23 onward are not, so "In" is a plan for those and
 not a fact; [`LANGUAGE.md`](LANGUAGE.md) is what works.
 [`TRAPS.md`](TRAPS.md) has the programs that show why a row says
 what it does.
@@ -38,7 +38,7 @@ comparison: *in*, *out*, or *n/a*.
 | A line that starts `#!`, the first or any other | Cut | | | D33: perl takes switches from it when it is line 1, and a `# line 1` comment makes any line that (T72). After code on its line: a comment |
 | A version literal hard against a comment, `use v5.42#c` | Cut | | | perl then asks for a module called `v5` (T75) |
 | A comment that is a line directive, `# line 100 "file"` | Cut | | | D147, T74, T311: it changes the line and file a `die` reports. A line whose first character is `#`, then blanks, `line`, blanks and a digit |
-| A carriage return, a form feed, any other control character; ^D or ^Z | Cut | | | perl takes the first two for white space, and ends the program at either of the last. Windows line endings are converted first |
+| A carriage return, a form feed, any other control character; ^D or ^Z | Cut | | | perl takes the first two for white space, and ends the program at either of the last. Windows line endings are refused like any other carriage return; nothing converts them |
 | `use Module;` of the program's own | Later | 18 | in | Compile time only |
 | `use Module qw(names)`, `Exporter` | Later | 18 | in | To be proposed |
 | `no strict`, `no warnings`, `use integer`, `use bytes` | Cut | | | D16 |
@@ -249,7 +249,7 @@ Precedence and associativity are `perlop`'s. Chalk's
 | A list assignment as a value, `if ((my @r = f()))`, `my $n = () = ...` | Cut | | D78: a statement. perl gives the count of the right side |
 | An array where one value is wanted, `"x" . @a`, `-@a`, `if (@a)`, `@a \|\| LIST` | In | 9 | Its count, as in perl (T21, T150) |
 | Assigning to `$#a`, `$#{ $r }`, `$r->$#*`: `$#a = N;` | In | 16 census | D251: a statement, with `=`; N cut toward zero, a fault below -1 (T660); a change to the array for D76, D77 and the freeze; its value, `+=` and `++` refused |
-| Slices `@a[...]`, `(LIST)[...]`; `@h{...}` | In | 9, 12b | As values (D80); a slice of an empty list is empty (T164); a key that is not there is undef and makes nothing; where one value is wanted: Cut, but `(LIST)[N]` (T151); by one index or key: Cut (T167, T221) |
+| Slices `@a[...]`, `(LIST)[...]`; `@h{...}` | In | 9, 12b | As values (D80); a slice of an empty list is empty (T164); a key that is not there is undef and makes nothing; where one value is wanted: Cut, but `(LIST)[N]` (T151), N one value, which a match or a readline is not (D322, T783, T784); by one index or key: Cut (T167, T221) |
 | A slice on the left, `@a[...] = LIST`, `@h{...} = LIST` | In | 12b | D100: the one target of a list assignment. The right side, every index or key, then the stores; an undef for each target the list does not reach (T228). Among other targets, and `@h{...} OP= ...`: Cut |
 | `%h{...}`, `%a[...]`, slices of keys and values | Cut | | D104, D108: as the Operators row says |
 | Hashes: `my %h`, `%h = LIST`, `$h{k}`, `exists`, `delete`, `keys`, `values` | In | 12a | Insertion order (D27), the one place a program may print what perl does not. A key is a string, made as `.` makes one; an undef key, and an odd list: Fault (T219). A read makes nothing, a store makes the key. `exists`, `delete`, `keys`, `values` before an operator that binds tighter, without brackets: Cut (T220, T225). `$h{a}{b}`, `$h{1, 2}`, `$h {a}`, `length(%h)`, `defined(%h)`: Cut |
@@ -301,7 +301,7 @@ Opal's notation, `docs/BUILTINS.md`.
 | `substr` on the left of `=` or under `\`, `vec`, `pos`, `lc` and friends without an argument | Cut | | D254 for `substr` |
 | `join(SEP, LIST)`, `reverse(LIST)`, with brackets or without | In | 10 | D84, D87. `join`'s separator is one value, made a string always (T190), and for D76 the first item of its list (T186); `reverse` is a list, names what its list names (T185), and is refused where one value is wanted (T178); neither alone as a statement, and no `[` after their brackets |
 | `push`, `pop`, `shift`, `unshift`, `splice`, `scalar`; `reverse`, `sort`, `map`, `grep`, `join` | In | 9; 10 | D80. `pop` and `shift` in brackets unless the array ends the expression, and never without an array (T152); `splice` in brackets, as a list or a statement |
-| A later part of an expression or a list that can change what an earlier part names: an element, a slice, an array, `$#a`, a variable that is an item of a list | Cut | | D76 (T149, T157): perl reads it after the change. By one walk over the whole program |
+| A later part of an expression or a list that can change what an earlier part names: an element, a slice, an array, `$#a`, a variable that is an item of a list | Cut | | D76 (T149, T157): perl reads it after the change. By one walk over the whole program. A match or a readline among a call's arguments makes them one list, so a scalar there is an item read late (D322, T782) |
 | `say LIST`, `print LIST` | In | 9 | Each value, nothing between; every value is looked at before any is written |
 | `sort` with `$a` and `$b` (see the rows below) | In | 10 |
 | `any`, `all` (experimental in 5.42, and not in the bundle) | Later | 10 |

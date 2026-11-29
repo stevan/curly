@@ -74,9 +74,18 @@ rt_value rt_caught(rt_ctx *cx) {
 // the bytes. stdout first, so that what the program printed comes first
 // wherever the two streams meet.
 static void to_stderr(rt_ctx *cx, rt_value message) {
-    emit_checked(cx, message, 0, 0);
     scratch none;
     const rt_str *s = to_str(cx, message, &none);
+    // The path in ` at FILE line N.` is not the program's text (D322).
+    uint64_t tail = cx->path_tail;
+    cx->path_tail = 0;
+    if (tail != 0 && tail <= s->len) {
+        int past = 0;
+        for (uint64_t at = 0; at < s->len - tail; at++) past |= (unsigned char)s->bytes[at] >= 0x80;
+        if (past) check_text(cx, s->bytes, s->len - tail);
+    } else {
+        emit_checked(cx, message, 0, 0);
+    }
     fflush(stdout);
     fwrite(s->bytes, 1, s->len, stderr);
     fflush(stderr);
@@ -84,6 +93,7 @@ static void to_stderr(rt_ctx *cx, rt_value message) {
 
 void rt_throw(rt_ctx *cx, rt_value v) {
     rt_try *t = cx->tries;
+    if (t != NULL) cx->path_tail = 0;
     if (t == NULL) {
         // perl exits with errno when it is set, and a number that
         // underflowed set it (T319, D151): the language keeps no errno.
@@ -173,6 +183,7 @@ static rt_value message(rt_ctx *cx, rt_value list, const char *empty) {
         memcpy(bytes + 4, cx->file, filelen - 4);
         memcpy(bytes + filelen, tail, (size_t)taillen);
     }
+    cx->path_tail = !newline && filechars != filelen ? filelen + (uint64_t)taillen : 0;
     return rt_string(made);
 }
 

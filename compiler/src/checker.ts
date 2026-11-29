@@ -5,7 +5,7 @@ import { refuse } from './errors.ts';
 import { BASED_MAX, DECIMAL_MAX_LENGTH, INT_MAX, PRAGMAS, VERSION, infixOp, isEffect, isVolatile, prefixOp } from './names.ts';
 import type { CallRef, Chain, Class, Deref, Expr, Invoke, My, Pragma, Program, Sderef, Stmt, Sub, Var } from './ast.ts';
 import type { Resolution } from './resolver.ts';
-import { behind, handsOn, isCall, loneRange, readsLine, shaped } from './shapes.ts';
+import { behind, handsOn, isCall, listy, loneRange, readsLine, shaped } from './shapes.ts';
 import type { Call } from './shapes.ts';
 import { checkFormat } from './format.ts';
 import type { Gives } from './shapes.ts';
@@ -202,20 +202,6 @@ const NUMERIC_STRING = /^[ \t\n\r\f\v]*[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[
 // is wanted, its left side in brackets (T101).
 const isRange = (e: Expr): boolean => e.kind === 'binary' && infixOp(e.op)?.range === true;
 const isRepeat = (e: Expr): boolean => e.kind === 'binary' && infixOp(e.op)?.list === true && (e.left.kind === 'list' || e.left.bracketed === true);
-
-// What is a list where a list is wanted: more values than one, or fewer.
-// (A slice of a list with no values is none, whatever its indexes: T164.)
-const listy = (in_: Expr): boolean => {
-    const e = plain(in_);
-    return e.kind === 'array' || e.kind === 'myarray' || (e.kind === 'deref' && !e.last) || e.kind === 'list' || isRange(e) || isRepeat(e)
-        || e.kind === 'slice'
-        || (e.kind === 'arrayop' && e.op === 'splice')
-        || (e.kind === 'listop' && e.op === 'reverse')
-        || (e.kind === 'hashop' && (e.op === 'keys' || e.op === 'values' || e.keys !== undefined))
-        || e.kind === 'binder' || e.kind === 'sort'
-        || (e.kind === 'ternary' && (listy(e.then) || listy(e.else)))
-        || (e.kind === 'binary' && infixOp(e.op)?.when !== undefined && listy(e.right));
-};
 
 // Whether a call is of a sub that gives a list back (D18); one through a
 // reference is of any sub a reference can be to (D163).

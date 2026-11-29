@@ -454,7 +454,7 @@ test('use takes a version, or a pragma and its arguments', () => {
 
 test('where an operand is wanted', () => {
     const wanted = (found: string) => `expected a value, found ${found}`;
-    refused('say;', wanted("';'"), 1, 4);
+    refused('say;', 'say with no argument: perl prints $_, and the language has no implicit $_ (D85); write say $_ ...;', 1, 4);
     refused('say 1 + ;', wanted("';'"), 1, 9);
     refused('say 1 +', wanted('the end of the file'), 1, 8);
     refused('say -;', wanted("';'"), 1, 6);
@@ -483,6 +483,9 @@ test('where an operator or an end is wanted', () => {
     // One of perl's operators that is a word.
     refused('say 1 isa 2;', "after isa comes a class's name, found 2: a class named by what a value holds is not in the language", 1, 11);
     refused('say lt 1;', "expected a value, found 'lt'", 1, 5);
+    refused('my $r = bless {}, "Foo";', "'bless' is not in the language (D19)", 1, 9);
+    refused('say wantarray;', "'wantarray' is not in the language (D18)", 1, 5);
+    refused('say for 1, 2;', 'say with no argument: perl prints $_, and the language has no implicit $_ (D85); write say $_ ...;', 1, 5);
     refused('say 1 foo 2;', "expected ';', found 'foo'", 1, 7);
 });
 

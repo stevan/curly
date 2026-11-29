@@ -1137,6 +1137,19 @@ Found by the interaction programs of the merge (2026-11-28,
 |---|---|---|---|---|
 | T721 | `my $s = 'aaa'; sub f() { return $s =~ /a/g } f(); my @l = $s =~ /a/g; say scalar(@l);`, and the match in a list given back, a branch of `? :`, a sub with no name, a method, a call for nothing inside another sub | `2`: a call for nothing hands no context on, and a match under `/g` there matches once, as for one value, and leaves `pos` where it ended, so the next match of the string starts there. Step 19 cut `pos` (D233) and refused a `/g` match where one value is wanted, but a sub's value given back to a call for nothing was built as a list by main's D245 code, which step 19 never met: the merged tree printed `3`, a WRONG | 19, D245 | D245's fault holds for a match under `/g` given back to a call for nothing, raised as the `return` begins (`voidGlobal`, shapes.ts; 6905) |
 
+## Found by the review of 2026-11-29
+
+Found by reading the checker's and the code generator's `listy` side by
+side (`briefs/review-2026-11-29.md`, W1 to W3); each row is a program in
+`briefs/claimsfuzz.py`, perl's output pasted from a run. D322 answers
+them.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T782 | `sub f($p, $q, @r) { return "$p $q @r" } my $x = 1; say f($x, ($x = 5), "ab" =~ /(a)(b)/);`; the same with `g()` assigning `$x` for `($x = 5)`, through a method call, through a reference to a sub, and with `<STDIN>` for the match | `5 5 a b` (`7 0 a b`; `5 5 a` for the line `a`): a match or a readline among the arguments is a list, so the code generator built them all as one copied list, reading `$x` at its turn, after the change, as perl does; but the checker's own `listy` did not count a match or a readline, so D76's walk took the arguments as places and let the later change by. The language printed `1 5 a b` | 8, 19, 21a | Refused by D76's walk (D322: one `listy`, in `shapes.ts`; 8100 to 8104) |
+| T783 | `my $v = (5,6,7)["2 0" =~ /(\d)/g]; say $v;` | `5`: the one index is a list, `(2, 0)`, so the slice is `(7, 5)` and gives its last element where one value is wanted. The language printed `7`: the checker's `listy` did not see the match, so the slice was not refused there | 9a, 19 | Refused, a slice where one value is wanted (D322; 8105) |
+| T784 | `my $v = (5,6)[<STDIN>]; say "[$v]";` with the lines `1` and `0` | `[5]`: the readline is every line left, the same way. The language printed `[6]` | 9a, 21a | Refused, as T783 (D322; 8106) |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only

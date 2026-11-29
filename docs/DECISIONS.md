@@ -3667,3 +3667,22 @@ it, a quirk of how perl unpacks `$self`, which D179 does not want
 repeated); refusing the empty method (a stub a subclass overrides is
 common, and called for nothing it is right).
 
+
+**D322. The review of 2026-11-29: its defects are fixed by the rules
+already decided, and the list-shaped refusals are Stevan's.** *(Stevan's,
+2026-11-29, on `docs/briefs/review-2026-11-29.md`: refuse W1 to W3 now and
+revisit agreeing with perl later; the documents are cleaned up; the
+structural refactors (S3 to S9) are deferred.)* A call's argument or a
+list slice's one index that is a match or a readline is list-shaped to
+the code generator and was not to the checker, so a later argument could
+change an earlier scalar that perl reads late (`f($x, ($x = 5), "ab" =~
+/(a)(b)/)` prints `5 5 a b` under perl and `1 5 a b` here; `(5,6,7)["2 0"
+=~ /(\d)/g]` is 5 under perl and 7 here). What is done: the checker uses
+the code generator's list shape, so D76's rule refuses the later change
+and D57's kin refuse the slice (T-numbers in the commits that do it).
+Rejected for now: reading the scalar late as perl does (the code
+generator would take the places of a list built from a match, a larger
+change, and the project prefers it, so it is the follow-up); no fault
+for it at run time (a refusal is what D76 already gives). The runtime's
+out-of-bounds read in `rindex` and the signed overflow in `$#a =` are
+bugs of the implementation, fixed to what perl does, and decide nothing.

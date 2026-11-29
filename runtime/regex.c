@@ -594,7 +594,7 @@ static int re_try(re_run *m, int64_t start, int64_t notempty) {
             if (pos == notempty && m->caps[0] == pos) goto fail;
             return 1;
         default:
-            rt_fault(m->cx, "internal: a pattern's program is broken");
+            rt_internal(m->cx, "a pattern's program is broken");
         }
     fail:
         for (;;) {

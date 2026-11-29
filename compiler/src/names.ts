@@ -241,6 +241,14 @@ export const isEffect = (word: string): boolean => {
     return name?.kind === 'unary' && name.effect === true;
 };
 
+// The words of perl that the language cut, and the decision that cut each
+// (SURFACE.md's rows): where one stands where a value should, the refusal
+// names the word and the decision, not only what was found (D322).
+export const CUT_WORDS: ReadonlyMap<string, string> = new Map([
+    ['bless', 'D19'], ['our', 'D19'], ['local', 'D17'], ['each', 'D101'],
+    ['wantarray', 'D18'], ['eval', 'D20'],
+]);
+
 // Every word perl 5.42 gives a meaning to: its own keyword table, whole
 // (regen/keywords.pl of the 5.42.0 source, 266 words), whether the
 // language has the word or not. A program may not name a sub for one

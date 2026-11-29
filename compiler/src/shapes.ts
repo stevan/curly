@@ -17,6 +17,28 @@ export const loneRange = (items: readonly Expr[]): boolean => items.length === 1
 
 const isRepeat = (e: Expr): boolean => e.kind === 'binary' && infixOp(e.op)?.list === true && (e.left.kind === 'list' || e.left.bracketed === true);
 
+// What is more values than one, or fewer, where a list is wanted: what
+// decides both whether a call's arguments are built as one copied list
+// (codegen's genArguments) and whether D76's walk sees them so (the
+// checker), and which one index makes a slice a list. One copy, so the two
+// passes cannot disagree (D322: a match and a readline were lists to the
+// code generator alone). A `my @a` is not here: where one stands in an
+// argument or an index it is refused, and as a sub's last statement it is
+// generated as a value. (A slice of a list with no values is none,
+// whatever its indexes: T164.)
+export const listy = (in_: Expr): boolean => {
+    const e = behind(in_);
+    return e.kind === 'array' || (e.kind === 'deref' && !e.last) || e.kind === 'list' || isRange(e) || isRepeat(e) || e.kind === 'readline'
+        || e.kind === 'slice'
+        || (e.kind === 'arrayop' && e.op === 'splice')
+        || (e.kind === 'listop' && e.op === 'reverse')
+        || (e.kind === 'hashop' && (e.op === 'keys' || e.op === 'values' || e.keys !== undefined))
+        || e.kind === 'binder' || e.kind === 'sort'
+        || (e.kind === 'match' && e.negate !== true)
+        || (e.kind === 'ternary' && (listy(e.then) || listy(e.else)))
+        || (e.kind === 'binary' && infixOp(e.op)?.when !== undefined && listy(e.right));
+};
+
 // Whether a call is of a sub that gives a list back. A call through a
 // reference is of any sub a reference can be to (step 14; D163).
 // (And a method call, of any method of its name, D172; `new` gives one

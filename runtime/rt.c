@@ -34,8 +34,11 @@
 // garbage, and a collection frees it.
 //
 // The rule everything here leans on: a value the program can still use is
-// in a slot whenever a collection can happen, and one can happen only
-// inside `str_new`. So a runtime function allocates at most once, as the
+// in a slot whenever a collection can happen, and one can happen in
+// `block_new` (so in every allocation of a string, array, hash, reference,
+// code, object or handle: `str_new` and the rest go through it), in
+// `file_open`'s own `rt_collect` calls (file.c), and in the regex matcher's
+// memory check when a heap cap is set (regex.c). So a runtime function allocates at most once, as the
 // last thing it does (its operands are still in its caller's slots, and
 // what it makes is in a slot before anything allocates again), or it
 // opens a frame of its own for what it makes.
@@ -167,6 +170,8 @@ static void mark(rt_ctx *cx, rt_value v) {
 
 void rt_collect(rt_ctx *cx) {
     cx->collections += 1;
+    // Before anything is freed: the character cursor's string may be (D322).
+    cx->generation += 1;
     // Mark: every slot of every frame, and from a container to every value
     // it holds, by a stack of the runtime's own (step 13a): a chain of
     // references a million long takes no more of C's stack than one.
@@ -349,24 +354,65 @@ static uint32_t decode(const char *p, int *size) {
     return (uint32_t)(u[0] & 0x07) << 18 | (uint32_t)(u[1] & 0x3F) << 12 | (uint32_t)(u[2] & 0x3F) << 6 | (u[3] & 0x3F);
 }
 
+// A string past ASCII is walked from wherever is nearest of its start, its
+// end and the context's cursor (D322, review R6), and the cursor is left
+// where the walk ended: so a loop that indexes a string in order, either
+// way, walks it once, and not once for every index. The cursor is a
+// place to start and nothing more, used only when its key is this
+// string's (rt.h says why the key is enough). A number's scratch string
+// is never kept: it lives on the C stack, and is ASCII.
+static int cursor_on(const rt_ctx *cx, const rt_str *s) {
+    return cx->cursor_bytes == s->bytes && cx->cursor_len == s->len && cx->cursor_generation == cx->generation;
+}
+
+static void cursor_set(rt_ctx *cx, const rt_str *s, uint64_t k, uint64_t at) {
+    if (s->where == RT_STR_SCRATCH) return;
+    cx->cursor_bytes = s->bytes;
+    cx->cursor_len = s->len;
+    cx->cursor_generation = cx->generation;
+    cx->cursor_k = k;
+    cx->cursor_at = at;
+}
+
 // The byte at which character number `k` begins, for k from 0 to the
 // string's length.
-static uint64_t offset_of(const rt_str *s, uint64_t k) {
+static uint64_t offset_of(rt_ctx *cx, const rt_str *s, uint64_t k) {
     if (s->len == s->chars) return k;
-    uint64_t at = 0;
-    while (k > 0) {
+    uint64_t here = 0, at = 0;
+    uint64_t far = k;
+    if (cursor_on(cx, s)) {
+        uint64_t d = cx->cursor_k > k ? cx->cursor_k - k : k - cx->cursor_k;
+        if (d < far) { far = d; here = cx->cursor_k; at = cx->cursor_at; }
+    }
+    if (s->chars - k < far) { here = s->chars; at = s->len; }
+    while (here < k) {
         at += 1;
         while (at < s->len && continues(s->bytes[at])) at += 1;
-        k -= 1;
+        here += 1;
     }
+    while (here > k) {
+        at -= 1;
+        while (continues(s->bytes[at])) at -= 1;
+        here -= 1;
+    }
+    cursor_set(cx, s, k, at);
     return at;
 }
 
 // How many characters begin in the first `n` bytes.
-static uint64_t chars_in(const rt_str *s, uint64_t n) {
+static uint64_t chars_in(rt_ctx *cx, const rt_str *s, uint64_t n) {
     if (s->len == s->chars) return n;
-    uint64_t count = 0;
-    for (uint64_t at = 0; at < n; at++) count += !continues(s->bytes[at]);
+    uint64_t count = 0, at = 0;
+    uint64_t far = n;
+    if (cursor_on(cx, s)) {
+        uint64_t d = cx->cursor_at > n ? cx->cursor_at - n : n - cx->cursor_at;
+        if (d < far) { far = d; count = cx->cursor_k; at = cx->cursor_at; }
+    }
+    if (s->len - n < far) { count = s->chars; at = s->len; }
+    for (; at < n; at++) count += !continues(s->bytes[at]);
+    for (; at > n; at--) count -= !continues(s->bytes[at - 1]);
+    // Kept only where a character begins, which is what the cursor says.
+    if (n == s->len || !continues(s->bytes[n])) cursor_set(cx, s, count, n);
     return count;
 }
 
@@ -432,6 +478,15 @@ static int noncharacter(uint32_t c) {
 // warns on a wider one, and neither is what the language prints.
 static void emit_checked(rt_ctx *cx, rt_value v, int newline, int write);
 
+// The faults of printing a string that holds a character past ASCII.
+static void check_text(rt_ctx *cx, const char *bytes, uint64_t len) {
+    int size;
+    for (uint64_t at = 0; at < len; at += (uint64_t)size) {
+        if (noncharacter(decode(bytes + at, &size))) rt_fault(cx, "a noncharacter printed");
+    }
+    if (!cx->out_utf8) rt_fault(cx, "a character past ASCII printed without 'use open'");
+}
+
 static void emit(rt_ctx *cx, rt_value v, int newline) {
     emit_checked(cx, v, newline, 1);
 }
@@ -445,13 +500,7 @@ static void emit_checked(rt_ctx *cx, rt_value v, int newline, int write) {
     if (v.tag == RT_TAG_STR || v.tag == RT_TAG_BOOL || v.tag == RT_TAG_UNDEF || rt_ref_tag(v.tag)) {
         scratch none;
         const rt_str *s = to_str(cx, v, &none);
-        if (s->len != s->chars) {
-            int size;
-            for (uint64_t at = 0; at < s->len; at += (uint64_t)size) {
-                if (noncharacter(decode(s->bytes + at, &size))) rt_fault(cx, "a noncharacter printed");
-            }
-            if (!cx->out_utf8) rt_fault(cx, "a character past ASCII printed without 'use open'");
-        }
+        if (s->len != s->chars) check_text(cx, s->bytes, s->len);
         bytes = s->bytes;
         len = s->len;
     } else {
@@ -1090,8 +1139,8 @@ static rt_value substring(rt_ctx *cx, rt_value a, rt_value offset, rt_value coun
     if (start < 0) start = 0;
     if (end > size) end = size;
     if (end < start) end = start;
-    uint64_t from = offset_of(s, (uint64_t)start);
-    uint64_t to = offset_of(s, (uint64_t)end);
+    uint64_t from = offset_of(cx, s, (uint64_t)start);
+    uint64_t to = offset_of(cx, s, (uint64_t)end);
     char *bytes;
     const rt_str *piece = str_new(cx, to - from, (uint64_t)(end - start), &bytes);
     alive(cx, s);
@@ -1111,11 +1160,11 @@ rt_value rt_substr3(rt_ctx *cx, rt_value a, rt_value offset, rt_value count) {
 // moved into the string; -1 if nowhere. Bytes are compared: a match can
 // only begin at a character, since the first byte of one is never a later
 // byte of another.
-static rt_value find(const rt_str *s, const rt_str *t, int64_t position) {
+static rt_value find(rt_ctx *cx, const rt_str *s, const rt_str *t, int64_t position) {
     if (position < 0) position = 0;
     if (position > (int64_t)s->chars) position = (int64_t)s->chars;
-    for (uint64_t at = offset_of(s, (uint64_t)position); at + t->len <= s->len; at++) {
-        if (memcmp(s->bytes + at, t->bytes, t->len) == 0) return rt_int((int64_t)chars_in(s, at));
+    for (uint64_t at = offset_of(cx, s, (uint64_t)position); at + t->len <= s->len; at++) {
+        if (memcmp(s->bytes + at, t->bytes, t->len) == 0) return rt_int((int64_t)chars_in(cx, s, at));
     }
     return rt_int(-1);
 }
@@ -1124,7 +1173,7 @@ rt_value rt_index2(rt_ctx *cx, rt_value a, rt_value b) {
     scratch x, y;
     const rt_str *s = to_str(cx, a, &x);
     const rt_str *t = to_str(cx, b, &y);
-    return find(s, t, 0);
+    return find(cx, s, t, 0);
 }
 
 rt_value rt_index3(rt_ctx *cx, rt_value a, rt_value b, rt_value position) {
@@ -1133,7 +1182,7 @@ rt_value rt_index3(rt_ctx *cx, rt_value a, rt_value b, rt_value position) {
     scratch x, y;
     const rt_str *s = to_str(cx, a, &x);
     const rt_str *t = to_str(cx, b, &y);
-    return find(s, t, whole_number(cx, numeric(cx, position)));
+    return find(cx, s, t, whole_number(cx, numeric(cx, position)));
 }
 
 // ---- truth and comparison

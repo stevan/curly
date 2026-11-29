@@ -228,8 +228,8 @@ in `docs/DIFFERENCES.md`.
 
 Not yet: substitution, `split` and `tr` (step 20), modules
 and `use` of a file (step 18) and roles (17b) are not built. The
-authoritative list, with what each step added, is the Status section of
-[`CLAUDE.md`](CLAUDE.md), and the plan is [`docs/PLAN.md`](docs/PLAN.md).
+authoritative list, with what each step added, is `docs/STATUS-LOG.md`
+(the short state is in the Status section of [`CLAUDE.md`](CLAUDE.md)), and the plan is [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Running the tests
 

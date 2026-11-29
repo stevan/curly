@@ -72,6 +72,28 @@ test('strings are counted in characters, whatever their bytes', () => {
     ].join('\n') });
 });
 
+// ---- the character cursor (D322, review R6). What perl makes of
+// "ab☺♥é" and "ééééab" was run: substr($a,$k,1), substr($b,5-$k,1),
+// index($b,"é",$k), rindex($a,"♥é",$k) for $k in 0..4, and index($a,"♥é").
+test('a cursor left by a string that is gone is not used: the generation is in its key', () => {
+    const ways: Record<string, string>[] = [{}, { CURLY_GC_STRESS: '1', CURLY_GC_POISON: '1' }, { CURLY_GC_STRESS: '1' }];
+    for (const env of ways) {
+        assert.deepEqual(run('cursor', 'stale', env), { status: 0, output: 'character 2: ☺\n' });
+        // The same cursor in the current generation is believed: the key
+        // is what keeps a stale one out, and this is what it would give.
+        assert.deepEqual(run('cursor', 'current', env), { status: 0, output: 'character 2: ♥\n' });
+        // Freed by a collection and the memory handed out again (where
+        // the C library does: glibc's does without the knobs, and under
+        // stress or a sanitizer it may not, so either is right here).
+        const r = run('cursor', 'reused', env);
+        assert.equal(r.status, 0);
+        assert.match(r.output, /^first, character 2: é\nat the same place: (yes|no)\nsecond, character 2: ☺\nindex of the heart: 3\n$/);
+        assert.deepEqual(run('cursor', 'alternate', env), { status: 0, output: [
+            '0: a b 0 -1', '1: b a 1 -1', '2: ☺ é 2 -1', '3: ♥ é 3 3', '4: é é -1 3', '',
+        ].join('\n') });
+    }
+});
+
 // What perl makes of each is in docs/briefs/claims.py (T79), by sprintf.
 test('the sign of a zero', () => {
     assert.deepEqual(run('zero'), { status: 0, output: [

@@ -37,7 +37,7 @@ import type { ArrayOp, Binder, CallRef, Chain, Class, Deref, Expr, If, Invoke, M
 import type { ClassInfo } from './resolver.ts';
 import { behind } from './shapes.ts';
 import type { Resolution } from './resolver.ts';
-import { handsOn, readsLine, shaped, voidGlobal, voidOneValue } from './shapes.ts';
+import { handsOn, listy, readsLine, shaped, voidGlobal, voidOneValue } from './shapes.ts';
 import type { Gives } from './shapes.ts';
 
 // The context an expression is worked out in (D18): one of perl's three,
@@ -196,20 +196,6 @@ const regexOf = (e: Match, b: Code): string => {
 const through = (e: Expr): Expr => (e.kind === 'unary' && prefixOp(e.op)?.rt === undefined ? through(e.operand) : e);
 const isRange = (e: Expr): boolean => e.kind === 'binary' && infixOp(e.op)?.range === true;
 const isRepeat = (e: Expr): boolean => e.kind === 'binary' && infixOp(e.op)?.list === true && (e.left.kind === 'list' || e.left.bracketed === true);
-// What is more values than one, or fewer, where a list is wanted.
-const listy = (in_: Expr): boolean => {
-    const e = through(in_);
-    return e.kind === 'array' || (e.kind === 'deref' && !e.last) || e.kind === 'list' || isRange(e) || isRepeat(e) || e.kind === 'readline'
-        || e.kind === 'slice'
-        || (e.kind === 'arrayop' && e.op === 'splice')
-        || (e.kind === 'listop' && e.op === 'reverse')
-        || (e.kind === 'hashop' && (e.op === 'keys' || e.op === 'values' || e.keys !== undefined))
-        || e.kind === 'binder' || e.kind === 'sort'
-        || (e.kind === 'match' && e.negate !== true)
-        || (e.kind === 'ternary' && (listy(e.then) || listy(e.else)))
-        || (e.kind === 'binary' && infixOp(e.op)?.when !== undefined && listy(e.right));
-};
-
 // Where perl would make an element that is not there, and so the language
 // faults for one past either end (T161): nowhere; a slice among a call's
 // arguments; a slice or an element in a `foreach`'s list, through what
@@ -381,6 +367,8 @@ const genBinder = (e: Binder, b: Code, list: string): void => {
     b.lines.push(`${held} = ${source.c};`, ...freezes);
     b.lines.push(`for (${at} = 0; ${at} < rt_list_length(cx, ${held}); ${at}++) {`, `${it} = rt_list_item(cx, ${held}, ${at}); // $_`);
     const base = b.out.base;
+    const declared = b.out.declared;
+    b.out.declared = [];
     b.out.base = b.values;
     const statements = e.body.slice(0, -1).flatMap(t => genStmt(t, b.out));
     b.out.base = base;
@@ -396,10 +384,23 @@ const genBinder = (e: Binder, b: Code, list: string): void => {
     } else {
         addItem(last.expr, list, b, 0);
     }
+    b.lines.push(...letGo(b, declared));
     // What the list and `$_` hold is let go (T700): a declaration of the
     // statement may have its slot after theirs, which keeps them in scope.
     b.lines.push('}', ...thaws, `${held} = rt_undef();`, `${it} = rt_undef();`, `cx->line = ${b.line};`);
     b.frozen = outer;
+};
+
+// As a run of a `map`'s, a `grep`'s or a `sort`'s block ends, what the
+// variables it declared hold is let go (R1), as a loop's body's are by
+// their `my` each time round (T700). A call in the block is armed with
+// every slot of its statement, the block's included, so without this the
+// next run's call would keep the last run's handle open. `outer` is the
+// enclosing block's list, put back.
+const letGo = (b: Code, outer: string[] | undefined): string[] => {
+    const slots = [...new Set(b.out.declared ?? [])];
+    b.out.declared = outer;
+    return slots.map(v => `${v} = rt_undef();`);
 };
 
 // `sort` (step 10c; D82, D83). The list is built and held as a `map`'s
@@ -434,12 +435,14 @@ const genSort = (e: Sort, b: Code, list: string): void => {
     b.lines.push(`${so} = rt_sort_begin(cx, ${held}, ${thrownAway(e) ? 1 : 0});`,
         `while (rt_sort_next(cx, ${so}, &${slot(b.names.of.get(e.a!)!)}, &${slot(b.names.of.get(e.b!)!)})) {`);
     const base = b.out.base;
+    const declared = b.out.declared;
+    b.out.declared = [];
     b.out.base = b.values;
     const statements = e.body.slice(0, -1).flatMap(t => genStmt(t, b.out));
     b.out.base = base;
     b.lines.push(...statements, `cx->line = ${last.pos.line};`);
     const answer = genExpr(last.expr, b);
-    b.lines.push(`rt_sort_answer(cx, ${so}, ${answer.c});`, '}', `rt_sort_end(cx, ${so}, ${list});`,
+    b.lines.push(`rt_sort_answer(cx, ${so}, ${answer.c});`, ...letGo(b, declared), '}', `rt_sort_end(cx, ${so}, ${list});`,
         ...each.arrays.map(a => `rt_thaw(cx, ${slot(a)});`), ...(frozen ? [`rt_thaw_all(cx, ${frozen});`] : []),
         // (Let go, as a `map`'s are.)
         ...[held, slot(b.names.of.get(e.a!)!), slot(b.names.of.get(e.b!)!)].map(v => `${v} = rt_undef();`), `cx->line = ${b.line};`);
@@ -627,11 +630,13 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
     // One whose reference is taken is a new cell (step 13c; T240).
     case 'my':
         if (!isFile(b, e)) b.vars.push(`${slotOf(b, e)} = rt_undef(); // my $${e.name}`, ...(inCell(b.names, b.names.of.get(e)!) ? [`rt_cell_wrap(cx, &${slotOf(b, e)});`] : []));
+        if (!isFile(b, e)) b.out.declared?.push(slotOf(b, e));
         return { c: variable(b, e), place: true };
     // `my @a`: a new array each time the `my` is reached; the file's are
     // made as the program starts (T156).
     case 'myarray':
         if (!isFile(b, e)) b.vars.push(`${variable(b, e)} = ${e.hash ? `rt_hash_new(cx); // my %${e.name}` : `rt_array_new(cx); // my @${e.name}`}`);
+        if (!isFile(b, e)) b.out.declared?.push(variable(b, e));
         return { c: variable(b, e), place: true };
     // Where one value is wanted, an array is its count, at once (T21),
     // and a hash how many keys it has (T219).
@@ -1100,7 +1105,10 @@ const ownerFn = (b: Code): number => b.fn;
 // `base` is the temporaries a statement begins after: none, unless it is
 // in the block of a `map` or a `grep`, where it is those the statement the
 // block stands in has in use.
-type Out = { strings: string[]; names: Resolution; frame: Frame; fn: number; sub?: Sub; open: { id: number; thaws: readonly string[] }[]; base: number };
+// `declared`, while a `map`'s, a `grep`'s or a `sort`'s block is generated:
+// the slots of the variables it declares, which are emptied as each run of
+// the block ends (R1).
+type Out = { strings: string[]; names: Resolution; frame: Frame; fn: number; sub?: Sub; open: { id: number; thaws: readonly string[] }[]; base: number; declared?: string[] };
 
 const inLoop = (out: Out, id: number | undefined, thaws: readonly string[], body: readonly Stmt[]): string[] => {
     if (id === undefined) throw new Error('a loop was not resolved');

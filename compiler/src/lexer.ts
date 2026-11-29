@@ -122,7 +122,9 @@ export const lex = (src: string): Token[] => {
     const tokens: Token[] = [];
     // `i` counts UTF-16 units and `col` code points: a character past
     // U+FFFF is two of the first and one of the second.
-    let i = 0;
+    // A byte-order mark at offset 0 is skipped, as perl does; anywhere
+    // else U+FEFF stays a character past ASCII (D322).
+    let i = src.charCodeAt(0) === 0xfeff ? 1 : 0;
     let line = 1;
     let col = 1;
     // The first line on which a character past ASCII may stand: the one
@@ -450,6 +452,12 @@ export const lex = (src: string): Token[] => {
             return { kind, name, pos: where };
         }
         if (!isWordStart(at())) {
+            // A digit or a match punctuation after `$` is a capture variable
+            // the writer wanted, and \$ would print a dollar sign instead (D228).
+            const c = at();
+            if (sigil === '$' && c !== '' && (isDigit(c) || c === '&' || c === '`' || c === "'" || c === '+')) {
+                refuse(`$${c} in a double-quoted string: a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(l+)/; (D228, T554)`, where);
+            }
             refuse(sigil === '$'
                 ? "'$' in a double-quoted string begins a variable, and no name is hard against it: write \\$ for the character"
                 : "'@' in a double-quoted string begins an array, and no name is hard against it: write \\@ for the character", where);

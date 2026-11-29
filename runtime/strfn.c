@@ -31,9 +31,10 @@ static rt_value rfind(rt_ctx *cx, rt_value a, rt_value b, int has_position, rt_v
     if (last < 0) return rt_int(-1);
     // Bytes are compared, at the start of a character only, from the last
     // place it may begin, backwards.
-    for (int64_t at = (int64_t)offset_of(s, (uint64_t)last); at >= 0; at--) {
+    for (int64_t at = (int64_t)offset_of(cx, s, (uint64_t)last); at >= 0; at--) {
         if (continues(s->bytes[at])) continue;
-        if (memcmp(s->bytes + at, t->bytes, t->len) == 0) return rt_int((int64_t)chars_in(s, (uint64_t)at));
+        if ((uint64_t)at + t->len > s->len) continue;
+        if (memcmp(s->bytes + at, t->bytes, t->len) == 0) return rt_int((int64_t)chars_in(cx, s, (uint64_t)at));
     }
     return rt_int(-1);
 }
@@ -71,7 +72,7 @@ rt_value rt_chop(rt_ctx *cx, rt_value a) {
     scratch x;
     const rt_str *s = to_str(cx, a, &x);
     uint64_t chars = s->chars > 0 ? s->chars - 1 : 0;
-    uint64_t len = offset_of(s, chars);
+    uint64_t len = offset_of(cx, s, chars);
     char *bytes;
     const rt_str *less = str_new(cx, len, chars, &bytes);
     alive(cx, s);

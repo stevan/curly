@@ -419,6 +419,7 @@ quiet has met few of them.
 | A list is the containers themselves: `$a[0] + ($a[0] = 10)` is 20; `my @b = ($x, bump());` has the `$x` that `bump` left | Refused when a later part can change what an earlier part names (81 of the census's programs, which hunt for this) | accident | rarely | data | D76 |
 | `method m { }`, empty and with no signature, gives back the object where a list is wanted | Fault there (found by the fuzzer) | accident | rarely | objects | D321 |
 | `[$x, ($x = 5)]` and `{a => $x, b => f()}` copy their items when the last is worked out, so `$x` is the 5, or what `f` left | Refused when a later item can change what an earlier one names, as for a list (found by the fuzzer) | accident | rarely | data | D320 |
+| A match or a readline among a call's arguments makes them one list, so in `f($x, ($x = 5), "ab" =~ /(a)(b)/)` the `$x` is the 5; as a list slice's one index it is a list too, `(5,6,7)["2 0" =~ /(\d)/g]` is 5 | Refused: a later argument that can change an earlier scalar, and such a slice where one value is wanted (found by the review of 2026-11-29; reading the scalar late is to come) | accident | rarely | subs | D322 |
 | `for my $x ($p, $q)` walks the variables themselves | Copies; refused when the block can change one | accident | rarely | loops | D77 |
 | A `map` in a loop's list gives copies | Its arrays are frozen all the same | accident | rarely | loops | D88 † |
 | An element or a slice past the end, in a `foreach`'s list or a call's arguments, is quietly made | Fault | accident | rarely | loops, subs | D80 |

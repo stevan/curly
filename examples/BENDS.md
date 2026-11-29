@@ -31,7 +31,7 @@ and how many places in them.
 | What | Decision | Programs | Places | Resented? |
 |---|---|---|---|---|
 | `@$r`, `%$r`, `$#$r`, `@{$r}[...]` | D108 | 28 | about 89 | mildly: mechanical, and modern Perl writes the arrow anyway |
-| `split`, `=~`, `s///` | not yet (steps 19, 20) | 19 | 26 | yes, by everyone: every text program |
+| `split`, `=~`, `s///` | `=~` and captures are built (step 19); `split` and `s///` not yet (step 20) | 19 | 26 | yes, by everyone: every text program |
 | `int`, `abs` | not yet (step 22) | 11, and 5 written round it first | 21 | yes: the commonest builtin a number program wants |
 | `scalar @a`, `scalar keys %h`, `scalar(grep ...)` | step 9's rule, no decision | 11 | 17 | yes: it is how `scalar` is written |
 | `eval { }` and `$@` | D20 | 5 | 5 | little: `try` is better, and perl's own now |

@@ -163,12 +163,12 @@ typedef struct rt_frame {
     uint64_t live, base, top;
 } rt_frame;
 
-// The context (D28): everything the runtime knows that isn't a value,
-// passed first to every runtime function and every compiled sub, so that
-// nothing is global and a second context can one day run beside this one.
 // A sort that is under way (sort.c).
 typedef struct rt_sort rt_sort;
 
+// The context (D28): everything the runtime knows that isn't a value,
+// passed first to every runtime function and every compiled sub, so that
+// nothing is global and a second context can one day run beside this one.
 typedef struct rt_ctx {
     const char *file;       // the program's path, as the compiler was given it
     int64_t line;           // the line of the statement that is running
@@ -187,6 +187,27 @@ typedef struct rt_ctx {
     // A string read as a number, or a `**`, underflowed: perl's errno is
     // ERANGE from then on, and an uncaught `die` exits with it (T319, D151).
     uint64_t underflowed;
+    // The bytes at the end of the message a `die` or `warn` just made that are
+    // ` at FILE line N.`, when FILE holds a byte past ASCII: they are written
+    // as they are, as perl writes them (D322), and the check of D39 is on
+    // the program's own text before them.
+    uint64_t path_tail;
+    // Which collection this is: one more at the start of every
+    // `rt_collect`, the only place a string is freed and its memory may be
+    // handed out again (D322).
+    uint64_t generation;
+    // Where the last string past ASCII was indexed by character (D322,
+    // review R6): its bytes, its length and the generation it was read in,
+    // which say which string it is, and then character `cursor_k` begins at
+    // byte `cursor_at`. It holds no reference and is no root: a string is
+    // freed only in a collection, which moves the generation, and a string
+    // never changes (D24), so while all three match it is the same string.
+    // When they don't, it is not used.
+    const char *cursor_bytes;
+    uint64_t cursor_len;
+    uint64_t cursor_generation;
+    uint64_t cursor_k;
+    uint64_t cursor_at;
     struct rt_block *heap;  // every string made and not yet collected
     struct rt_block *dead;  // under poison, the collected: kept, never handed out again
     uint64_t held;          // the bytes of both, headers and all: what the cap is on
@@ -485,8 +506,6 @@ void rt_splice(rt_ctx *cx, rt_value removed, rt_value array, int given, rt_value
 // written, so a fault leaves nothing of the list on stdout.
 void rt_say_list(rt_ctx *cx, rt_value list);
 void rt_print_list(rt_ctx *cx, rt_value list);
-// The arguments of a call that were built as a list: where each of the
-// first `most` is, into `where`, and how many there are in all.
 // A call's arguments when they were built as one list: where its values
 // are, one after another. A slurpy parameter: every argument from `from`
 // on, copied into `array`, from `flat` if the arguments are a list and

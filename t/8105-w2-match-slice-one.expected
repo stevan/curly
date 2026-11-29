@@ -1,0 +1,2 @@
+t/8105-w2-match-slice-one.pl:5:16: a slice where one value is wanted: perl gives its last element; write the element, $a[...]
+exit: 1
