@@ -58,7 +58,7 @@ try {
     // The passes walk the tree by recursion, and Node's stack holds a few
     // thousand levels: brackets that deep, or an expression of that many
     // terms. Not a refusal (the program may be fine), but not a mystery.
-    if (e instanceof RangeError) { console.error(`curlyc: ${src} nests too deeply for the compiler: an expression of thousands of terms, or of brackets`); process.exit(2); }
+    if (e instanceof RangeError && /call stack/i.test(e.message)) { console.error(`curlyc: ${src} nests too deeply for the compiler: an expression of thousands of terms, or of brackets`); process.exit(2); }
     console.error(`curlyc: internal error: ${(e as Error).stack}`); process.exit(2);
 }
 
