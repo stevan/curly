@@ -103,7 +103,7 @@ rejected is what stops it coming back under another name.
 
 The log also gives the commits, the design doc, the plan and the tests a
 shared index. `D286` appears in the commit subject, in `DESIGN.md`, in
-the test's comment and in `CLAUDE.md`'s Status, so any one of them leads
+the test's comment and in `docs/STATUS-LOG.md`, so any one of them leads
 to the rest.
 
 ### Propose before building
