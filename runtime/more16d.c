@@ -9,7 +9,7 @@ void rt_last_index_store(rt_ctx *cx, rt_value array, rt_value n) {
     int64_t i = whole_of(cx, n);
     if (i < -1) rt_fault(cx, "an array's last index set below -1");
     rt_array *a = changing(cx, array);
-    if ((uint64_t)i >= ARRAY_MAX) rt_fault(cx, "array too long");
+    if (i >= (int64_t)ARRAY_MAX) rt_fault(cx, "array too long");
     uint64_t count = (uint64_t)(i + 1);
     if (count > ARRAY_MAX) rt_fault(cx, "array too long");
     if (count <= a->count) {
