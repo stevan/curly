@@ -187,6 +187,11 @@ typedef struct rt_ctx {
     // A string read as a number, or a `**`, underflowed: perl's errno is
     // ERANGE from then on, and an uncaught `die` exits with it (T319, D151).
     uint64_t underflowed;
+    // The bytes at the end of the message a `die` or `warn` just made that are
+    // ` at FILE line N.`, when FILE holds a byte past ASCII: they are written
+    // as they are, as perl writes them (D322), and the check of D39 is on
+    // the program's own text before them.
+    uint64_t path_tail;
     struct rt_block *heap;  // every string made and not yet collected
     struct rt_block *dead;  // under poison, the collected: kept, never handed out again
     uint64_t held;          // the bytes of both, headers and all: what the cap is on

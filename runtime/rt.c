@@ -435,6 +435,15 @@ static int noncharacter(uint32_t c) {
 // warns on a wider one, and neither is what the language prints.
 static void emit_checked(rt_ctx *cx, rt_value v, int newline, int write);
 
+// The faults of printing a string that holds a character past ASCII.
+static void check_text(rt_ctx *cx, const char *bytes, uint64_t len) {
+    int size;
+    for (uint64_t at = 0; at < len; at += (uint64_t)size) {
+        if (noncharacter(decode(bytes + at, &size))) rt_fault(cx, "a noncharacter printed");
+    }
+    if (!cx->out_utf8) rt_fault(cx, "a character past ASCII printed without 'use open'");
+}
+
 static void emit(rt_ctx *cx, rt_value v, int newline) {
     emit_checked(cx, v, newline, 1);
 }
@@ -448,13 +457,7 @@ static void emit_checked(rt_ctx *cx, rt_value v, int newline, int write) {
     if (v.tag == RT_TAG_STR || v.tag == RT_TAG_BOOL || v.tag == RT_TAG_UNDEF || rt_ref_tag(v.tag)) {
         scratch none;
         const rt_str *s = to_str(cx, v, &none);
-        if (s->len != s->chars) {
-            int size;
-            for (uint64_t at = 0; at < s->len; at += (uint64_t)size) {
-                if (noncharacter(decode(s->bytes + at, &size))) rt_fault(cx, "a noncharacter printed");
-            }
-            if (!cx->out_utf8) rt_fault(cx, "a character past ASCII printed without 'use open'");
-        }
+        if (s->len != s->chars) check_text(cx, s->bytes, s->len);
         bytes = s->bytes;
         len = s->len;
     } else {
