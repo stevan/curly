@@ -122,7 +122,9 @@ export const lex = (src: string): Token[] => {
     const tokens: Token[] = [];
     // `i` counts UTF-16 units and `col` code points: a character past
     // U+FFFF is two of the first and one of the second.
-    let i = 0;
+    // A byte-order mark at offset 0 is skipped, as perl does; anywhere
+    // else U+FEFF stays a character past ASCII (D322).
+    let i = src.charCodeAt(0) === 0xfeff ? 1 : 0;
     let line = 1;
     let col = 1;
     // The first line on which a character past ASCII may stand: the one
