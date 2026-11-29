@@ -163,12 +163,12 @@ typedef struct rt_frame {
     uint64_t live, base, top;
 } rt_frame;
 
-// The context (D28): everything the runtime knows that isn't a value,
-// passed first to every runtime function and every compiled sub, so that
-// nothing is global and a second context can one day run beside this one.
 // A sort that is under way (sort.c).
 typedef struct rt_sort rt_sort;
 
+// The context (D28): everything the runtime knows that isn't a value,
+// passed first to every runtime function and every compiled sub, so that
+// nothing is global and a second context can one day run beside this one.
 typedef struct rt_ctx {
     const char *file;       // the program's path, as the compiler was given it
     int64_t line;           // the line of the statement that is running
@@ -485,8 +485,6 @@ void rt_splice(rt_ctx *cx, rt_value removed, rt_value array, int given, rt_value
 // written, so a fault leaves nothing of the list on stdout.
 void rt_say_list(rt_ctx *cx, rt_value list);
 void rt_print_list(rt_ctx *cx, rt_value list);
-// The arguments of a call that were built as a list: where each of the
-// first `most` is, into `where`, and how many there are in all.
 // A call's arguments when they were built as one list: where its values
 // are, one after another. A slurpy parameter: every argument from `from`
 // on, copied into `array`, from `flat` if the arguments are a list and

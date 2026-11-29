@@ -34,8 +34,11 @@
 // garbage, and a collection frees it.
 //
 // The rule everything here leans on: a value the program can still use is
-// in a slot whenever a collection can happen, and one can happen only
-// inside `str_new`. So a runtime function allocates at most once, as the
+// in a slot whenever a collection can happen, and one can happen in
+// `block_new` (so in every allocation of a string, array, hash, reference,
+// code, object or handle: `str_new` and the rest go through it), in
+// `file_open`'s own `rt_collect` calls (file.c), and in the regex matcher's
+// memory check when a heap cap is set (regex.c). So a runtime function allocates at most once, as the
 // last thing it does (its operands are still in its caller's slots, and
 // what it makes is in a slot before anything allocates again), or it
 // opens a frame of its own for what it makes.
