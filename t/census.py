@@ -81,6 +81,12 @@ REASONS = [
     (r"^'::' hard after", 'design', 'D19'),
     (r"^'(eval|redo|goto|continue|BEGIN|END|require|wantarray|caller)' is not in the language$", 'design', 'D13'),
     (r"^expected a value, found '(eval|caller|wantarray)'$", 'design', 'D13'),
+    # D322: the parser names the cut word and its decision. The census keeps
+    # the numbers it filed these under.
+    (r"^'(eval|wantarray)' is not in the language \(D(20|18)\)$", 'design', 'D13'),
+    (r"^'each' is not in the language \(D101\)$", 'design', 'D17'),
+    (r"^'bless' is not in the language \(D19\)$", 'design', 'D19'),
+    (r"^(say|print) with no argument: perl prints \$_", 'design', 'D85'),
     (r"^'use (feature|strict|warnings)' is not in the language$", 'design', 'D16'),
     (r"^'(use|no) \w+' goes at the top", 'design', 'D16'),
     # (Step 13a: what references reach is D109's name in D76's walk, and

@@ -3,7 +3,7 @@
 // operator means comes from the table of names; the rules of the language
 // (which `use`, which integers) are the checker's.
 import { refuse } from './errors.ts';
-import { AND_ROW, COMMA_ROW, NAMED_UNARY_ROW, NAMES, NAME_MAX_LENGTH, OPERATORS, PERL_KEYWORDS, PERL_WORDS, PRAGMAS, PRECEDENCE, TERNARY_ROW, infixOp, isLabel, isVersionString, prefixOp, stepOp } from './names.ts';
+import { AND_ROW, COMMA_ROW, CUT_WORDS, NAMED_UNARY_ROW, NAMES, NAME_MAX_LENGTH, OPERATORS, PERL_KEYWORDS, PERL_WORDS, PRAGMAS, PRECEDENCE, TERNARY_ROW, infixOp, isLabel, isVersionString, prefixOp, stepOp } from './names.ts';
 import type { Index, Key, Piece, Token } from './lexer.ts';
 import { compileRegex } from './regex.ts';
 import type { Arm, ArrayVar, Attribute, CallRef, Chain, Class, Deref, Elem, Expr, Field, HashOp, Label, Param, Pos, Program, Sderef, Stmt, Sub, Var } from './ast.ts';
@@ -21,6 +21,8 @@ const show = (t: Token): string =>
 const unexpected = (t: Token, wanted: string): never =>
     t.kind === 'word' && OPERATORS.has(t.text) && !infixOp(t.text) && !prefixOp(t.text)
         ? refuse(`'${t.text}' is not in the language yet`, t.pos)
+        : t.kind === 'word' && CUT_WORDS.has(t.text)
+        ? refuse(`'${t.text}' is not in the language (${CUT_WORDS.get(t.text)})`, t.pos)
         : refuse(`expected ${wanted}, found ${show(t)}`, t.pos);
 
 // perl's bitwise operators that warn of a numeric comparison as an operand
@@ -1673,6 +1675,8 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
                 if (after.kind === '(') refuse(`${head.text} ${handle.text} (...): write the list without brackets of its own, ${head.text} ${handle.text} ...;`, after.pos);
                 if (touching(i - 2)) refuse(`${head.text}${handle.text}: a blank between ${head.text} and ${handle.text}`, handle.pos);
             }
+            // The argument is missing: perl would print $_ (D85).
+            if (ends(peek()) || isModifier(peek())) refuse(`${head.text} with no argument: perl prints $_, and the language has no implicit $_ (D85); write ${head.text} $_ ...;`, peek().pos);
             const args = argument(head);
             const after = peek();
             if (after.kind === ',') refuse(`',' after ${head.text}'s argument: a list is not in the language yet`, after.pos);

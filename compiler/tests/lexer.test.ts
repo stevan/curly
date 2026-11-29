@@ -471,8 +471,8 @@ test('a character past ASCII, wherever it stands', () => {
     refused('\nsay é;', needs('U+00E9'), 2, 5);
     refused('# \u{1F600}', needs('U+1F600'), 1, 3);
     refused('say "é";', needs('U+00E9'), 1, 6);
-    // A byte order mark.
-    refused('﻿use v5.42;', needs('U+FEFF'), 1, 1);
+    // A byte order mark is skipped at offset 0 (D322), and refused anywhere else.
+    refused('use v5.42;\n﻿say 1;', needs('U+FEFF'), 2, 1);
     // Half of a pair, which no file that is UTF-8 holds.
     refused('use utf8;\n"\ud800"', 'U+D800 is not a character', 2, 2);
 });
