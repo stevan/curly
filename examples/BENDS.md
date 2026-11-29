@@ -23,6 +23,11 @@ What perl does with each construct below is a row of
 `docs/briefs/claims24.py` (`python3 docs/briefs/claims.py E24-...`),
 run, not remembered: three of the rows were wrong as first written.
 
+Three later programs are ports, not programs written for the language:
+grey-functional, grey-stream and grey-util, from `stevan/grey-static`.
+They are counted apart, at the end ("grey-static: three ports"), since
+the code was written for perl by someone who had not read the Status.
+
 ## The count
 
 By decision, the bends in the 54 programs: how many programs met each,
@@ -373,6 +378,119 @@ literal forms would need a list, E24-split, E24-split-dot). Next after
 those: a numeric string as the end of a range (T154: perl counts `1 ..
 "7"` as numbers), and `$a`/`$b` as parameters of a sub that sorts
 nothing.
+
+## grey-static: three ports
+
+`examples/grey-functional.pl`, `grey-stream.pl` and `grey-util.pl`
+(2026-11-29): 36 modules of `stevan/grey-static` at a2f7ad5, the seven
+of `functional/`, 27 of the 30 of `stream/` (Throttle, Debounce and
+Timeout want the concurrency classes, which wait for step 29) and
+`Option` and `Result` of `datatypes/util/`, with their tests,
+`t/grey/static/01-functional/` (13 files), `02-stream/` (15 of 16; the
+16th is the three left out) and `05-datatypes/300-util/` (2), each
+`eq_or_diff` and `is` turned into a line printed. Every program prints
+what perl prints, and what perl prints is what the tests' own
+`@expected` say. The classes are grey-static's text but for the bends,
+each marked `bend:` where it is; `grey-stream.pl`'s classes were cut from
+grey-static's files by a script that asserted each bend matched once.
+
+This is a different measure from the 54 above: a codebase in modern
+Perl (`class`, signatures, `->@*` nearly everywhere, no `@_` in what
+was ported) written by someone who had not read the Status. Compiled, it met
+very little of what the 54 met, and one thing they never did: classes
+with class methods.
+
+| What | Decision | Places | Resented? |
+|---|---|---|---|
+| a sub in a class, called as a class method: `Stream->of(...)`, `Comparator->numeric`, `Stream::Collectors->ToList`, `Error->throw(...)` | D171 | 9 subs, and the throw at 13 places | **yes, most of all**: it changes the API every caller sees; 81 calls in grey-stream read `stream_of(...)` where the tests wrote `Stream->of(...)` |
+| `$finisher ? $finisher->(@acc) : @acc` taken where one value is wanted; `wantarray` | D18 | 1, met by 5 calls; 1 | yes: a fault at run time where perl picks the branch, and the class has to be read to see why |
+| `use overload '""'` | overloading, Cut with no decision of its own | 2 | a little here (`->to_string` is written); more in the collections, all five of which have it |
+| `state` | D160 | 2 in a class, 6 in the tests | a little: a variable the closure sees does it |
+| `my sub` | D160 | 1 in a class (a `my method`), 3 in the tests | no: `my method` is the better word in a class |
+| `die` over two lines, with no newline at the end of its message | D150 | 3 | a little |
+| `->can('apply')` as a test of what an object is | T416 | 2 | no: `isa` says it |
+| `X or return false if ...;` | D260 | 1 | a little |
+| `map EXPR, LIST` | D85 | 1 | no |
+| `$stream_class->new(...)`: a class named by a value | D173 | 1 method left out (`flat_map_as`) | not here: nothing ported calls it |
+| the tests: `'a' .. 'e'`; `sub ($a, $b)`; `$_[0]`; `sub open`; a class declared inside a subtest | D80 and T154; D55; D17; D21 and T28; step 17a | 3; 1; 2; 2; 1 | little: each is what the tests wrote, not the classes |
+| `use`, `package`, `export_lexically`: the loader | step 18 | every file | not yet a bend: one file, so the `use` lines go; `Some`, `None`, `Ok` and `Error` are subs of the program |
+
+What perl does with each is a row of `docs/briefs/claims24.py`,
+`E24-gs-...`. The rows under them:
+
+- **D171** (E24-gs-class-method, E24-gs-class-state). perl calls
+  `S->of(3)` with `S` first, and `$class->new` makes an `S`; a `state`
+  in such a sub is one value for the run. Written: the constructors as
+  subs of the program after the class (`stream_of`, `stream_range`,
+  `stream_iterate`, `stream_generate`, `stream_concat`), Comparator's
+  two singletons as subs over a variable of the file, `ToList()` and
+  `JoinWith($sep)` as subs, and each `Error->throw(message => M, hint =>
+  H)` as `die "M: H\n"`. A Perl `class` has `new` and nothing else to
+  make an object with, so a class method is how such code spells a
+  second constructor: of the 48 files of these three directories, 12
+  have one (the collections and the numeric classes too, 7 in
+  `Tensor`, with 28 more in its `package Tensor::Ops`). Loosening D171 for a sub that is called only as
+  `NAME->sub(...)` would take the most back of anything here; it is a
+  proposal, and nothing is decided by this file.
+- **D18** (E24-gs-ternary-list, E24-gs-wantarray). `method result {
+  $finisher ? $finisher->(@acc) : @acc }`: in perl a scalar caller gets
+  the joined string from a collector with a finisher, and the count
+  from one without. The language faults `returned a list where one
+  value is wanted` for both, at run time. The count is the trap, and
+  the fault is right to stop it; the string is the cost, and 012's five
+  `JoinWith` tests are written `my ($result) = ...`. `Stream`'s
+  `return wantarray ? @result : $result[0]` is `return @result`: a
+  terminal with an `on_close` hook, called where one value is wanted,
+  faults; no test does that.
+- **Overloading** (E24-gs-overload). `use overload '""' => \&to_string`
+  in `Option` and `Result`: perl prints `Some(1)` for the object. Left
+  out, and `->to_string` written where the program prints one. Step
+  17's text took overloading up and cut it; it has no decision, and the
+  plan's survey (2026-11-26) counted seven modules that want `""`
+  alone.
+- **D160** (E24-gs-state-supplier, E24-gs-my-sub). `sub { state $i =
+  10; $i++ }` is a `my $i = 10;` before the closure; `my sub capture`,
+  passed as `\&capture`, a code reference in a `my`; `my sub execute
+  ($self, $terminal)` inside `class Stream` a `my method execute
+  ($terminal)`, called `$self->&execute(...)`.
+- **D150** (E24-gs-die-two-lines). `Stream::Match::Builder`'s three
+  `die "Cannot call ..."` with the `if` on the next line; perl names the
+  line of the `die` here. Joined to one line each.
+- **T416** (E24-gs-can). `FromIterator` checks `blessed($next) &&
+  $next->can('apply')`; written `$next isa Function`, which is what it
+  meant.
+- **D260** (E24-gs-or-return-if). `FlatMap`'s `$self->_populate_current
+  or return false if not defined $current;`, written as an `if` around
+  `return false unless ...`.
+- **D85** (E24-gs-map-expr), `map $_->source, @sources` in `concat`,
+  written `map { $_->source } @sources`; **D173**
+  (E24-gs-class-by-value), `flat_map_as($stream_class, $f)`, left out;
+  **D21, T28** (E24-gs-sub-open), the tests' `sub open` and `sub close`;
+  **step 17a** (E24-gs-class-in-sub), a class declared in a subtest's
+  sub; **D17** (E24-gs-underscore), `sub { $_[0] + 1 }`; **step 18**
+  (E24-gs-export-lexically), the four constructors the loader exports.
+
+**The tests' own bend.** The oracle's reading rule (`hash_order_shown`,
+above) reads `Stream::Match->new( %opts )` and `$self->build_matcher(
+%opts )`, a hash passed whole as named arguments, as an order shown,
+though a name can't be in a hash twice; the four places pass `map { ($_
+=> $opts{$_}) } sort keys %opts`.
+
+**What the language caught**: nothing. No program needed a change for a
+fault the code deserved; every fault met (D18's, above, and D80's for
+`'a' .. 'e'`) was at code that is right under perl.
+
+**What the port found in grey-static**, which perl agrees with and the
+language does too, since it prints what perl prints:
+
+- `Option::or_else` is `Option->new(some => $some) // ...`, and an
+  object is always defined, so `None()->or_else(Some(5))` is `None()`
+  (E24-gs-or-else-none; `grey-util.pl` prints it). The test checks
+  `or_else` on a `Some` only.
+- `stream.pm`'s POD says `Stream->iterate(1, sub ($x) { $x + 1
+  })->take(5)` prints 1 to 5. It prints 2 to 6: the seed is not
+  given, as `014-sources.t` says ("iterate does not include the seed
+  value") and `grey-stream.pl` shows.
 
 ## Not on this machine
 

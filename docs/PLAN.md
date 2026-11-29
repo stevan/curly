@@ -834,6 +834,18 @@ overflow perl printed as a fraction of doubles, D35). Crayon's 25
 programs could not be read on this machine and are not ported;
 Chalk's `lib/` measurement is not done.
 
+**Built, the second part** (2026-11-29): grey-static's `functional/`,
+`stream/` (less the three operations that want concurrency) and
+`datatypes/util/`, 36 modules with 30 of their test files, as
+`examples/grey-functional.pl`, `grey-stream.pl` and `grey-util.pl`
+(333, 1,298 and 114 lines). Each prints what perl prints, which is what
+the tests' own `@expected` say. `BENDS.md`, "grey-static: three ports",
+has the bends: the one that costs most is D171 (no `sub` in a class, so
+no class method: `Stream->of` is `stream_of`, 9 subs), then D18 (a
+collector whose result is a list or a string, by a ternary, faults where
+one value is wanted). The language caught nothing; the port found a bug
+of grey-static's (`None()->or_else(...)` is always `None()`).
+
 ### 25, 26. Gradual types
 
 Referee: perl, through the erasure. Size: large, twice.
@@ -982,6 +994,24 @@ in `SURFACE.md`, with no decision of its own.
 
 ### The port of grey-static, less its concurrency (planned)
 
+**As compiled, 2026-11-29** (the counts below were made by pattern
+before step 17, and are kept as they were written): `functional/`,
+`stream/` less Throttle, Debounce and Timeout, and `datatypes/util/`
+are built, as step 24's second part. What the rest meets, compiled
+file by file: the five collections each have a class method (`of`,
+`empty`, D171), `use overload '""'`, and `any`/`all` (Later); `Map`
+prints `keys` in perl's order, which a test can't show; the four
+numeric classes have 14 subs in a class between them (7 in `Tensor`),
+four `my sub`s, a `package Tensor::Ops` of 28 subs, named `sub`, `eq`
+and `and` among them, POSIX's `floor` and `ceil` (22d) and arithmetic
+overloading. **D171 is what holds most of it**: 12 of the 48 files of
+`functional/`, `stream/` and `datatypes/` have a class method (11 a sub
+in a class, and `Stream::Collectors` subs in a package), which the
+survey below predates. `io/stream/` and `time/stream/` were not
+tried. Whether these classes become a library is step 18's question
+(how a module is found; a library perl can load, or there is no
+oracle), not this port's.
+
 *Stevan, 2026-11-26: "lets plan to port everything except the
 concurrency parts. We already have plans to add proper concurrency to
 the runtime, so we can hold off on this until later, and use
@@ -1066,4 +1096,4 @@ steps 21 and 22.
 | `Chalk::Grammar::Symbol`, `Rule` | Chalk `lib/Chalk/Grammar/` | step 17 | waits |
 | About 25 small programs: subs, classes, references, `try` | Crayon `docs/superpowers/plans/2026-03-31-crayon-interpreter.md` | steps 8 to 17 | waits; their expected values were written by hand and some are wrong, so perl writes them (D7); four must bend (`show 42`, `:writer`, roles, a subclass reading a parent's field). Not on the machine of 2026-11-27, and not ported; 44 programs of the examples' own cover their subs, references and `try` |
 | The graded corpus, tier by tier | perl5-son `t/corpus/mdtest/pvm/` | step 11 | waits on D11 |
-| Streams, the functional classes, datatypes, concurrency: 98 modules, about 4,000 lines | `stevan/grey-static`, `lib/grey/static/` (`stream/`, `time/stream/`, `io/stream/`, `functional/`, `datatypes/`, `concurrency/`) | steps 12 to 17, 18, 22 | waits; the plan of it is under Proposals. Surveyed by pattern, 2026-11-26, a sub with no signature allowed (D105): 59 modules as written, 4 with small edits, 13 held only by `use overload`, 22 by something cut (`@_` in 7, `Time::HiRes` in 5, `Scalar::Util` in 5, which `use v5.42` imports already). The loader, `error`, `source`, `mop`, `logging` and `tty` are not wanted (Stevan) |
+| Streams, the functional classes, datatypes, concurrency: 98 modules, about 4,000 lines | `stevan/grey-static`, `lib/grey/static/` (`stream/`, `time/stream/`, `io/stream/`, `functional/`, `datatypes/`, `concurrency/`) | steps 12 to 17, 18, 22 | `functional/`, `stream/` (27 of 30) and `datatypes/util/` built (2026-11-29): `examples/grey-functional.pl`, `grey-stream.pl`, `grey-util.pl`, as "Built, the second part" in step 24 has them; the rest waits, as the plan of it under Proposals says. Surveyed by pattern, 2026-11-26, a sub with no signature allowed (D105): 59 modules as written, 4 with small edits, 13 held only by `use overload`, 22 by something cut (`@_` in 7, `Time::HiRes` in 5, `Scalar::Util` in 5, which `use v5.42` imports already). The loader, `error`, `source`, `mop`, `logging` and `tty` are not wanted (Stevan) |

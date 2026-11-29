@@ -18,7 +18,8 @@ and its numbers are stale on arrival. Current numbers live in
 **Built**: steps 0 to 16 (16d and what the census's reading asked for
 with it), 17a (classes), 19 (regex matching), 21a (stdin, `@ARGV`,
 `%ENV`, `exit`) and 21b (files and handles), and 22a to 22c (numbers
-and the virtual clock); the examples of step 24 that do not wait; the
+and the virtual clock); the examples of step 24 that do not wait, and
+three ports of grey-static (`functional/`, `stream/`, `datatypes/util/`); the
 fuzzer and several independent reviews. **Not built**: 17b (roles) and
 17c (representations), 18 (modules), 20 (`s///`, `split`, `tr`, `qr`),
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward
