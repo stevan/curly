@@ -2168,6 +2168,7 @@ whole program, and refuses:
     say $a[0] + shift(@a);        # refused: shift changes @a
     my @b = ($x, bump());         # refused: bump changes $x
     push @a, $a[0], grow();       # refused, if grow changes @a
+    my $r = [$x, ($x = 5)];       # refused: [ ] and { } are lists too
 
 The message says to take the value into a `my` first, which says
 which value is meant:
@@ -2895,7 +2896,9 @@ of a scalar field is the same reference for the object's whole life.
 signature, which takes any number of arguments and sees none, is a sub
 of the class: every rule of a sub holds, its count of arguments (the
 object not counted), `return`, the value of its last statement, a list
-or not. **`$self`** is the object, and read-only; it may not be declared
+or not. An empty method with no signature, `method m { }`, is the
+object to perl where a list is wanted, and so a fault there; for
+nothing and for one value it is as for a sub. **`$self`** is the object, and read-only; it may not be declared
 again, as a parameter, a `my` or a field, and no `my` or parameter may
 take a field's name. A method may be named for most of perl's own words
 (`method keys`, `method length`), but not `new`, `isa`, `can`, `DOES`,

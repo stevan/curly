@@ -3622,3 +3622,48 @@ refused, and `+{ ... }` says it. (Step 13a's own tests have `say(({a =>
 refuses what perl compiles, and the model's tests had it); taking
 perl's guess for a block there, which nothing in the language could
 then be.
+
+## The second fuzzer
+
+*(At the merge of the second fuzzer with the independent review of 17a, 2026-11-29: D320 and D321 below are the fuzzer's records of the two findings that review made the same day, T733 and T731. The code is D302's and D301's, one rule each, and the fuzzer's tests 7400 to 7405 hold it with those decisions' messages.)*
+
+
+*D320 on are the builder's defaults (2026-11-28, in the worktree
+`fuzz2`), from what the extended differential fuzzer found
+(`briefs/fuzz/`), under Stevan's standing instruction of 2026-11-27;
+each his to overturn.*
+
+**D320. A later item of `[ ]` or `{ }` may not change what an earlier
+item names, as for a list (D76).** *(The builder's default; T780.)*
+perl builds an anonymous array or hash from the items as they stand
+when the last is worked out: a variable among them, or what stands for
+the variable itself (an assignment, `//=`, `++$x`), is read then, so
+`my $r = [($x //= 1), ($x = 5)];` holds `5 5`, and `[$y, f()]` with
+`f` assigning `$y` holds what `f` left. D76's walk was run for a list
+in brackets and not for the items of `[ ]` and `{ }`, which the parser
+keeps without one, and the compiler copied each item as it came: `3 5`.
+Found by the first run of the fuzzer on main, seed 3000017, as a WRONG
+(`.8401` where perl printed `.101`). What is done: `checkOrder` is run
+over an `anon`'s items as over a list's (checker.ts), so the program is
+refused with D76's message, naming `this array` or `this hash`
+(7400 to 7402; 7403 what stays in). Rejected: reading late as perl
+does (the walk already refuses the same shapes in a list, and the
+answer is one only perl's aliasing explains).
+
+**D321. An empty method with no signature is a fault where a list is
+wanted.** *(The builder's default; T781.)* perl compiles `method m { }`
+with the unpacking of `$self` as its one statement, and gives that
+back: the object, where a list is wanted (`say "each ", $o->m;` prints
+`each A=OBJECT(0x...)`), and undef where one value is. With a
+signature, `method m() { }`, and for a sub, the value is the empty
+list, as the language has it (D79). The language gave the empty list:
+found by the fuzzer, seed 4001046, a WRONG. What is done: such a
+method's body faults where a list is wanted, `A->m has an empty block
+and no signature, which perl gives back as the object where a list is
+wanted`, at the method's line (codegen.ts, `genSub`); for nothing and
+for one value it is as perl has it (7404; 7405 what stays in).
+Rejected: agreeing with perl (an object out of a body with nothing in
+it, a quirk of how perl unpacks `$self`, which D179 does not want
+repeated); refusing the empty method (a stub a subclass overrides is
+common, and called for nothing it is right).
+

@@ -1299,11 +1299,12 @@ class Ctx:
     reference and handed on by another sub."""
     def __init__(self, r):
         self.r = r
+        self.in_class = False
 
     def value(self, d=2):
         r = self.r
-        k = r.randrange(16)
-        p = lambda: f'p({r.choice(["1", "2", "0", "3"])})'
+        k = r.randrange(17)
+        p = lambda: f'{"main::" if self.in_class else ""}p({r.choice(["1", "2", "0", "3"])})'
         if d <= 0 or k < 2:
             return r.choice(['1', '"s"', '$n', p(), '@arr', '(1, 2)', '()', '(undef)'])
         if k == 2:
@@ -1332,12 +1333,21 @@ class Ctx:
             return f'({self.value(d - 1)})[{r.choice(["0", "1", "-1", "0, 1"])}]'
         if k == 14:
             return f'+({self.value(d - 1)})'
+        if k >= 15 and self.in_class:
+            return r.choice(['1', '@arr', '$str =~ /(\\w)/g', '<$fh>', '(1, 2)'])
+        if k == 15:
+            # what came after the first fuzzer: a match under /g, a line of
+            # stdin or of a file, a method's value (T720, T721)
+            return r.choice(['$str =~ /(\\w)/g', '$str =~ /[a-z]/g', '$str =~ /(a)(b)?/', '<STDIN>', '<$fh>',
+                             '$obj->items', '$obj->value($c)', 'Box->new(v => 1)->items', '($str =~ /b/)'])
         return r.choice(['inner($c)', '$ref->($c)', '%hh', 'keys %hh'])
 
     def program(self):
         r = self.r
-        body = ['my @arr = (3, 4);', 'my %hh = (k => 1);', 'my $n = 2;',
-                'sub p($v) { print("p$v "); return $v }']
+        body = ['my @arr = (3, 4);', 'my %hh = (k => 1);', 'my $n = 2;', 'my $str = "abcab";',
+                'sub p($v) { print("p$v "); return $v }',
+                "open(my $out, '>', 'lines.txt') or die \"no\\n\"; print $out \"l1\\nl2\\nl3\\n\"; close($out);",
+                "open(my $fh, '<', 'lines.txt') or die \"no\\n\";"]
         # each sub's value on a line of its own, so that what a fault or a
         # refusal there takes out is the value, and not the sub
         subs = [['sub inner($c) {\n', blk([[f'return {self.value(1)};']]), '}'],
@@ -1368,8 +1378,13 @@ class Ctx:
                 f'{f} if 1; say("if");',
                 f'try {{ {f}; }} catch ($e) {{ }} say("try");',
             ][k])
-        top = blk([[b] for b in body] + subs + stmts)
-        return 'use v5.42;\n', top
+        self.in_class = True
+        cls = ['class Box {\n', blk([['field $v :param = 0;'], ['field @got = (1, 2, 3);'],
+                                      [f'method items {{ {self.value(1)} }}'], [f'method value($c) {{ return {self.value(1)}; }}']]), '}']
+        self.in_class = False
+        top = blk([[b] for b in body] + [['my $obj = Box->new(v => 2);']] + subs + [cls] + stmts)
+        top['io'] = {'stdin': b'in1\nin2\nin3\nin4\n', 'args': [], 'env': {}}
+        return "use v5.42;\nuse experimental 'class';\n", top
 
 
 def dump(v):
@@ -1448,8 +1463,10 @@ def delete_at(top, ranges, line):
         # a declaration: kept, with a value nothing can refuse, so that
         # what uses it later is not refused in turn
         safe = []
+        known = top.get('safe', {})
         for name in re.findall(r'[$@%]\w+', st[0].split('=')[0]):
-            safe.append({'$': f'my {name} = 1;', '@': f'my {name} = (1, 2);', '%': f'my {name} = (k => 1);'}[name[0]])
+            safe.append(f'my {name} = {known[name]};' if name in known else
+                        {'$': f'my {name} = 1;', '@': f'my {name} = (1, 2);', '%': f'my {name} = (k => 1);'}[name[0]])
         if safe and ' '.join(safe) != st[0]:
             st[0] = ' '.join(safe)
             return True
@@ -1463,10 +1480,24 @@ def delete_at(top, ranges, line):
     return True
 
 
-def generate(seed):
-    if seed % 8 == 7:
+def mode_of(seed):
+    import os
+    return os.environ.get('FUZZ_MODE') or ('ctx' if seed % 8 == 7 else 'risky' if seed % 8 in (0, 4) else 'typed')
+
+
+def generate(seed, mode=None):
+    """A program for a seed: one in eight about context alone (Ctx), two
+    in eight from the first generator (Gen), whose values are chosen
+    without regard to the faults, and five in eight from the typed one
+    (typed.py), whose runs are meant to go to their end. FUZZ_MODE, or
+    mode, picks one for every seed."""
+    mode = mode or mode_of(seed)
+    if mode == 'ctx':
         return Ctx(random.Random(seed)).program()
-    return Gen(seed).program()
+    if mode == 'risky':
+        return Gen(seed).program()
+    import typed
+    return typed.generate(seed)
 
 
 if __name__ == '__main__':

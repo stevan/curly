@@ -58,7 +58,7 @@ def norm(msg):
 
 class Worker:
     def __init__(self, n, out):
-        self.dir = os.path.join(out, f'w{n}')
+        self.dir = os.path.abspath(os.path.join(out, f'w{n}'))
         os.makedirs(self.dir, exist_ok=True)
         self.node = subprocess.Popen(['node', os.path.join(HERE, 'front.ts')], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
 
@@ -71,17 +71,20 @@ class Worker:
         return json.loads(line)
 
 
-def run(argv, env, limit):
+def run(argv, env, limit, stdin=b'', cwd=None):
     """t/checks.py's run_capped, with a limit on memory too: perl asked
     for an address's worth of a string (T351) is stopped, not let loose on
-    a machine others share. 1 MB of output is a runaway here."""
+    a machine others share. 1 MB of output is a runaway here. A run is in
+    CWD, a directory of its own (D282), with STDIN for its input."""
     import resource, signal, tempfile
     def cap():
         resource.setrlimit(resource.RLIMIT_FSIZE, (1 << 20, 1 << 20))
         resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))
-    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err, tempfile.TemporaryFile() as inp:
+        inp.write(stdin)
+        inp.seek(0)
         try:
-            r = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err, timeout=limit, preexec_fn=cap)
+            r = subprocess.run(argv, env=env, stdin=inp, stdout=out, stderr=err, timeout=limit, preexec_fn=cap, cwd=cwd)
         except subprocess.TimeoutExpired:
             return None
         if r.returncode == -signal.SIGXFSZ:
@@ -89,6 +92,45 @@ def run(argv, env, limit):
         out.seek(0)
         err.seek(0)
         return (r.returncode, out.read(), err.read())
+
+
+def io_line(io):
+    """A find's stdin, arguments and environment, as a comment its second
+    line holds, for reduce.py and for whoever reads it."""
+    if not io:
+        return ''
+    return '# io: ' + json.dumps({'stdin': io.get('stdin', b'').decode('latin-1'), 'args': io.get('args', []), 'env': io.get('env', {})}) + '\n'
+
+
+def read_io(line):
+    if not line.startswith('# io: '):
+        return None
+    j = json.loads(line[6:])
+    return {'stdin': j['stdin'].encode('latin-1'), 'args': j['args'], 'env': j['env']}
+
+
+def files(d):
+    """What a run left in its directory: each file's name and bytes."""
+    out = {}
+    for n in sorted(os.listdir(d)):
+        p = os.path.join(d, n)
+        if os.path.isfile(p):
+            with open(p, 'rb') as f:
+                out[n] = f.read()
+    return out
+
+
+def fresh(base):
+    import shutil
+    shutil.rmtree(base, ignore_errors=True)
+    os.makedirs(base)
+    return base
+
+
+# perl and the program see one environment (D220, D223): the knobs too
+BASE_ENV = {'PATH': '/usr/bin:/bin'}
+# a hash's order shows only where a hash is iterated: otherwise one seed
+HASHY = re.compile(r'%|keys|values|\beach\b')
 
 
 def judge(perl, ours):
@@ -116,12 +158,63 @@ def judge(perl, ours):
     return census.judge(perl, ours)
 
 
+def trial(path, exe, io, knobs, work, text, tally=None):
+    """The compiled program run twice, under the knobs and without them,
+    and perl under one seed or two, each in a directory of its own under
+    WORK with the program's stdin, arguments and environment (IO); and the
+    verdict: run.judge's, CRASH for a run that says `internal:`, is killed
+    or differs from the other run, WRONG for files left that differ."""
+    io = io or {}
+    stdin, args = io.get('stdin', b''), io.get('args', [])
+    env = dict(BASE_ENV, **io.get('env', {}), **knobs)
+    ours = run([exe] + args, env, OURS_LIMIT, stdin, fresh(os.path.join(work, 'ours')))
+    ours_files = files(os.path.join(work, 'ours'))
+    # the collector's pressure: the same binary with no knobs but the clock
+    plain_env = dict(BASE_ENV, **io.get('env', {}), CURLY_TIME=knobs.get('CURLY_TIME', '1800000000'))
+    plain = run([exe] + args, plain_env, OURS_LIMIT, stdin, fresh(os.path.join(work, 'plain')))
+    plain_files = files(os.path.join(work, 'plain'))
+    seeds = SEEDS if HASHY.search(text) else SEEDS[:1]
+    perl = []
+    for sd in seeds:
+        perl.append(run([PERL, path] + args, dict(env, PERL_HASH_SEED=sd), PERL_LIMIT, stdin, fresh(os.path.join(work, 'perl' + sd))))
+    perl_files = files(os.path.join(work, 'perl' + seeds[0]))
+    # perl prints an address where the language faults (D112): the
+    # address moves from run to run, and the fault comes first anyway
+    perl = [p if p in (None, 'runaway') else (p[0], ADDR.sub(b'0xADDR', p[1]), DEEP.sub(b'', ADDR.sub(b'0xADDR', p[2]))) for p in perl]
+    if tally is not None:
+        tally['runs_perl'] += len(seeds)
+    crash = None
+    # out of memory under the cap and not without it, or later: no finding
+    if any(r not in (None, 'runaway') and b'fault: out of memory' in r[2] for r in (ours, plain)):
+        return 'UNJUDGED', 'out of memory', ours
+    for r in (ours, plain):
+        if r not in (None, 'runaway') and (b'internal:' in r[2] or r[0] < 0):
+            crash = f'exit {r[0]}: {census.clip(r[2])!r}'
+    if crash is None and ours not in (None, 'runaway') and plain not in (None, 'runaway') and (ours != plain or ours_files != plain_files):
+        crash = f'under the knobs and without them it differs: {census.clip(ours[1] + ours[2])!r} / {census.clip(plain[1] + plain[2])!r}'
+    if crash:
+        return 'CRASH', crash, ours
+    if any(p not in (None, 'runaway') and b'Out of memory' in p[2] for p in perl):
+        return 'UNJUDGED', 'perl runs out of memory', ours
+    if 'runaway' in perl or ours == 'runaway':
+        return 'UNJUDGED', 'runaway', ours
+    verdict, why = judge(perl, ours)
+    if verdict == 'SAME' and ours_files != perl_files:
+        verdict, why = 'WRONG', f'the files it leaves differ: {sorted(ours_files)} {census.clip(repr(ours_files).encode())!r}, perl {census.clip(repr(perl_files).encode())!r}'
+    if verdict == 'LOUD' and not perl[0][1].startswith(ours[1]):
+        verdict = 'WRONG'
+    if verdict == 'WRONG' and ours is None:
+        verdict = 'CRASH'
+    return verdict, why, ours
+
+
 def one(seed, w, tally, out, knobs, rt):
     head, top = gen.generate(seed)
     path = os.path.join(w.dir, f's{seed}.pl')
     exe = path[:-3]
     found = []
     first = True
+    last = ['REFUSED']
     loud_left = LOUD_REPAIRS
     for attempt in range(REPAIRS + LOUD_REPAIRS + 1):
         text, ranges = gen.render(head, top)
@@ -148,28 +241,11 @@ def one(seed, w, tally, out, knobs, rt):
         if cc.returncode != 0:
             found.append(('CRASH', 'cc: ' + cc.stderr[:300], text))
             break
-        env = dict(knobs, PATH=os.environ.get('PATH', ''))
-        ours = run([exe], env, OURS_LIMIT)
-        perl = [run([PERL, path], {'PATH': os.environ.get('PATH', ''), 'PERL_HASH_SEED': s}, PERL_LIMIT) for s in SEEDS]
-        # perl prints an address where the language faults (D112): the
-        # address moves from run to run, and the fault comes first anyway
-        perl = [p if p in (None, 'runaway') else (p[0], ADDR.sub(b'0xADDR', p[1]), DEEP.sub(b'', ADDR.sub(b'0xADDR', p[2]))) for p in perl]
-        if any(p not in (None, 'runaway') and b'Out of memory' in p[2] for p in perl):
-            tally['verdicts']['UNJUDGED'] += 1
-            tally['unjudged']['perl runs out of memory'] += 1
-            break
-        if 'runaway' in perl or ours == 'runaway':
-            tally['verdicts']['UNJUDGED'] += 1
-            tally['unjudged']['runaway'] += 1
-            break
-        verdict, why = judge(perl, ours)
-        if verdict == 'LOUD' and not perl[0][1].startswith(ours[1]):
-            verdict = 'WRONG'
-        if verdict == 'WRONG' and ours and ours[0] == 2:
-            verdict = 'CRASH'
-        if verdict == 'WRONG' and ours is None:
-            verdict = 'CRASH'
+        verdict, why, ours = trial(path, exe, top.get('io', {}), knobs, w.dir, text, tally)
         tally['verdicts'][verdict] += 1
+        if last[0] == 'REFUSED':
+            tally['first_run'][verdict] += 1
+        last[0] = verdict
         if verdict == 'UNJUDGED':
             tally['unjudged'][why] += 1
             if why.startswith("perl's output moves"):
@@ -184,6 +260,8 @@ def one(seed, w, tally, out, knobs, rt):
                 loud_left -= 1
                 continue
         break
+    tally['final'][last[0]] += 1
+    tally['by_mode'][f'{gen.mode_of(seed)} {last[0]}'] += 1
     if os.environ.get('FUZZ_KEEP'):
         found.append(('KEEP', tally['verdicts'].most_common(1)[0][0] if tally['verdicts'] else '', text))
     for f in (exe, path + '.c'):
@@ -193,7 +271,7 @@ def one(seed, w, tally, out, knobs, rt):
         os.makedirs(os.path.join(out, 'finds'), exist_ok=True)
         name = os.path.join(out, 'finds', f'{verdict}-{seed}.pl')
         with open(name, 'w') as f:
-            f.write(f'# {verdict}: {why}\n'.replace('\n', ' ')[:600] + '\n' + text)
+            f.write(f'# {verdict}: {why}\n'.replace('\n', ' ')[:600] + '\n' + io_line(top.get('io')) + text)
         print(f'{verdict} seed {seed}: {why[:200]}', flush=True)
     tally['programs'] += 1
 
@@ -207,7 +285,7 @@ def main(argv):
     subprocess.run(['cc', '-O1', '-c', '-w', f'-I{ROOT}/runtime', '-o', rt, f'{ROOT}/runtime/rt.c'], check=True)
     knobs = checks.knobs()
     tally = {'programs': 0, 'compiled': 0, 'compiled_first': 0, 'refused_first': 0, 'gave_up': 0,
-             'verdicts': collections.Counter(), 'unjudged': collections.Counter(), 'refusals': collections.Counter(), 'faults': collections.Counter()}
+             'runs_perl': 0, 'final': collections.Counter(), 'first_run': collections.Counter(), 'by_mode': collections.Counter(), 'verdicts': collections.Counter(), 'unjudged': collections.Counter(), 'refusals': collections.Counter(), 'faults': collections.Counter()}
     lock = threading.Lock()
     workers = [Worker(n, out) for n in range(jobs)]
     free = list(workers)
