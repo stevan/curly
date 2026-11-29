@@ -452,6 +452,12 @@ export const lex = (src: string): Token[] => {
             return { kind, name, pos: where };
         }
         if (!isWordStart(at())) {
+            // A digit or a match punctuation after `$` is a capture variable
+            // the writer wanted, and \$ would print a dollar sign instead (D228).
+            const c = at();
+            if (sigil === '$' && c !== '' && (isDigit(c) || c === '&' || c === '`' || c === "'" || c === '+')) {
+                refuse(`$${c} in a double-quoted string: a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(l+)/; (D228, T554)`, where);
+            }
             refuse(sigil === '$'
                 ? "'$' in a double-quoted string begins a variable, and no name is hard against it: write \\$ for the character"
                 : "'@' in a double-quoted string begins an array, and no name is hard against it: write \\@ for the character", where);
