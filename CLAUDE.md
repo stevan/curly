@@ -60,6 +60,11 @@ in `pmmc-labs/esoteric-language-workbench`.
 
 ## Working rules
 
+- **At the start of every session, bring the checkout up to date with
+  main** (`git fetch origin main` and merge it) before any other work.
+  Work on an old main collides with what landed since: decision and
+  trap numbers taken twice (D325 to D327 were first D323 to D325), and
+  runtime changes made against code that has moved.
 - **The core rule (D2) is the design.** Before accepting a construct,
   ask what perl does with it. If the language would do anything else,
   it refuses or faults. A change that gives a Perl program a new
