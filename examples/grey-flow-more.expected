@@ -1,35 +1,35 @@
 # 014-error-propagation.t
 # ... test error in Consumer propagates
-ok 1 - error in consumer propagates: consumer error at examples/grey-flow-more.pl line 1589.
+ok 1 - error in consumer propagates: consumer error at examples/grey-flow-more.pl line 1602.
 ok 2 - values before error were processed: ['1', '2']
 # ... test error in Map function propagates
-ok 3 - error in map propagates: map error at examples/grey-flow-more.pl line 1617.
+ok 3 - error in map propagates: map error at examples/grey-flow-more.pl line 1630.
 ok 4 - at least one value processed before error: true
 ok 5 - first value was correctly transformed: '2'
 # ... test error in Grep predicate propagates
-ok 6 - error in grep propagates: grep error at examples/grey-flow-more.pl line 1644.
+ok 6 - error in grep propagates: grep error at examples/grey-flow-more.pl line 1657.
 ok 7 - at least one value processed before error: true
 ok 8 - first value was correct: '2'
 # ... test error in complex pipeline propagates
-ok 9 - error in complex pipeline propagates: map error at value 6 at examples/grey-flow-more.pl line 1671.
+ok 9 - error in complex pipeline propagates: map error at value 6 at examples/grey-flow-more.pl line 1684.
 ok 10 - at least one value processed before error: true
 # ... test Subscription on_error called
 ok 11 - on_error can be called: lived
 ok 12 - values delivered before error: ['1', '2']
 # ... test error with multiple operations in chain
-ok 13 - error propagates through operation chain: error in second map at examples/grey-flow-more.pl line 1730.
+ok 13 - error propagates through operation chain: error in second map at examples/grey-flow-more.pl line 1743.
 ok 14 - error correctly propagated: true
 # ... test error early in pipeline stops processing
-ok 15 - error stops pipeline: error in first map at examples/grey-flow-more.pl line 1760.
+ok 15 - error stops pipeline: error in first map at examples/grey-flow-more.pl line 1773.
 ok 16 - error correctly stopped processing: true
 # ... test error in first operation of chain
-ok 17 - error in first operation propagates: error in grep at examples/grey-flow-more.pl line 1792.
+ok 17 - error in first operation propagates: error in grep at examples/grey-flow-more.pl line 1805.
 ok 18 - error propagated correctly: true
 # ... test error in last operation of chain
-ok 19 - error in last operation propagates: error in grep at examples/grey-flow-more.pl line 1821.
+ok 19 - error in last operation propagates: error in grep at examples/grey-flow-more.pl line 1834.
 ok 20 - at least one value processed: true
 # ... test multiple errors only first one throws
-ok 21 - first error throws: error at 3 at examples/grey-flow-more.pl line 1848.
+ok 21 - first error throws: error at 3 at examples/grey-flow-more.pl line 1861.
 ok 22 - at least one value processed: true
 # ... test Publisher on_error method exists
 ok 23 - can call on_error on subscription: lived

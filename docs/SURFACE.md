@@ -41,6 +41,7 @@ comparison: *in*, *out*, or *n/a*.
 | A carriage return, a form feed, any other control character; ^D or ^Z | Cut | | | perl takes the first two for white space, and ends the program at either of the last. Windows line endings are refused like any other carriage return; nothing converts them |
 | `use Module;` of the program's own | Later | 18 | in | Compile time only |
 | `use Module qw(names)`, `Exporter` | Later | 18 | in | To be proposed |
+| A C library's functions, declared and called (FFI::Platypus in the erasure) | Later | 18b | | D329: perl with FFI::Platypus installed is the oracle; to be proposed after 18 |
 | `no strict`, `no warnings`, `use integer`, `use bytes` | Cut | | | D16 |
 | `use open ':std', ':encoding(UTF-8)';` | In | 3 | | D39: needed to print a character past ASCII, which faults without it (plain `perl` prints `é` as one byte). That one spelling, at the top |
 | `use open qw(:std :encoding(UTF-8))`, `':utf8'`, any other layers | Cut | | | D39: one spelling. `qw` itself is step 16 |

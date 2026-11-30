@@ -61,7 +61,7 @@ ok 39 - close executed and called on_completed: true
 # ... test Subscriber on_error
 ok 40 - on_error executed without dying: lived
 # ... test Subscriber with Consumer that throws
-ok 41 - error in consumer propagates: consumer error at examples/grey-flow.pl line 2053.
+ok 41 - error in consumer propagates: consumer error at examples/grey-flow.pl line 2066.
 ok 42 - first item processed before error: '1'
 # ... test Subscriber on_unsubscribe
 ok 43 - item processed: ['100']
@@ -159,7 +159,7 @@ ok 96 - identity map preserves values: ['10', '20']
 # ... test Map with function that returns undef
 ok 97 - map can return undef: [undef, undef]
 # ... test Map with function that throws
-ok 98 - map propagates exception from function: error on value 2 at examples/grey-flow.pl line 2951.
+ok 98 - map propagates exception from function: error on value 2 at examples/grey-flow.pl line 2964.
 ok 99 - error correctly propagated: true
 # ... test Map with BiFunction composition
 ok 100 - composed function works in map: ['3', '5', '7']
@@ -193,7 +193,7 @@ ok 114 - grep->map->grep pipeline works: ['4', '8', '12', '16']
 # ... test Grep with complex predicate
 ok 115 - complex predicate works: ['3', '5', '6', '9', '10', '12', '15']
 # ... test Grep with predicate that throws
-ok 116 - grep propagates exception from predicate: error on value 3 at examples/grey-flow.pl line 3275.
+ok 116 - grep propagates exception from predicate: error on value 3 at examples/grey-flow.pl line 3288.
 ok 117 - error correctly propagated: true
 # ... test Grep with stateful predicate
 ok 118 - stateful predicate works: ['1', '2', '3']

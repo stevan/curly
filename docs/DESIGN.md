@@ -15,7 +15,8 @@ settle is listed at the end.
 
 - **Perl, freed from `perl`** (D1). A language that reads as Perl 5 and
   is smaller and cleaner, with a runtime of its own. Not backward
-  compatible, not for CPAN.
+  compatible, not for CPAN. (The tests may use a CPAN module as part of
+  an oracle: FFI::Platypus, for foreign functions, D329.)
 - **Erase and it's Perl** (D2). The core rule, below.
 - **Aggressively simple.** Anything that adds complexity gets cut or
   changed. In this language that has a second meaning: cutting a
