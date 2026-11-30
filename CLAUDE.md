@@ -20,7 +20,8 @@ with it), 17a (classes, and class methods, D323), 19 (regex matching), 21a (stdi
 `%ENV`, `exit`) and 21b (files and handles), and 22a to 22c (numbers
 and the virtual clock); the examples of step 24 that do not wait, and
 ports of grey-static (`functional/`, `stream/`, `datatypes/util/`,
-`datatypes/numeric/`); the
+`datatypes/numeric/`, `concurrency/util/` and `reactive/`; the actors
+wait for step 29); the
 fuzzer and several independent reviews. **Not built**: 17b (roles) and
 17c (representations), 18 (modules), 20 (`s///`, `split`, `tr`, `qr`),
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward

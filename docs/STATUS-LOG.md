@@ -578,5 +578,16 @@ programs were written again with class methods; then
 numeric classes and their tests (812, 497 and 1,033 checks), each
 printing what perl prints.
 
+**D324, `refaddr`, and grey-static's concurrency** (2026-11-30,
+Stevan: commit the concurrency that runs, and fix the `refaddr` gap; the
+actors when concurrency is done). `refaddr` had been In on the surface
+since step 17 and was never built: now the address of what a reference
+is to, which agrees with `==`, undef for what is no reference (golden
+test 8600, three claims). `examples/grey-executor.pl`, `grey-flow.pl` and
+`grey-flow-more.pl`: grey-static's `concurrency/util/` and
+`concurrency/reactive/` with 25 test files, 170, 121 and 158 checks, each
+printing what perl prints, on a simulated clock for ScheduledExecutor.
+The actors wait for step 29.
+
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).

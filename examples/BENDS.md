@@ -23,12 +23,13 @@ What perl does with each construct below is a row of
 `docs/briefs/claims24.py` (`python3 docs/briefs/claims.py E24-...`),
 run, not remembered: three of the rows were wrong as first written.
 
-Six later programs are ports, not programs written for the language:
-grey-functional, grey-stream and grey-util, and grey-tensor, grey-vector
-and grey-matrix, from `stevan/grey-static`. They are counted apart, at
-the end ("grey-static: three ports" and "grey-static's numeric
-classes"), since the code was written for perl by someone who had not
-read the Status.
+Nine later programs are ports, not programs written for the language:
+grey-functional, grey-stream and grey-util; grey-tensor, grey-vector
+and grey-matrix; and grey-executor, grey-flow and grey-flow-more, from
+`stevan/grey-static`. They are counted apart, at the end ("grey-static:
+three ports", "grey-static's numeric classes" and "grey-static's
+concurrency"), since the code was written for perl by someone who had
+not read the Status.
 
 ## The count
 
@@ -545,6 +546,57 @@ because a parent's class method calls `$class->initialize`.
 - `Matrix->concat` and `->stack` name the first matrix's rows (or
   columns) twice in their message: `Rows must be equal to concat (2) !=
   (2)`.
+
+## grey-static's concurrency
+
+`examples/grey-executor.pl`, `grey-flow.pl` and `grey-flow-more.pl`
+(2026-11-30): `stevan/grey-static`'s `concurrency/util/` (Executor,
+ScheduledExecutor, Promise) and `concurrency/reactive/` (Flow: its
+publishers, subscribers, subscriptions and operations), 16 modules, the
+same classes in each, with the 25 test files of
+`t/grey/static/04-concurrency/` that are theirs, split three ways (170,
+121 and 158 checks), turned by `docs/briefs/grey-concurrency-tests.py`
+as the numeric tests were. Every check prints what it prints under perl.
+
+grey-static's concurrency is a loop of callbacks in plain Perl, an
+executor's queue run a tick at a time, with no thread and no
+input or output, so nothing of the runtime's own is needed for it;
+step 29, which is to give the runtime concurrency, has it as input. One
+thing in it reads the outside world: ScheduledExecutor's clock, which is
+`Time::HiRes`'s monotonic one, and its `wait`, which sleeps. Its bend is
+the largest here and the one that makes the programs possible: a clock
+of the executor's own, which `wait` moves on. perl and the language then
+run the same simulated time, and every timer fires in the same order in
+both; with the real clock no test of it could print the same thing twice.
+
+The actors (`concurrency/actor/`, 27 modules, 10 test files) are not
+ported, and wait for step 29 (Stevan, 2026-11-30). They are made of three
+things the language refuses by design, not for want of a step: a
+handler declared by an attribute, `method on_ping :Receive(Ping)`, whose
+`MODIFY_CODE_ATTRIBUTES` fills a registry as perl compiles (attributes
+but the class ones are Cut, and the registry is a `my` in a class's
+block, D171); a handler called through a value, `$actor->$coderef(...)`
+(Later); and an actor made from a class's name a field holds,
+`Actor::Props->new(class => 'MyActor')` and then `$class->new(%$args)`
+(D173). Porting them is rewriting how every actor is written.
+
+| What | Decision | Places | Resented? |
+|---|---|---|---|
+| `Time::HiRes`: the monotonic clock and `sleep` | 22d; and a test can't show real time | ScheduledExecutor's `now` and `wait` | not here: a simulation is what a test wants. It shows in two checks, `not ok` under perl too: grey-static rounds a timer's end down to the millisecond, `int($t * 1000) * 0.001`, and an exact clock reaches 14.999 ms where a real one is always a little late |
+| `use constant` in a class | step 18 | 5 (Promise's three states, ScheduledExecutor's two precisions) | a little: the precisions are written out; Promise's states are class methods (D323), as the tests call `Promise->IN_PROGRESS` |
+| `my sub wrap` in a class | D160 | 1 | a little: a sub of the program, as perl's sees no field |
+| `$self->new(...)` | D173 | 2 | no: `__CLASS__->new(...)` |
+| a parameter with a field's name, `sub ($error)`, `method unsubscribe ($downstream)` | D178, T430 | 2 | no, and the first is a real hazard: perl hides the field in silence |
+| `eval { }` and `$@`; `@_` | D20; D17 | 1 and 3 in the tests; 1 | no |
+| `split '::' => __CLASS__` for the last part of a class's name | step 20 | 3, in debugging strings no test prints | no: a match's capture |
+| `@$sources`, `@$args` | D108 | 9, and 8 in the tests | no |
+| the tests: a class in a `package` block; `sub ping` and `sub pong` in a file that is a block here; `sub ($a, $b)`; `{ value => $x }` as a sub's value; `map { refaddr($_) => 1 }` | step 18 and 17a; step 8; D55; D113; D113 | 4; 2; 4; 3; 1 | little |
+| the tests: one reads the real clock (`Time::HiRes::sleep`); one catches the die of a `new` not given a required parameter, which is a fault here, and a fault is not caught (D178, D13) | 22d; D178 | 2 subtests, left out | no |
+
+**What the port found besides**: `refaddr`, which `SURFACE.md` had had
+In since step 17, had never been built, and was refused wherever it was
+written; grey-static's Executor tells its executors apart by it. Built
+at D324, and these programs use it as grey-static wrote it.
 
 ## Not on this machine
 
