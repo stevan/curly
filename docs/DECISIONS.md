@@ -3765,3 +3765,26 @@ know every string); `state` with it (D160 stands: Comparator's
 singletons wait on it); calling a class method on an object, as perl
 does (two meanings for one arrow, which the language cannot tell apart
 before types).
+
+
+**D324. `refaddr` is built: the address of what a reference is to.**
+*(Stevan, 2026-11-30: "fix the refaddr gap", found by the port of
+grey-static's concurrency, whose Executor tells its executors apart by
+it.)* `SURFACE.md` had it In since step 17, "imported by `use v5.42`;
+its number is unspecified", with no decision and no entry in the table
+of builtins, so every program that used it was refused. What perl does,
+run under 5.42 (claims17.py, `D324-...`): undef for undef and for any
+value that is no reference; for a reference of any kind (an array, a
+hash, a scalar, a sub, an object, a file handle) a positive whole number,
+the same for two references to one thing and different for two things
+alive at once; a named unary operator, as `reftype` is (`refaddr $r ==
+refaddr $s` compares the two). What is decided: the same, the number
+being where the runtime keeps the thing. The collector moves nothing, and
+`==` of two references compares that same pointer, so `refaddr` agrees
+with `==` by construction. The number differs from perl's and from run
+to run, as perl's does, so no test prints it (as no test shows a hash's
+order, D10, D14). Rejected: a number counted from 1 as each thing is first
+asked for, which would print the same in every run but needs a table of
+what was asked, and would still not be perl's number; leaving it out and
+taking the row back to Later (the census and grey-static use it, for
+identity and as a key).

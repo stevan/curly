@@ -178,6 +178,17 @@ rt_value rt_reftype(rt_ctx *cx, rt_value v) {
     return rt_undef();
 }
 
+// `refaddr` (D324): where what a reference is to lives, as a whole number,
+// and undef for what is no reference. The collector never moves what it
+// holds, and `==` of two references compares the same pointer, so two
+// references give one number exactly when `==` is true of them. The number
+// itself is the machine's, as perl's is, and no two runs need agree on it.
+rt_value rt_refaddr(rt_ctx *cx, rt_value v) {
+    if (!a_scalar(v.tag)) rt_fault(cx, "not a value");
+    if (!rt_ref_tag(v.tag)) return rt_undef();
+    return rt_int((int64_t)(uintptr_t)v.as.a);
+}
+
 // The pairs a constructor was given (D178, D187), looked at before any of
 // the construction runs: an odd count, then each name in turn (no
 // parameter of the class or a parent, or one given twice), then the first

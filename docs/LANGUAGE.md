@@ -3014,7 +3014,11 @@ identity; `ref` and `blessed` give its class's name and `reftype` gives
 `OBJECT` (`blessed` gives undef for anything else, `reftype` the kind of
 a reference, or undef); and wherever else a number or a string is wanted,
 printing and a hash's key among them, the fault `a reference where a
-string is wanted`, where perl uses its address. **`EXPR isa NAME`** is
+string is wanted`, where perl uses its address. **`refaddr($r)`** gives
+that address as a whole number, for any reference, and undef for what is
+no reference: two references give one number exactly when `==` is true of
+them, so it serves as a key for a set of objects; the number is the
+machine's, and changes from run to run, as perl's does. **`EXPR isa NAME`** is
 true for an object of the class or a class below it, and false for
 anything else; NAME is a class of the program's. It binds as perl has
 it, more loosely than arithmetic and `.`, so brackets go round it before

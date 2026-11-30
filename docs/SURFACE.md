@@ -270,7 +270,7 @@ Precedence and associativity are `perlop`'s. Chalk's
 | `$r->$#* = N`, `++` of it | In; `++` Cut | 16 census | D251, as `$#a = N` |
 | `ref` | In | 13a, 13c | D112: ARRAY, HASH, SCALAR, or REF when the scalar holds a reference; else the empty string (T242) |
 | Reading the scalar through undef, `defined $$r` and a loop's list too | Fault | 13c | D107: perl makes `$r` in silence there (T350), and dies everywhere else a read stands |
-| `reftype`, `blessed`, `refaddr` | In | 17 | Imported by `use v5.42`; `refaddr`'s number is unspecified |
+| `reftype`, `blessed`, `refaddr` | In | 17, D324 | Imported by `use v5.42`; each a named unary operator; `refaddr`'s number is where the runtime keeps the thing, undef for no reference, and agrees with `==` (built at D324; until then refused) |
 | A later part changing what a reference reaches, read through by an earlier part | Cut | | D109, D114 (T235, T236, T249): refused, in every walk over names |
 | An index or key of a chain changing what holds the container before it, `$v->{f()}` with `f` assigning `$v` | Cut | | D246 (T602): perl reads or stores a freed container; refused |
 | `weaken`, `unweaken`, `is_weak`, `is_tainted` | Cut | | D26; all imported by `use v5.42`, so the names are still taken (D21) |

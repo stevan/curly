@@ -316,4 +316,8 @@ class T { } say T->nope;""", out='', exit=255, err='^Can\'t\\ locate\\ object\\ 
 class T { sub e { } method m { } }
 my @l = T->e(1, 2); say scalar(@l); my $s = T->e; say defined $s ? "def" : "undef";
 my @k = T->new->m(1); say scalar(@k);""", out='0\nundef\n2\n'),
+    # ---- D324, refaddr: what perl gives for each kind of value
+    c('D324-kinds', 'DECISIONS D324', r"""use experimental "class"; class P { } my $x = 1; my $p = P->new; for my $v (undef, 5, "s", "") { print defined(refaddr($v)) ? "d" : "u" } say ""; for my $v ([], {}, \$x, $p, sub { 1 }) { print refaddr($v) =~ /^[1-9][0-9]*$/ ? "n" : "x" } say "";""", out='uuuu\nnnnnn\n'),
+    c('D324-identity', 'DECISIONS D324', r"""my @a; my $r = \@a; my $s = $r; say refaddr($r) == refaddr($s) ? "same" : "differ"; say refaddr(\@a) == refaddr({}) ? "same" : "differ"; my $x = 1; say refaddr(\$x) == refaddr(\$x) ? "same" : "differ";""", out='same\ndiffer\nsame\n'),
+    c('D324-unary', 'DECISIONS D324', r"""my $r = [1]; my $s = $r; say((refaddr $r == refaddr $s) ? "unary" : "list");""", out='unary\n'),
 ]
