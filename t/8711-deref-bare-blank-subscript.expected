@@ -1,0 +1,2 @@
+t/8711-deref-bare-blank-subscript.pl:5:5: a blank between @$r and its subscript: perl reads on into the subscript; write it hard against, @$r[...]
+exit: 1

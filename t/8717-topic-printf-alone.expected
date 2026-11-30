@@ -1,0 +1,2 @@
+t/8717-topic-printf-alone.pl:5:11: printf with no argument: perl takes $_ for the format, which is a string literal here (D124)
+exit: 1

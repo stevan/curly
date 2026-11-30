@@ -489,12 +489,14 @@ export const resolve = (program: Program): Resolution => {
             const found = [...scopes].reverse().find(s => s.has(e.name));
             // (In a sub with no name: perl's are the globals, read when the
             // sub runs, T362.)
-            if (found === undefined && hidden.has(e.name)) return refuse(`$${e.name} in a sub with no name: to perl it is the global $${e.name}, read when the sub runs, and not the ${e.name === '_' ? "for's, map's or grep's" : "sort's"} round it (D162); take the value into a my first`, e.pos);
+            // (A `$_` the program left out, D330, says what left it out.)
+            const said = e.implicit === undefined ? `$${e.name}` : `${e.implicit}, which reads $_,`;
+            if (found === undefined && hidden.has(e.name)) return refuse(`${said} in a sub with no name: to perl it is the global $${e.name}, read when the sub runs, and not the ${e.name === '_' ? "for's, map's or grep's" : "sort's"} round it (D162); take the value into a my first`, e.pos);
             if (found === undefined && pending.some(q => q.fn !== fn && q.ds.some(d => d.kind === 'my' && d.name === e.name))) {
                 return refuse(`$${e.name} is not declared yet: a my is seen from the statement after it (D55), and the sub is made before the store; write my $${e.name}; $${e.name} = sub { ... };, or __SUB__ for the sub itself`, e.pos);
             }
             if (found === undefined && (e.name === 'a' || e.name === 'b')) return refuse(`$${e.name} outside the block of a sort: $a and $b are the two values a sort gives its block, and are seen there alone`, e.pos);
-            if (found === undefined && e.name === '_') return refuse('$_ outside the block of a for, a map or a grep: it is the value they give their block, and is seen there alone (D17)', e.pos);
+            if (found === undefined && e.name === '_') return refuse(`${said} outside the block of a for, a map or a grep: ${e.implicit === undefined ? 'it' : '$_'} is the value they give their block, and is seen there alone (D17)`, e.pos);
             if (found === undefined && e.name === 'self' && inClassSub) return refuse('$self in a class method: it is called on a class, and has no object; perl does not compile it (D323)', e.pos);
             if (found === undefined && e.name === 'self' && inClass >= 0) return refuse("$self in a field's default: perl does not compile it (T401); a field's default sees the fields above it, and an ADJUST block sees $self", e.pos);
             if (found === undefined) {

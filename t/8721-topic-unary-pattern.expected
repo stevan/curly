@@ -1,0 +1,2 @@
+t/8721-topic-unary-pattern.pl:5:9: uc /.../: perl warns that this is ambiguous; write uc(/.../)
+exit: 1

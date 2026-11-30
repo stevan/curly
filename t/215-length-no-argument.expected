@@ -1,2 +1,2 @@
-t/215-length-no-argument.pl:4:5: length needs an argument
+t/215-length-no-argument.pl:4:5: length with no argument, which reads $_, outside the block of a for, a map or a grep: $_ is the value they give their block, and is seen there alone (D17)
 exit: 1

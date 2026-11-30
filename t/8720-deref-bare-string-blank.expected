@@ -1,0 +1,2 @@
+fault: not a reference to a scalar at t/8720-deref-bare-string-blank.pl line 5.
+exit: 1

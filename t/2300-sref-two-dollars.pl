@@ -1,5 +1,4 @@
-# kind: refused
-# perl runs it: '1\n'.
+# perl: '1' (D330).
 use v5.42;
 my $x = 1;
 my $r = \$x;

@@ -14,7 +14,8 @@ export type Name =
     // One of perl's named unary operators (D41): one argument, in brackets
     // or without, and without them it takes everything that binds tighter
     // than the row of perlop's table that is theirs.
-    | { kind: 'unary'; rt: string; bare?: string; effect?: true; volatile?: true }
+    // `topic` (D330): with no argument it is of `$_`, as perl's is.
+    | { kind: 'unary'; rt: string; bare?: string; effect?: true; volatile?: true; topic?: true }
     // Step 22 (D207): `bare` is the runtime function for the operator with
     // no argument, which `rand` and `srand` may be written with where an
     // expression ends; `effect`: it may stand alone as a statement, perl
@@ -114,28 +115,28 @@ export const NAMES: ReadonlyMap<string, Name> = new Map<string, Name>([
     // `sprintf` a value as `join` is; the list's first value is the
     // format, which compiler/src/format.ts reads.
     ['printf', { kind: 'statement', rt: 'rt_printf' }],
-    ['length', { kind: 'unary', rt: 'rt_length' }],
-    ['uc', { kind: 'unary', rt: 'rt_uc' }],
-    ['lc', { kind: 'unary', rt: 'rt_lc' }],
-    ['ucfirst', { kind: 'unary', rt: 'rt_ucfirst' }],
-    ['lcfirst', { kind: 'unary', rt: 'rt_lcfirst' }],
+    ['length', { kind: 'unary', rt: 'rt_length', topic: true }],
+    ['uc', { kind: 'unary', rt: 'rt_uc', topic: true }],
+    ['lc', { kind: 'unary', rt: 'rt_lc', topic: true }],
+    ['ucfirst', { kind: 'unary', rt: 'rt_ucfirst', topic: true }],
+    ['lcfirst', { kind: 'unary', rt: 'rt_lcfirst', topic: true }],
     // What `\Q` is in a string (step 16d, D256).
-    ['quotemeta', { kind: 'unary', rt: 'rt_quotemeta' }],
-    ['ord', { kind: 'unary', rt: 'rt_ord' }],
-    ['chr', { kind: 'unary', rt: 'rt_chr' }],
-    ['defined', { kind: 'unary', rt: 'rt_defined' }],
+    ['quotemeta', { kind: 'unary', rt: 'rt_quotemeta', topic: true }],
+    ['ord', { kind: 'unary', rt: 'rt_ord', topic: true }],
+    ['chr', { kind: 'unary', rt: 'rt_chr', topic: true }],
+    ['defined', { kind: 'unary', rt: 'rt_defined', topic: true }],
     // `ref` (step 13a; D112): ARRAY, HASH, or the empty string.
-    ['ref', { kind: 'unary', rt: 'rt_ref' }],
+    ['ref', { kind: 'unary', rt: 'rt_ref', topic: true }],
     // Step 22a (D201 to D203): perl's named unary operators of numbers.
-    ['int', { kind: 'unary', rt: 'rt_num_int' }],
-    ['abs', { kind: 'unary', rt: 'rt_num_abs' }],
-    ['sqrt', { kind: 'unary', rt: 'rt_num_sqrt' }],
-    ['sin', { kind: 'unary', rt: 'rt_num_sin' }],
-    ['cos', { kind: 'unary', rt: 'rt_num_cos' }],
-    ['exp', { kind: 'unary', rt: 'rt_num_exp' }],
-    ['log', { kind: 'unary', rt: 'rt_num_log' }],
-    ['hex', { kind: 'unary', rt: 'rt_hex' }],
-    ['oct', { kind: 'unary', rt: 'rt_oct' }],
+    ['int', { kind: 'unary', rt: 'rt_num_int', topic: true }],
+    ['abs', { kind: 'unary', rt: 'rt_num_abs', topic: true }],
+    ['sqrt', { kind: 'unary', rt: 'rt_num_sqrt', topic: true }],
+    ['sin', { kind: 'unary', rt: 'rt_num_sin', topic: true }],
+    ['cos', { kind: 'unary', rt: 'rt_num_cos', topic: true }],
+    ['exp', { kind: 'unary', rt: 'rt_num_exp', topic: true }],
+    ['log', { kind: 'unary', rt: 'rt_num_log', topic: true }],
+    ['hex', { kind: 'unary', rt: 'rt_hex', topic: true }],
+    ['oct', { kind: 'unary', rt: 'rt_oct', topic: true }],
     ['atan2', { kind: 'function', min: 2, rt: ['rt_atan2'] }],
     // Step 22c (D205 to D207).
     ['rand', { kind: 'unary', rt: 'rt_rand', bare: 'rt_rand0', effect: true, volatile: true }],

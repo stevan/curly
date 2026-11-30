@@ -60,6 +60,17 @@ and how many places in them.
 | an expression as an index in a string: `"$m[$i - 1]"` | D91 | 1 | 1 | a little |
 | `do { ... }` as a value | D58 (later) | 1 | 1 | a little |
 
+**Since** (2026-11-30): D330 took in the first row's forms, `@$r`,
+`%$r`, `$#$r`, `$$r[0]` and the slices (not `@{$r}[...]`, a subscript
+after braces, which stays cut), and of the seventh's every form but
+the default before an operator: `say for @a`, `map { ucfirst lc }`,
+`grep { length }`, `map EXPR, LIST`, a pattern alone. The programs
+keep what was written; each bend is the record of what the language
+was when it was met. Some later rows were loosened before it, by
+other decisions: `int` and `abs` (step 22a), `scalar` without brackets,
+`... or die` and `... or return`, `sort(LIST)` (D262) and D150's
+newline in a `sprintf` or a join.
+
 Of the 54 programs, 11 needed no bend at all: factorial, fibonacci,
 even-odd, bottles, ackermann, hanoi, collatz, binomial, sieve, tree and
 iterators (numbers, recursion, arrays, closures). Every program that

@@ -245,10 +245,21 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
             // is `rand(*2)`, T485).
             const operator = open.kind === '?' || (open.kind === 'op' && AFTER_BARE.has(open.text));
             if ((ends || operator) && name.bare !== undefined) return { kind: 'apply', name: head.text, args: [], pos: head.pos };
+            // With nothing where its argument would be, perl's is of `$_`
+            // (D330): only where the expression ends, since before an
+            // operator perl may read on for an argument (`length / 2` is a
+            // pattern, `int + 1` warns).
+            if ((ends || open.kind === ']') && name.topic) return { kind: 'apply', name: head.text, args: [topic(head)], pos: head.pos };
             if (ends) refuse(`${head.text} needs an argument`, head.pos);
+            if (name.topic && (open.kind === '?' || open.kind === ':' || ((open.kind === 'op' || open.kind === 'word') && infixOp(open.text) && !prefixOp(open.text)))) {
+                refuse(`${head.text} before ${show(open)}: perl may read on for its argument; write ${head.text} $_ or ${head.text}($_)`, head.pos);
+            }
             if (name.bare !== undefined && (open.kind === 'op' || open.kind === 'word') && infixOp(open.text) && !prefixOp(open.text)) {
                 refuse(`${head.text} before '${open.text}': perl takes what follows ${head.text} for its argument; write ${head.text}() ${open.text} ...`, head.pos);
             }
+            // A pattern written `/.../` right after one: perl warns that it is
+            // ambiguous (T798), and not of `m{...}` or brackets.
+            if (open.kind === 'match' && open.text.startsWith('/')) refuse(`${head.text} /.../: perl warns that this is ambiguous; write ${head.text}(/.../)`, head.pos);
             const arg = expression(NAMED_UNARY_ROW);
             // `ref $r . "x"` is `ref($r . "x")` to perl, which is never a
             // reference (T242): what was meant is the other grouping.
@@ -822,11 +833,35 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
         : v.name === 'a' || v.name === 'b' ? refuse(`$${v.name} is not a name a program may declare: $a and $b are the two values a sort gives its block`, v.pos)
         : v.name);
 
+    // The `$_` a builtin reads when the program leaves its argument out
+    // (D330), marked with the word that left it out.
+    const topic = (head: Token): Var => ({ kind: 'var', name: '_', pos: head.pos, implicit: head.kind === 'match' ? 'a pattern alone' : `${head.text} with no argument` });
+
     // `map { ... } LIST` and `grep { ... } LIST`, the word just read.
     const binder = (head: Token): Expr => {
         const open = next();
-        if (open.kind === '(') refuse(`${head.text} takes no brackets of its own: ${head.text} { ... } LIST`, open.pos);
-        if (open.kind !== '{') refuse(`${head.text} takes a block: ${head.text} { ... } LIST; with an expression and a comma it is not in the language (D85)`, open.pos);
+        if (open.kind === '(') refuse(`${head.text} takes no brackets of its own: ${head.text} { ... } LIST, or ${head.text} EXPR, LIST`, open.pos);
+        if (open.kind !== '{') {
+            // `map EXPR, LIST` (D330): the expression is the block's one
+            // statement. A bracket first is refused above, where perl takes
+            // it for all of map's arguments (T180).
+            i -= 1;
+            if (ends(open) || open.kind === ')' || open.kind === ']' || open.kind === ',' || open.kind === 'eof' || isModifier(open)) refuse(`${head.text} needs an expression and a list: ${head.text} { ... } LIST, or ${head.text} EXPR, LIST`, open.pos);
+            const outer = inList;
+            inList = false;
+            const expr = expression(COMMA_ROW);
+            inList = outer;
+            const comma = peek();
+            if (comma.kind !== ',') refuse(`${head.text} EXPR is followed by a comma and the list: ${head.text} EXPR, LIST; or a block, ${head.text} { ... } LIST`, comma.pos);
+            // `map $_ => 1, @a` maps (1, @a) to themselves, to perl: the fat
+            // comma ends the expression as any comma does.
+            if (comma.text === '=>') refuse(`'=>' after ${head.text}'s expression: perl takes what stands before it alone for the expression, and the rest for the list; for pairs write ${head.text} { (EXPR => ...) } LIST`, comma.pos);
+            next();
+            const after = peek();
+            if (ends(after) || after.kind === ')' || after.kind === ']' || after.kind === 'eof' || isModifier(after)) refuse(`${head.text} needs a list after its expression`, after.pos);
+            const body: Stmt[] = [{ kind: 'do', expr, pos: expr.pos }];
+            return { kind: 'binder', op: head.text, var: { kind: 'my', name: '_', pos: head.pos }, body, items: list(), pos: head.pos };
+        }
         const { body, items } = blockAndList(head, true);
         return { kind: 'binder', op: head.text, var: { kind: 'my', name: '_', pos: head.pos }, body, items, pos: head.pos };
     };
@@ -995,8 +1030,11 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
     // a prefix operator and its operand.
     const primary = (): Expr => {
         const t = next();
-        // A pattern alone matches `$_` (D234, D85).
-        if (t.kind === 'match') return refuse('a pattern alone matches $_: write $_ =~ /.../, or the variable it is for (D234, D85)', t.pos);
+        // A pattern alone matches `$_` (D330, amending D234 and D85).
+        if (t.kind === 'match') {
+            const regex = compileRegex(t.body, t.bodyPos, t.flags, t.flagsPos);
+            return { kind: 'match', subject: topic(t), regex, pos: t.pos };
+        }
         // JavaScript reads `0x1F`, `0b101` and `0o17` as perl does, and a
         // decimal to the nearest double, as perl does too.
         const digits = t.text.replaceAll('_', '');
@@ -1671,19 +1709,27 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
             }
             if (to !== undefined) {
                 const after = peek();
-                if (ends(after) || isModifier(after)) refuse(`${head.text} to a file handle with nothing to print: perl prints $_`, after.pos);
+                // (perl does not compile a block that gives the handle and
+                // nothing after it, D330.)
+                if (ends(after) || isModifier(after)) refuse(`${head.text} to a file handle with nothing to print: perl does not compile it`, after.pos);
                 if (after.kind === '(') refuse(`${head.text} to a file handle, and then (...): write the list without brackets of its own; to perl they would not hold all of it (T684)`, after.pos);
                 if (after.kind === ',') refuse(`',' after the file handle: perl prints the handle itself; no comma stands between the handle and the list`, after.pos);
             }
             if (stderr) {
                 next();
                 const after = peek();
-                if (ends(after) || isModifier(after)) refuse(`${head.text} ${handle.text} with nothing to print: perl prints $_`, after.pos);
+                if ((ends(after) || isModifier(after)) && head.text === 'printf') refuse(`${head.text} ${handle.text} with nothing to print: perl takes $_ for the format, which is a string literal here (D124)`, after.pos);
                 if (after.kind === '(') refuse(`${head.text} ${handle.text} (...): write the list without brackets of its own, ${head.text} ${handle.text} ...;`, after.pos);
                 if (touching(i - 2)) refuse(`${head.text}${handle.text}: a blank between ${head.text} and ${handle.text}`, handle.pos);
             }
-            // The argument is missing: perl would print $_ (D85).
-            if (ends(peek()) || isModifier(peek())) refuse(`${head.text} with no argument: perl prints $_, and the language has no implicit $_ (D85); write ${head.text} $_ ...;`, peek().pos);
+            // The argument is missing: perl prints $_ (D330, amending D85);
+            // `printf` takes it for the format, which is a literal here (D124).
+            const missing = ends(peek()) || isModifier(peek());
+            if (missing && head.text === 'printf') refuse('printf with no argument: perl takes $_ for the format, which is a string literal here (D124)', peek().pos);
+            if (missing) {
+                const args = [topic(head)];
+                return stderr ? { kind: 'call', name: head.text, args, handle: handle.text, pos: head.pos } : { kind: 'call', name: head.text, args, pos: head.pos };
+            }
             const args = argument(head);
             const after = peek();
             if (after.kind === ',') refuse(`',' after ${head.text}'s argument: a list is not in the language yet`, after.pos);

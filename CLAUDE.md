@@ -24,7 +24,8 @@ ports of grey-static (`functional/`, `stream/`, `datatypes/util/`,
 wait for step 29); the
 fuzzer and several independent reviews; the benchmarks against perl
 (D325, `make bench`), with six of grey-static's ports (Stream, Flow
-and its scaling, two networks; `make grey-bench`). **Not built**: 17b (roles) and
+and its scaling, two networks; `make grey-bench`); D330, a dereference
+without braces and `$_` where perl reads it unwritten. **Not built**: 17b (roles) and
 17c (representations), 18 (modules) and 18b (foreign functions, D329,
 after 18), 20 (`s///`, `split`, `tr`, `qr`),
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward

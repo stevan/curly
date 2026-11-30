@@ -1644,7 +1644,8 @@ to propose. A `return grep { ... } @a;` reached by a call for one
 value is still D18's fault. Rejected: refusing all four.
 
 **D85. `map` and `grep` take a block, and `$_` is always written.**
-*(User: accepted as recommended, 2026-11-25; step 10, Q4.)* `map
+*(User: accepted as recommended, 2026-11-25; step 10, Q4. Reversed by
+D330: `map EXPR, LIST`, and `$_` where perl reads it unwritten.)* `map
 EXPR, LIST` and `grep EXPR, LIST` are refused: it is the form where
 perl's parser guesses (`map ($_ * 2), (1, 2)` is a `map` of nothing,
 T180). A builtin with no argument does not mean `$_`: `grep {
@@ -1996,7 +1997,8 @@ by the operator. A fault can be made to agree later and no program
 changes. Rejected: perl's behaviour, for elements or exactly.
 **D108. A dereference is an arrow, a postfix form (`->@*`, `->%*`,
 `->$*`, `->$#*`, `->@[...]`, `->@{...}`) or braces round the whole
-container (`@{ }`, `%{ }`, `${ }`, `$#{ }`).** Cut: every form with
+container (`@{ }`, `%{ }`, `${ }`, `$#{ }`).** *(The forms with no
+braces were taken in by D330.)* Cut: every form with
 no braces (`@$r`, `$$r`, `$$r[0]`; T246), a subscript after braces
 (`${$r}[0]`), and the key-and-value slices (`%h{...}`, `->%[...]`).
 It amends `SURFACE.md`, which had the last two In. Rejected: `@$r`,
@@ -3336,7 +3338,7 @@ a list `/g` always starts at the beginning (T543).
 hash or a list is refused, and so is an unbracketed `!` before it
 (T547), and a pattern anywhere but on the right of one: a pattern
 alone, matching `$_`, is written `$_ =~ /.../` (D85). *(Builder's
-recommendation, 2026-11-27.)*
+recommendation, 2026-11-27. A pattern alone is taken in by D330.)*
 
 **D235. What a match is worth** (T548): where one value is wanted a
 boolean (D47), `!~` its opposite and always one value; where a list
@@ -3935,3 +3937,63 @@ perl within a tolerance instead (perl's own arithmetic need not be
 matched when both sides call the same engine); BLAS or a GPU inside the
 runtime itself (the oracle could not hold; the chat of 2026-11-30, and
 the brief).
+
+**D330. A dereference without braces, and `$_` where perl reads it
+unwritten, are taken in.** *(Stevan, 2026-11-30: "Lets D108 and D85,
+they are a quick fix and do not lose readability", on `examples/BENDS.md`,
+where D108 was the commonest bend, 28 programs and about 89 places; the
+reach of each, below, is the builder's default.)* It amends D108, D85
+and D234, and changes no runtime: each form is lexed or parsed as the
+form perl reads it as, which the language already had.
+
+*Dereference.* `@$r`, `%$r`, `$#$r` and `$$r` are `$r->@*`, `$r->%*`,
+`$r->$#*` and `$r->$*`; `$$r[I]` and `$$r{K}` are `$r->[I]` and
+`$r->{K}`, the chain going on after them; `@$r[...]` and `@$r{...}` are
+the slices `$r->@[...]` and `$r->@{...}`. The name is the reference's
+alone, as perl has it (`$$r[0]` is `${$r}[0]`, never `${$r[0]}`, T246),
+and may be `$_` (`@$_`, `$$_[0]`). In a string the same: `"@$r"`,
+`"@$r[0, 1]"`, `"$#$r"`, `"$$s"`, `"$$r[0]{k}"`. Still refused: a third
+sigil (`@$$r`, `$$$r`), which goes through the scalar a reference holds,
+as `->$*->` is not in the language; a blank before a subscript (`@$r
+[0]`, which perl reads as the slice); an arrow after (`@$r->[0]` dies or
+does not compile; `$$r->[0]` goes through the scalar); `%$r{...}`, a
+slice of keys and values (D108); `::` after the name, a variable of
+another package to perl; and `$$s` first after `say`, `print` or
+`printf` with a blank and a value after it, which perl takes for a file
+handle (`print $$s "a"`, as T26 has it for `$s`). After a value `%$r` is
+the modulus, to perl as here. The subscript after braces (`${$r}[0]`,
+`@{$r}[0]`) stays cut: it was not asked for, and is the parser's work,
+not the lexer's.
+
+*`$_`.* A named unary operator perl gives `$_` when it has no argument
+(`length`, `uc`, `lc`, `ucfirst`, `lcfirst`, `quotemeta`, `ord`, `chr`,
+`defined`, `ref`, `int`, `abs`, `sqrt`, `sin`, `cos`, `exp`, `log`,
+`hex`, `oct`; `topic` in `names.ts`) reads `$_` when nothing stands
+where its argument would: before `;`, `)`, `,`, `}`, `]`, the end of
+the file, or a statement's modifier. Before an operator it is refused
+(`length == 1`, `defined ? ...`, `ref eq ""`): perl reads on for an
+argument where it can (`length / 2` is a pattern, `int + 1` is
+`int(+1)` and warns), and the list of where it cannot is long and
+perl's. `say` and `print` with nothing to print print `$_`, to `STDERR`
+or `STDOUT` too; `printf` is refused, its format being a literal
+(D124), and so is a block that gives a handle and nothing after it,
+which perl does not compile. `map EXPR, LIST` and `grep EXPR, LIST` are
+the block with that one expression in it; a bracket first is refused,
+where perl takes the brackets for all of `map`'s arguments (T180), and
+so is `=>` after the expression: `map $_ => 1, @a` is the expression
+`$_` over the list `(1, @a)` to perl, which is never what was meant. A
+pattern alone is `$_ =~` that pattern, with every rule of D229 to D235.
+A named unary operator with a pattern written `/.../` after it is
+refused, where perl warns that it is ambiguous (T798, found by the
+review); `uc(/a/)` and `uc m{a}` are taken. The `$_` read is the one
+D17 has, seen where a `for`, a `map` or a `grep` gives it and nowhere
+else; the refusal outside says which
+builtin read it. Not taken: empty brackets (`lc()`, `say()`), `chomp;`
+and `chop;` (D130 has no `$_` for them), and the builtins of
+`Scalar::Util`, which take no default.
+
+Rejected: leaving both cut (D108's "a third spelling" and D85's
+"always written" were readability arguments, and Stevan weighed them
+the other way); the subscript after braces with them (above); taking
+the default before an operator by perl's list of what can begin a
+term, for a handful of programs and a table of toke.c's to keep.

@@ -12,12 +12,12 @@ chalk/fk6.pl	D19	'bless' is not in the language
 chalk/hc1.pl	D78	an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
 chalk/hc2.pl	D19	'our' is not in the language
 chalk/hc3.pl	D78	an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
-perlonjava/unit/array.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* or @{ $r }
+perlonjava/unit/array.pl	D80	splice needs brackets: splice(@a, ...)
 perlonjava/unit/core_global_sqrt_override.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 perlonjava/unit/defer_implicit_return_cleanup.pl	D16	'use feature' is not in the language
 perlonjava/unit/defined_dynamic_code.pl	D21	'&' before a sub's name or a reference: a call by '&' is cut (D21, D165); call a sub by its name with brackets, name(...), or through a reference, $f->(...)
 perlonjava/unit/hash_interpolation_warning.pl	D17	@_ is not in the language: a sub has a signature (D17)
-perlonjava/unit/hash_literal_anonymous_ref_cleanup.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* or %{ $r }
+perlonjava/unit/hash_literal_anonymous_ref_cleanup.pl	D17	@_ is not in the language: a sub has a signature (D17)
 perlonjava/unit/large_sub_interpreter_fallback.pl	D21	'&' before a sub's name or a reference: a call by '&' is cut (D21, D165); call a sub by its name with brackets, name(...), or through a reference, $f->(...)
 perlonjava/unit/map_source_mutation_snapshot.pl	D16	'use strict' is not in the language
 perlonjava/unit/numification_parser.pl	D38	0x1.999ap is not a number in the language
@@ -26,7 +26,7 @@ perlonjava/unit/refcount/map_return_destroy.pl	D19	'package' is not in the langu
 perlonjava/unit/regex/callback_local_scope.pl	D16	'use strict' is not in the language
 perlonjava/unit/regex/callback_mutation_rollback.pl	D16	'use strict' is not in the language
 perlonjava/unit/regex/extended_class_no_multifold.pl	D38	00df is not a number in the language
-perlonjava/unit/regex/joni_possessive_literal_region.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* or @{ $r }
+perlonjava/unit/regex/joni_possessive_literal_region.pl	D228	$&, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)
 perlonjava/unit/regex/joni_recursive_backreference.pl	D228	$&, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)
 perlonjava/unit/regex/joni_whole_pattern_recursion.pl	D228	$&, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)
 perlonjava/unit/regex/lazy_anychar_implicit_anchor.pl	D228	$&, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)
@@ -42,7 +42,7 @@ perlonjava/unit/source_parenthesized_increment_lvalue.pl	D17	@_ is not in the la
 perlonjava/unit/special_control_globals_stash.pl	D102	a comma in the block of a map, a grep or a sort: put the list in brackets, map { ($_ => 1) } ...
 perlonjava/unit/string_interpolation_at_caret.pl	D92	'@' in a double-quoted string begins an array, and no name is hard against it: write \@ for the character
 perlonjava/unit/substr_live_extent_modes.pl	D17	@_ is not in the language: a sub has a signature (D17)
-perlonjava/unit/utf8_downgrade_references.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* or @{ $r }
+perlonjava/unit/utf8_downgrade_references.pl	D19	'bless' is not in the language (D19)
 pod/perlcall-005.pl	D17	@_ is not in the language: a sub has a signature (D17)
 pod/perldata-021.pl	D15	${name[...]} in a string: perl warns that it is ambiguous; write $name[...]
 pod/perldata-025.pl	D111	in a string what stands in ${ ... } is a scalar variable, with subscripts or without (D111), or a name hard against both braces, ${name}
@@ -73,16 +73,15 @@ pod/perlintro-029.pl	D99	in a string a key is a word or a scalar variable, hard 
 pod/perlmod-027.pl	D13	'END' is not in the language
 pod/perlmod-029.pl	D13	'BEGIN' is not in the language
 pod/perlop-016.pl	D56	'++' is for a variable: ++$x
-pod/perlop-084.pl	D234	a pattern alone matches $_: write $_ =~ /.../, or the variable it is for (D234, D85)
+pod/perlop-084.pl	D80	a range where one value is wanted: '..' is another operator to perl there
 pod/perlop-170.pl	D228	$1, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)
 pod/perlop-174.pl	D61	a label is on a loop: after LOOP: comes while, until or for
 pod/perlop-238.pl	D123	a blank after '<<': a heredoc's terminator is a word hard against it, <<"END"
 pod/perlop-248.pl	D123	a blank after '<<': a heredoc's terminator is a word hard against it, <<"END"
 pod/perlre-039.pl	D228	$1, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)
-pod/perlre-098.pl	D234	a pattern alone matches $_: write $_ =~ /.../, or the variable it is for (D234, D85)
+pod/perlre-098.pl	D20	code in a pattern is cut
 pod/perlre-099.pl	D228	$1, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)
 pod/perlre-117.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
-pod/perlre-127.pl	D234	a pattern alone matches $_: write $_ =~ /.../, or the variable it is for (D234, D85)
 pod/perlre-131.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
 pod/perlre-142.pl	D20	code in a pattern is cut
 pod/perlre-161.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
@@ -91,10 +90,10 @@ pod/perlre-176.pl	D20	code in a pattern is cut
 pod/perlrebackslash-022.pl	D228	$1, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)
 pod/perlref-011.pl	D21	'&' before a sub's name or a reference: a call by '&' is cut (D21, D165); call a sub by its name with brackets, name(...), or through a reference, $f->(...)
 pod/perlrequick-004.pl	D229	a '$' in a pattern that is not at its end, or before ')' or '|': perl may take it for a variable (D229, T550); write \$ for the character
-pod/perlrequick-005.pl	D234	a pattern alone matches $_: write $_ =~ /.../, or the variable it is for (D234, D85)
+pod/perlrequick-005.pl	D55	$_ outside the block of a for, a map or a grep: it is the value they give their block, and is seen there alone (D17)
 pod/perlrequick-040.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
 pod/perlretut-005.pl	D229	a '$' in a pattern that is not at its end, or before ')' or '|': perl may take it for a variable (D229, T550); write \$ for the character
-pod/perlretut-006.pl	D234	a pattern alone matches $_: write $_ =~ /.../, or the variable it is for (D234, D85)
+pod/perlretut-006.pl	D55	$_ outside the block of a for, a map or a grep: it is the value they give their block, and is seen there alone (D17)
 pod/perlretut-168.pl	D22	after '$' comes a name: a letter or '_', then letters, digits and '_'
 pod/perlretut-169.pl	D20	code in a pattern is cut
 pod/perlretut-176.pl	D20	code in a pattern is cut
@@ -103,7 +102,7 @@ pod/perlretut-188.pl	D20	code in a pattern is cut
 pod/perlretut-189.pl	D228	$1, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)
 pod/perlsub-053.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
 pod/perlsub-082.pl	D19	'local' is not in the language
-pod/perlsub-123.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
+pod/perlsub-123.pl	D17	@_ is not in the language: a sub has a signature (D17)
 pod/perlsub-125.pl	D110	\ before '*': \ takes a named array, a named hash or a scalar variable, \@a, \%h or \$x (D110)
 pod/perlsub-158.pl	D13	'BEGIN' is not in the language
 pod/perlsub-161.pl	D13	'BEGIN' is not in the language
@@ -233,9 +232,7 @@ pvm/context-from-inside-02.pl	D13	expected a value, found 'caller'
 pvm/declarations-02.pl	D19	'::' hard after $main in a string: perl reads a variable of another package; write ${main}:: or $main\::
 pvm/declarations-03.pl	D16	'use feature' is not in the language
 pvm/dereferencing-02.pl	D108	a subscript after the braces of a dereference is cut (D108): write $r->[...], $r->{...}, or the slice $r->@[...], $r->@{...}
-pvm/dereferencing-04.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 pvm/dereferencing-06.pl	D108	a subscript after the braces of a dereference is cut (D108): write $r->[...], $r->{...}, or the slice $r->@[...], $r->@{...}
-pvm/dereferencing-07.pl	D108	$#$ before a name is cut (D108): the last index through a reference is written $r->$#* (step 13b)
 pvm/embedded-code-01.pl	D20	code in a pattern is cut
 pvm/eval-replacement-03.pl	D13	expected a value, found 'eval'
 pvm/formats-01.pl	D17	'format' is not in the language
@@ -293,9 +290,7 @@ pvm/symbol-table-01.pl	D17	$_[ is an element of perl's own @_ or %_, which are n
 pvm/symbol-table-02.pl	D110	\ before '*': \ takes a named array or a named hash, \@a or \%h (D110)
 pvm/symbol-table-04.pl	D19	'our' is not in the language
 pvm/symbol-table-05.pl	D19	'our' is not in the language
-pvm/taking-references-01.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
 pvm/taking-references-02.pl	D110	\ before a list: perl makes a list of a reference to each, which is cut (D110)
-pvm/taking-references-03.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 pvm/taking-references-04.pl	D16	'use feature' is not in the language
 pvm/tie-01.pl	D19	'package' is not in the language
 pvm/tie-02.pl	D19	'package' is not in the language
@@ -367,17 +362,14 @@ son-audit/a/aum61.pl	D19	'package' is not in the language
 son-audit/a/aum62.pl	D19	'package' is not in the language
 son-audit/a/aum63.pl	D19	'package' is not in the language
 son-audit/a/aum7.pl	D19	'our' is not in the language
-son-audit/a/aum73.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
 son-audit/a/aum76.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
 son-audit/a/aum8.pl	D19	'our' is not in the language
 son-audit/a/aum9.pl	D19	'our' is not in the language
 son-audit/a/aun1.pl	D19	'our' is not in the language
 son-audit/a/aun10.pl	D19	'our' is not in the language
-son-audit/a/aun100.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/a/aun102.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/a/aun100.pl	D19	'our' is not in the language
 son-audit/a/aun106.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/a/aun110.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/a/aun111.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/a/aun111.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/a/aun113.pl	D17	$e is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/a/aun115.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/a/aun116.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
@@ -387,8 +379,6 @@ son-audit/a/aun120.pl	D233	expected a value, found 'pos'
 son-audit/a/aun121.pl	D76	a later part of this list can change $s, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/a/aun122.pl	D76	a later part of this list can change $i, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/a/aun123.pl	D76	a later part of print's list can change $i, which an earlier part names: perl reads it after the change; take the value into a my first
-son-audit/a/aun126.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/a/aun12a.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/a/aun12e.pl	D19	'our' is not in the language
 son-audit/a/aun12f.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/a/aun13.pl	D19	'our' is not in the language
@@ -404,29 +394,24 @@ son-audit/a/aun138.pl	D17	$_[ is an element of perl's own @_ or %_, which are no
 son-audit/a/aun139.pl	D17	$y is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/a/aun14.pl	D19	'our' is not in the language
 son-audit/a/aun141.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
-son-audit/a/aun144.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/a/aun144.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
 son-audit/a/aun145.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/a/aun147.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/a/aun148.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/a/aun149.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/a/aun15.pl	D19	'our' is not in the language
 son-audit/a/aun154.pl	D78	an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
-son-audit/a/aun156.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
 son-audit/a/aun16.pl	D76	a later part of this list can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/a/aun160.pl	D19	'package' is not in the language
 son-audit/a/aun161.pl	D21	a sub may not be called AUTOLOAD: perl has a meaning of its own for the word
-son-audit/a/aun167.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/a/aun16b.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
 son-audit/a/aun16d.pl	D21	a sub may not be called DESTROY: perl has a meaning of its own for the word
 son-audit/a/aun16e.pl	D19	'package' is not in the language
 son-audit/a/aun16f.pl	D19	expected a value, found 'bless'
 son-audit/a/aun17.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/a/aun173.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/a/aun174.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/a/aun174.pl	D130	chomp takes one scalar variable here, chomp($x): its value, an array, a hash, an element and $_ are not in the language (D130)
 son-audit/a/aun175.pl	D57	a later piece of a concatenation changes $s, which an earlier piece reads: perl joins the pieces as one operation and reads each late; make the change a statement of its own
 son-audit/a/aun176.pl	D80	a list where one value is wanted: perl gives its last value, and warns of the others
 son-audit/a/aun177.pl	D17	expected a value, found 'each'
-son-audit/a/aun178.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
 son-audit/a/aun17a.pl	D19	'local' is not in the language
 son-audit/a/aun17b.pl	D55	$_ outside the block of a for, a map or a grep: it is the value they give their block, and is seen there alone (D17)
 son-audit/a/aun17c.pl	D19	'our' is not in the language
@@ -435,16 +420,12 @@ son-audit/a/aun17f.pl	D19	'our' is not in the language
 son-audit/a/aun18.pl	D19	'our' is not in the language
 son-audit/a/aun19.pl	D19	'our' is not in the language
 son-audit/a/aun2.pl	D19	'our' is not in the language
-son-audit/a/aun20.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
-son-audit/a/aun21.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/a/aun22.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/a/aun23.pl	D19	'our' is not in the language
-son-audit/a/aun28.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
+son-audit/a/aun28.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
 son-audit/a/aun3.pl	D19	'our' is not in the language
 son-audit/a/aun30.pl	D19	'our' is not in the language
 son-audit/a/aun31.pl	D78	an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
-son-audit/a/aun35.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
-son-audit/a/aun36.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
+son-audit/a/aun36.pl	D76	a later part of this list can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/a/aun37.pl	D80	an array among the targets takes every value that is left: it is the last target
 son-audit/a/aun4.pl	D19	'our' is not in the language
 son-audit/a/aun40.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -469,7 +450,7 @@ son-audit/a/aun72.pl	D19	'our' is not in the language
 son-audit/a/aun73.pl	D19	'our' is not in the language
 son-audit/a/aun74.pl	D19	'our' is not in the language
 son-audit/a/aun75.pl	D19	'our' is not in the language
-son-audit/a/aun76.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/a/aun76.pl	D16	'use strict' is not in the language
 son-audit/a/aun77.pl	D19	'our' is not in the language
 son-audit/a/aun78.pl	D19	'our' is not in the language
 son-audit/a/aun79.pl	D19	'our' is not in the language
@@ -495,12 +476,12 @@ son-audit/a/aun97.pl	D92	'$' in a double-quoted string begins a variable, and no
 son-audit/a/aun98.pl	D19	'our' is not in the language
 son-audit/a/aun99.pl	D19	'our' is not in the language
 son-audit/a/aux1.pl	D19	'our' is not in the language
-son-audit/a/aux10.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/a/aux11.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
-son-audit/a/aux12.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
+son-audit/a/aux10.pl	D16	'use strict' is not in the language
+son-audit/a/aux11.pl	D19	'our' is not in the language
+son-audit/a/aux12.pl	D19	'our' is not in the language
 son-audit/a/aux2.pl	D19	'our' is not in the language
 son-audit/a/aux3.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
-son-audit/a/aux5.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/a/aux5.pl	D19	'our' is not in the language
 son-audit/a/aux6.pl	D19	'our' is not in the language
 son-audit/a/aux7.pl	D19	'our' is not in the language
 son-audit/a/aux8.pl	D19	'our' is not in the language
@@ -542,11 +523,11 @@ son-audit/al/e07.pl	D17	$_ is read-only: in perl, changing it changes the list's
 son-audit/al/e08.pl	D19	'our' is not in the language
 son-audit/al/e09.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/al/e10.pl	D19	'our' is not in the language
-son-audit/al/g01.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/al/g01.pl	D13	'eval' is not in the language
 son-audit/al/g02.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/al/g03.pl	D19	'our' is not in the language
 son-audit/al/g04.pl	D13	'eval' is not in the language
-son-audit/al/g05.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/al/g05.pl	D13	'eval' is not in the language
 son-audit/al/g06.pl	D13	'eval' is not in the language
 son-audit/al/g07.pl	D13	'eval' is not in the language
 son-audit/al/g08.pl	D13	'eval' is not in the language
@@ -563,23 +544,20 @@ son-audit/f/a03.pl	D17	$_[ is an element of perl's own @_ or %_, which are not i
 son-audit/f/a04.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/a05.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/f/a06.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/f/a07.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/f/a08.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
-son-audit/f/a09.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
-son-audit/f/a10.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
-son-audit/f/a11.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
+son-audit/f/a08.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/f/a09.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/f/a10.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/f/a11.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/f/a16.pl	D19	'our' is not in the language
-son-audit/f/a17.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/f/a18.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/f/a20.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* or ${ $r }
+son-audit/f/a17.pl	D19	'our' is not in the language
+son-audit/f/a18.pl	D19	'our' is not in the language
 son-audit/f/a22.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/f/a23.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/f/a24.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/a25.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/f/a26.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/a27.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/f/a28.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/f/a29.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/f/a28.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
 son-audit/f/a30.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/a31.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/a32.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -592,25 +570,23 @@ son-audit/f/a42.pl	D57	a later piece of a concatenation calls g, which can chang
 son-audit/f/a44.pl	D76	a later part of '+' can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/f/a45.pl	D76	a later part of '+' can change %h, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/f/a46.pl	D109	a later part of '+' can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
-son-audit/f/a47.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/f/a47.pl	D57	a later piece of a concatenation changes what references reach, which an earlier piece reads: perl joins the pieces as one operation and reads each late; make the change a statement of its own
 son-audit/f/a48.pl	D80	a list where one value is wanted: perl gives its last value, and warns of the others
 son-audit/f/a49.pl	D76	a later part of this list can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/f/a59.pl	D102	a comma in the block of a map, a grep or a sort: put the list in brackets, map { ($_ => 1) } ...
 son-audit/f/a66.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/f/a69.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/f/a72.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/f/a74.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/f/a75.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-audit/f/a76.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/f/a76.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
 son-audit/f/a77.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/a78.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/a79.pl	D110	\ before a list: perl makes a list of a reference to each, which is cut (D110)
 son-audit/f/a80.pl	D110	\ before a list: perl makes a list of a reference to each, which is cut (D110)
-son-audit/f/a81.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/f/a82.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/f/a83.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/f/a84.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/f/a85.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/f/a81.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/f/a82.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/f/a83.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/f/a84.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/f/b10.pl	D56	the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/f/b16.pl	D228	$1, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)
 son-audit/f/b17.pl	D228	$1, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)
@@ -652,27 +628,21 @@ son-audit/f/b92.pl	D13	'eval' is not in the language
 son-audit/f/b93.pl	D13	'eval' is not in the language
 son-audit/f/b94.pl	D13	expected a value, found 'eval'
 son-audit/f/b95.pl	D13	expected a value, found 'eval'
-son-audit/f/c06.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/f/c07.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
 son-audit/f/c12.pl	D80	an array among the targets takes every value that is left: it is the last target
 son-audit/f/c16.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/f/c18.pl	D19	'our' is not in the language
 son-audit/f/c19.pl	D19	'our' is not in the language
-son-audit/f/c21.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/f/c21.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
 son-audit/f/c26.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/f/c30.pl	D19	'our' is not in the language
 son-audit/f/c31.pl	D19	'our' is not in the language
 son-audit/f/c37.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
-son-audit/f/c41.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/f/c42.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/f/c43.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
 son-audit/f/c46.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/c47.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/c48.pl	D17	$v is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/f/c49.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/f/c57.pl	D19	'our' is not in the language
 son-audit/f/c58.pl	D19	'our' is not in the language
-son-audit/f/c63.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/f/d01.pl	D19	'our' is not in the language
 son-audit/f/d02.pl	D19	'our' is not in the language
 son-audit/f/d03.pl	D19	'our' is not in the language
@@ -693,7 +663,7 @@ son-audit/f/d17.pl	D19	'our' is not in the language
 son-audit/f/d18.pl	D19	'our' is not in the language
 son-audit/f/d19.pl	D19	'our' is not in the language
 son-audit/f/d20.pl	D19	'our' is not in the language
-son-audit/f/d21.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/f/d21.pl	D19	'our' is not in the language
 son-audit/f/d22.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/f/d23.pl	D19	'our' is not in the language
 son-audit/f/d24.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
@@ -758,9 +728,9 @@ son-audit/f/e07.pl	D13	expected a value, found 'eval'
 son-audit/f/e08.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/f/e09.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/f/e10.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
-son-audit/f/e11.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/f/e12.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/f/e13.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/f/e11.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
+son-audit/f/e12.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
+son-audit/f/e13.pl	D13	'eval' is not in the language (D20)
 son-audit/f/e14.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/f/e15.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/f/e16.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
@@ -776,7 +746,7 @@ son-audit/f/e25.pl	D13	'eval' is not in the language
 son-audit/f/e26.pl	D13	'eval' is not in the language
 son-audit/f/e27.pl	D13	'eval' is not in the language
 son-audit/f/e28.pl	D19	'local' is not in the language
-son-audit/f/e29.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/f/e29.pl	D13	'eval' is not in the language
 son-audit/f/e30.pl	D13	'eval' is not in the language
 son-audit/f/e31.pl	D16	'use feature' is not in the language
 son-audit/f/e32.pl	D16	'use feature' is not in the language
@@ -811,23 +781,13 @@ son-audit/f/e61.pl	D92	'$' in a double-quoted string begins a variable, and no n
 son-audit/f/e62.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
 son-audit/f/e63.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
 son-audit/f/e64.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
-son-audit/f/e65.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
-son-audit/f/g05.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
+son-audit/f/e65.pl	D13	'eval' is not in the language (D20)
 son-audit/f/g09.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/f/g27.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
-son-audit/f/g30.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/f/g31.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/f/g32.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/f/g33.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/f/g35.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
 son-audit/f/g36.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/g38.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/f/g39.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/f/g40.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/g41.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/f/g42.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/f/g43.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
-son-audit/f/g44.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/f/g45.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/g46.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/g47.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -836,7 +796,7 @@ son-audit/f/g56.pl	D17	$_[ is an element of perl's own @_ or %_, which are not i
 son-audit/f/g57.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/g58.pl	D19	'package' is not in the language
 son-audit/f/g59.pl	D19	'package' is not in the language
-son-audit/f/g60.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/f/g60.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
 son-audit/f/h01.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/h02.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/h03.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -870,7 +830,7 @@ son-audit/f/i11.pl	D56	the left side of '*=' is a variable, an element, an array
 son-audit/f/i12.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/f/i13.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/f/i14.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/f/i15.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/f/i15.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
 son-audit/f/i16.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
 son-audit/f/i17.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/i18.pl	D56	the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
@@ -881,7 +841,7 @@ son-audit/f/i22.pl	D56	the left side of '+=' is a variable, an element, an array
 son-audit/f/i23.pl	D56	the left side of '+=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/f/i24.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
 son-audit/f/i25.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
-son-audit/f/i26.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/f/i26.pl	D110	\ before a list: perl makes a list of a reference to each, which is cut (D110)
 son-audit/f/i27.pl	D56	the left side of '+=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/f/j01.pl	D19	'our' is not in the language
 son-audit/f/j02.pl	D19	'our' is not in the language
@@ -896,11 +856,11 @@ son-audit/f/j10.pl	D19	'our' is not in the language
 son-audit/f/j11.pl	D130	chomp takes one scalar variable here, chomp($x): its value, an array, a hash, an element and $_ are not in the language (D130)
 son-audit/f/j12.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/f/j13.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
-son-audit/f/j14.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/f/j14.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/f/j15.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/f/j19.pl	D19	'our' is not in the language
 son-audit/f/j20.pl	D19	'our' is not in the language
-son-audit/f/j21.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/f/j21.pl	D19	'our' is not in the language
 son-audit/f/j22.pl	D19	'our' is not in the language
 son-audit/f/j23.pl	D19	'our' is not in the language
 son-audit/f/j24.pl	D19	'our' is not in the language
@@ -915,7 +875,6 @@ son-audit/f/k14.pl	D17	$_[ is an element of perl's own @_ or %_, which are not i
 son-audit/f/k15.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/f/k16.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/k17.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/f/k18.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/f/k19.pl	D16	'use feature' is not in the language
 son-audit/f/k20.pl	D16	'use feature' is not in the language
 son-audit/f/k21.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
@@ -953,7 +912,6 @@ son-audit/f/l22.pl	D17	$_ is read-only: in perl, changing it changes the list's 
 son-audit/f/l23.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/f/l24.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/f/l25.pl	D19	'our' is not in the language
-son-audit/f/l26.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
 son-audit/f/l27.pl	D19	'our' is not in the language
 son-audit/f/l28.pl	D19	'our' is not in the language
 son-audit/f/l29.pl	D19	'::' hard after $main in a string: perl reads a variable of another package; write ${main}:: or $main\::
@@ -961,13 +919,13 @@ son-audit/f/l30.pl	D19	'our' is not in the language
 son-audit/f/l31.pl	D19	'our' is not in the language
 son-audit/f/l32.pl	D19	'our' is not in the language
 son-audit/f/l33.pl	D19	'our' is not in the language
-son-audit/f/l34.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/f/l35.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/f/l34.pl	D19	'our' is not in the language
+son-audit/f/l35.pl	D19	'our' is not in the language
 son-audit/f/l36.pl	D19	'our' is not in the language
 son-audit/f/l37.pl	D19	'our' is not in the language
 son-audit/f/l38.pl	D17	expected a value, found 'each'
 son-audit/f/l40.pl	D13	'continue' is not in the language
-son-audit/f/l41.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/f/l41.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
 son-audit/f/l42.pl	D17	for $x (...) borrows a variable from outside the loop: for my $x (...)
 son-audit/f/l43.pl	D19	'our' is not in the language
 son-audit/f/l44.pl	D110	\$x: a reference to a loop's variable is cut (D110): to perl it is the list's own element; take the value into a my first
@@ -976,10 +934,9 @@ son-audit/f/l50.pl	D19	'our' is not in the language
 son-audit/f/l51.pl	D19	'our' is not in the language
 son-audit/f/l52.pl	D19	'our' is not in the language
 son-audit/f/l53.pl	D19	'our' is not in the language
-son-audit/f/l54.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/f/l54.pl	D19	'our' is not in the language
 son-audit/f/l56.pl	D19	'our' is not in the language
 son-audit/f/l57.pl	D19	'our' is not in the language
-son-audit/f/l58.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/f/l59.pl	D19	'our' is not in the language
 son-audit/f/l60.pl	D19	'our' is not in the language
 son-audit/f/l61.pl	D19	'our' is not in the language
@@ -996,7 +953,6 @@ son-audit/f/m07.pl	D130	chomp takes one scalar variable here, chomp($x): its val
 son-audit/f/m08.pl	D22	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/f/m09.pl	D80	splice where one value is wanted: perl gives the last element it removed; assign it to an array
 son-audit/f/m10.pl	D80	reverse where one value is wanted: perl joins its arguments and reverses the characters there, which is another function
-son-audit/f/m17.pl	D85	ord needs an argument
 son-audit/f/m22.pl	D78	an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
 son-audit/f/m26.pl	D56	my $u here: a my begins a statement or a for, or stands in the test of an if or a while, where it is always reached
 son-audit/f/m27.pl	D80	reverse where one value is wanted: perl joins its arguments and reverses the characters there, which is another function
@@ -1027,7 +983,7 @@ son-audit/f/n14.pl	D16	'use feature' is not in the language
 son-audit/f/n15.pl	D13	'eval' is not in the language
 son-audit/f/n16.pl	D13	'eval' is not in the language
 son-audit/f/n17.pl	D19	'our' is not in the language
-son-audit/f/n18.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/f/n18.pl	D13	'eval' is not in the language
 son-audit/f/n19.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
 son-audit/f/n20.pl	D13	'eval' is not in the language
 son-audit/f/n21.pl	D13	'eval' is not in the language
@@ -1041,7 +997,7 @@ son-audit/f/o03.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/f/o04.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/f/o05.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/o06.pl	D19	'package' is not in the language
-son-audit/f/o07.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
+son-audit/f/o07.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
 son-audit/f/o08.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/f/o09.pl	D19	'package' is not in the language
 son-audit/f/o10.pl	D19	'::' hard after $D in a string: perl reads a variable of another package; write ${D}:: or $D\::
@@ -1099,7 +1055,6 @@ son-audit/f/s08.pl	D22	after '$' comes a name: a letter or '_', then letters, di
 son-audit/f/s09.pl	D19	'our' is not in the language
 son-audit/f/s12.pl	D54	else after unless: write it as an if
 son-audit/f/s13.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
-son-audit/f/s15.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/f/s21.pl	D21	-n: a minus hard against one letter is a file test, to perl; put a blank after the minus, or brackets round what it negates
 son-audit/f/s26.pl	D19	'our' is not in the language
 son-audit/f/s27.pl	D19	'our' is not in the language
@@ -1110,10 +1065,8 @@ son-audit/f/s31.pl	D76	a later part of '+' can change @g, which an earlier part 
 son-audit/f/s32.pl	D57	a later piece of a concatenation calls n, which can change $s, which an earlier piece reads: perl joins the pieces as one operation and reads each late; make the call a statement of its own
 son-audit/f/s34.pl	D76	a later part of join can change $s, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/f/s35.pl	D57	a later piece of a concatenation calls n, which can change @a, which an earlier piece reads: perl joins the pieces as one operation and reads each late; make the call a statement of its own
-son-audit/f/s43.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/f/s45.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
 son-audit/f/s48.pl	D19	'our' is not in the language
-son-audit/f/s49.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
+son-audit/f/s49.pl	D19	'our' is not in the language
 son-audit/f/s50.pl	D111	@{[ in a string puts code in it, which is cut (D111): work the value out before the string, into a my, and put that in it
 son-audit/f/s51.pl	D19	'our' is not in the language
 son-audit/f/s52.pl	D19	'our' is not in the language
@@ -1124,7 +1077,7 @@ son-audit/f/s56.pl	D17	$_[ is an element of perl's own @_ or %_, which are not i
 son-audit/f/s57.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/f/s58.pl	D19	'our' is not in the language
 son-audit/f/s59.pl	D19	'our' is not in the language
-son-audit/f/s60.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/f/s60.pl	D19	'our' is not in the language
 son-audit/f/w05.pl	D19	'our' is not in the language
 son-audit/f/w06.pl	D19	'our' is not in the language
 son-audit/f/w08.pl	D19	'our' is not in the language
@@ -1136,7 +1089,6 @@ son-audit/f/w15.pl	D78	an assignment of a list is a statement: perl gives the co
 son-audit/f/w16.pl	D78	an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
 son-audit/f/w18.pl	D19	'our' is not in the language
 son-audit/f/w21.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/f/w22.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
 son-audit/f/w24.pl	D19	'our' is not in the language
 son-audit/f/w25.pl	D80	an array among the targets takes every value that is left: it is the last target
 son-audit/f/w27.pl	D19	'our' is not in the language
@@ -1153,8 +1105,7 @@ son-audit/l/lw26.pl	D19	'our' is not in the language
 son-audit/l/lw27.pl	D19	'local' is not in the language
 son-audit/l/lw28.pl	D19	'our' is not in the language
 son-audit/l/lw3.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
-son-audit/l/lw33.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/l/lw36.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/l/lw36.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/l/lw37.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/l/lw39.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/l/lw4.pl	D22	after '$' comes a name: a letter or '_', then letters, digits and '_'
@@ -1196,13 +1147,13 @@ son-audit/l/lw76.pl	D55	$_ outside the block of a for, a map or a grep: it is th
 son-audit/l/lw77.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/l/lw78.pl	D17	$e is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/l/lw79.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
-son-audit/l/lw8.pl	D85	length needs an argument
+son-audit/l/lw8.pl	D130	chomp takes one scalar variable here, chomp($x): its value, an array, a hash, an element and $_ are not in the language (D130)
 son-audit/l/lw80.pl	D17	$e is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/l/lw81.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/l/lw82.pl	D17	$e is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/l/lw83.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/l/lw84.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
-son-audit/l/lw85.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/l/lw85.pl	D110	\$x: a reference to a loop's variable is cut (D110): to perl it is the list's own element; take the value into a my first
 son-audit/l/lw86.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/l/lw87.pl	D17	$e is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/l/lw88.pl	D17	$e is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
@@ -1246,8 +1197,8 @@ son-audit/p/ag37.pl	D109	a later part of print's list can change what references
 son-audit/p/ag38.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/p/ag39.pl	D130	chomp is a statement here, and has no value: perl gives how many characters it took (D130)
 son-audit/p/ag4.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/p/ag41.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/p/ag42.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/p/ag41.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
+son-audit/p/ag42.pl	D109	a later part of print's list can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/p/ag43.pl	D109	a later part of print's list can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/p/ag5.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/p/ag6.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -1255,19 +1206,15 @@ son-audit/p/ag7.pl	D17	$_[ is an element of perl's own @_ or %_, which are not i
 son-audit/p/ag8.pl	D19	'our' is not in the language
 son-audit/p/ag9.pl	D19	'our' is not in the language
 son-audit/p/al1.pl	D17	$y is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
-son-audit/p/al12.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/p/al14.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/p/al14.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/p/al16.pl	D17	$e is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/p/al17.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/p/al19.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/p/al2.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/p/al20.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/p/al26.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
 son-audit/p/al3.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/p/al30.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/p/al4.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/p/al6.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/p/al7.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
 son-audit/p/al8.pl	D56	the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/p/ar1.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/p/ar10.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -1306,7 +1253,7 @@ son-audit/p/ca20.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/p/ca21.pl	D19	'our' is not in the language
 son-audit/p/ca22.pl	D19	'our' is not in the language
 son-audit/p/ca23.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
-son-audit/p/ca24.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/p/ca24.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
 son-audit/p/ca27.pl	D21	'&' before a sub's name or a reference: a call by '&' is cut (D21, D165); call a sub by its name with brackets, name(...), or through a reference, $f->(...)
 son-audit/p/ca28.pl	D21	'&' before a sub's name or a reference: a call by '&' is cut (D21, D165); call a sub by its name with brackets, name(...), or through a reference, $f->(...)
 son-audit/p/ca29.pl	D21	a sub may not be called DESTROY: perl has a meaning of its own for the word
@@ -1320,7 +1267,6 @@ son-audit/p/ca9.pl	D17	$_[ is an element of perl's own @_ or %_, which are not i
 son-audit/p/chop2.pl	D130	chomp takes one scalar variable here, chomp($x): its value, an array, a hash, an element and $_ are not in the language (D130)
 son-audit/p/chop3.pl	D130	chomp takes one scalar variable here, chomp($x): its value, an array, a hash, an element and $_ are not in the language (D130)
 son-audit/p/cl17.pl	D19	'local' is not in the language
-son-audit/p/cl18.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
 son-audit/p/cl23.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/p/cl24.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/p/cl7.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -1335,9 +1281,8 @@ son-audit/p/dyn2.pl	D17	$_[ is an element of perl's own @_ or %_, which are not 
 son-audit/p/ef10.pl	D19	expected a value, found 'bless'
 son-audit/p/ef11.pl	D19	'package' is not in the language
 son-audit/p/ef2.pl	D21	printf is a statement, and has no value
-son-audit/p/ef23.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/p/ef24.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/p/ef25.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/p/ef24.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
+son-audit/p/ef25.pl	D19	'our' is not in the language
 son-audit/p/ef26.pl	D19	'our' is not in the language
 son-audit/p/ef27.pl	D19	'our' is not in the language
 son-audit/p/ef28.pl	D19	'our' is not in the language
@@ -1395,7 +1340,6 @@ son-audit/p/im19.pl	D92	'$' in a double-quoted string begins a variable, and no 
 son-audit/p/im2.pl	D19	'package' is not in the language
 son-audit/p/im20.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/p/im21.pl	D13	expected a value, found 'eval'
-son-audit/p/im23.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
 son-audit/p/im3.pl	D19	'package' is not in the language
 son-audit/p/im4.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/p/im5.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -1406,7 +1350,6 @@ son-audit/p/im9.pl	D16	'no warnings' goes at the top, after 'use v5.42;' and bef
 son-audit/p/io3.pl	D270	'select' is not in the language
 son-audit/p/io5.pl	D22	'select' is not in the language
 son-audit/p/io6.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
-son-audit/p/la2.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
 son-audit/p/la3.pl	D19	'our' is not in the language
 son-audit/p/la31.pl	D80	an array among the targets takes every value that is left: it is the last target
 son-audit/p/la4.pl	D78	an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
@@ -1429,14 +1372,14 @@ son-audit/p/lo4.pl	D19	'our' is not in the language
 son-audit/p/lo5.pl	D19	'our' is not in the language
 son-audit/p/lo6.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/p/lo7.pl	D19	'our' is not in the language
-son-audit/p/lo8.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/p/lo8.pl	D19	'our' is not in the language
 son-audit/p/lo9.pl	D19	'our' is not in the language
 son-audit/p/lp16.pl	D13	'continue' is not in the language
 son-audit/p/lp17.pl	D13	'redo' is not in the language
 son-audit/p/lp23.pl	D19	'our' is not in the language
 son-audit/p/lp25.pl	D13	'goto' is not in the language
 son-audit/p/lp26.pl	D61	a label is on a loop: after AGAIN: comes while, until or for
-son-audit/p/lp28.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/p/lp28.pl	D17	$c is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/p/lp8.pl	D13	'redo' is not in the language
 son-audit/p/lp9.pl	D13	'redo' is not in the language
 son-audit/p/pa1.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -1445,7 +1388,7 @@ son-audit/p/pa3.pl	D19	'our' is not in the language
 son-audit/p/pa4.pl	D19	'our' is not in the language
 son-audit/p/pg1.pl	D19	'our' is not in the language
 son-audit/p/pg10.pl	D19	'our' is not in the language
-son-audit/p/pg11.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/p/pg11.pl	D19	'our' is not in the language
 son-audit/p/pg12.pl	D19	'::' hard after $Cnt in a string: perl reads a variable of another package; write ${Cnt}:: or $Cnt\::
 son-audit/p/pg13.pl	D19	'our' is not in the language
 son-audit/p/pg14.pl	D19	'our' is not in the language
@@ -1479,11 +1422,10 @@ son-audit/p/pl9.pl	D19	'our' is not in the language
 son-audit/p/rn1.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
 son-audit/p/rn2.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
 son-audit/p/rn8.pl	D21	-s: a minus hard against one letter is a file test, to perl; put a blank after the minus, or brackets round what it negates
-son-audit/p/sg1.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/p/st1.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
 son-audit/p/st10.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
 son-audit/p/st11.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
-son-audit/p/st12.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/p/st12.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
 son-audit/p/st13.pl	D19	'our' is not in the language
 son-audit/p/st14.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
 son-audit/p/st15.pl	D19	'bless' is not in the language
@@ -1509,17 +1451,14 @@ son-audit/p/tp8.pl	D19	'our' is not in the language
 son-audit/p/tp9.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/p/w1lib2.pl	D19	'::' hard after $main in a string: perl reads a variable of another package; write ${main}:: or $main\::
 son-audit/p/w1lib5.pl	D19	'::' hard after $main in a string: perl reads a variable of another package; write ${main}:: or $main\::
-son-audit/p/wa1.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
-son-audit/p/wa2.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/p/wa23.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
+son-audit/p/wa23.pl	D19	'our' is not in the language
 son-audit/p/wa24.pl	D19	'our' is not in the language
 son-audit/p/wa25.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
-son-audit/p/wa3.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
-son-audit/p/wa8.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
+son-audit/p/wa8.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/q/nv1.pl	D19	'our' is not in the language
 son-audit/q/nv10.pl	D19	'our' is not in the language
 son-audit/q/nv11.pl	D19	'our' is not in the language
-son-audit/q/nv12.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/q/nv12.pl	D19	'our' is not in the language
 son-audit/q/nv13.pl	D19	'our' is not in the language
 son-audit/q/nv14.pl	D19	'our' is not in the language
 son-audit/q/nv2.pl	D19	'our' is not in the language
@@ -1541,7 +1480,6 @@ son-audit/q/rv6.pl	D78	scalar names an array, found '(': scalar(@a), or scalar($
 son-audit/q/rv7.pl	D78	scalar names an array, found '(': scalar(@a), or scalar($r->@*)
 son-audit/q/vp10.pl	D76	a later part of '+' can change %h, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/q/vp11.pl	D19	'our' is not in the language
-son-audit/q/vp12.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
 son-audit/q/vp15.pl	D55	$_ outside the block of a for, a map or a grep: it is the value they give their block, and is seen there alone (D17)
 son-audit/q/vp19.pl	D19	expected a value, found 'bless'
 son-audit/q/vp20.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -1555,10 +1493,8 @@ son-audit/r/a02.pl	D17	$x is its loop's variable, and read-only: in perl, changi
 son-audit/r/a03.pl	D19	'our' is not in the language
 son-audit/r/a04.pl	D19	'our' is not in the language
 son-audit/r/a05.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
-son-audit/r/a06.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/r/a12.pl	D19	'our' is not in the language
 son-audit/r/a14.pl	D19	'our' is not in the language
-son-audit/r/a15.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
 son-audit/r/a16.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/r/a17.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/r/a18.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -1571,7 +1507,7 @@ son-audit/r/a28.pl	D17	$_ is read-only: in perl, changing it changes the list's 
 son-audit/r/a30.pl	D19	'local' is not in the language
 son-audit/r/a31.pl	D19	'our' is not in the language
 son-audit/r/a32.pl	D19	'our' is not in the language
-son-audit/r/a35.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/r/a35.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/r/a37.pl	D13	'continue' is not in the language
 son-audit/r/a39.pl	D19	'our' is not in the language
 son-audit/r/b01.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
@@ -1615,8 +1551,8 @@ son-audit/r/b38.pl	D17	$_[ is an element of perl's own @_ or %_, which are not i
 son-audit/r/b39.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
 son-audit/r/b40.pl	D19	'our' is not in the language
 son-audit/r/c01.pl	D19	'our' is not in the language
-son-audit/r/c02.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/r/c03.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/r/c02.pl	D19	'our' is not in the language
+son-audit/r/c03.pl	D16	'use strict' is not in the language
 son-audit/r/c04.pl	D19	'our' is not in the language
 son-audit/r/c05.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/r/c06.pl	D19	'our' is not in the language
@@ -1651,7 +1587,6 @@ son-audit/r/e08.pl	D130	chomp takes one scalar variable here, chomp($x): its val
 son-audit/r/e09.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/r/e10.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/r/e11.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
-son-audit/r/e12.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/r/e13.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/r/e15.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/r/e16.pl	D17	@_ is not in the language: a sub has a signature (D17)
@@ -1675,7 +1610,6 @@ son-audit/r/e40.pl	D17	$x is its loop's variable, and read-only: in perl, changi
 son-audit/r/f04.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
 son-audit/r/f07.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/r/f09.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/r/f10.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
 son-audit/r/f12.pl	D76	a later part of this list can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/r/f15.pl	D57	a later piece of a concatenation calls a sub through a reference, which can change $s, which an earlier piece reads: perl joins the pieces as one operation and reads each late; make the call a statement of its own
 son-audit/r/f16.pl	D76	a later part of '+' can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
@@ -1689,7 +1623,7 @@ son-audit/r/g04.pl	D19	'our' is not in the language
 son-audit/r/g05.pl	D19	'our' is not in the language
 son-audit/r/g06.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/r/g07.pl	D19	'our' is not in the language
-son-audit/r/g08.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
+son-audit/r/g08.pl	D19	'our' is not in the language
 son-audit/r/g09.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/r/g10.pl	D19	'our' is not in the language
 son-audit/r/g11.pl	D76	a later part of join can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
@@ -1705,7 +1639,6 @@ son-audit/r/h08.pl	D19	'our' is not in the language
 son-audit/r/h09.pl	D19	'our' is not in the language
 son-audit/r/h11.pl	D78	an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
 son-audit/r/h14.pl	D100	a target of a list assignment is a variable, an element, undef, or, last, an array or a hash
-son-audit/r/h18.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
 son-audit/r/h23.pl	D78	an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
 son-audit/r/h25.pl	D19	'our' is not in the language
 son-audit/r/h26.pl	D78	an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
@@ -1720,11 +1653,11 @@ son-audit/r/i07.pl	D19	'our' is not in the language
 son-audit/r/i08.pl	D19	'our' is not in the language
 son-audit/r/i09.pl	D19	'our' is not in the language
 son-audit/r/i10.pl	D19	'our' is not in the language
-son-audit/r/i11.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/r/i11.pl	D19	'our' is not in the language
 son-audit/r/i12.pl	D19	'our' is not in the language
 son-audit/r/i13.pl	D19	'our' is not in the language
 son-audit/r/i14.pl	D19	'our' is not in the language
-son-audit/r/i15.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/r/i15.pl	D19	'our' is not in the language
 son-audit/r/i16.pl	D19	'our' is not in the language
 son-audit/r/i17.pl	D19	'our' is not in the language
 son-audit/r/i18.pl	D19	'our' is not in the language
@@ -1733,12 +1666,9 @@ son-audit/r/i20.pl	D19	'our' is not in the language
 son-audit/r/j01.pl	D228	$1, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)
 son-audit/r/j02.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
 son-audit/r/j04.pl	D56	the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
-son-audit/r/j05.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/r/j05.pl	D110	\ before 'substr': \ takes a named array, a named hash or a scalar variable, \@a, \%h or \$x (D110)
 son-audit/r/j09.pl	D16	'no warnings' goes at the top, after 'use v5.42;' and before anything else
 son-audit/r/j11.pl	D80	a match under /g where one value is wanted: perl goes on from where the last one left off (pos), which is cut (D233, T543); take the matches as a list
-son-audit/r/j26.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
-son-audit/r/j27.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/r/j28.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
 son-audit/r/j31.pl	D13	'wantarray' is not in the language
 son-audit/r/j35.pl	D76	a later part of this list can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/r/j36.pl	D76	a later part of this list can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
@@ -1752,13 +1682,11 @@ son-audit/r/j44.pl	D76	a later part of this list can change @a, which an earlier
 son-audit/r/j46.pl	D76	a later part of this list can change %h, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/r/j47.pl	D76	a later part of this list can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/r/j48.pl	D76	a later part of this list can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
-son-audit/r/j49.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/r/j49.pl	D109	a later part of this list can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/r/k08.pl	D19	'our' is not in the language
 son-audit/r/k10.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-audit/r/k11.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
-son-audit/r/l10.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
 son-audit/r/l17.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-audit/r/l20.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/r/l20.pl	D17	$c is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/r/m01.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/r/m02.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/r/m03.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -1766,7 +1694,7 @@ son-audit/r/m04.pl	D19	'package' is not in the language
 son-audit/r/m05.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/r/m06.pl	D19	'package' is not in the language
 son-audit/r/m07.pl	D19	'package' is not in the language
-son-audit/r/m08.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/r/m08.pl	D19	'package' is not in the language
 son-audit/r/m09.pl	D19	'package' is not in the language
 son-audit/r/m10.pl	D19	'package' is not in the language
 son-audit/r/m11.pl	D17	@_ is not in the language: a sub has a signature (D17)
@@ -1774,8 +1702,6 @@ son-audit/r/m12.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/r/m13.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
 son-audit/r/m14.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/r/m15.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-audit/r/m17.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/r/m20.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/r/n07.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/r/n10.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/r/n12.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -1783,9 +1709,8 @@ son-audit/r/n13.pl	D17	$_ is read-only: in perl, changing it changes the list's 
 son-audit/r/n21.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/r/n25.pl	D19	'local' is not in the language
 son-audit/r/n26.pl	D17	$v is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
-son-audit/r/n31.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/r/n32.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/r/n33.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/r/n32.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/r/n33.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/r/n35.pl	D78	an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
 son-audit/r/o03.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
 son-audit/r/o04.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
@@ -1809,7 +1734,7 @@ son-audit/r/p04.pl	D16	'use feature' is not in the language
 son-audit/r/p12.pl	D13	'eval' is not in the language
 son-audit/r/q01.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/r/q02.pl	D16	'use feature' is not in the language
-son-audit/r/q03.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/r/q03.pl	D16	'use feature' is not in the language
 son-audit/r/q04.pl	D16	'use feature' is not in the language
 son-audit/r/q05.pl	D16	'use feature' is not in the language
 son-audit/r/q06.pl	D16	'use feature' is not in the language
@@ -1826,16 +1751,15 @@ son-audit/r/q18.pl	D17	$_ is read-only: in perl, changing it changes the list's 
 son-audit/r/q22.pl	D76	a later part of this list can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/r/q23.pl	D76	a later part of this list can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/r/q24.pl	D57	a later piece of a concatenation changes $x, which an earlier piece reads: perl joins the pieces as one operation and reads each late; make the change a statement of its own
-son-audit/r/q25.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/r/q26.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/r/q26.pl	D109	a later part of print's list can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/r/q27.pl	D109	a later part of this list can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/r/q28.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/r/q29.pl	D19	'package' is not in the language
 son-audit/r/q30.pl	D19	'package' is not in the language
 son-audit/r/q31.pl	D19	'our' is not in the language
-son-audit/r/q32.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/r/q32.pl	D19	'our' is not in the language
 son-audit/r/q33.pl	D19	'our' is not in the language
-son-audit/r/q34.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/r/q34.pl	D19	'our' is not in the language
 son-audit/r/q35.pl	D19	'our' is not in the language
 son-audit/r/q36.pl	D19	'our' is not in the language
 son-audit/r/q37.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -1852,7 +1776,6 @@ son-audit/w/m3.pl	D19	'our' is not in the language
 son-audit/y/unverified/ya10.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/unverified/ya37.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/unverified/ya49.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-audit/y/unverified/yb52.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
 son-audit/y/unverified/yc160.pl	D76	a later part of this list can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/unverified/ye49.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/y/unverified/ye53.pl	D17	@_ is not in the language: a sub has a signature (D17)
@@ -1860,7 +1783,6 @@ son-audit/y/unverified/yf111.pl	D17	expected a value, found 'each'
 son-audit/y/unverified/yf51.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/y/unverified/yi30.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/y/unverified/yi34.pl	D13	expected a value, found 'eval'
-son-audit/y/unverified/yj56.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
 son-audit/y/unverified/yn26.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/y/unverified/yp158.pl	D19	'our' is not in the language
 son-audit/y/unverified/yp191.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -1952,7 +1874,6 @@ son-audit/y/ya79.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/ya80.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/ya81.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
 son-audit/y/yb03.pl	D19	'package' is not in the language
-son-audit/y/yb07.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/y/yb10.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/y/yb11.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/y/yb12.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
@@ -1963,7 +1884,6 @@ son-audit/y/yb18.pl	D110	\$x: a reference to a loop's variable is cut (D110): to
 son-audit/y/yb20.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/y/yb21.pl	D77	this can change $s, which the list of the loop it is in names: perl's loop walks the variable itself; take the value into a my before the loop
 son-audit/y/yb22.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/y/yb23.pl	D85	expected a value, found '}'
 son-audit/y/yb24.pl	D19	'our' is not in the language
 son-audit/y/yb27.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/y/yb30.pl	D13	'eval' is not in the language
@@ -1983,7 +1903,7 @@ son-audit/y/yc09.pl	D130	chomp takes one scalar variable here, chomp($x): its va
 son-audit/y/yc10.pl	D56	the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/y/yc101.pl	D21	a sub may not be called m: perl has a meaning of its own for the word
 son-audit/y/yc104.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-audit/y/yc106.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/y/yc106.pl	D110	\ before 'my': \ takes a named array, a named hash or a scalar variable, \@a, \%h or \$x (D110)
 son-audit/y/yc107.pl	D109	a later part of '+' can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc108.pl	D76	a later part of '+' can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc109.pl	D57	a later piece of a concatenation changes @a, which an earlier piece reads: perl joins the pieces as one operation and reads each late; make the change a statement of its own
@@ -1994,16 +1914,16 @@ son-audit/y/yc112.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/yc114.pl	D76	a later part of '+' can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc116.pl	D76	a later part of '+' can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc118.pl	D76	a later part of this list can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
-son-audit/y/yc119.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
+son-audit/y/yc119.pl	D76	a later part of this [ ... ] can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc12.pl	D56	the left side of '*=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/y/yc120.pl	D76	a later part of this slice can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc121.pl	D109	a later part of '+' can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc122.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/y/yc123.pl	D109	a later part of '+' can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
-son-audit/y/yc124.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yc125.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yc126.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yc127.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/y/yc124.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/y/yc125.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/y/yc126.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/y/yc127.pl	D109	a later part of this list can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc128.pl	D76	a later part of this list can change %h, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc129.pl	D76	a later part of this list can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc13.pl	D56	the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
@@ -2018,8 +1938,8 @@ son-audit/y/yc138.pl	D17	$_ is read-only: in perl, changing it changes the list'
 son-audit/y/yc14.pl	D56	expected ';', found '++'
 son-audit/y/yc141.pl	D76	a later part of this list can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc142.pl	D76	a later part of this list can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
-son-audit/y/yc143.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/y/yc144.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/y/yc143.pl	D109	a later part of this list can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
+son-audit/y/yc144.pl	D109	a later part of this list can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc145.pl	D109	a later part of this list can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc146.pl	D109	a later part of this list can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc147.pl	D76	a later part of this list can change %h, which an earlier part names: perl reads it after the change; take the value into a my first
@@ -2027,13 +1947,13 @@ son-audit/y/yc148.pl	D76	a later part of this list can change @a, which an earli
 son-audit/y/yc149.pl	D76	a later part of this list can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc15.pl	D56	the left side of '.=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/y/yc150.pl	D76	a later part of this list can change %h, which an earlier part names: perl reads it after the change; take the value into a my first
-son-audit/y/yc151.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/y/yc151.pl	D109	a later part of this list can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc152.pl	D76	a later part of this list can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc153.pl	D76	a later part of this list can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc154.pl	D76	a later part of this list can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc155.pl	D76	a later part of print's list can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc156.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-audit/y/yc157.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
+son-audit/y/yc157.pl	D76	a later part of this [ ... ] can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc158.pl	D76	a later part of join can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc159.pl	D76	a later part of push can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc16.pl	D56	the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
@@ -2073,7 +1993,7 @@ son-audit/y/yc60.pl	D57	a later piece of a concatenation changes $x, which an ea
 son-audit/y/yc61.pl	D76	a later part of this list can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc62.pl	D76	a later part of this list can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc63.pl	D76	a later part of print's list can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
-son-audit/y/yc64.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
+son-audit/y/yc64.pl	D76	a later part of this [ ... ] can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc65.pl	D76	a later part of this list can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc66.pl	D76	a later part of '+' can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc67.pl	D57	a later piece of a concatenation changes %h, which an earlier piece reads: perl joins the pieces as one operation and reads each late; make the change a statement of its own
@@ -2084,7 +2004,6 @@ son-audit/y/yc73.pl	D76	a later part of join can change $x, which an earlier par
 son-audit/y/yc74.pl	D76	a later part of this list can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc75.pl	D76	a later part of print's list can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yc76.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-audit/y/yc77.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
 son-audit/y/yc80.pl	D13	expected a value, found 'eval'
 son-audit/y/yc82.pl	D19	'our' is not in the language
 son-audit/y/yc83.pl	D19	'our' is not in the language
@@ -2113,7 +2032,7 @@ son-audit/y/ye21.pl	D19	'our' is not in the language
 son-audit/y/ye22.pl	D19	'our' is not in the language
 son-audit/y/ye23.pl	D19	'our' is not in the language
 son-audit/y/ye24.pl	D19	'our' is not in the language
-son-audit/y/ye25.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
+son-audit/y/ye25.pl	D19	'our' is not in the language
 son-audit/y/ye26.pl	D19	'our' is not in the language
 son-audit/y/ye27.pl	D19	'our' is not in the language
 son-audit/y/ye28.pl	D19	'our' is not in the language
@@ -2140,19 +2059,12 @@ son-audit/y/ye57.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/ye58.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/ye59.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/ye60.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-audit/y/yf01.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/y/yf04.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
-son-audit/y/yf05.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/y/yf06.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/y/yf102.pl	D15	this part of the for only has a value, and nothing is done with it: perl warns that it is useless
-son-audit/y/yf122.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
 son-audit/y/yf17.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/y/yf19.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/y/yf21.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
-son-audit/y/yf32.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
-son-audit/y/yf33.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/y/yf34.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/y/yf35.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/y/yf34.pl	D13	'eval' is not in the language (D20)
+son-audit/y/yf35.pl	D16	'use strict' is not in the language
 son-audit/y/yf38.pl	D17	'chop' is not in the language
 son-audit/y/yf39.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/y/yf41.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
@@ -2166,7 +2078,7 @@ son-audit/y/yf48.pl	D17	$x is its loop's variable, and read-only: in perl, chang
 son-audit/y/yf49.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/y/yf50.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/y/yf52.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
-son-audit/y/yf53.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/y/yf53.pl	D110	\$x: a reference to a loop's variable is cut (D110): to perl it is the list's own element; take the value into a my first
 son-audit/y/yf54.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/yf56.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/y/yf57.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
@@ -2200,7 +2112,6 @@ son-audit/y/yg51.pl	D38	017 starts with a zero: perl reads that as octal, which 
 son-audit/y/yg54.pl	D56	the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/y/yg55.pl	D254	substr of 4 arguments is a statement of its own here, substr($s, ...);: perl gives it a value too, which is not in the language
 son-audit/y/yg58.pl	D130	chomp is a statement here, and has no value: perl gives how many characters it took (D130)
-son-audit/y/yg64.pl	D85	ucfirst needs an argument
 son-audit/y/yg66.pl	D111	@{[ in a string puts code in it, which is cut (D111): work the value out before the string, into a my, and put that in it
 son-audit/y/yg67.pl	D99	'{' hard after @h in a string: a slice of a hash, to perl, which is not in a string (D99): join it first; or write @{h}{ or @h\{
 son-audit/y/yg76.pl	D38	18446744073709551615 is past the largest integer, 9223372036854775807
@@ -2215,7 +2126,7 @@ son-audit/y/yh02.pl	D13	expected a value, found 'wantarray'
 son-audit/y/yh03.pl	D13	'wantarray' is not in the language
 son-audit/y/yh04.pl	D13	'wantarray' is not in the language
 son-audit/y/yh05.pl	D111	@{[ in a string puts code in it, which is cut (D111): work the value out before the string, into a my, and put that in it
-son-audit/y/yh06.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
+son-audit/y/yh06.pl	D13	'wantarray' is not in the language
 son-audit/y/yh07.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/yh08.pl	D13	'wantarray' is not in the language
 son-audit/y/yh09.pl	D13	'wantarray' is not in the language
@@ -2301,9 +2212,9 @@ son-audit/y/yi47.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/yi48.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
 son-audit/y/yi49.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/yi50.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-audit/y/yi51.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/y/yi51.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/yi52.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-audit/y/yi53.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
+son-audit/y/yi53.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
 son-audit/y/yi54.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/yi55.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/yi56.pl	D17	@_ is not in the language: a sub has a signature (D17)
@@ -2351,9 +2262,8 @@ son-audit/y/yj47.pl	D19	'our' is not in the language
 son-audit/y/yj48.pl	D22	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/y/yj49.pl	D22	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/y/yj51.pl	D19	'local' is not in the language
-son-audit/y/yj52.pl	D85	expected a value, found ';'
-son-audit/y/yj53.pl	D85	expected a value, found '}'
-son-audit/y/yj57.pl	D85	lc needs an argument
+son-audit/y/yj52.pl	D87	map takes no brackets of its own: map { ... } LIST, or map EXPR, LIST
+son-audit/y/yj57.pl	D55	$_ outside the block of a for, a map or a grep: it is the value they give their block, and is seen there alone (D17)
 son-audit/y/yj58.pl	D55	$_ outside the block of a for, a map or a grep: it is the value they give their block, and is seen there alone (D17)
 son-audit/y/yj59.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/yj61.pl	D19	'package' is not in the language
@@ -2364,19 +2274,13 @@ son-audit/y/yj65.pl	D19	'our' is not in the language
 son-audit/y/yj66.pl	D13	'BEGIN' is not in the language
 son-audit/y/yj67.pl	D13	'END' is not in the language
 son-audit/y/yj68.pl	D20	'INIT' is not in the language
-son-audit/y/yj69.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* or ${ $r }
-son-audit/y/yj70.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/y/yj72.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/y/yj73.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
 son-audit/y/yj74.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/yj75.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/y/yj77.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/y/yj79.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/y/yj80.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/y/yj79.pl	D110	\ before 'my': \ takes a named array, a named hash or a scalar variable, \@a, \%h or \$x (D110)
+son-audit/y/yj80.pl	D110	\ before a list: perl makes a list of a reference to each, which is cut (D110)
 son-audit/y/yj81.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-audit/y/yj82.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yj83.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yj84.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/y/yj83.pl	D110	\ before 'substr': \ takes a named array, a named hash or a scalar variable, \@a, \%h or \$x (D110)
+son-audit/y/yj84.pl	D110	\ before a slice: perl makes a list of a reference to each element, which is cut (D110)
 son-audit/y/yk01.pl	D19	'package' is not in the language
 son-audit/y/yk02.pl	D19	'package' is not in the language
 son-audit/y/yk03.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -2440,7 +2344,6 @@ son-audit/y/yl37.pl	D228	$1, a variable a match sets, is not in the language: a 
 son-audit/y/yl41.pl	D228	$1, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)
 son-audit/y/yl43.pl	D228	$1, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)
 son-audit/y/yl44.pl	D228	$&, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)
-son-audit/y/yl45.pl	D234	a pattern alone matches $_: write $_ =~ /.../, or the variable it is for (D234, D85)
 son-audit/y/ym02.pl	D87	sort takes no brackets of its own: sort LIST, or sort { ... } LIST
 son-audit/y/ym04.pl	D87	by_num first after sort: perl takes a word there for the name of a sub that compares, or for a string; put a + before it, or give sort a block
 son-audit/y/ym05.pl	D85	'{' first in map's block: an anonymous hash, to perl
@@ -2452,24 +2355,20 @@ son-audit/y/ym20.pl	D17	expected a value, found 'each'
 son-audit/y/ym22.pl	D38	01 starts with a zero: perl reads that as octal, which the language writes 0o17
 son-audit/y/ym23.pl	D16	'no warnings' goes at the top, after 'use v5.42;' and before anything else
 son-audit/y/ym24.pl	D108	a subscript after the braces of a dereference is cut (D108): write $r->[...], $r->{...}, or the slice $r->@[...], $r->@{...}
-son-audit/y/ym25.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
 son-audit/y/ym28.pl	D78	scalar names an array, found 'my': scalar(@a), or scalar($r->@*)
 son-audit/y/ym30.pl	D15	undef before '..': perl takes what follows undef for its argument; write (undef)
 son-audit/y/ym31.pl	D78	an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
 son-audit/y/ym33.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/y/ym34.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/y/ym35.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
-son-audit/y/ym36.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/y/ym37.pl	D85	expected a value, found 'for'
+son-audit/y/ym36.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
+son-audit/y/ym37.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/y/ym38.pl	D22	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/y/ym41.pl	D99	in a string a key is a word or a scalar variable, hard against its braces (D99): take the key into a my first
-son-audit/y/ym42.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/y/ym43.pl	D99	in a string a key is a word or a scalar variable, hard against its braces (D99): take the key into a my first
 son-audit/y/ym46.pl	D22	after '$' comes a name: a letter or '_', then letters, digits and '_'
-son-audit/y/ym47.pl	D85	defined needs an argument
 son-audit/y/ym48.pl	D91	in a string an index is a whole number or a scalar variable (D91): take the index into a my first
 son-audit/y/ym50.pl	D80	a slice where one value is wanted: perl gives its last element; write the element, $a[...]
-son-audit/y/ym51.pl	D85	expected a value, found ']'
 son-audit/y/ym53.pl	D114	'{' first in the braces of %{ ... }: perl takes it for a block, and does not compile it; write %{ +{ ... } }
 son-audit/y/ym54.pl	D102	a comma in the block of a map, a grep or a sort: put the list in brackets, map { ($_ => 1) } ...
 son-audit/y/yn01.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
@@ -2486,7 +2385,7 @@ son-audit/y/yn13.pl	D13	'eval' is not in the language
 son-audit/y/yn14.pl	D13	'eval' is not in the language
 son-audit/y/yn15.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/y/yn16.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
-son-audit/y/yn17.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/y/yn17.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/y/yn18.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/y/yn19.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/y/yn20.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
@@ -2524,7 +2423,7 @@ son-audit/y/yp100.pl	D76	a later part of this list can change %h, which an earli
 son-audit/y/yp101.pl	D76	a later part of this list can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yp102.pl	D76	a later part of this list can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yp103.pl	D76	a later part of this list can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
-son-audit/y/yp104.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/y/yp104.pl	D109	a later part of this list can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yp105.pl	D109	a later part of this list can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yp106.pl	D109	a later part of this list can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yp108.pl	D76	a later part of this list can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
@@ -2560,7 +2459,7 @@ son-audit/y/yp141.pl	D56	the left side of 'x=' is a variable, an element, an arr
 son-audit/y/yp142.pl	D56	the left side of '||=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/y/yp143.pl	D56	the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/y/yp144.pl	D19	'our' is not in the language
-son-audit/y/yp145.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/y/yp145.pl	D110	\ before a list: perl makes a list of a reference to each, which is cut (D110)
 son-audit/y/yp146.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/y/yp147.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/yp148.pl	D17	@_ is not in the language: a sub has a signature (D17)
@@ -2577,23 +2476,22 @@ son-audit/y/yp159.pl	D19	'our' is not in the language
 son-audit/y/yp160.pl	D19	'our' is not in the language
 son-audit/y/yp161.pl	D19	'our' is not in the language
 son-audit/y/yp162.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-audit/y/yp163.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yp164.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/y/yp163.pl	D19	'our' is not in the language
+son-audit/y/yp164.pl	D19	'our' is not in the language
 son-audit/y/yp165.pl	D19	'our' is not in the language
 son-audit/y/yp166.pl	D19	'our' is not in the language
 son-audit/y/yp167.pl	D19	'our' is not in the language
 son-audit/y/yp168.pl	D19	'our' is not in the language
-son-audit/y/yp169.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yp170.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yp171.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yp172.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yp173.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* or ${ $r }
-son-audit/y/yp174.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
+son-audit/y/yp169.pl	D19	'our' is not in the language
+son-audit/y/yp170.pl	D19	'our' is not in the language
+son-audit/y/yp171.pl	D19	'our' is not in the language
+son-audit/y/yp172.pl	D19	'our' is not in the language
+son-audit/y/yp173.pl	D19	'our' is not in the language
+son-audit/y/yp174.pl	D19	'our' is not in the language
 son-audit/y/yp175.pl	D19	'our' is not in the language
 son-audit/y/yp176.pl	D19	'our' is not in the language
 son-audit/y/yp177.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/y/yp190.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/y/yp196.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
 son-audit/y/yp197.pl	D17	for $i (...) borrows a variable from outside the loop: for my $i (...)
 son-audit/y/yp198.pl	D17	for $i (...) borrows a variable from outside the loop: for my $i (...)
 son-audit/y/yp199.pl	D17	for $i (...) borrows a variable from outside the loop: for my $i (...)
@@ -2601,7 +2499,7 @@ son-audit/y/yp200.pl	D17	for $i (...) borrows a variable from outside the loop: 
 son-audit/y/yp201.pl	D17	for $i (...) borrows a variable from outside the loop: for my $i (...)
 son-audit/y/yp202.pl	D17	for $i (...) borrows a variable from outside the loop: for my $i (...)
 son-audit/y/yp203.pl	D19	'our' is not in the language
-son-audit/y/yp204.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/y/yp204.pl	D17	for $i (...) borrows a variable from outside the loop: for my $i (...)
 son-audit/y/yp205.pl	D17	for $s (...) borrows a variable from outside the loop: for my $s (...)
 son-audit/y/yp23.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/y/yp24.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -2644,14 +2542,14 @@ son-audit/y/yp67.pl	D17	$_[ is an element of perl's own @_ or %_, which are not 
 son-audit/y/yp68.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/y/yp69.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/y/yp70.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
-son-audit/y/yp71.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yp72.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yp73.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yp74.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yp75.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yp76.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yp77.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yp78.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
+son-audit/y/yp71.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/y/yp72.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/y/yp73.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/y/yp74.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/y/yp75.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/y/yp76.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/y/yp77.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/y/yp78.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/y/yp79.pl	D109	a later part of '+' can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yp80.pl	D109	a later part of '+' can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yp81.pl	D109	a later part of '+' can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
@@ -2664,11 +2562,11 @@ son-audit/y/yp90.pl	D76	a later part of this list can change @a, which an earlie
 son-audit/y/yp91.pl	D57	a later piece of a concatenation calls f, which can change @a, which an earlier piece reads: perl joins the pieces as one operation and reads each late; make the call a statement of its own
 son-audit/y/yp92.pl	D109	a later part of '+' can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
 son-audit/y/yp93.pl	D109	a later part of '+' can change what references reach, which an earlier part names: perl reads it after the change; take the value into a my first
-son-audit/y/yp94.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yp95.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/y/yp94.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/y/yp95.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/y/yp96.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-audit/y/yp97.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/y/yp98.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/y/yp97.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/y/yp98.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/y/yp99.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/y/yq05.pl	D228	$0, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)
 son-audit/y/yq09.pl	D13	expected a value, found 'caller'
@@ -2692,35 +2590,26 @@ son-audit/y/yq31.pl	D20	after '$' comes a name: a letter or '_', then letters, d
 son-audit/y/yq33.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/y/yq34.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/y/yq35.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
-son-audit/y/yq36.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/y/yq36.pl	D110	\ before 'substr': \ takes a named array, a named hash or a scalar variable, \@a, \%h or \$x (D110)
 son-audit/y/yq37.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/y/yq38.pl	D56	the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/y/yq41.pl	D56	the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/y/yq42.pl	D56	the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
-son-audit/z/cp04.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/z/cp04.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/z/cp05.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/cp06.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/cp07.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/z/cp16.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
-son-audit/z/cp17.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* or %{ $r }
-son-audit/z/cp18.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/z/cp21.pl	D78	an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
 son-audit/z/cp22.pl	D78	an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
 son-audit/z/cp24.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-audit/z/cp27.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/z/cp29.pl	D56	the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
-son-audit/z/cp50.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/z/cp51.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/z/cp52.pl	D19	'our' is not in the language
 son-audit/z/cp53.pl	D19	'our' is not in the language
 son-audit/z/cp54.pl	D19	'our' is not in the language
-son-audit/z/cp58.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/z/cp62.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/z/cp63.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/z/cp64.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/cp65.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
-son-audit/z/cp71.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
-son-audit/z/cp72.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
 son-audit/z/cp76.pl	D130	chomp takes one scalar variable here, chomp($x): its value, an array, a hash, an element and $_ are not in the language (D130)
 son-audit/z/cp85.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/z/cp87.pl	D19	'local' is not in the language
@@ -2759,13 +2648,13 @@ son-audit/z/lv20.pl	D130	chomp takes one scalar variable here, chomp($x): its va
 son-audit/z/lv21.pl	D56	expected ';', found '++'
 son-audit/z/lv22.pl	D56	expected ';', found '++'
 son-audit/z/lv23.pl	D56	the left side of '+=' is a variable, an element, an array, a hash, or a list of them in brackets
-son-audit/z/lv24.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/z/lv24.pl	D56	the left side of '*=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/z/lv25.pl	D56	the left side of '+=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/z/lv26.pl	D56	the left side of '*=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/z/lv27.pl	D56	the left side of '*=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/z/lv28.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/lv29.pl	D110	\ before a list: perl makes a list of a reference to each, which is cut (D110)
-son-audit/z/lv30.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/z/lv30.pl	D110	\ before a list: perl makes a list of a reference to each, which is cut (D110)
 son-audit/z/lv32.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/z/lv33.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/z/lv34.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -2795,7 +2684,7 @@ son-audit/z/lv74.pl	D76	a later part of '+' can change @a, which an earlier part
 son-audit/z/lv75.pl	D19	'our' is not in the language
 son-audit/z/lv76.pl	D19	'our' is not in the language
 son-audit/z/lv77.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-audit/z/lv78.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/z/lv78.pl	D110	\ before a list: perl makes a list of a reference to each, which is cut (D110)
 son-audit/z/lv80.pl	D19	'local' is not in the language
 son-audit/z/mi03.pl	D38	9223372036854775808 is past the largest integer, 9223372036854775807
 son-audit/z/mi08.pl	D38	18446744073709551615 is past the largest integer, 9223372036854775807
@@ -2809,17 +2698,14 @@ son-audit/z/mi42.pl	D13	expected a value, found 'wantarray'
 son-audit/z/mi43.pl	D111	${\ in a string puts code in it, which is cut (D111): work the value out before the string, into a my, and put that in it
 son-audit/z/mi44.pl	D111	${\ in a string puts code in it, which is cut (D111): work the value out before the string, into a my, and put that in it
 son-audit/z/mi45.pl	D99	in a string a key is a word or a scalar variable, hard against its braces (D99): take the key into a my first
-son-audit/z/mi46.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
-son-audit/z/mi47.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
+son-audit/z/mi46.pl	D114	'{' hard after ${$r} in a string: a subscript after the scalar through a reference is refused (D114; perl reads on after braces, and after a postfix form it is text); write ${$r}\{
+son-audit/z/mi47.pl	D114	'[' hard after ${$r} in a string: a subscript after the scalar through a reference is refused (D114; perl reads on after braces, and after a postfix form it is text); write ${$r}\[
 son-audit/z/mi49.pl	D54	else after unless: write it as an if
 son-audit/z/mi54.pl	D78	an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
 son-audit/z/mi55.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
 son-audit/z/mi57.pl	D233	expected a value, found 'pos'
 son-audit/z/mi61.pl	D91	in a string an index is a whole number or a scalar variable (D91): take the index into a my first
 son-audit/z/mi64.pl	D16	'no warnings' goes at the top, after 'use v5.42;' and before anything else
-son-audit/z/mi66.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
-son-audit/z/mi69.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/z/mi70.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/z/mi71.pl	D56	'=-' with a blank after it: perl warns that it reads as '-=' reversed; put a blank after the '='
 son-audit/z/mi72.pl	D102	a comma in the block of a map, a grep or a sort: put the list in brackets, map { ($_ => 1) } ...
 son-audit/z/mi75.pl	D80	reverse where one value is wanted: perl joins its arguments and reverses the characters there, which is another function
@@ -2828,14 +2714,11 @@ son-audit/z/mi81.pl	D17	shift names an array, found ';': shift(@a), or shift($r-
 son-audit/z/mi82.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
 son-audit/z/mi83.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/z/mi88.pl	D99	in a string a key is a word or a scalar variable, hard against its braces (D99): take the key into a my first
-son-audit/z/nd01.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/z/nd02.pl	D102	a comma in the block of a map, a grep or a sort: put the list in brackets, map { ($_ => 1) } ...
 son-audit/z/nd03.pl	D99	in a string a key is a word or a scalar variable, hard against its braces (D99): take the key into a my first
 son-audit/z/nd05.pl	D99	in a string a key is a word or a scalar variable, hard against its braces (D99): take the key into a my first
-son-audit/z/nd06.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
 son-audit/z/nd10.pl	D99	in a string a key is a word or a scalar variable, hard against its braces (D99): take the key into a my first
 son-audit/z/nd11.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
-son-audit/z/nd15.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/z/pa01.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/z/pa02.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/z/pa03.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -2878,9 +2761,9 @@ son-audit/z/pa46.pl	D17	$_ is read-only: in perl, changing it changes the list's
 son-audit/z/pa47.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/pa48.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/pa50.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
-son-audit/z/pa51.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
-son-audit/z/pa52.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/pa53.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/z/pa51.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
+son-audit/z/pa52.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
+son-audit/z/pa53.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/pa55.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/pa56.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/pa57.pl	D17	$k is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
@@ -2906,7 +2789,7 @@ son-audit/z/pa80.pl	D17	$_[ is an element of perl's own @_ or %_, which are not 
 son-audit/z/pa81.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/z/pa82.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/z/pa83.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
-son-audit/z/pa84.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/z/pa84.pl	D110	\ before 'shift': \ takes a named array, a named hash or a scalar variable, \@a, \%h or \$x (D110)
 son-audit/z/pa85.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/z/pa86.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/z/pa87.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -2937,10 +2820,10 @@ son-audit/z/pk37.pl	D22	after '$' comes a name: a letter or '_', then letters, d
 son-audit/z/pk38.pl	D55	$_ outside the block of a for, a map or a grep: it is the value they give their block, and is seen there alone (D17)
 son-audit/z/pk39.pl	D55	$_ outside the block of a for, a map or a grep: it is the value they give their block, and is seen there alone (D17)
 son-audit/z/pk41.pl	D55	$_ outside the block of a for, a map or a grep: it is the value they give their block, and is seen there alone (D17)
-son-audit/z/pk43.pl	D85	length needs an argument
+son-audit/z/pk43.pl	D55	$_ outside the block of a for, a map or a grep: it is the value they give their block, and is seen there alone (D17)
 son-audit/z/pk44.pl	D55	$_ outside the block of a for, a map or a grep: it is the value they give their block, and is seen there alone (D17)
-son-audit/z/pk46.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/pk47.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/z/pk46.pl	D19	'our' is not in the language
+son-audit/z/pk47.pl	D19	'our' is not in the language
 son-audit/z/pk48.pl	D19	'our' is not in the language
 son-audit/z/pk51.pl	D19	'our' is not in the language
 son-audit/z/pk52.pl	D19	'our' is not in the language
@@ -2954,13 +2837,13 @@ son-audit/z/pk59.pl	D17	$_[ is an element of perl's own @_ or %_, which are not 
 son-audit/z/pk60.pl	D19	'our' is not in the language
 son-audit/z/ps03.pl	D17	'chop' is not in the language
 son-audit/z/ps05.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
-son-audit/z/ps07.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/z/ps07.pl	D110	\$x: a reference to a loop's variable is cut (D110): to perl it is the list's own element; take the value into a my first
 son-audit/z/ps08.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/ps09.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/ps10.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/ps11.pl	D56	the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/z/ps15.pl	D130	chomp takes one scalar variable here, chomp($x): its value, an array, a hash, an element and $_ are not in the language (D130)
-son-audit/z/ps16.pl	D85	uc needs an argument
+son-audit/z/ps16.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/ps17.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/ps18.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/ps19.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
@@ -2971,7 +2854,6 @@ son-audit/z/ps23.pl	D13	'eval' is not in the language
 son-audit/z/ps24.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/ps25.pl	D17	$x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/ps26.pl	D13	'continue' is not in the language
-son-audit/z/ps49.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-audit/z/ps51.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/ps52.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/ps55.pl	D19	'our' is not in the language
@@ -3016,19 +2898,19 @@ son-audit/z/qb06.pl	D17	$_[ is an element of perl's own @_ or %_, which are not 
 son-audit/z/qb07.pl	D19	'our' is not in the language
 son-audit/z/qb08.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/z/qb09.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/z/qb10.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/qb11.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/qb12.pl	D108	@$ in a string: a dereference without braces is cut (D108); write @{ $r } or $r->@*
+son-audit/z/qb10.pl	D19	'our' is not in the language
+son-audit/z/qb11.pl	D19	'our' is not in the language
+son-audit/z/qb12.pl	D19	'our' is not in the language
 son-audit/z/qb13.pl	D19	'our' is not in the language
 son-audit/z/qb14.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-audit/z/qb15.pl	D19	'local' is not in the language
 son-audit/z/qc02.pl	D19	'our' is not in the language
 son-audit/z/qc08.pl	D77	this can change $y, which the list of the loop it is in names: perl's loop walks the variable itself; take the value into a my before the loop
 son-audit/z/qc09.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
-son-audit/z/qc15.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/z/qc15.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/z/qc16.pl	D19	'package' is not in the language
 son-audit/z/qc17.pl	D77	this can change $o, which the list of the loop it is in names: perl's loop walks the variable itself; take the value into a my before the loop
-son-audit/z/qc25.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/z/qc25.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/z/qd02.pl	D56	the left side of '%=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/z/qd03.pl	D56	the left side of '|=' is a variable, an element, an array, a hash, or a list of them in brackets
 son-audit/z/qd04.pl	D56	the left side of '&=' is a variable, an element, an array, a hash, or a list of them in brackets
@@ -3062,8 +2944,8 @@ son-audit/z/qd40.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/z/qd42.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/z/qd44.pl	D19	'our' is not in the language
 son-audit/z/qd45.pl	D76	a later part of '+' can change @a, which an earlier part names: perl reads it after the change; take the value into a my first
-son-audit/z/qd46.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
-son-audit/z/qd47.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/z/qd46.pl	D110	\ before a list: perl makes a list of a reference to each, which is cut (D110)
+son-audit/z/qd47.pl	D110	\ before a list: perl makes a list of a reference to each, which is cut (D110)
 son-audit/z/qd48.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/qd49.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
 son-audit/z/qd50.pl	D17	$_ is read-only: in perl, changing it changes the list's own element; take the value into a my
@@ -3089,39 +2971,27 @@ son-audit/z/rc09.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/z/rc10.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/z/rc11.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
 son-audit/z/rc12.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
-son-audit/z/rc13.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/z/rc14.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/z/rc13.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
+son-audit/z/rc14.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/z/rc15.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
-son-audit/z/rf01.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/z/rf01.pl	D110	\$x: a reference to a loop's variable is cut (D110): to perl it is the list's own element; take the value into a my first
 son-audit/z/rf02.pl	D110	\$_: a reference to $_ is cut (D110): to perl it is the list's own element; take the value into a my first
 son-audit/z/rf03.pl	D110	\ before a list: perl makes a list of a reference to each, which is cut (D110)
 son-audit/z/rf04.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-audit/z/rf05.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
-son-audit/z/rf06.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
-son-audit/z/rf07.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
-son-audit/z/rf08.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/rf09.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
-son-audit/z/rf10.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/rf11.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-audit/z/rf05.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/z/rf06.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/z/rf07.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/z/rf09.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/z/rf10.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
+son-audit/z/rf11.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/z/rf12.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-audit/z/rf13.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
-son-audit/z/rf14.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/rf15.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/rf17.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* or ${ $r }
-son-audit/z/rf18.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/rf19.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/rf24.pl	D108	$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element
-son-audit/z/rf25.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/rf26.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/rf27.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/rf28.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/rf29.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/rf30.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/rf31.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/rf32.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
-son-audit/z/rf33.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
-son-audit/z/rf34.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-audit/z/rf35.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/z/rf18.pl	D110	\ before 'my': \ takes a named array, a named hash or a scalar variable, \@a, \%h or \$x (D110)
+son-audit/z/rf19.pl	D110	\$x: a reference to a loop's variable is cut (D110): to perl it is the list's own element; take the value into a my first
+son-audit/z/rf25.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
+son-audit/z/rf26.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
+son-audit/z/rf27.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
+son-audit/z/rf28.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
 son-audit/z/rf40.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-audit/z/un02.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
 son-audit/z/un03.pl	D19	'our' is not in the language
@@ -3153,7 +3023,7 @@ son-audit/z/un31.pl	D13	'eval' is not in the language
 son-audit/z/un32.pl	D13	'eval' is not in the language
 son-audit/z/un33.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/z/un34.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
-son-audit/z/un35.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
+son-audit/z/un35.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/z/un36.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/z/un37.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-audit/z/un38.pl	D20	after '$' comes a name: a letter or '_', then letters, digits and '_'
@@ -3248,7 +3118,6 @@ son-corpus/al2-f6.pl	D17	$_[ is an element of perl's own @_ or %_, which are not
 son-corpus/al2-f7.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-corpus/al2-f8.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-corpus/al2-f9.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-corpus/bl-ac1.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-corpus/bl-ac2.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-corpus/bl-as1.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-corpus/bl-as2.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -3269,7 +3138,7 @@ son-corpus/bl-dp1.pl	D17	$_[ is an element of perl's own @_ or %_, which are not
 son-corpus/bl-dp2.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-corpus/bl-ea3.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
 son-corpus/bl-ea4.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
-son-corpus/bl-er.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-corpus/bl-er.pl	D110	\ before an element: a reference to an element is cut (D110); take a reference to the array or the hash
 son-corpus/bl-h1.pl	D110	\ before "a\nb\n": \ takes a named array, a named hash or a scalar variable, \@a, \%h or \$x (D110)
 son-corpus/bl-h152.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-corpus/bl-h152a.pl	D17	@_ is not in the language: a sub has a signature (D17)
@@ -3299,7 +3168,7 @@ son-corpus/ev-n2.pl	D92	'$' in a double-quoted string begins a variable, and no 
 son-corpus/ev-n3.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
 son-corpus/ev-n4.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
 son-corpus/ev-n5.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-corpus/ev-s1.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
+son-corpus/ev-s1.pl	D13	'eval' is not in the language (D20)
 son-corpus/ev-s2.pl	D13	expected a value, found 'eval'
 son-corpus/ev-s6.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
 son-corpus/ev-x1.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
@@ -3326,7 +3195,6 @@ son-corpus/ew-p6.pl	D19	'::' hard after $main in a string: perl reads a variable
 son-corpus/ew-p7.pl	D19	after '$' comes a name: a letter or '_', then letters, digits and '_'
 son-corpus/ew-p8.pl	D19	'our' is not in the language
 son-corpus/gl1.pl	D211	'<' where a value begins is a readline or a glob to perl, and only <STDIN> is in the language (D211)
-son-corpus/hs-h11.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
 son-corpus/hs-h7.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-corpus/ia-a1.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-corpus/ia-a2.pl	D17	@_ is not in the language: a sub has a signature (D17)
@@ -3404,7 +3272,7 @@ son-corpus/pp-c034.pl	D17	$_[ is an element of perl's own @_ or %_, which are no
 son-corpus/pp-c036.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-corpus/pp-c037.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-corpus/pp-c193.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
-son-corpus/pp-c196.pl	D234	a pattern alone matches $_: write $_ =~ /.../, or the variable it is for (D234, D85)
+son-corpus/pp-c196.pl	D55	a pattern alone, which reads $_, outside the block of a for, a map or a grep: $_ is the value they give their block, and is seen there alone (D17)
 son-corpus/pp-c197.pl	D55	$_ outside the block of a for, a map or a grep: it is the value they give their block, and is seen there alone (D17)
 son-corpus/pp-c394.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-corpus/pp-c395.pl	D17	@_ is not in the language: a sub has a signature (D17)
@@ -3435,17 +3303,13 @@ son-corpus/pp-sa132.pl	D17	$_[ is an element of perl's own @_ or %_, which are n
 son-corpus/pp-sa142.pl	D99	in a string a key is a word or a scalar variable, hard against its braces (D99): take the key into a my first
 son-corpus/pp-sa183.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-corpus/pp-so098.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-corpus/pp-so189.pl	D108	%$ before a name is cut (D108): a hash through a reference is written $r->%* (step 13b)
 son-corpus/pp-so222.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-corpus/pp-w1.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-corpus/pp-x149.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-corpus/pp-x249.pl	D16	'use feature' is not in the language
 son-corpus/pp-z1.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-corpus/pp-z2.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-corpus/push2-p10.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-corpus/ref-r2.pl	D17	@_ is not in the language: a sub has a signature (D17)
-son-corpus/ref-r4.pl	D108	$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* (step 13c)
-son-corpus/ref-r5.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-corpus/ref-r7.pl	D17	$_[ is an element of perl's own @_ or %_, which are not in the language
 son-corpus/review2-probes-argexpr.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
 son-corpus/review2-probes-bf-a0.pl	D17	shift names an array, found ';': shift(@a), or shift($r->@*)
@@ -3852,7 +3716,6 @@ son-corpus/sw3-v12.pl	D102	a comma in the block of a map, a grep or a sort: put 
 son-corpus/sw3-v15.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-corpus/sw3-v2.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-corpus/sw3-v4.pl	D78	an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
-son-corpus/sw3-v8.pl	D108	@$ before a name is cut (D108): an array through a reference is written $r->@* (step 13b)
 son-corpus/sw3-v9.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-corpus/tr-r4.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-corpus/ub-u1.pl	D17	@_ is not in the language: a sub has a signature (D17)
@@ -3893,5 +3756,5 @@ son-more/t/corpus/match_binding.pl	D92	'$' in a double-quoted string begins a va
 son-more/t/corpus/regex_ops.pl	D92	'$' in a double-quoted string begins a variable, and no name is hard against it: write \$ for the character
 son-more/t/corpus/repeat_and_anon.pl	D17	@_ is not in the language: a sub has a signature (D17)
 son-more/t/corpus/string_compare.pl	D55	$a is not a name a program may declare: $a and $b are the two values a sort gives its block
-son-more/t/corpus/topic_alias.pl	D234	a pattern alone matches $_: write $_ =~ /.../, or the variable it is for (D234, D85)
+son-more/t/corpus/topic_alias.pl	D55	a pattern alone, which reads $_, outside the block of a for, a map or a grep: $_ is the value they give their block, and is seen there alone (D17)
 son-more/t/corpus/wantarray_ctx.pl	D13	expected a value, found 'wantarray'

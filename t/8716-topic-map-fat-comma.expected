@@ -1,0 +1,2 @@
+t/8716-topic-map-fat-comma.pl:4:16: '=>' after map's expression: perl takes what stands before it alone for the expression, and the rest for the list; for pairs write map { (EXPR => ...) } LIST
+exit: 1

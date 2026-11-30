@@ -1,0 +1,2 @@
+t/8712-deref-bare-handle.pl:6:7: print $$s ...: perl takes $$s for a file handle here (T26, D278); write print {$$s} ... for a handle, or print $s->$*, ... for its value
+exit: 1

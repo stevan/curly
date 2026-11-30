@@ -1,2 +1,2 @@
-t/1936-ref-ref-alone.pl:5:9: ref needs an argument
+t/1936-ref-ref-alone.pl:5:9: ref with no argument, which reads $_, outside the block of a for, a map or a grep: $_ is the value they give their block, and is seen there alone (D17)
 exit: 1

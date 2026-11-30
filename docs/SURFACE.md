@@ -109,8 +109,8 @@ comparison: *in*, *out*, or *n/a*.
 | `for my $x () { }` | Cut | | | T155: perl does not compile it |
 | `foreach $x (LIST)` with a variable that isn't `my` | Cut | | in | T14 |
 | `for (LIST) { }`, `foreach (LIST) { }`, `STATEMENT for LIST;` | In | 10 | in | `foreach` with `$_` for its variable (D17, D80, D77). Under the modifier: what may stand before `if`, less `last`, `next`, `return` (T191) and a second modifier (T192); `for () { }` is refused (T192) |
-| `$_` | In | 10 | in | Read-only (D17); seen in the block or statement of the `for`, `map` or `grep` that gives it, and not in a sub they call (T180, T15); not declared (`my $_`); always written (D85); `$_[0]` is refused (T192) |
-| `map { } LIST`, `grep { } LIST` | In | 10 | in | D84, D85, D87. A block and a list, no brackets of their own, no comma after the block; the list is copied, its arrays frozen, D77 for its scalars, T177's fault past the end; where one value is wanted, the count; list-shaped after `return` (D18); as statements too. In the block: no `return` (T174), no `last` or `next` to a loop outside it (T59); it ends in an expression, or a `say` (`true`, as D70); not a string or a number and a comma first, nor `{`, nor empty (T175, T192) |
+| `$_` | In | 10 | in | Read-only (D17); seen in the block or statement of the `for`, `map` or `grep` that gives it, and not in a sub they call (T180, T15); not declared (`my $_`); read where perl reads it unwritten (D330: a named unary operator with nothing where its argument would be, `say;`, `print;`, `map EXPR`, a pattern alone); `$_[0]` is refused (T192) |
+| `map { } LIST`, `grep { } LIST` | In | 10 | in | D84, D85, D87; `map EXPR, LIST` the block with that one expression (D330). A block and a list, no brackets of their own, no comma after the block; the list is copied, its arrays frozen, D77 for its scalars, T177's fault past the end; where one value is wanted, the count; list-shaped after `return` (D18); as statements too. In the block: no `return` (T174), no `last` or `next` to a loop outside it (T59); it ends in an expression, or a `say` (`true`, as D70); not a string or a number and a comma first, nor `{`, nor empty (T175, T192) |
 | `foreach` over `($p, $q)` naming variables | In | 9 | in | D77: copies; refused when the block, or a sub it calls, can change a scalar named anywhere in the list (T13, T162); not for a list that is one range, whose ends perl works out once (D259, T172) |
 | A closure over a loop variable | In | 14 | in | D162: a copy, and every array and hash the loop froze stays frozen for good from the moment the sub is made (T11, T361); refused when the loop's list names a scalar variable anywhere, or reads through a reference to a scalar (D166, T371); still read-only in every sub written in the loop (T372); over a loop over one range, allowed whatever its ends name (D259, T669) |
 | `\` of a loop variable or `$_`; a closure over `$_`, `$a`, `$b` | Cut | | | D110 (T12); D162 (T362): to perl the second is the global, read when the sub runs |
@@ -135,7 +135,7 @@ comparison: *in*, *out*, or *n/a*.
 | `...` as a statement | In | 15 | | D145: `die "Unimplemented"`; alone, with no modifier, as perl has it (T315) |
 | `given`, `when`, smartmatch | Cut | | | Not on under `use v5.42` either |
 | `exit;`, `exit EXPR;`, `exit(EXPR);` | In | 21a | | D217, T506, T507: a statement, with an `if` or `unless`; its argument a named unary operator's, an operator after it refused; the status the low eight bits of a whole number; no `try` catches it. As a value: Cut |
-| `say;`, `print;` with no argument | Cut | | | D85: `$_` is always written |
+| `say;`, `print;` with no argument, to STDOUT or STDERR too | In | D330 | | `$_` printed. `printf;` and a block that gives a handle and nothing after it, `print {$fh};`, refused (D124; perl does not compile the second) |
 | A builtin's brackets and then an operator, `say (1 + 2) * 3;` | Cut | | | D21, T25: perl prints 3 |
 | `say (...)` after one space, not ending on its line, or with a bracket in a string or a comment that perl's count of them trips on | Cut | | | T76, T100: perl warns. `say(...)`, hard against, may run over lines |
 | `(LIST) x N`, a list repeated, where a list is wanted | In | 9 | | D80, T101. After `return` and as a sub's last statement too, from step 10 (T143); a comma list on the left of `x` where one value is wanted: Cut (T168); in a branch of `? :` or after a logical operator, a count of 1, or one perl folds as it compiles: Cut (D247, T603: perl 5.42 loses its place) |
@@ -195,7 +195,7 @@ Precedence and associativity are `perlop`'s. Chalk's
 | `->@*`, `->%*`, `->$#*`, `@{ }`, `%{ }`, `$#{ }` | In | 13b | D108: wherever `@a`, `%h`, `$#a` stand; a word alone, or `{` first, in the braces is refused (D114, T254); a subscript after a postfix form too (perl does not compile it) |
 | `->$*`, `${ }` | In | 13c | D108: wherever a scalar variable stands, read, assigned, stepped, a target of a list assignment; reading through undef faults, a store makes it (D107, T248); a word alone, or `{` first, in the braces is refused (D114); nothing may be subscripted or arrowed after either (perl takes an arrow: a builder's default) |
 | `->( )` | In | 14 | | D163, D164, D166: its arguments, then what stands before the arrow, then the call (T370); by a call's rules (the count a fault, the context handed on, D18's fault naming `an anonymous sub`); undef `undef where a reference is wanted`, anything else not a sub's `not a reference to a sub`; to every walk a call of any sub a reference can be to (D163) |
-| `@$x`, `%$x`, `$$x`, `$$x[0]`, `$#$x`: dereference without braces | Cut | | D108 (T246): the arrow or braces say it |
+| `@$x`, `%$x`, `$$x`, `$$x[0]`, `$$x{k}`, `$#$x`, `@$x[...]`, `@$x{...}`: dereference without braces | In | D330 | D330 (amends D108): each the arrow form, the name the reference's alone (T246), `$_` too. Refused: a third sigil (`@$$x`, `$$$x`), a blank before a subscript, an arrow after, `%$x{...}`, `::` after the name, `$$x` first after `print` and a value after it (a file handle to perl, T26) |
 | A subscript after braces, `${$r}[0]`, `@{$r}[0]`, `@{$r}{...}`, `%{$h}{...}`, a blank between too | Cut | | D108: the arrow says it (T343) |
 | Arrows left out between subscripts, `$a[1][0]`, `$r->[0]{k}` | In | 13a | Not after a variable: `$r[0]` is an element of `@r` |
 | `$f->()()`, `$h{f}(...)`, `$a[0](...)`, `$f->()[0]` | In | 14 | | The arrow left out after a subscript or a call through a reference (T367); not after a call by name or brackets, `f()()`, `(...)(...)` (T374), and not with a blank before the bracket, nor `{` hard after a call (builder's defaults) |
@@ -237,7 +237,7 @@ Precedence and associativity are `perlop`'s. Chalk's
 | `"$r->[0]"`, `"$r->{k}"`, `"$a[0][1]"`, `"$h{a}{b}"`, `"$r->[0]{k}[1]"`; `"$r->@*"`, `"$r->$#*"`, `"$r->$*"`, `"$r->@[I, J .. K]"`; `"@{ CHAIN }"`, `"$#{ CHAIN }"`, `"${ CHAIN }"` | In | 13d | D111, D114. CHAIN a scalar variable with subscripts or without; each index one D91 allows, each key one D99 does. Made where it stands (T235); D107's faults, D48's and D112's inside it. What follows a chain is text unless it is `[`, `{` or an arrow before one; an arrow before `@` or `$` that is no postfix form is refused (T247) |
 | In a string, after a postfix form or the braces: `[`, `{`, `->` before `[ { @ $` | Cut | | D114, T253: text after a postfix form, a subscript after braces, to perl |
 | `"$r->@{...}"`, a hash's slice through a reference in a string | Cut | | D99, D111: join it |
-| `"$$r"`, `"@$r"`, `"$#$r"`, `"$$r[0]"` | Cut | | D108 |
+| `"$$r"`, `"@$r"`, `"$#$r"`, `"$$r[0]"`, `"$$r[0]{k}"`, `"@$r[I, J]"` | In | D330 | As their arrow forms in a string (D111); `"@$r{...}"` and a third sigil refused |
 | `"@{[ ... ]}"`, `"${\ ... }"`: code in a string; anything in the braces but a scalar variable and its subscripts | Cut | | D111 |
 | `qq<...>` holding an arrow | Cut | | T352: perl ends the string at the arrow's `>` and does not compile the rest |
 | `q`, `qq`, `qw`, heredocs | In | 16a | D121 to D123, D131. A bracket for the delimiter, hard against the word; `qw` a bracketed list (T260); a heredoc's terminator a word, one heredoc on a line, `~` taking the indentation off (T263). A backslash before a `qq`'s own bracket is refused (T278); `'END'` keeps every backslash (T262) |
@@ -299,14 +299,15 @@ Opal's notation, `docs/BUILTINS.md`.
 | `uc`, `lc`, `ucfirst`, `lcfirst`, `quotemeta` past ASCII | In | 16d | D257: perl's own tables, generated from perl 5.42; `uc` of a U+0345 before a combining mark, another U+0345 among them, a fault (T664, T675) |
 | `chr` of a surrogate, of a number past U+10FFFF or below zero; printing a noncharacter | Fault | 3 |
 | `substr` and `index` without brackets; a sign after a named unary operator that perl calls ambiguous, `length - 5` | Cut | |
-| `substr` on the left of `=` or under `\`, `vec`, `pos`, `lc` and friends without an argument | Cut | | D254 for `substr` |
+| `substr` on the left of `=` or under `\`, `vec`, `pos` | Cut | | D254 for `substr` |
+| `lc` and the named unary operators that default to `$_`, with no argument | In | D330 | Where the expression ends (`;`, `)`, `,`, `}`, `]`, a modifier); before an operator refused, where perl may read on for an argument; empty brackets, `lc()`, refused |
 | `join(SEP, LIST)`, `reverse(LIST)`, with brackets or without | In | 10 | D84, D87. `join`'s separator is one value, made a string always (T190), and for D76 the first item of its list (T186); `reverse` is a list, names what its list names (T185), and is refused where one value is wanted (T178); neither alone as a statement, and no `[` after their brackets |
 | `push`, `pop`, `shift`, `unshift`, `splice`, `scalar`; `reverse`, `sort`, `map`, `grep`, `join` | In | 9; 10 | D80. `pop` and `shift` in brackets unless the array ends the expression, and never without an array (T152); `splice` in brackets, as a list or a statement |
 | A later part of an expression or a list that can change what an earlier part names: an element, a slice, an array, `$#a`, a variable that is an item of a list | Cut | | D76 (T149, T157): perl reads it after the change. By one walk over the whole program. A match or a readline among a call's arguments makes them one list, so a scalar there is an item read late (D322, T782) |
 | `say LIST`, `print LIST` | In | 9 | Each value, nothing between; every value is looked at before any is written |
 | `sort` with `$a` and `$b` (see the rows below) | In | 10 |
 | `any`, `all` (experimental in 5.42, and not in the bundle) | Later | 10 |
-| `map EXPR, LIST`, `grep EXPR, LIST` | Cut | | D85: a block always |
+| `map EXPR, LIST`, `grep EXPR, LIST` | In | D330 | The block with that one expression in it. A bracket first refused (T180: perl takes it for all the arguments), and `=>` after the expression (`map $_ => 1, @a` maps `(1, @a)`) |
 | `sort LIST`, `sort { } LIST`, `reverse sort ...` | In | 10 | D82, D83, D87. By string with no block; with one, `$a` and `$b`, read-only and the block's alone. **perl's own merge, ported: every comparison is perl's, in perl's order** (T3, T173), and stable (T4). The block's value: a whole number, a fault outside 32 bits (T173). The list is copied, its arrays frozen, D77, T188's fault past the end. Refused where one value is wanted (D84); list-shaped after `return`. A lone value is looked at for the four blocks perl throws away (T190). Given back to a call that wants nothing, skipped, as perl skips it: the list worked out, the block never run (D245, T601) |
 | `sort NAME LIST`, `sort NAME(...)`, `sort $f LIST`, a word or a scalar first after `sort` or in its brackets; `sort (...)` with a blank | Cut | | T29, T189, T190, T671, D21: perl takes the first for a sub to compare by |
 | `sort(LIST)`, `sort({ } LIST)`, the bracket hard against the word | In | 16 census | D262 (amends D89) |
@@ -353,7 +354,7 @@ that names it.
 | `/.../`, and `m` with a bracket hard against it | In | 19 (D227) |
 | Other delimiters, `m!...!`, `m\|...\|` | Cut | D227 |
 | The empty pattern, `$s =~ //` | Cut | D227 |
-| A pattern alone matching `$_` | Cut: `$_ =~ /.../` | D234 |
+| A pattern alone matching `$_` | In | D330 (amends D234): `$_ =~ /.../`, with all its rules |
 | A quantifier on what can match the empty string; a capturing group inside a repeated group, but the repeated group itself | Cut | D231 |
 | `**` after a pattern, a `!~` match on the left of a match; `\x` and one hex digit, a count with a leading zero, a class shaped like a POSIX class without its brackets, a negated class of no character, `$#` and `\N{U+...}` before a blank in a class under `/x` | Cut: perl reads, warns of or dies at each | D239 |
 | A lazy quantifier with a character past U+00FF; a count of a string inside a group repeated at least twice, `(?:ab{2}){2}` | Cut while perl 5.42 answers them wrongly (T569, T570) | D239 |

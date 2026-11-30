@@ -402,11 +402,18 @@ test('a named unary operator: brackets are its argument, and without them all th
     assert.equal(grouped('say ord(chr 65) + 1;'), '(ord[chr[65]] + 1)');
     assert.equal(grouped('say(length "abc");'), 'length["abc"]*');
     assert.equal(grouped('say (length "abc");'), 'length["abc"]*');
-    refused('say length;', 'length needs an argument', 1, 5);
+    // With nothing where its argument would be, `$_` (D330); before an
+    // operator perl may read on, and the language refuses.
+    assert.equal(grouped('say length;'), 'length[$_]');
+    assert.equal(grouped('say (uc);'), 'uc[$_]*');
+    assert.equal(grouped('say lc, 1;'), 'lc[$_]');
     refused('say length();', 'length needs an argument', 1, 5);
-    refused('say (uc);', 'uc needs an argument', 1, 6);
+    refused('say length == 1;', "length before '==': perl may read on for its argument; write length $_ or length($_)", 1, 5);
+    refused('say uc ? 1 : 0;', "uc before '?': perl may read on for its argument; write uc $_ or uc($_)", 1, 5);
+    refused('say ref eq "";', "ref before 'eq': perl may read on for its argument; write ref $_ or ref($_)", 1, 5);
+    refused('say blessed;', 'blessed needs an argument', 1, 5);
     refused('say length("a", "b");', "expected ')', found ','", 1, 15);
-    refused('say length * 2;', "expected a value, found '*'", 1, 12);
+    refused('say length * 2;', "length before '*': perl may read on for its argument; write length $_ or length($_)", 1, 5);
 });
 
 test('substr and index take their arguments in brackets (D41)', () => {
@@ -454,7 +461,7 @@ test('use takes a version, or a pragma and its arguments', () => {
 
 test('where an operand is wanted', () => {
     const wanted = (found: string) => `expected a value, found ${found}`;
-    refused('say;', 'say with no argument: perl prints $_, and the language has no implicit $_ (D85); write say $_ ...;', 1, 4);
+    refused('printf;', 'printf with no argument: perl takes $_ for the format, which is a string literal here (D124)', 1, 7);
     refused('say 1 + ;', wanted("';'"), 1, 9);
     refused('say 1 +', wanted('the end of the file'), 1, 8);
     refused('say -;', wanted("';'"), 1, 6);
@@ -485,7 +492,7 @@ test('where an operator or an end is wanted', () => {
     refused('say lt 1;', "expected a value, found 'lt'", 1, 5);
     refused('my $r = bless {}, "Foo";', "'bless' is not in the language (D19)", 1, 9);
     refused('say wantarray;', "'wantarray' is not in the language (D18)", 1, 5);
-    refused('say for 1, 2;', 'say with no argument: perl prints $_, and the language has no implicit $_ (D85); write say $_ ...;', 1, 5);
+    refused('printf for 1, 2;', 'printf with no argument: perl takes $_ for the format, which is a string literal here (D124)', 1, 8);
     refused('say 1 foo 2;', "expected ';', found 'foo'", 1, 7);
 });
 
@@ -668,7 +675,16 @@ test('for (LIST), the for modifier, map and grep', () => {
     refused('my @r = grep { } @a;', 'an empty block after grep: an anonymous hash, to perl', 1, 16);
     refused('my @r = map { $_ } , @a;', "a comma after map's block: perl does not compile it", 1, 20);
     refused('my @r = map { $_ };', 'map needs a list after its block', 1, 19);
-    refused('my @r = map($_, @a);', 'map takes no brackets of its own: map { ... } LIST', 1, 12);
+    refused('my @r = map($_, @a);', 'map takes no brackets of its own: map { ... } LIST, or map EXPR, LIST', 1, 12);
+    // `map EXPR, LIST` (D330): the expression is the block's one statement.
+    const mapped = (src: string) => { const d = parse(lex(src)).body[0]!; return d.kind === 'do' && d.expr.kind === 'assign' ? d.expr.value : assert.fail(); };
+    const flat = (e: Expr) => JSON.stringify(e).replaceAll(/"pos":\{[^}]*\}/g, '').replaceAll(/,"implicit":"[^"]*"/g, '');
+    assert.equal(flat(mapped('$x = map lc, @a;')), flat(mapped('$x = map { lc $_ } @a;')));
+    assert.equal(flat(mapped('$x = grep /a/, @a;')), flat(mapped('$x = grep { $_ =~ /a/ } @a;')));
+    refused('my @r = map $_ => 1, @a;', "'=>' after map's expression: perl takes what stands before it alone for the expression, and the rest for the list; for pairs write map { (EXPR => ...) } LIST", 1, 16);
+    refused('my @r = map $_ * 2;', 'map EXPR is followed by a comma and the list: map EXPR, LIST; or a block, map { ... } LIST', 1, 19);
+    refused('my @r = map ;', 'map needs an expression and a list: map { ... } LIST, or map EXPR, LIST', 1, 13);
+    refused('my @r = map $_, ;', 'map needs a list after its expression', 1, 17);
     refused('say 1 for 1 if 2;', "a second modifier after for's list: perl does not compile it", 1, 13);
     refused('my $_;', '$_ is not a name a program may declare: it is what a for, a map or a grep gives its block', 1, 4);
 });
