@@ -122,7 +122,10 @@ in `pmmc-labs/esoteric-language-workbench`.
 - Test timing uses a virtual clock; real time is never used in tests.
 - Update the Status section above as steps land (the short state and
   the Next pointer; the step's own account goes in `docs/STATUS-LOG.md`
-  and `docs/PLAN.md`). It is the only handoff: there is no `docs/plans/`, and a plan that isn't a step in
+  and `docs/PLAN.md`). A step's state is changed first in `docs/PLAN.md`'s
+  "Where the steps stand", the one table of it (D331); `t/checks.py
+  steps` holds the Status's **Built**, **Not built** and **Next** to it,
+  and `make decisions` draws it. It is the only handoff: there is no `docs/plans/`, and a plan that isn't a step in
   `PLAN.md` or a `Dn` doesn't exist.
 - A commit that touches the implementation names its decision or plan
   step in the subject (D9; `make hooks` installs the check).

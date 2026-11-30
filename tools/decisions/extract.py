@@ -221,7 +221,7 @@ def prose(body):
 
 RESERVED = {'bar', 'tabs', 'search', 'count', 'theme', 'log', 'docs', 'open', 'graph', 'around', 'arcs', 'attrs', 'order',
             'sections', 'entries', 'doclist', 'dstatus', 'toc', 'doc', 'openbody', 'nstage', 'ncols', 'ncentre', 'nlinks', 'astage', 'atip',
-            'data', 'preamble', 'nomatch'}
+            'data', 'preamble', 'nomatch', 'steps', 'step'}
 
 def read_doc(path, text):
     """A Markdown document cut at its headings, ## and deeper, outside fences."""
@@ -229,7 +229,7 @@ def read_doc(path, text):
     key = slug(os.path.splitext(name)[0])
     # A section's id is also an element's id and a link in the page, so a
     # document can't take a name the page uses.
-    if key in RESERVED or re.fullmatch(r'd\d+|s\d+|graph.*|around.*|arcs.*', key):
+    if key in RESERVED or re.fullmatch(r'd\d+|s\d+|s-.*|step-.*|graph.*|around.*|arcs.*', key):
         key += '-doc'
     title, secs, cur, fence, used = name, [], None, False, set()
     stack = []          # (level, index) of the headings above
@@ -382,6 +382,254 @@ def doc_refs(docs, texts):
                 refs.setdefault(name, {})[quote.strip()] = hit
     return {k: dict(sorted(v.items())) for k, v in sorted(refs.items())}
 
+# ---- Where each step stands (curly's D331) ----
+# The source is a table, in any document, whose header starts `Step` and has
+# a `State` column: one row for each part of a step, built or not as a whole.
+STATES = ['built', 'begun', 'proposed', 'next', 'outlined']
+# Without such a table, a step's heading with a status, a64-slight's way:
+# "### 12. Hashes (done)". What a status class is as a state.
+FROM_STATUS = {'done': 'built', 'begun': 'begun', 'proposed': 'proposed', 'agreed': 'proposed', 'idea': 'outlined'}
+# A step's heading: "17. Classes", "19, 20. Regexes", "11a. Interpolation".
+STEP_HEAD = re.compile(r'^(\d+[a-z]?(?:,\s*\d+[a-z]?)*)\.\s+\S')
+# A step named in running text, and in a table's Step cell, where a
+# decision's or a label's number isn't one.
+STEP_WORD = re.compile(r'\b[Ss]teps? (\d+)([a-z])?\b')
+STEP_KEY = re.compile(r'(?<![\w.])(\d+)([a-z])?(?![\w.])')
+# A sentence that hands a step something, rather than recalls it.
+FORWARD = re.compile(r"\b(left (?:for|to|as)|leaves? (?:\w+ )?(?:for|to)|waits?(?: for| on)?|wait until|until|till|to come|later|"
+                     r"once|when|is to|are to|will|would|takes? up|proposes?|decides?|not built|not yet)\b", re.I)
+
+def row_cells(line):
+    """A table row's cells, split at the pipes outside code spans; `\\|` is a pipe in a cell."""
+    out, cur, code, s = [], '', False, line.strip()
+    s = s[1:] if s.startswith('|') else s
+    s = s[:-1] if s.endswith('|') and not s.endswith('\\|') else s
+    i = 0
+    while i < len(s):
+        c = s[i]
+        if c == '\\' and s[i + 1:i + 2] == '|':
+            cur += '|'; i += 2; continue
+        if c == '`':
+            code = not code
+        if c == '|' and not code:
+            out.append(cur.strip()); cur = ''
+        else:
+            cur += c
+        i += 1
+    out.append(cur.strip())
+    return out
+
+def tables(body):
+    """Each table of a section, outside fences: (header cells, rows of cells)."""
+    out, fence, lines = [], False, body.split('\n')
+    i = 0
+    while i < len(lines):
+        l = lines[i]
+        if l.lstrip().startswith('```'):
+            fence = not fence
+        if not fence and l.lstrip().startswith('|') and i + 1 < len(lines) and re.match(r'\s*\|?\s*:?-{3,}', lines[i + 1]):
+            head, rows = row_cells(l), []
+            i += 2
+            while i < len(lines) and lines[i].lstrip().startswith('|'):
+                rows.append(row_cells(lines[i])); i += 1
+            out.append((head, rows))
+            continue
+        i += 1
+    return out
+
+def step_int(key):
+    return int(re.match(r'\d+', key).group(0))
+
+def step_parts(docs):
+    """[{key, what, state}] and the id of the section they came from."""
+    for d in docs:
+        if d.get('apart'):
+            continue
+        for s in d['sections']:
+            for head, rows in tables(s['body']):
+                h = [strip_code(x).strip().lower() for x in head]
+                if not h or h[0] != 'step' or 'state' not in h:
+                    continue
+                st, what = h.index('state'), next((i for i, x in enumerate(h) if i not in (0, h.index('state'))), None)
+                parts, seen = [], set()
+                for r in rows:
+                    key = strip_code(r[0]).strip().strip('`')
+                    state = (r[st] if st < len(r) else '').strip().strip('*').lower()
+                    if not re.fullmatch(r'\d+[a-z]?', key):
+                        sys.exit(f"extract: {d['name']}'s step table has a row whose step is {key!r}, not a number")
+                    if state not in STATES:
+                        sys.exit(f"extract: {d['name']}'s step table gives {key} the state {state!r}, not one of {', '.join(STATES)}")
+                    if key in seen:
+                        sys.exit(f"extract: {d['name']}'s step table has {key} twice")
+                    seen.add(key)
+                    parts.append({'key': key, 'what': r[what] if what is not None and what < len(r) else '', 'state': state})
+                return parts, s['id']
+    # No table: the steps' headings that carry a status.
+    parts = []
+    for d in docs:
+        for s in ([] if d.get('apart') else d['sections']):
+            m = STEP_HEAD.match(s['title'])
+            if m and s['status'] and s['status']['class'] in FROM_STATUS:
+                for key in re.split(r',\s*', m.group(1)):
+                    if all(p['key'] != key for p in parts):
+                        parts.append({'key': key, 'what': s['title'][m.end() - 1:].strip(), 'state': FROM_STATUS[s['status']['class']]})
+    parts.sort(key=lambda p: (step_int(p['key']), p['key']))
+    return parts, None
+
+def steps(data, docs, census):
+    """Each step, with what the documents say of it: the decisions its
+    headings cite and the log's sections about it, the rows of a table
+    with a Step column, the sections that are about it, the sentences
+    that hand it something, and the census's probes that wait for it.
+    Only the parts and their states are the project's word; the rest is
+    read from prose."""
+    parts, source = step_parts(docs)
+    if not parts:
+        return None
+    part = {p['key']: p for p in parts}
+    groups = {}
+    for p in parts:
+        p['group'] = step_int(p['key'])
+        groups.setdefault(p['group'], {'n': p['group'], 'parts': [], 'heads': [], 'decisions': set(), 'log_sections': [],
+                                       'about': [], 'rows': [], 'debts': [], 'census': None})['parts'].append(p['key'])
+    def resolve(key):
+        """A key as a part: itself, or its step when the step is one part
+        (13a is step 13's); None when the step has several and the key
+        names none of them (17, while 17a and 17b differ)."""
+        if key in part:
+            return part[key]
+        g = groups.get(step_int(key))
+        return part[g['parts'][0]] if g and len(g['parts']) == 1 else None
+    def unbuilt(key):
+        """Whether the key, a part or a whole step, still has something to build."""
+        p = resolve(key)
+        if p:
+            return p['state'] != 'built'
+        g = groups.get(step_int(key))
+        return bool(g) and any(part[k]['state'] != 'built' for k in g['parts'])
+    for g in groups.values():
+        states = [part[k]['state'] for k in g['parts']]
+        g['state'] = 'built' if all(s == 'built' for s in states) else \
+            'begun' if any(s in ('built', 'begun') for s in states) else min(states, key=STATES.index)
+
+    # Headings of a step, and what they and the sections under them cite.
+    inside = set()
+    for d in docs:
+        if d.get('apart'):
+            continue
+        secs = d['sections']
+        for i, s in enumerate(secs):
+            m = STEP_HEAD.match(s['title']) if s['level'] <= 3 else None
+            if not m:
+                continue
+            nums = {step_int(k) for k in re.split(r',\s*', m.group(1))}
+            under = [s]
+            for t in secs[i + 1:]:
+                if t['level'] <= s['level']:
+                    break
+                under.append(t)
+            for n in nums & groups.keys():
+                groups[n]['heads'].append(s['id'])
+                for t in under:
+                    groups[n]['decisions'].update(t['mentions'])
+            inside.update(t['id'] for t in under)
+    # The log's sections about a step: "Step 17: classes", "The merge of step 21".
+    for si, sec in enumerate(data['sections']):
+        m = STEP_WORD.search(sec['title'])
+        if m and int(m.group(1)) in groups:
+            groups[int(m.group(1))]['log_sections'].append(si)
+            groups[int(m.group(1))]['decisions'].update(sec['entries'])
+    # Sections about a step that aren't under its heading: TRAPS.md's
+    # "Found proposing step 21b", with how many labels their tables define.
+    per_sec = {}
+    for lab in data.get('labels', {}).values():
+        per_sec[lab['id']] = per_sec.get(lab['id'], 0) + 1
+    for d in docs:
+        for s in ([] if d.get('apart') else d['sections']):
+            m = STEP_WORD.search(s['title'])
+            if m and s['id'] not in inside and int(m.group(1)) in groups:
+                groups[int(m.group(1))]['about'].append({'id': s['id'], 'key': m.group(1) + (m.group(2) or ''), 'labels': per_sec.get(s['id'], 0)})
+    # Rows of a table with a Step column (SURFACE.md's), by the steps the cell names.
+    loose = []
+    for d in docs:
+        for s in ([] if d.get('apart') else d['sections']):
+            if s['id'] == source:
+                continue
+            for head, rows in tables(s['body']):
+                h = [strip_code(x).strip().lower() for x in head]
+                if 'step' not in h or h[0] == 'step':
+                    continue
+                col = h.index('step')
+                # What the row is: SURFACE.md's Here (In, Fault, Later). TRAPS.md's
+                # Way out is prose, and a row there is only its label.
+                kind_col = next((h.index(k) for k in ('here', 'state', 'status', 'kind') if k in h), None)
+                for r in rows:
+                    if col >= len(r):
+                        continue
+                    cell = strip_code(r[col])
+                    keys = list(dict.fromkeys(a + b for a, b in STEP_KEY.findall(re.sub(r'\bD\d+\b', ' ', cell))))
+                    kind = re.sub(r'[^\w].*$', '', strip_code(r[kind_col]).strip().strip('*')) if kind_col is not None and kind_col < len(r) else ''
+                    row = {'doc': d['name'], 'id': s['id'], 'what': r[0], 'kind': kind, 'step': r[col]}
+                    hit = [k for k in keys if step_int(k) in groups]
+                    for n in dict.fromkeys(step_int(k) for k in hit):
+                        groups[n]['rows'].append(row)
+                    row['keys'] = hit
+                    if not hit:
+                        loose.append(row)
+                    else:
+                        rs = [resolve(k) for k in hit]
+                        row['built'] = True if all(p and p['state'] == 'built' for p in rs) else \
+                            False if any(unbuilt(k) and resolve(k) for k in hit) else None
+    # Sentences that hand a step something, where the step isn't built:
+    # from the documents and the log alike.
+    seen = set()
+    def debts(where, text):
+        for sent in (x for u in units(text) for x in sentences(u)):
+            bare = strip_code(sent)
+            for m in STEP_WORD.finditer(bare):
+                key, n = m.group(1) + (m.group(2) or ''), int(m.group(1))
+                # The word that looks forward is near the step it hands to,
+                # not anywhere in a long sentence that lists things.
+                if not FORWARD.search(bare[max(0, m.start() - 50):m.end() + 30]):
+                    continue
+                if n in groups and unbuilt(key) and (n, sent) not in seen:
+                    seen.add((n, sent))
+                    groups[n]['debts'].append({'from': where, 'key': key, 'sentence': re.sub(r'^(?:[-*+]|\d+[.)])\s+', '', sent.strip())})
+    for e in data['entries']:
+        debts(f"D{e['n']}", e['body'])
+    for d in docs:
+        for s in ([] if d.get('apart') else d['sections']):
+            if s['id'] != source:
+                debts(s['id'], prose(s['body']))
+    # The census: each probe refused until a step lands, "later 20".
+    cen = None
+    if census is not None:
+        refused = [p for p in census['probes'].values() if p.get('verdict') == 'REFUSED']
+        reasons = {}
+        for p in refused:
+            reasons[p.get('reason', '')] = reasons.get(p.get('reason', ''), 0) + 1
+        for n, g in groups.items():
+            mine = [p for p in refused if re.fullmatch(rf'later {n}', p.get('reason', ''))]
+            if mine:
+                why = {}
+                for p in mine:
+                    why[p.get('why', '')] = why.get(p.get('why', ''), 0) + 1
+                g['census'] = {'n': len(mine), 'why': sorted(why.items(), key=lambda kv: (-kv[1], kv[0]))[:12]}
+        cen = {'counts': census['counts'], 'refused': dict(sorted(reasons.items(), key=lambda kv: (-kv[1], kv[0])))}
+    out = []
+    for n in sorted(groups):
+        g = groups[n]
+        g['decisions'] = sorted(m for m in g['decisions'])
+        out.append(g)
+    uniq = list({id(r): r for g in out for r in g['rows']}.values())
+    by_doc = {}
+    for r in uniq + loose:
+        t = by_doc.setdefault(r['doc'], {'built': {}, 'waiting': {}, 'unclear': {}, 'no_step': {}})
+        b = 'no_step' if not r['keys'] else {True: 'built', False: 'waiting', None: 'unclear'}[r.get('built')]
+        t[b][r['kind']] = t[b].get(r['kind'], 0) + 1
+    totals = {'parts': {s: sum(1 for p in parts if p['state'] == s) for s in STATES}, 'rows': by_doc}
+    return {'source': source, 'states': STATES, 'parts': parts, 'groups': out, 'totals': totals, 'census': cen}
+
 def extract(text):
     lines = text.split('\n')
     plain = sum(1 for l in lines if l.startswith('**D'))
@@ -520,6 +768,7 @@ def main(argv):
     ap.add_argument('-o', '--out', help='the JSON to write (stdout without it)')
     ap.add_argument('--doc', action='append', default=[], help='another document of the project (repeatable)')
     ap.add_argument('--other', action='append', default=[], help="a document shown beside them whose Dn aren't this log's (repeatable)")
+    ap.add_argument('--census', help="a census.json, whose probes refused as `later N` wait for step N")
     args = ap.parse_args(argv)
     with open(args.log, encoding='utf-8') as f:
         data = extract(f.read())
@@ -537,6 +786,11 @@ def main(argv):
     data['docs'] = docs
     data['doc_refs'] = doc_refs(docs, texts)
     data['labels'] = labels(docs)
+    census = None
+    if args.census:
+        with open(args.census, encoding='utf-8') as f:
+            census = json.load(f)
+    data['steps'] = steps(data, docs, census)
     data['counts']['docs'] = {d['name']: {
         'sections': len(d['sections']),
         'cites': len({m for s in d['sections'] for m in s['mentions']}),
@@ -557,6 +811,11 @@ def main(argv):
         print(f"  {name}: {k['sections']} sections citing {k['cites']} decisions, {k['drift']} drift"
               + (f", status {k['status']}" if k['status'] else ''), file=sys.stderr)
     print(f"  quoted sections resolved: {sum(len(v) for v in data['doc_refs'].values())}; labels: {len(data['labels'])}", file=sys.stderr)
+    if data['steps']:
+        st = data['steps']
+        print(f"  steps: {len(st['groups'])}, in {len(st['parts'])} parts "
+              + ', '.join(f'{n} {s}' for s, n in st['totals']['parts'].items() if n)
+              + ('' if st['source'] else ', from headings'), file=sys.stderr)
 
 if __name__ == '__main__':
     main(sys.argv[1:])

@@ -4,15 +4,8 @@ Ghuloum's incremental approach: the compiler works and its tests pass at
 the end of every step, and each step adds one feature. Steps are sized to
 be a session or two each.
 
-**Progress:** steps 0 to 3 were done on 2026-11-24: arithmetic on Ints
-and Nums, and strings, compile, run, and are checked against perl
-5.42. So do booleans, undef, comparison and logic, and variables,
-assignment, blocks and `if`: **steps 0 to 5 are done** (steps 4 and 5
-on 2026-11-25); and loops: **steps 0 to 6 are done** (step 6 the same
-day). Stevan's Mac ran `make test` green after step 6. And the collector:
-**steps 0 to 7 are done** (step 7 the same day). Steps
-7 to 30 are outlines: each is proposed, with options, when it's
-next.
+Each step not built is an outline, proposed with options when it's
+next. Where each stands is the table below, and nowhere else (D331).
 
 [`TRAPS.md`](TRAPS.md) lists, by step, the programs where the obvious
 implementation would be WRONG. A step's proposal starts from its rows,
@@ -29,6 +22,60 @@ language the referee is perl wherever the step's tests are of kind
 is an exception to D2 names its own.
 
 **Where the built steps are** (D322, 2026-11-29): the proposal, review and "as built" text of every built step is in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under its original heading. A reference elsewhere to "`PLAN.md`, step N" or to a section of it, for a built step, means that file. This file keeps a stub for each built step and the full text of what is open. The one-line index of headings is `INDEX.md` (`make index`).
+
+## Where the steps stand
+
+One row for each part of a step that is built, or not, as a whole
+(D331). A state is one of: **built**; **begun**, some of it built and
+the rest waiting; **proposed**, written out and waiting for Stevan;
+**next**, the one to propose now; **outlined**, an outline here and
+nothing more. When a step lands, its row changes here first;
+`CLAUDE.md`'s Status says the same in prose, and `t/checks.py steps`
+holds the two together. `make decisions` draws this table as the
+browser's Steps view.
+
+| Step | What | State |
+|---|---|---|
+| 0 | Scaffold: `say 42;` | built |
+| 1 | Integer arithmetic | built |
+| 2 | Num, division, `**`, numeric literals | built |
+| 3 | Strings | built |
+| 4 | Booleans, undef, comparison, logic | built |
+| 5 | Lexical scalars, assignment, blocks, `if` | built |
+| 6 | Loops | built |
+| 7 | The collector | built |
+| 8 | Subs | built |
+| 9 | Arrays and lists | built |
+| 10 | List operators, `$_`, list returns | built |
+| 11a | Interpolation | built |
+| 11b | The census | built |
+| 12 | Hashes | built |
+| 13 | References and nested data | built |
+| 14 | Closures | built |
+| 15 | `die`, `try`, `catch` | built |
+| 16 | Strings, the rest, and 16d | built |
+| 17a | Classes, as perl 5.42 has them, and class methods | built |
+| 17b | Roles | next |
+| 17c | Representations and the construction protocol | outlined |
+| 18 | Modules | outlined |
+| 18b | Foreign functions (D329) | outlined |
+| 19 | Regexes: matching | built |
+| 20 | Regexes: `s///`, `split`, `tr`, `qr` | outlined |
+| 21a | stdin, `@ARGV`, `%ENV`, `exit` | built |
+| 21b | Files and handles | built |
+| 21c | File tests, `unlink`, `rename`, directories | outlined |
+| 22a | Numeric functions | built |
+| 22b | Bit operators | built |
+| 22c | `rand`, `srand`, `time` and the virtual clock | built |
+| 22d | `localtime`, `gmtime`, `sleep`, `times`, `use integer` | outlined |
+| 23 | The prelude, in the language | outlined |
+| 24 | Examples: those that don't wait built, the actors wait for 29 | begun |
+| 25 | Gradual types: annotations, checked and erased | outlined |
+| 26 | Gradual types: put to work | outlined |
+| 27 | Roles, what step 17 doesn't take | outlined |
+| 28 | The metaobject protocol | outlined |
+| 29 | Concurrency | outlined |
+| 30 | Tooling | outlined |
 
 ## Proposed layout
 
@@ -126,7 +173,7 @@ Built. `die`, `try` and `catch`, `warn`, STDERR, and the unwinding runtime. The 
 
 Built. Strings, the rest: `q`, `qq`, `qw` and heredocs, `sprintf` and `printf`, `ucfirst` to `chop`, and 16d (POD, `__FILE__`, case escapes, `substr` of four, the census's reading asked for). The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
-### 17. Classes (17a done)
+### 17. Classes
 
 Referee: perl, and for roles a perl with Stevan's roles (D181).
 Size: large, and split (D185).

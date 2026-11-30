@@ -1,9 +1,9 @@
 <title>/*NAME*/ decisions</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-/* Layout: a sticky bar with five views (the log as a ledger, number in the
-   gutter; the documents; what's open; an entry among its neighbours; an arc
-   map), the log scrolling as a document so anchors and Back work as they do
+/* Layout: a sticky bar with six views (the log as a ledger, number in the
+   gutter; where each step stands; the documents; what's open; an entry among
+   its neighbours; an arc map), the log scrolling as a document so anchors and Back work as they do
    on any page. */
 :root {
     --bg: #fafbf9;
@@ -241,7 +241,72 @@ svg text { font-family: var(--mono); fill: var(--fg); }
 tr[id] { scroll-margin-top: calc(var(--bar) + 40px); }
 tr.flash td { animation: flash 1.6s ease-out; }
 
+/* Steps: a strip of every step, its parts coloured by state; a table; a card */
+:root { --built: var(--user); --begun: var(--default); --next: var(--accent); --proposed: var(--other); --outlined: var(--muted); }
+#steps { padding-block: 20px 40vh; }
+#s-head h2 { font: 600 22px/1.25 var(--ui); margin: 0 0 4px; }
+#s-strip { display: flex; flex-wrap: wrap; gap: 6px 4px; margin: 16px 0 8px; }
+.sg { display: flex; flex-direction: column; align-items: stretch; gap: 3px; text-decoration: none; color: var(--fg); border-radius: 5px; padding: 3px; border: 1.5px solid transparent; }
+.sg:hover, .sg.on { border-color: var(--accent); }
+.sg .n { font: 600 11px/1 var(--mono); text-align: center; color: var(--muted); }
+.sg.on .n { color: var(--accent); }
+.sg .ps { display: flex; gap: 2px; }
+.sp { width: 22px; height: 22px; border-radius: 3px; background: var(--c); border: 1.5px solid var(--c); font: 600 9px/19px var(--mono); text-align: center; color: var(--bg); }
+.sp.outlined { background: transparent; color: var(--muted); }
+.sbadge { display: inline-block; vertical-align: 2px; margin-left: 6px; font: 700 10px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; padding: 3px 6px; border-radius: 3px; border: 1.5px solid var(--c); color: var(--c); }
+.slegend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
+.slegend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; background: var(--c); border: 1.5px solid var(--c); vertical-align: -1px; margin-right: 5px; }
+.slegend i.outlined { background: transparent; }
+#s-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 6px 0 22px; align-items: start; }
+.tot { border: 1px solid var(--rule); border-radius: 6px; padding: 10px 12px; background: var(--bg); font-size: 13px; }
+.tot h3 { font: 600 11px/1 var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.tot .big { font: 600 22px/1.1 var(--ui); font-variant-numeric: tabular-nums; }
+.tot .rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; font-variant-numeric: tabular-nums; }
+.tot .rows > span:nth-child(odd) { color: var(--muted); }
+.tot .rows > span:nth-child(even) { text-align: right; }
+.bars { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 3px 8px; align-items: center; font-size: 12.5px; }
+.bars .bar { height: 9px; border-radius: 2px; background: var(--accent); min-width: 2px; }
+.bars .k { color: var(--muted); }
+.bars a.k { color: var(--accent); }
+.bars .v { font-variant-numeric: tabular-nums; text-align: right; }
+#s-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 28px; align-items: start; }
+#s-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+#s-table th, #s-table td { padding: 5px 6px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+#s-table th { font: 600 11px/1.2 var(--ui); letter-spacing: .04em; color: var(--muted); }
+#s-table td.num, #s-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+#s-table td.num.z { color: var(--rule); }
+#s-table tbody tr { cursor: pointer; }
+#s-table tbody tr:hover { background: var(--panel); }
+#s-table tbody tr.on { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+#s-table .key { font: 600 12.5px var(--mono); white-space: nowrap; }
+#s-table .dots { white-space: nowrap; }
+#s-table .dots .sp { display: inline-block; width: 10px; height: 10px; margin-right: 2px; vertical-align: -1px; }
+#s-card { position: sticky; top: calc(var(--bar) + 16px + env(safe-area-inset-top, 0px)); max-height: calc(100vh - var(--bar) - 32px); overflow: auto; border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px; background: var(--bg); }
+#s-card h2 { font: 600 20px/1.25 var(--ui); margin: 0 0 6px; }
+#s-card h3 { font: 600 11px/1 var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 20px 0 6px; }
+#s-card h3 .n { font-variant-numeric: tabular-nums; }
+#s-card .parts { list-style: none; margin: 0; padding: 0; }
+#s-card .parts li { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; }
+#s-card .parts .key { font: 600 12.5px var(--mono); min-width: 2.6em; }
+#s-card .parts .sbadge { margin-left: auto; flex: none; }
+#s-card ul.l { margin: 0; padding-left: 1.1em; font: 14.5px/1.45 var(--read); }
+#s-card ul.l li { margin: 4px 0; }
+#s-card .src { font: 12px var(--ui); color: var(--muted); margin-left: 4px; }
+#s-card .rows { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+#s-card .rows li { padding: 2px 0; display: flex; gap: 8px; }
+#s-card .rows .kd { flex: none; width: 3.6em; color: var(--muted); font-size: 12px; }
+#s-card .rows .kd.waiting { color: var(--next); font-weight: 600; }
+#s-card .rows a { color: var(--fg); text-decoration: none; }
+#s-card .rows a:hover { color: var(--accent); text-decoration: underline; }
+#s-card .labs { display: flex; flex-wrap: wrap; gap: 2px 8px; font: 12.5px var(--mono); }
+#s-card .why { font-size: 12.5px; }
+#s-card .why td { padding: 1px 8px 1px 0; vertical-align: top; }
+#s-card .why td:first-child { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+#s-card details > summary { font: 400 12.5px var(--ui); color: var(--accent); padding: 4px 0; }
+
 @media (max-width: 900px) {
+    #s-grid { grid-template-columns: minmax(0, 1fr); }
+    #s-card { position: static; max-height: none; order: -1; }
     #ncols, #ncols.deep { grid-template-columns: minmax(0, 1fr); }
     #nlinks { display: none; }
     #ncentre { position: static; max-height: none; order: -1; margin-bottom: 18px; }
@@ -264,6 +329,7 @@ tr.flash td { animation: flash 1.6s ease-out; }
     <h1>/*NAME*/ <small>decisions</small></h1>
     <nav id="tabs" role="tablist">
         <button id="tab-log" role="tab" data-view="log">Log</button>
+        <button id="tab-steps" role="tab" data-view="steps">Steps</button>
         <button id="tab-docs" role="tab" data-view="docs">Docs</button>
         <button id="tab-open" role="tab" data-view="open">Open</button>
         <button id="tab-around" role="tab" data-view="around">Around</button>
@@ -303,6 +369,13 @@ tr.flash td { animation: flash 1.6s ease-out; }
     </section>
 
     <section id="open" class="wrap" hidden><div id="openbody"></div></section>
+
+    <section id="steps" class="wrap" hidden>
+        <div id="s-head"></div>
+        <div id="s-strip"></div>
+        <div id="s-totals"></div>
+        <div id="s-grid"><div id="s-table"></div><div id="s-card"></div></div>
+    </section>
 
     <section id="around" class="view wrap" hidden>
         <div class="controls">
@@ -875,10 +948,114 @@ function openShow() {
     $('openbody').innerHTML = h;
 }
 
+/* ---- Where each step stands: the project's table, and what the documents say of each step ---- */
+const SS = D.steps || null;
+const STATE = { built: 'Built', begun: 'Begun', proposed: 'Proposed', next: 'Next', outlined: 'Outlined' };
+const sCol = st => `var(--${st})`;
+const SG = new Map((SS ? SS.groups : []).map(g => [g.n, g]));
+const SP = new Map((SS ? SS.parts : []).map(p => [p.key, p]));
+const sb = { n: null, built: false };
+const sbadge = st => `<span class="sbadge" style="--c:${sCol(st)}">${STATE[st]}</span>`;
+const spart = (p, big) => `<span class="sp ${p.state}" style="--c:${sCol(p.state)}" title="${esc(p.key + ' · ' + STATE[p.state] + ' · ' + plain(p.what))}">${big ? esc(p.key.replace(/^\d+/, '')) : ''}</span>`;
+// A step's name: its one part's, or its heading's in the table's document.
+// "17. Classes" over 17a to 17c; with no heading for the whole step (11a
+// and 11b each have their own), the parts' names.
+function sName(g) {
+    if (g.parts.length === 1) return SP.get(g.parts[0]).what;
+    const whole = new RegExp(`^(?:\\d+[a-z]?, )*${g.n}(?:, \\d+[a-z]?)*\\.\\s+`);
+    const head = g.heads.map(id => SEC.get(id)).find(x => x && whole.test(x.s.title));
+    return head ? head.s.title.replace(whole, '') : g.parts.map(k => SP.get(k).what).join('; ');
+}
+const sRows = (g, doc) => g.rows.filter(r => r.doc === doc);
+const sDocs = () => [...new Set(SS.groups.flatMap(g => g.rows.map(r => r.doc)))];
+const sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
+function sBuild() {
+    if (sb.built) return;
+    sb.built = true;
+    const src = SS.source ? sref(SS.source) : 'the steps’ headings';
+    $('s-head').innerHTML = `<h2>Where the steps stand</h2><p class="note">Each step’s parts and their states are ${src}; that is the project’s word. Everything else here is read from the documents’ prose and tables, best effort: a step’s decisions are those its headings cite and those in the log’s section about it; its rows are those whose Step cell names it; a hand-off is a sentence that names a step not yet built and looks forward.</p>`;
+    $('s-strip').innerHTML = SS.groups.map(g => `<a class="sg" href="#step-${g.n}" data-n="${g.n}" title="${esc(g.n + '. ' + plain(sName(g)) + ' · ' + STATE[g.state])}"><span class="ps">${g.parts.map(k => spart(SP.get(k), g.parts.length > 1)).join('')}</span><span class="n">${g.n}</span></a>`).join('');
+    const tp = SS.totals.parts, nparts = sum(tp);
+    let h = `<div class="slegend" style="grid-column:1/-1">` + SS.states.map(st => `<span><i class="${st}" style="--c:${sCol(st)}"></i>${STATE[st]} ${tp[st] || 0}</span>`).join('') + '</div>';
+    const two = xs => '<div class="rows">' + xs.filter(Boolean).map(([k, v, t]) => `<span${t ? ` title="${esc(t)}"` : ''}>${k}</span><span>${v}</span>`).join('') + '</div>';
+    h += `<div class="tot"><h3>Parts of steps</h3><div class="big">${tp.built || 0} <span class="note">of ${nparts} built</span></div>`
+        + two([...SS.states.filter(st => st !== 'built' && tp[st]).map(st => [STATE[st], tp[st]]), ['Steps all built', `${SS.groups.filter(g => g.state === 'built').length} of ${SS.groups.length}`]]) + '</div>';
+    for (const doc of Object.keys(SS.totals.rows)) {
+        const t = SS.totals.rows[doc], kinds = o => Object.entries(o).filter(([k]) => k).map(([k, v]) => `${v} ${esc(k)}`).join(' · ') || sum(o);
+        h += `<div class="tot"><h3>${esc(doc)} rows, by step</h3><div class="big">${sum(t.built)} <span class="note">of steps built</span></div>`
+            + two([['built', kinds(t.built)], sum(t.waiting) && ['to come', kinds(t.waiting)],
+                sum(t.unclear) && ['part unclear', kinds(t.unclear), 'The row names a step whose parts differ, and not which part'],
+                sum(t.no_step) && ['no step', kinds(t.no_step)]]) + '</div>';
+    }
+    if (SS.census) {
+        const c = SS.census.counts, r = Object.entries(SS.census.refused), max = Math.max(...r.map(x => x[1]));
+        h += `<div class="tot"><h3>The census</h3><div class="note">${Object.entries(c).map(([k, v]) => `${k} ${v}`).join(' · ')}</div>`
+            + `<div class="note" style="margin:8px 0 4px">Refused, by what it waits for</div><div class="bars">` + r.map(([k, v]) => {
+                const m = k.match(/^later (\d+)$/), lab = m && SG.has(+m[1]) ? `<a class="k" href="#step-${m[1]}">step ${m[1]}</a>` : `<span class="k">${esc(k)}</span>`;
+                return `${lab}<span class="bar" style="width:${(100 * v / max).toFixed(1)}%"></span><span class="v">${v}</span>`;
+            }).join('') + '</div></div>';
+    }
+    $('s-totals').innerHTML = h;
+    const docs = sDocs();
+    const num = v => `<td class="num${v ? '' : ' z'}">${v}</td>`;
+    $('s-table').innerHTML = `<table><thead><tr><th>Step</th><th>What</th><th></th><th class="num" title="Decisions">Dec.</th>`
+        + docs.map(d => `<th class="num" title="${esc(d)} rows that name this step">${esc(docLabel(docByName.get(d) || { name: d }))}</th>`).join('')
+        + `<th class="num" title="Sentences that hand this step something">Hand-offs</th>${SS.census ? '<th class="num" title="Census probes refused until this step">Census</th>' : ''}</tr></thead><tbody>`
+        + SS.groups.map(g => `<tr data-n="${g.n}"><td class="key">${g.n}</td><td>${inline(sName(g))}</td><td class="dots">${g.parts.map(k => spart(SP.get(k))).join('')}</td>`
+            + num(g.decisions.length) + docs.map(d => num(sRows(g, d).length)).join('') + num(g.debts.length) + (SS.census ? num(g.census ? g.census.n : 0) : '') + '</tr>').join('')
+        + '</tbody></table>';
+    $('s-table').addEventListener('click', ev => { const tr = ev.target.closest('tr[data-n]'); if (tr && !ev.target.closest('a')) go('step-' + tr.dataset.n); });
+}
+function sCard(g) {
+    const parts = g.parts.map(k => SP.get(k));
+    let h = `<h2>${g.n}. ${inline(sName(g))}${sbadge(g.state)}</h2>`;
+    if (parts.length > 1 || parts[0].key !== String(g.n)) h += '<ul class="parts">' + parts.map(p => `<li><span class="key">${esc(p.key)}</span><span>${inline(p.what)}</span>${sbadge(p.state)}</li>`).join('') + '</ul>';
+    if (g.heads.length) h += `<div class="note" style="margin-top:6px">In ${g.heads.map(sref).join(' · ')}</div>`;
+    const more = (xs, k, f) => xs.slice(0, k).map(f).join('') + (xs.length > k ? `<details><summary>${xs.length - k} more</summary>${xs.slice(k).map(f).join('')}</details>` : '');
+    const done = g.state === 'built';
+    const debts = g.debts.length ? `<h3>Handed to it <span class="n">${g.debts.length}</span></h3><ul class="l">`
+        + more(g.debts, 8, x => `<li>${inline(x.sentence)}<span class="src">${/^D\d+$/.test(x.from) ? dref(+x.from.slice(1)) : sref(x.from)}</span></li>`) + '</ul>' : '';
+    const cen = g.census ? `<h3>Census probes waiting for it <span class="n">${g.census.n}</span></h3><table class="why">`
+        + g.census.why.map(([w, n]) => `<tr><td>${n}</td><td>${esc(w)}</td></tr>`).join('') + '</table>' : '';
+    let rows = '';
+    for (const doc of sDocs()) {
+        const rs = sRows(g, doc);
+        if (!rs.length) continue;
+        const labs = rs.every(r => LAB[r.what]);
+        const tag = r => r.built === false ? '<span class="kd waiting" title="its step is still to come">to come</span>' : r.built === null ? '<span class="kd" title="names the step, not which part">step</span>' : '<span class="kd">built</span>';
+        // Rows still to come first.
+        const order = [...rs].sort((a, b) => (a.built === false ? 0 : a.built === null ? 1 : 2) - (b.built === false ? 0 : b.built === null ? 1 : 2));
+        rows += `<h3>${esc(doc)} rows <span class="n">${rs.length}</span></h3>` + (labs
+            ? `<div class="labs">${rs.map(r => `<a class="d lab" href="#${r.what}" title="${esc(clip(plain(LAB[r.what].text), 200))}">${r.what}</a>`).join('')}</div>`
+            : `<ul class="rows">${more(order, 14, r => `<li>${tag(r)}<span class="kd">${esc(r.kind)}</span><a href="#${r.id}">${inline(r.what)}</a></li>`)}</ul>`);
+    }
+    const about = g.about.length ? `<h3>Sections about it <span class="n">${g.about.length}</span></h3><ul class="l">`
+        + g.about.map(a => `<li>${sref(a.id)}${a.labels ? `<span class="src">${a.labels} rows</span>` : ''}</li>`).join('') + '</ul>' : '';
+    const decs = g.decisions.length ? `<h3>Decisions <span class="n">${g.decisions.length}</span></h3><div class="labs">${g.decisions.map(dref).join(' ')}</div>`
+        + (g.log_sections.length ? `<div class="note" style="margin-top:4px">The log’s ${g.log_sections.map(si => `<a href="#s${si}">${inline(D.sections[si].title)}</a>`).join(', ')}</div>` : '') : '';
+    h += done ? decs + rows + about + debts + cen : debts + cen + rows + decs + about;
+    if (!debts && !cen && !rows && !decs && !about) h += '<p class="note">The documents say nothing more of it.</p>';
+    $('s-card').innerHTML = h;
+    $('s-card').scrollTop = 0;
+}
+function sShow() {
+    if (!SS) return;
+    sBuild();
+    if (sb.n == null || !SG.has(sb.n)) {
+        const first = SS.groups.find(g => g.parts.some(k => SP.get(k).state === 'next')) || SS.groups.find(g => g.state !== 'built') || SS.groups[0];
+        sb.n = first.n;
+    }
+    document.querySelectorAll('#s-strip .sg').forEach(a => a.classList.toggle('on', +a.dataset.n === sb.n));
+    document.querySelectorAll('#s-table tr[data-n]').forEach(tr => tr.classList.toggle('on', +tr.dataset.n === sb.n));
+    sCard(SG.get(sb.n));
+    const tp = SS.totals.parts;
+    $('count').textContent = `${SS.groups.length} steps · ${tp.built || 0} of ${sum(tp)} parts built`;
+}
+
 /* ---- Views and the hash ---- */
 let view = 'log';
 let logY = 0;
-const VIEWS = ['log', 'docs', 'open', 'around', 'arcs'];
+const VIEWS = ['log', 'steps', 'docs', 'open', 'around', 'arcs'];
 function show(v, d) {
     if (view === 'log' && v !== 'log') logY = window.scrollY;
     const back = view !== 'log' && v === 'log', same = view === v && (!d || d === dv.d);
@@ -889,10 +1066,12 @@ function show(v, d) {
     if (v === 'log' || v === 'around' || v === 'arcs') filter();
     if (v === 'docs') dShow(d || dv.d);
     if (v === 'open') { openShow(); $('count').textContent = ''; }
+    if (v === 'steps') sShow();
     if (v === 'around') nShow();
     if (v === 'arcs') aShow();
 }
 if (!DOCS.length) { $('tab-docs').hidden = true; $('tab-open').hidden = true; }
+if (!SS) $('tab-steps').hidden = true;
 const go = h => { if (location.hash === '#' + h) route(); else location.hash = h; };
 function route() {
     const h = decodeURIComponent(location.hash.slice(1));
@@ -922,6 +1101,10 @@ function route() {
         show('docs');
     } else if (h === 'open' && DOCS.length) {
         show('open');
+    } else if ((m = h.match(/^steps?(?:-(\d+))?$/)) && SS) {
+        const moved = m[1] && SG.has(+m[1]) && +m[1] !== sb.n;
+        if (moved) sb.n = +m[1];
+        show('steps');
     } else if ((m = h.match(/^s(\d+)$/)) && D.sections[+m[1]]) {
         show('log'); if (order === 'num') setOrder('file'); $(h).scrollIntoView();
     } else show('log');

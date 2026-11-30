@@ -2,7 +2,7 @@
 
 A decision log in the workbench's format (`docs/PROCESS.md`, "The
 decision log") as one HTML page: the log hyperlinked, the project's
-other documents beside it, what's open, an entry among the ones it
+other documents beside it, where each step stands, what's open, an entry among the ones it
 cites and the ones that cite it, and an arc map of the whole under a
 lens. Built from
 [`docs/briefs/decisions-browser.md`](../../docs/briefs/decisions-browser.md);
@@ -34,6 +34,9 @@ python3 tools/decisions/page.py a64.json -o a64.html --name a64-slight \
 ```
 
 `--doc` is any Markdown document of the project, as many as wanted.
+`--census` is a `census.json` (curly's `t/census/`): a probe refused as
+`later N` waits for step N, and the Steps view counts them; the Makefile
+passes it when the file exists.
 `--other` is a document to show with them that isn't about this log:
 its `D12` is another log's, so it's left as text, and the document
 cites nothing and drifts from nothing. A
@@ -66,6 +69,23 @@ JSON can be committed and diffed.
   it. Each entry links to its neighbourhood in the graph and its place
   on the arc map, and lists the sections of the documents that cite it
   ("In the docs").
+- **Steps** (curly's D331). Where each step stands, from a table in any
+  document whose header starts `Step` and has a `State` column
+  (`PLAN.md`'s "Where the steps stand"): one row for each part of a
+  step, and a state of `built`, `begun`, `proposed`, `next` or
+  `outlined`; any other word, a step that isn't a number, or a step
+  twice fails the extractor. Without such a table, a step's heading
+  with a status (`### 12. Hashes (done)`, a64-slight's way) gives it.
+  At the top a strip of every step, its parts coloured by state; then
+  the totals: the parts by state, the rows of each table with a Step
+  column (`SURFACE.md`'s by In, Fault and Later; `TRAPS.md`'s) by
+  whether their step is built, and the census's refusals by what they
+  wait for. Below, a table of every step, and a card for the one
+  chosen (the next, at first): its parts; the headings that are it;
+  the sentences that hand it something; the census's probes that wait
+  for it, by message; its rows; its decisions; the sections about it.
+  A step not built shows what is handed to it first, a built one its
+  decisions. `#steps`, and `#step-17` for one.
 - **Docs.** Each document, cut at its headings, every `Dn` a link, and
   a quoted section title after a document's name (`PLAN.md's "Floats
   without boxes"`) a link to that section. A heading that ends with a
@@ -135,6 +155,19 @@ order), `unresolved` (mentions of numbers with no entry), `counts`, and
 | `tests` | Golden test numbers cited (`golden test 381`, `tests 204–213`, `t/275`) |
 | `cited_in` | The ids of the document sections that cite it |
 | `first_seen`, `edits` | Null: room for history, which the first version leaves out |
+
+`steps`, null when no step is found: `source` (the id of the
+section with the table, or null when read from headings), `states`,
+`parts` (`key`, `what`, `state`, `group`), `totals` (`parts` by state;
+`rows`, by document, each `built`, `waiting`, `unclear`, `no_step` by
+kind), `census` (`counts` and `refused` by reason, or null) and
+`groups`, a step each: `n`, `state` (built when every part is; begun
+when some are, or one is begun; else the furthest along), `parts`,
+`heads` (the ids of its headings), `decisions`, `log_sections`,
+`about` (`{id, key, labels}`), `rows` (`{doc, id, what, kind, step,
+keys, built}`, `built` null when the row names a step whose parts
+differ and not which), `debts` (`{from, key, sentence}`, `from` a
+section's id or `Dn`) and `census` (`{n, why}`, or null).
 
 With `--doc`, `docs` too, each `name`, `key` (the name as a link),
 `title` and `sections`, each `id`, `level` (1 for the text before the
@@ -243,6 +276,27 @@ its row, and the row's next cell.
 - **Sections or attribution** as the grouping is a control in each
   view, not a choice made here, as the brief asked; the log keeps the
   file's order, or the numbers'.
+
+- **Where a step stands** is a table the project keeps, and nothing
+  the page reads from prose: a step's state is written in a dozen
+  sentences that drift (curly's had said steps 0 to 7 were done, long
+  after 22). The rest of a step's card is read: its decisions are those
+  its heading and the sections under it cite (so `19, 20. Regexes`
+  gives both the same), and those in the log's sections whose title
+  names it; its rows are those of a table with a Step column whose cell
+  names it (`19 (D226)` is 19; `8, 14, 17` all three; a `Dn` none), and
+  a row's kind its `Here`, `State`, `Status` or `Kind` cell; a section
+  is about it when its title says "step N" and it isn't under the
+  step's heading; a hand-off is a sentence naming a step not all built,
+  with a word that looks forward (left for, waits for, until, when,
+  will, not yet and the like) within fifty characters before the name
+  or thirty after, so a sentence that lists things doesn't count for
+  the one step it names in passing. Some hand-offs are history (an old
+  census's "124 probes wait for step 17"); the page says the lists are
+  read, not checked.
+- **A row of `17`** while 17a is built and 17b isn't is "part
+  unclear": the row doesn't say which part, and the page doesn't
+  guess. A document that wants it counted names the part.
 
 ## To ask, after a day's use
 

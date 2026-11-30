@@ -236,6 +236,47 @@ catalogue of edge cases and hides the four or five rows that change
 how the language feels); the document with no check (the first draft
 again: it would be wrong within a step).
 
+**D331. Where each step stands is one table, `PLAN.md`'s "Where the
+steps stand", and the decision browser draws it.** *(User, 2026-11-30:
+"Lets improve the `make decisions` output. Currently it is difficult to
+get a high level view of the status of a particular step", and then
+"Go with your recommendations" on the options laid out; the five
+states and the check's reading of the prose are the builder's
+defaults.)* One row for each part of a step that is built, or not, as
+a whole (17a, 17b and 17c; 22a to 22d), and one state of five:
+**built**, **begun**, **proposed**, **next**, **outlined**. Before it,
+which steps were built was said by hand in five places, and three
+had drifted: `PLAN.md`'s Progress said steps 0 to 7, `DIFFERENCES.md`
+said 0 to 16c and 22a to 22c, and the browser read "17. Classes (17a
+done)" as all of step 17 done, while 17b and 17c are not; it could
+read no other step at all, since a status was a heading's
+parenthesis and `PLAN.md`'s built steps say "Built." in their text.
+So the Progress paragraph went, `SURFACE.md` and `DIFFERENCES.md`
+point to the table, and `CLAUDE.md`'s Status, the handoff in prose,
+is held to it by `t/checks.py steps`, part of `make checks`: every
+step built is named in its **Built** paragraph and none that isn't;
+every step not built is named in **Not built**, where "23 onward"
+names each from 23; a begun step may be in either; and **Next** names
+the step that is next. `make decisions` draws the table as a Steps
+view (`tools/decisions/README.md`): a strip of every step by its
+state, the totals, and for each step what its documents say of it:
+its decisions, `SURFACE.md`'s rows with its number, the sections that
+are about it (`TRAPS.md`'s "Found proposing step 21b"), the sentences
+that hand it something ("left for step N"), and, given
+`t/census/census.json`, the probes refused until it lands. The table
+is the authority, and the rest is read from prose, best effort, and
+said to be. Rejected: reading each step's state from the prose
+(17a's "built" and 17b's "not" are in one paragraph, and the reading
+would break as the prose is rewritten); a status on each step's
+heading, which the browser read already and is a64-slight's way, as
+the source (it would mean a heading for every part of a step, and
+the state of the whole would be scattered over a thousand lines;
+the browser still reads such headings where a project has no table);
+keeping the other restatements and checking each (two are sentences
+nobody needs once the table exists: cutting them is simpler than
+holding them); history, when each step began and landed, from the
+commits (wanted later, perhaps; the JSON has room for it).
+
 ## The core rule, worked out
 
 **D12. What agreement means: when a program ends normally, its stdout
