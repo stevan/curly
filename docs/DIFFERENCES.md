@@ -245,7 +245,7 @@ is where the feel changes.
 | `sprintf($fmt, @args)`, a format made as the program runs | A format is a string literal with no variable in it; pick between literals, or join | idiom | sometimes | printing | D124 |
 | `~0` for all ones, `$flags & ~$mask` to clear bits: `~` of a number of 0 or more | Fault: perl's answer is an unsigned integer from 2^63 up, which Curly does not have; every bit operator's answer is a fault there (`-1 \| 0`, `1 << 63`). `$flags - ($flags & $mask)` clears the bits | idiom | sometimes | numbers | D204, D208 |
 | Code in a string: `"@{[ scalar(@a) ]}"`, `"${\ join(",", @a) }"`, and anything in `"@{ ... }"` but a scalar variable and its subscripts | Refused: work the value out first, into a `my`, and put that in the string | idiom | sometimes | strings | D111 |
-| A class method or a constructor of one's own, `sub make($class, ...)` in a class, `P->make(...)`; `ref($self)->new`, `$obj->new` | A class's block holds `field`, `method`, `my method` and `ADJUST` alone; `NAME->new(...)`, and `__CLASS__->new(...)` in a method (a guess at how often: the census has 16 programs of `class`) | idiom | sometimes | objects | D171, D173 |
+| `ref($self)->new`, `$obj->new`, and a class method called on an object, `$obj->make`; `my $c = $class; $c->new` | `__CLASS__->new(...)` in a method; a class method, `sub make($class, ...)`, is called on a class's name, `P->make(...)`, and calls `new` on its first parameter alone, `$class->new(...)` (a guess at how often: the census has 16 programs of `class`) | idiom | sometimes | objects | D173, D323 |
 | A `my` in a class's block, shared by its methods: `class P { my $count = 0; method inc { ++$count } }` | Refused: perl runs the block where it stands, so the `my` is undef until then. A file variable above the class, or a field, says it | idiom | sometimes | objects | D171 |
 | `$obj->isa("P")`, `$obj->can("m")`, `$obj->DOES(...)` | Refused: `$obj isa P` for the first; the rest are not in the language | idiom | sometimes | objects | D19, D178 |
 | `$1`, `$2`, `$&` after a match: `if ($s =~ /(\d+)/) { say $1 }` | Not in: a match where a list is wanted gives its captures, `my ($n) = $s =~ /(\d+)/;` (a guess: most of the 190 census programs that wait at `=~` use `$1`) | idiom | often | strings | D228 |
@@ -572,8 +572,8 @@ full when its step is, and its rows join the sections above then.
   A metaobject protocol (step 28) that looks at a class while the
   program runs and never changes it (D183). What a Perl programmer of
   `class` will meet at 17a: a class's block holds `field`, `method`,
-  `my method` and `ADJUST` alone, so no `my` shared by the methods and
-  no `sub` for a class method (D171); `new` on a class's name, and
+  `my method` and `ADJUST` alone, so no `my` shared by the methods (D171;
+  a `sub` there is a class method since D323); `new` on a class's name, and
   `__CLASS__->new` for `ref($self)->new` (D173); `class Name;` and a
   class's version wait (D174); `$self` is read-only (D175); an object
   printed or made a key is a fault, as any reference is (D176);
@@ -609,7 +609,8 @@ decisions since retired.
 
 D1, D3, D4, D6, D7, D8, D9, D10, D11, D25, D28, D29, D30, D31, D32,
 D64, D71, D86, D90, D94, D96, D97, D98, D106, D140, D141, D149, D161, D164,
-D186, D170, D210, D220, D223, D282, D225, D226, D235, D237, D238, D241, D242.
+D186, D170, D210, D220, D223, D282, D225, D226, D235, D237, D238, D241, D242,
+D324.
 
 ## What this leaves out
 

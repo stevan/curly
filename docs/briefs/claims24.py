@@ -47,4 +47,26 @@ STEP24 = [
     c('E24-eval', 'BENDS; D20', 'eval { die "x\\n" }; print "caught: $@";', out='caught: x\n'),
     c('E24-rational-overflow', 'BENDS; D35', 'my ($n, $d) = (1, 1); my ($tn, $td) = (1, 1); for my $k (1 .. 15) { $td *= $k; my ($p, $q) = ($n * $td + $tn * $d, $d * $td); my ($x, $y) = ($p, $q); ($x, $y) = ($y, $x % $y) while $y; ($n, $d) = ($p / $x, $q / $x); } say "$n/$d";',
       outre='[0-9.e+]+/[0-9.e+]+\n'),
+    # ---- the grey-static ports (BENDS.md, "grey-static"): what perl does with
+    # each construct the three programs were bent round, and the bug of
+    # grey-static's Option that the port shows
+    c('E24-gs-class-method', 'BENDS; D171', r"""use experimental "class"; class S { field $n :param :reader; sub of ($class, $n) { $class->new(n => $n) } } say S->of(3)->n, " ", ref S->of(4);""", out='3 S\n'),
+    c('E24-gs-class-state', 'BENDS; D171; D160', r"""use experimental "class"; class C { field $f :param; sub numeric ($class) { state $s = $class->new(f => 1) } } say C->numeric == C->numeric ? "same" : "new";""", out='same\n'),
+    c('E24-gs-overload', 'BENDS; SURFACE classes', r"""use experimental "class"; class O { use overload q("") => sub ($self, @) { "Some(1)" }; } my $o = O->new; say "$o"; say $o;""", out='Some(1)\nSome(1)\n'),
+    c('E24-gs-ternary-list', 'BENDS; D18', r"""use experimental "class"; class A { field $fin :param = undef; field @acc; method add ($x) { push @acc, $x; $self } method result { $fin ? $fin->(@acc) : @acc } } my $j = A->new(fin => sub (@a) { join "-", @a })->add(1)->add(2)->result; say $j; my $n = A->new->add(5)->add(6)->result; say $n;""", out='1-2\n2\n'),
+    c('E24-gs-wantarray', 'BENDS; D18', r"""sub r { my @x = (7, 8); return wantarray ? @x : $x[0] } my $s = r(); my @l = r(); say "$s @l";""", out='7 7 8\n'),
+    c('E24-gs-can', 'BENDS; T416', r"""use experimental "class"; class F { method apply ($x) { $x } } my $f = F->new; say((blessed($f) && $f->can("apply")) ? "can" : "cannot");""", out='can\n'),
+    c('E24-gs-or-return-if', 'BENDS; D260', r"""my $c; sub p { return 0 } sub h { p() or return "none" if not defined $c; return "went on" } say h(); $c = 1; say h();""", out='none\nwent on\n'),
+    c('E24-gs-map-expr', 'BENDS; D85', r"""my @s = ([1], [2]); say join ",", map $_->[0], @s;""", out='1,2\n'),
+    c('E24-gs-class-by-value', 'BENDS; D173', r"""use experimental "class"; class S { field $n :param :reader; method again ($class) { $class->new(n => $n + 1) } } my $c = "S"; say S->new(n => 1)->again($c)->n;""", out='2\n'),
+    c('E24-gs-state-supplier', 'BENDS; D160', r"""my $s = sub { state $i = 10; $i++ }; say $s->(), $s->(), $s->();""", out='101112\n'),
+    c('E24-gs-my-sub', 'BENDS; D160', r"""my @got; my sub capture ($x) { push @got => $x } my $f = \&capture; $f->(1); capture(2); say "@got";""", out='1 2\n'),
+    c('E24-gs-sub-open', 'BENDS; D21; T28', r"""my @o; sub open ($s) { push @o => $s } my $f = \&open; $f->("x"); say "@o";""", out='x\n'),
+    c('E24-gs-class-in-sub', 'BENDS; PLAN 17a', r"""use experimental "class"; sub t ($f) { $f->() } t(sub { class T { field $v :param :reader; } say T->new(v => 1)->v });""", out='1\n'),
+    c('E24-gs-die-two-lines', 'BENDS; D150', r"""my $m = 1;
+die "Cannot call twice"
+    if defined $m;""", out='', exit=255, err=r'^Cannot call twice at claim\.pl line 3\.\n$'),
+    c('E24-gs-export-lexically', 'BENDS; PLAN 18', r"""package L { use builtin qw(export_lexically); sub import { export_lexically("&Some" => sub ($v) { "Some($v)" }) } } BEGIN { L->import } say Some(1);""", out='Some(1)\n', err="Built-in function 'builtin::export_lexically' is experimental"),
+    c('E24-gs-or-else-none', 'BENDS', r"""use experimental "class"; class Option { field $some :param = undef; method or_else ($f) { Option->new(some => $some) // $f } method str { defined $some ? "Some($some)" : "None()" } } say Option->new->or_else(Option->new(some => 5))->str;""", out='None()\n'),
+    c('E24-gs-underscore', 'BENDS; D17', r"""my $f = sub { $_[0] + 1 }; say $f->(1);""", out='2\n'),
 ]

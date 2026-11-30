@@ -834,6 +834,46 @@ overflow perl printed as a fraction of doubles, D35). Crayon's 25
 programs could not be read on this machine and are not ported;
 Chalk's `lib/` measurement is not done.
 
+**Built, the second part** (2026-11-29): grey-static's `functional/`,
+`stream/` (less the three operations that want concurrency) and
+`datatypes/util/`, 36 modules with 30 of their test files, as
+`examples/grey-functional.pl`, `grey-stream.pl` and `grey-util.pl`
+(333, 1,298 and 114 lines). Each prints what perl prints, which is what
+the tests' own `@expected` say. `BENDS.md`, "grey-static: three ports",
+has the bends: the one that costs most is D171 (no `sub` in a class, so
+no class method: `Stream->of` is `stream_of`, 9 subs), then D18 (a
+collector whose result is a list or a string, by a ternary, faults where
+one value is wanted). The language caught nothing; the port found a bug
+of grey-static's (`None()->or_else(...)` is always `None()`).
+
+**Class methods, and the third part** (2026-11-29). Stevan asked for
+class methods: **D323**, a `sub` in a class called on a class's name, on
+`__CLASS__`, or on its own read-only first parameter, which may call
+`new` too; reviewed before it was built (TRAPS T785 to T790, six programs
+the first text would have let differ, each now refused or agreeing),
+built with golden tests 8500 to 8509 (and 4120, which it was refused
+by). The three programs above were written again with it, as grey-static
+wrote them. Then `datatypes/numeric/`, Tensor, Scalar, Vector, Matrix
+and `Tensor::Ops`, as `examples/grey-tensor.pl`, `grey-vector.pl` and
+`grey-matrix.pl` with all of their tests but those of the overloaded
+operators (2,342 checks, the tests turned by
+`docs/briefs/grey-numeric-tests.py`): each prints what perl prints. The
+port found three more bugs of grey-static's, two of its own tests
+failing under perl among them (`BENDS.md`, "grey-static's numeric
+classes").
+
+**The fourth part** (2026-11-30): `concurrency/util/` and
+`concurrency/reactive/`, the Executor, ScheduledExecutor, Promise and
+Flow, as `examples/grey-executor.pl`, `grey-flow.pl` and
+`grey-flow-more.pl` with 25 test files (449 checks, by
+`docs/briefs/grey-concurrency-tests.py`), each printing what perl prints.
+It is a loop of callbacks in plain Perl, so it needs nothing of the
+runtime's; ScheduledExecutor's real clock is a simulated one. It found
+`refaddr` unbuilt though In, built at **D324**. The actors
+(`concurrency/actor/`) wait for step 29: they are made of attributes, a
+method called through a value and a class named by a value, each refused
+by design (`BENDS.md`, "grey-static's concurrency").
+
 ### 25, 26. Gradual types
 
 Referee: perl, through the erasure. Size: large, twice.
@@ -982,6 +1022,26 @@ in `SURFACE.md`, with no decision of its own.
 
 ### The port of grey-static, less its concurrency (planned)
 
+**As compiled, 2026-11-29** (the counts below were made by pattern
+before step 17, and are kept as they were written): `functional/`,
+`stream/` less Throttle, Debounce and Timeout, `datatypes/util/` and
+`datatypes/numeric/` are built, as step 24's second and third parts,
+the last two after class methods came in (D323). Of what follows, the
+numeric classes are done and D171 holds nothing back any more. What the rest meets, compiled
+file by file: the five collections each have a class method (`of`,
+`empty`, D171), `use overload '""'`, and `any`/`all` (Later); `Map`
+prints `keys` in perl's order, which a test can't show; the four
+numeric classes have 14 subs in a class between them (7 in `Tensor`),
+four `my sub`s, a `package Tensor::Ops` of 28 subs, named `sub`, `eq`
+and `and` among them, POSIX's `floor` and `ceil` (22d) and arithmetic
+overloading. **D171 is what holds most of it**: 12 of the 48 files of
+`functional/`, `stream/` and `datatypes/` have a class method (11 a sub
+in a class, and `Stream::Collectors` subs in a package), which the
+survey below predates. `io/stream/` and `time/stream/` were not
+tried. Whether these classes become a library is step 18's question
+(how a module is found; a library perl can load, or there is no
+oracle), not this port's.
+
 *Stevan, 2026-11-26: "lets plan to port everything except the
 concurrency parts. We already have plans to add proper concurrency to
 the runtime, so we can hold off on this until later, and use
@@ -1066,4 +1126,4 @@ steps 21 and 22.
 | `Chalk::Grammar::Symbol`, `Rule` | Chalk `lib/Chalk/Grammar/` | step 17 | waits |
 | About 25 small programs: subs, classes, references, `try` | Crayon `docs/superpowers/plans/2026-03-31-crayon-interpreter.md` | steps 8 to 17 | waits; their expected values were written by hand and some are wrong, so perl writes them (D7); four must bend (`show 42`, `:writer`, roles, a subclass reading a parent's field). Not on the machine of 2026-11-27, and not ported; 44 programs of the examples' own cover their subs, references and `try` |
 | The graded corpus, tier by tier | perl5-son `t/corpus/mdtest/pvm/` | step 11 | waits on D11 |
-| Streams, the functional classes, datatypes, concurrency: 98 modules, about 4,000 lines | `stevan/grey-static`, `lib/grey/static/` (`stream/`, `time/stream/`, `io/stream/`, `functional/`, `datatypes/`, `concurrency/`) | steps 12 to 17, 18, 22 | waits; the plan of it is under Proposals. Surveyed by pattern, 2026-11-26, a sub with no signature allowed (D105): 59 modules as written, 4 with small edits, 13 held only by `use overload`, 22 by something cut (`@_` in 7, `Time::HiRes` in 5, `Scalar::Util` in 5, which `use v5.42` imports already). The loader, `error`, `source`, `mop`, `logging` and `tty` are not wanted (Stevan) |
+| Streams, the functional classes, datatypes, concurrency: 98 modules, about 4,000 lines | `stevan/grey-static`, `lib/grey/static/` (`stream/`, `time/stream/`, `io/stream/`, `functional/`, `datatypes/`, `concurrency/`) | steps 12 to 17, 18, 22 | `functional/`, `stream/` (27 of 30), `datatypes/util/`, `datatypes/numeric/`, `concurrency/util/` and `concurrency/reactive/` built (2026-11-29 and 30): `examples/grey-functional.pl`, `grey-stream.pl`, `grey-util.pl`, `grey-tensor.pl`, `grey-vector.pl`, `grey-matrix.pl`, `grey-executor.pl`, `grey-flow.pl`, `grey-flow-more.pl`, as step 24 has them; the actors wait for step 29, and the rest as as the plan of it under Proposals says. Surveyed by pattern, 2026-11-26, a sub with no signature allowed (D105): 59 modules as written, 4 with small edits, 13 held only by `use overload`, 22 by something cut (`@_` in 7, `Time::HiRes` in 5, `Scalar::Util` in 5, which `use v5.42` imports already). The loader, `error`, `source`, `mop`, `logging` and `tty` are not wanted (Stevan) |

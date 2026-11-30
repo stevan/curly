@@ -1,0 +1,59 @@
+  isa BiFunction: ok
+  isa Function: ok
+  isa Function: ok
+  isa Supplier: ok
+  isa BiFunction: ok
+001-bi-function: 510,1012,510,1020,THEN(100200)
+  isa Comparator: ok
+  isa Comparator: ok
+  isa Comparator: ok
+  isa Comparator: ok
+  isa Comparator: ok
+  singleton: same
+002-comparator: -1,0,1,1,0,-1,-1,0,1,-1,0,1,1,0,-1
+003-consumer: 10,10
+  isa Function: ok
+  isa Supplier: ok
+  isa Function: ok
+  isa Function: ok
+004-function: 5,10,100,THEN(100),100,110
+  isa Predicate: ok
+  isa Predicate: ok
+  isa Predicate: ok
+  isa Predicate: ok
+005-predicate: 1,'','',1,1,'','',1,1,''
+  isa Supplier: ok
+006-supplier: 10,11,12
+  isa BiConsumer: ok
+  isa BiConsumer: ok
+007-bi-consumer: 10,20,10,20,10,20
+  isa Predicate: ok
+  isa Predicate: ok
+  isa Predicate: ok
+  isa Predicate: ok
+008-predicate-combinations: '',1,'',1,1,'',1,1
+  isa Function: ok
+  isa Function: ok
+  isa Function: ok
+009-function-composition: 15,30,30,40,30,30
+  isa Consumer: ok
+  isa BiConsumer: ok
+010-consumer-chaining: log:10,validate:10,process:10,log:5;15,sum:5;15,product:5;15
+  isa BiFunction: ok
+  isa Function: ok
+  isa Function: ok
+  isa Supplier: ok
+011-currying-chains: AB,A1,A2,XY,XY,XY
+  isa Function: ok
+012-common-patterns: 42,hello,100,100,1,1,'','',5
+Function: Invalid 'f' parameter for Function: Expected a CODE reference, got: scalar
+Function: Invalid 'f' parameter for Function: Expected a CODE reference, got: ARRAY
+Function: Invalid 'f' parameter for Function: Expected a CODE reference, got: HASH
+Function: Invalid 'f' parameter for Function: Expected a CODE reference, got: scalar
+Predicate: Invalid 'f' parameter for Predicate: Expected a CODE reference, got: ARRAY
+Consumer: Invalid 'f' parameter for Consumer: Expected a CODE reference, got: HASH
+BiFunction: Invalid 'f' parameter for BiFunction: Expected a CODE reference, got: scalar
+BiConsumer: Invalid 'f' parameter for BiConsumer: Expected a CODE reference, got: scalar
+Supplier: Invalid 'f' parameter for Supplier: Expected a CODE reference, got: scalar
+Comparator: Invalid 'f' parameter for Comparator: Expected a CODE reference, got: ARRAY
+sorted: 10 7 3 2 1

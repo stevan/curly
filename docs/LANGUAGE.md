@@ -2951,6 +2951,39 @@ turn, after the defaults above it have run, as perl copies it:
 
 **`__CLASS__`** alone is the name of the object's own class.
 
+### Class methods
+
+**`sub NAME (SIGNATURE) { ... }` in a class's block is a class method**,
+called on a class's name, **`P->NAME(...)`**, with that name handed to it
+first, as a string: its first parameter is the class it was called on.
+A subclass that has no class method of the name answers with its
+parent's, and the parent's is handed the subclass's name, so a
+constructor of one's own makes an object of whatever class it was
+called on:
+
+    class Shape {
+        field $name :param :reader;
+        sub named ($class, $name) { return $class->new(name => $name) }
+    }
+    class Square :isa(Shape) { }
+    say ref Square->named("sq");      # Square
+
+**On its first parameter a class method may call `new` and other class
+methods, `$class->new(...)` and `$class->kind`**, which reach the class
+the parameter names, found as the program runs; and in a method,
+**`__CLASS__->kind`** calls the class method of the object's own class.
+That parameter is read-only, and nothing else that holds a class's name
+can be called on: `my $c = $class; $c->new` is refused. A class method
+sees no field, no `$self` and no `__CLASS__`, as perl has it. It is called
+on a class and on nothing else: `$obj->kind` is refused (perl would hand
+it the object), and so is `P->m` of a method `m` (perl dies). So **a name
+is a method or a class method in the whole program, never both**. A class
+method is named as a method may be and also as a sub of the program may
+be: not for one of perl's words (`sub length` is refused, as perl warns
+of an ambiguous call wherever the class says `length`). A class that has
+no class method a call reaches is a fault, `the class has no class method
+NAME`, where perl dies.
+
 ### Calling a method
 
 **`EXPR->NAME(ARGUMENTS)`**, or `EXPR->NAME` with none, calls the
@@ -2981,7 +3014,11 @@ identity; `ref` and `blessed` give its class's name and `reftype` gives
 `OBJECT` (`blessed` gives undef for anything else, `reftype` the kind of
 a reference, or undef); and wherever else a number or a string is wanted,
 printing and a hash's key among them, the fault `a reference where a
-string is wanted`, where perl uses its address. **`EXPR isa NAME`** is
+string is wanted`, where perl uses its address. **`refaddr($r)`** gives
+that address as a whole number, for any reference, and undef for what is
+no reference: two references give one number exactly when `==` is true of
+them, so it serves as a key for a set of objects; the number is the
+machine's, and changes from run to run, as perl's does. **`EXPR isa NAME`** is
 true for an object of the class or a class below it, and false for
 anything else; NAME is a class of the program's. It binds as perl has
 it, more loosely than arithmetic and `.`, so brackets go round it before
@@ -2996,9 +3033,11 @@ throws an object as itself, and a `catch` has it.
 ### What classes may not do, and what is to come
 
 Not in the language: a class's block with anything but declarations;
-`$obj->new` and `ref($self)->new` (`__CLASS__->new` says it); a method of
-the class's name, `P->m`; a method or a class named by what a value
-holds, `$o->$name`, `$class->new`; `P::m($obj)`; `$o->A::m`;
+`$obj->new` and `ref($self)->new` (`__CLASS__->new` says it); a method
+called on the class's name, `P->m`, and a class method on an object; a
+method or a class named by what a value holds, `$o->$name`, and
+`$class->new` on any variable but a class method's first parameter;
+`$class->SUPER::m`; `P::m($obj)`; `$o->A::m`;
 `next::method`; `isa`, `can`, `DOES` and `VERSION` as methods (the `isa`
 operator says the first); `method m;` with no block; `\$self`; `bless`,
 `@ISA` and `package` as classes. Not yet: `class NAME;` with no block, a

@@ -1,0 +1,267 @@
+# 014-error-propagation.t
+# ... test error in Consumer propagates
+ok 1 - error in consumer propagates: consumer error at examples/grey-flow-more.pl line 1589.
+ok 2 - values before error were processed: ['1', '2']
+# ... test error in Map function propagates
+ok 3 - error in map propagates: map error at examples/grey-flow-more.pl line 1617.
+ok 4 - at least one value processed before error: true
+ok 5 - first value was correctly transformed: '2'
+# ... test error in Grep predicate propagates
+ok 6 - error in grep propagates: grep error at examples/grey-flow-more.pl line 1644.
+ok 7 - at least one value processed before error: true
+ok 8 - first value was correct: '2'
+# ... test error in complex pipeline propagates
+ok 9 - error in complex pipeline propagates: map error at value 6 at examples/grey-flow-more.pl line 1671.
+ok 10 - at least one value processed before error: true
+# ... test Subscription on_error called
+ok 11 - on_error can be called: lived
+ok 12 - values delivered before error: ['1', '2']
+# ... test error with multiple operations in chain
+ok 13 - error propagates through operation chain: error in second map at examples/grey-flow-more.pl line 1730.
+ok 14 - error correctly propagated: true
+# ... test error early in pipeline stops processing
+ok 15 - error stops pipeline: error in first map at examples/grey-flow-more.pl line 1760.
+ok 16 - error correctly stopped processing: true
+# ... test error in first operation of chain
+ok 17 - error in first operation propagates: error in grep at examples/grey-flow-more.pl line 1792.
+ok 18 - error propagated correctly: true
+# ... test error in last operation of chain
+ok 19 - error in last operation propagates: error in grep at examples/grey-flow-more.pl line 1821.
+ok 20 - at least one value processed: true
+# ... test multiple errors only first one throws
+ok 21 - first error throws: error at 3 at examples/grey-flow-more.pl line 1848.
+ok 22 - at least one value processed: true
+# ... test Publisher on_error method exists
+ok 23 - can call on_error on subscription: lived
+ok 24 - value processed before error signal: ['1']
+# 015-cancellation.t
+# ... test Subscription cancel
+ok 25 - subscription can be cancelled: lived
+ok 26 - cancel executed without error: true
+# ... test cancel stops further processing
+ok 27 - first item processed: ['1']
+ok 28 - processing after cancel does not crash: lived
+ok 29 - cancel prevented crash on subsequent submits: true
+# ... test Publisher unsubscribe
+ok 30 - item processed before unsubscribe: ['1']
+ok 31 - publisher can unsubscribe: lived
+ok 32 - subscription cleared after unsubscribe: undef
+# ... test Operation unsubscribe from downstream
+ok 33 - item processed before unsubscribe: ['2']
+ok 34 - operation can unsubscribe from upstream: lived
+# ... test cancel in multi-operation pipeline
+ok 35 - item processed before cancel: ['12']
+ok 36 - can cancel in multi-operation pipeline: lived
+# ... test Subscriber on_unsubscribe called
+ok 37 - item processed: ['1']
+ok 38 - on_unsubscribe can be called: lived
+# ... test cancel during processing
+ok 39 - cancel during processing did not crash: true
+# ... test multiple cancels are safe
+ok 40 - item processed: ['1']
+ok 41 - multiple cancels are safe: lived
+# ... test unsubscribe with no subscription
+ok 42 - unsubscribe with undef is safe: lived
+# ... test cancel then submit
+ok 43 - submit after cancel is safe: lived
+ok 44 - processing after cancel did not crash: true
+# ... test resubscribe after cancel
+ok 45 - first subscription processed item: ['1']
+ok 46 - can resubscribe after unsubscribe: lived
+ok 47 - new subscription processed item: ['2']
+# ... test cancel in Flow pipeline
+ok 48 - items processed: ['2', '4']
+ok 49 - can cancel Flow pipeline subscription: lived
+# 016-completion.t
+# ... test Publisher close with callback
+ok 50 - all items delivered before close: ['1', '2', '3']
+ok 51 - close callback executed: '1'
+# ... test Publisher close with empty stream
+ok 52 - no items in empty stream: []
+ok 53 - close callback executed for empty stream: '1'
+# ... test Subscription on_completed
+ok 54 - on_completed can be called: lived
+ok 55 - items delivered before completion: ['1', '2', '3']
+# ... test completion propagates through operations
+ok 56 - items processed through operation: ['2', '4']
+ok 57 - completion propagated through operation: '1'
+# ... test completion in multi-operation pipeline
+ok 58 - all items processed before completion: ['2', '4', '6', '8', '10']
+ok 59 - completion propagated through multi-operation pipeline: '1'
+# ... test close without callback
+ok 60 - close without callback works: lived
+ok 61 - items delivered even without callback: ['1', '2']
+# ... test Subscriber on_completed called
+ok 62 - items processed: ['1', '2']
+ok 63 - on_completed triggered callback: '1'
+# ... test Operation on_completed propagation
+ok 64 - items transformed and delivered: ['3', '6']
+ok 65 - completion propagated through operation: '1'
+# ... test completion with backpressure
+ok 66 - all items delivered despite backpressure: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']
+ok 67 - completion callback executed after backpressure resolved: '1'
+# ... test completion before all items submitted
+ok 68 - at least items before close delivered: true
+ok 69 - completion callback executed: '1'
+# ... test multiple close calls
+ok 70 - multiple close calls are safe: lived
+ok 71 - item processed: ['1']
+ok 72 - at least one completion callback executed: true
+# ... test close in complex pipeline with filtering
+ok 73 - all filtered items delivered before completion: ['12', '14', '16', '18', '20', '22', '24', '26', '28', '30', '32', '34', '36', '38', '40']
+ok 74 - completion callback executed: '1'
+# ... test close with no subscriber
+ok 75 - close with no subscriber is safe: lived
+ok 76 - completion callback executed even without subscriber: '1'
+# 017-backpressure.t
+# ... test backpressure with request_size=1
+ok 77 - all items delivered with request_size=1: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']
+ok 78 - correct count: '10'
+# ... test backpressure with request_size=3
+ok 79 - all items delivered with request_size=3: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']
+# ... test backpressure with request_size=10
+ok 80 - all items delivered with request_size=10: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']
+# ... test backpressure with large batch size
+ok 81 - all items delivered with large request_size: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '52', '53', '54', '55', '56', '57', '58', '59', '60', '61', '62', '63', '64', '65', '66', '67', '68', '69', '70', '71', '72', '73', '74', '75', '76', '77', '78', '79', '80', '81', '82', '83', '84', '85', '86', '87', '88', '89', '90', '91', '92', '93', '94', '95', '96', '97', '98', '99', '100']
+# ... test backpressure through map operation
+ok 82 - backpressure through map works: ['2', '4', '6', '8', '10', '12', '14', '16', '18', '20', '22', '24', '26', '28', '30', '32', '34', '36', '38', '40']
+# ... test backpressure through grep operation
+ok 83 - backpressure through grep works: ['2', '4', '6', '8', '10', '12', '14', '16', '18', '20']
+# ... test backpressure in multi-operation pipeline
+ok 84 - backpressure in multi-operation pipeline works: ['2', '4', '6', '8', '10', '12', '14', '16', '18', '20']
+# ... test backpressure with slow consumer
+ok 85 - all items processed despite slow consumer: ['1', '2', '3', '4', '5']
+ok 86 - consumer called correct number of times: '5'
+# ... test backpressure with varying batch sizes
+ok 87 - all items delivered with varying batches: ['1', '2', '3', '4', '5', '6']
+# ... test backpressure prevents overwhelming consumer
+ok 88 - all items processed: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15']
+# ... test backpressure with filtering reducing throughput
+ok 89 - backpressure works even when grep reduces throughput: ['2', '4', '6', '8', '10', '12', '14', '16', '18', '20']
+# ... test backpressure with map multiplying throughput
+ok 90 - backpressure handles operations that multiply throughput: ['1', '10', '2', '20', '3', '30', '4', '40', '5', '50']
+# ... test backpressure with zero initial request
+ok 91 - buffered items delivered when requests made: ['1', '2', '3']
+# ... test backpressure in long pipeline
+ok 92 - backpressure works in long pipeline: ['7', '9', '11', '13', '15', '17', '19', '21']
+# ... test backpressure with dynamic request sizes
+ok 93 - all items delivered: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20']
+ok 94 - correct number of requests made: '20'
+# 018-integration.t
+# ... test data transformation pipeline
+ok 95 - data transformation pipeline works: ['value=12', 'value=14', 'value=16', 'value=18', 'value=20']
+# ... test event processing pipeline
+ok 96 - event processing pipeline works: ['CRITICAL ERROR', 'SYSTEM FAILURE']
+# ... test number sequence processing
+ok 97 - sequence processing works: ['2', '4', '6', '8', '10', '12', '14', '16', '18', '20']
+ok 98 - accumulated sum correct: '110'
+ok 99 - count correct: '10'
+# ... test string processing pipeline
+ok 100 - string processing pipeline works: ['Quick!', 'Brown!', 'Jumps!']
+# ... test data aggregation with side effects
+ok 101 - all values collected: ['2', '4', '6', '8', '10', '12', '14', '16', '18', '20']
+ok 102 - max value tracked: '20'
+ok 103 - min value tracked: '2'
+# ... test multi-stage filtering
+ok 104 - multi-stage filtering works: ['1', '2', '4', '5', '7', '8', '10', '11', '13', '14', '16', '17', '19']
+# ... test data validation and transformation
+ok 105 - data validation and transformation works: [{doubled => '20', id => '1'}, {doubled => '40', id => '2'}, {doubled => '60', id => '4'}]
+# ... test reactive counter with feedback
+ok 106 - reactive counter with feedback works: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']
+# ... test complex business logic pipeline
+ok 107 - correct number of orders processed: '3'
+ok 108 - priority added: 'high'
+ok 109 - shipping calculated (150+10): '160'
+ok 110 - free shipping for large order: '250'
+ok 111 - shipping calculated (120+10): '130'
+# ... test sensor data processing
+ok 112 - correct number of alerts: '3'
+ok 113 - high temp alert: 'critical'
+ok 114 - low temp alert: 'warning'
+ok 115 - very high temp alert: 'critical'
+# ... test batch processing with completion
+ok 116 - correct number of batches: '3'
+ok 117 - first batch: ['1', '2', '3', '4', '5']
+ok 118 - second batch: ['6', '7', '8', '9', '10']
+ok 119 - final partial batch: ['11', '12', '13']
+# 040-flow-operations.t
+# map - basic transformation
+ok 120 - map doubles each value: ['2', '4', '6', '8', '10']
+# map - with Function object
+ok 121 - map with Function object: ['11', '12', '13']
+# map - chaining multiple maps
+ok 122 - chained maps work correctly: ['3', '5', '7', '9']
+# filter - basic filtering
+ok 123 - filter keeps even numbers: ['2', '4', '6', '8', '10']
+# filter - with Predicate object
+ok 124 - filter with Predicate object: ['6', '7', '8', '9', '10']
+# grep - alias for filter
+ok 125 - grep works as alias for filter: ['1', '2', '3', '4']
+# filter - filters all out
+ok 126 - filter can filter out all elements: []
+# take - basic limiting
+ok 127 - take limits to first 3 elements: ['1', '2', '3']
+# take - take more than available
+ok 128 - take handles fewer elements than limit: ['1', '2', '3', '4', '5']
+# take - take zero elements
+ok 129 - take(0) emits no elements: []
+# take - take one element
+ok 130 - take(1) emits only first element: ['1']
+# skip - basic skipping
+ok 131 - skip skips first 3 elements: ['4', '5', '6']
+# skip - skip more than available
+ok 132 - skip handles skipping more than available: []
+# skip - skip zero elements
+ok 133 - skip(0) emits all elements: ['1', '2', '3', '4', '5']
+# skip - skip all but one
+ok 134 - skip can leave just one element: ['5']
+# combined - map and filter
+ok 135 - map then filter works: ['6', '8', '10']
+# combined - filter and map
+ok 136 - filter then map works: ['20', '40']
+# combined - map, filter, take
+ok 137 - map, filter, take chain: ['6', '12']
+# combined - skip and take
+ok 138 - skip then take (slice operation): ['3', '4', '5']
+# combined - all four operations
+ok 139 - skip, map, filter, take chain: ['6', '8', '10']
+# combined - multiple maps and filters
+ok 140 - multiple maps and filters: ['1', '2', '3']
+# edge - empty stream
+ok 141 - empty stream handled correctly: []
+# edge - single element
+ok 142 - single element stream works: ['21']
+# edge - take then skip (no output)
+ok 143 - take then skip more than taken produces nothing: []
+# 041-flow-combining.t
+# merge - two publishers
+ok 144 - merge combines both publishers: ['1', '2', '3', '10', '20']
+# merge - three publishers
+ok 145 - merge works with three publishers: ['1', '2', '10', '20', '100']
+# merge - with operations
+ok 146 - merge works with operations: ['12', '14', '16', '18', '20']
+# merge - one empty publisher
+ok 147 - merge handles empty publisher: ['1', '2', '3']
+# concat - two publishers
+ok 148 - concat emits first then second: ['1', '2', '3', '10', '20']
+# concat - three publishers
+ok 149 - concat works with three publishers: ['1', '2', '10', '100', '200']
+# concat - with operations
+ok 150 - concat works with operations: ['2', '4', '6', '8', '10', '12']
+# concat - first empty
+ok 151 - concat handles empty first publisher: ['1', '2', '3']
+# concat - second empty
+ok 152 - concat handles empty second publisher: ['1', '2', '3']
+# zip - two publishers with BiFunction
+ok 153 - zip pairs up corresponding elements: ['1-10', '2-20', '3-30']
+# zip - uneven lengths
+ok 154 - zip completes when shortest completes: ['11', '22']
+# zip - with BiFunction object
+ok 155 - zip works with BiFunction object: ['2', '6', '12', '20']
+# zip - with operations
+ok 156 - zip works with operations: ['17', '19']
+# merge then take
+ok 157 - merge with take limits output: '5'
+# concat then filter
+ok 158 - concat with filter: ['2', '4', '6', '8', '10']
+1..158

@@ -1,5 +1,6 @@
-# kind: refused
-# perl runs it (T411-sub): a sub called as a method, with the class's name or an object first.
+# A sub in a class's block is a class method (D323; it was refused, D171,
+# until then): perl calls it with the class's name first (T411-sub).
 use v5.42;
 use experimental 'class';
-class P { sub make() { 1 } }
+class P { sub make ($class) { return "made by $class" } }
+say P->make;

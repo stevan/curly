@@ -1,0 +1,33 @@
+# 001-option.t
+ok - isa Option
+ok - ... x is defined
+ok - ... x is not empty
+ok - ... got the value from x: 100
+ok - ... got the value from x: 100
+ok - isa Option
+ok - ... x2 is defined
+ok - ... x2 is not empty
+ok - ... got the value from x2 (which is x): 100
+ok - isa Option
+ok - ... y is not defined
+ok - ... y is empty
+ok - ... got the get_or_else value from y: 200
+# 002-result.t
+ok - isa Result
+ok - ... r1 it was a failure
+ok - ... r1 it was not a success
+ok - isa Result
+ok - ... r2 it was not a failure
+ok - ... r2 it was a success
+ok - isa Result
+ok - ... r3 it was not a failure
+ok - ... r3 it was a success
+ok - ... r3 got the mapped value: 5
+# each method on both variants
+Some(21): map Some(42), get_or_else 21, or_else Some(21)
+None(): map None(), get_or_else computed, or_else None()
+Ok(2.5): map Ok(3.5), get_or_else 2.5, or_else Ok(2.5), error none
+Error(Cannot divide by zero): map Error(Cannot divide by zero), get_or_else -1, or_else Ok(recovered), error Cannot divide by zero
+Some(0) is defined
+Some(undef) is empty
+caught: Runtime Error: calling get on None at examples/grey-util.pl line 19.

@@ -1,0 +1,2 @@
+t/8507-class-method-new-on-a-copy.pl:5:52: $c->new: new is called on a class's name (D173): NAME->new(...), __CLASS__->new(...) in a method, or $c->new(...) on a class method's first parameter (D323)
+exit: 1

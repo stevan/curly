@@ -1,0 +1,2 @@
+t/8505-class-method-and-method-of-a-name.pl:5:15: sub size: a class method with the name of a method of the program's (D323): perl makes the two one sub in a class, and the language cannot tell at $x->size an object from a class's name
+exit: 1

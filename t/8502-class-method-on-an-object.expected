@@ -1,0 +1,2 @@
+t/8502-class-method-on-an-object.pl:7:9: ->of: of is a class method, called on a class's name, NAME->of(...), on __CLASS__ in a method, or on a class method's first parameter (D323); perl would hand it whatever stands before the arrow
+exit: 1

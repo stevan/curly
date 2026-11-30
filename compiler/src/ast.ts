@@ -42,7 +42,7 @@ export type Binary = { kind: 'binary'; op: string; left: Expr; right: Expr; pos:
 export type Expr = Int | Num | Str | Interp | Constant | Var | My | Assign | Step | Unary | Binary | Ternary | Apply | Invoke
     | ArrayVar | MyArray | Elem | LastIndex | List | Slice | ArrayOp | ListAssign | ListOp | Binder | Sort | HashOp
     | Chain | Anon | Ref | Deref | Sderef | AnonSub | CallRef | SubRef | CurSub
-    | MethCall | New | CurClass | Isa | Readline | StdinEof | Match;
+    | MethCall | ClassCall | New | CurClass | Isa | Readline | StdinEof | Match;
 
 // Step 17a (D170 to D178, D187). A method call, `EXPR->NAME(ARGS)` or
 // `EXPR->NAME`: the invocant is worked out first, then the arguments, and
@@ -54,8 +54,15 @@ export type Expr = Int | Num | Str | Interp | Constant | Var | My | Assign | Ste
 export type MethCall = { kind: 'methcall'; invocant: Expr; name: string; args: readonly Expr[]; super?: true; lexical?: true; pos: Pos; bracketed?: true };
 
 // `NAME->new(PAIRS)` (D173), and with no `cls`, `__CLASS__->new(PAIRS)`,
-// of the object's own class. `pos` is the class's name's.
-export type New = { kind: 'new'; cls?: string; args: readonly Expr[]; pos: Pos; bracketed?: true };
+// of the object's own class; with `via`, `$c->new(PAIRS)`, `$c` the first
+// parameter of a class method (D323). `pos` is the class's name's.
+export type New = { kind: 'new'; cls?: string; via?: Var; args: readonly Expr[]; pos: Pos; bracketed?: true };
+
+// A class method's call (D323): `NAME->m(ARGS)`, and with no `cls`,
+// `__CLASS__->m(ARGS)`. (`$c->m(ARGS)`, on a class method's first
+// parameter, is a MethCall the resolver finds is one.) `pos` is the
+// method's name's.
+export type ClassCall = { kind: 'classcall'; cls?: string; name: string; args: readonly Expr[]; pos: Pos; bracketed?: true };
 
 // `__CLASS__` as a value: the name of the object's own class.
 export type CurClass = { kind: 'curclass'; pos: Pos; bracketed?: true };
@@ -303,7 +310,8 @@ export type Sub = { kind: 'sub'; name: string; params: readonly Param[]; body: r
 // is the class's name.
 // `bare` is a method written with no signature (an empty one of those is
 // T731's).
-export type Method = { cls: string; how: 'method' | 'lexical' | 'adjust' | 'reader' | 'writer' | 'init'; field?: Field; bare?: true };
+// `classsub` is a class method, a `sub` in a class's block (D323).
+export type Method = { cls: string; how: 'method' | 'lexical' | 'adjust' | 'reader' | 'writer' | 'init' | 'classsub'; field?: Field; bare?: true };
 
 // `field $x`, `field @a`, `field %h`, in a class's block (step 17a), with
 // its attributes and its default: `op` is `=`, `//=` or `||=`. `param` is

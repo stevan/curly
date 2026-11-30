@@ -1,0 +1,25 @@
+undef
+undef
+undef
+undef
+undef
+undef
+ARRAY a whole number
+HASH a whole number
+SCALAR a whole number
+ARRAY a whole number
+HASH a whole number
+P a whole number
+CODE a whole number
+CODE a whole number
+GLOB a whole number
+same
+same
+same
+same
+same
+differ
+differ
+a named unary operator
+1 2 1
+3

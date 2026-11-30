@@ -23,6 +23,14 @@ What perl does with each construct below is a row of
 `docs/briefs/claims24.py` (`python3 docs/briefs/claims.py E24-...`),
 run, not remembered: three of the rows were wrong as first written.
 
+Nine later programs are ports, not programs written for the language:
+grey-functional, grey-stream and grey-util; grey-tensor, grey-vector
+and grey-matrix; and grey-executor, grey-flow and grey-flow-more, from
+`stevan/grey-static`. They are counted apart, at the end ("grey-static:
+three ports", "grey-static's numeric classes" and "grey-static's
+concurrency"), since the code was written for perl by someone who had
+not read the Status.
+
 ## The count
 
 By decision, the bends in the 54 programs: how many programs met each,
@@ -373,6 +381,222 @@ literal forms would need a list, E24-split, E24-split-dot). Next after
 those: a numeric string as the end of a range (T154: perl counts `1 ..
 "7"` as numbers), and `$a`/`$b` as parameters of a sub that sorts
 nothing.
+
+## grey-static: three ports
+
+`examples/grey-functional.pl`, `grey-stream.pl` and `grey-util.pl`
+(2026-11-29): 36 modules of `stevan/grey-static` at a2f7ad5, the seven
+of `functional/`, 27 of the 30 of `stream/` (Throttle, Debounce and
+Timeout want the concurrency classes, which wait for step 29) and
+`Option` and `Result` of `datatypes/util/`, with their tests,
+`t/grey/static/01-functional/` (13 files), `02-stream/` (15 of 16; the
+16th is the three left out) and `05-datatypes/300-util/` (2), each
+`eq_or_diff` and `is` turned into a line printed. Every program prints
+what perl prints, and what perl prints is what the tests' own
+`@expected` say. The classes are grey-static's text but for the bends,
+each marked `bend:` where it is; `grey-stream.pl`'s classes were cut from
+grey-static's files by a script that asserted each bend matched once.
+
+This is a different measure from the 54 above: a codebase in modern
+Perl (`class`, signatures, `->@*` nearly everywhere, no `@_` in what
+was ported) written by someone who had not read the Status. Compiled, it met
+very little of what the 54 met, and one thing they never did: classes
+with class methods, which D323 then took into the language (below).
+
+| What | Decision | Places | Resented? |
+|---|---|---|---|
+| a sub in a class, called as a class method: `Stream->of(...)`, `Comparator->numeric`, `Stream::Collectors->ToList`, `Error->throw(...)` | D171, until D323 | was 9 subs, and the throw at 13 places | was **yes, most of all**, and is gone: D323 (2026-11-29) takes class methods in, and the ports call each as grey-static wrote it. What is left of it: `package Stream::Collectors` is a class; grey::static::error's `Error`, not ported, is a class of the port's own with `throw`; Comparator's two singletons are variables of the file, for want of `state` |
+| `$finisher ? $finisher->(@acc) : @acc` taken where one value is wanted; `wantarray` | D18 | 1, met by 5 calls; 1 | yes: a fault at run time where perl picks the branch, and the class has to be read to see why |
+| `use overload '""'` | overloading, Cut with no decision of its own | 2 | a little here (`->to_string` is written); more in the collections, all five of which have it |
+| `state` | D160 | 2 in a class, 6 in the tests | a little: a variable the closure sees does it |
+| `my sub` | D160 | 1 in a class (a `my method`), 3 in the tests | no: `my method` is the better word in a class |
+| `die` over two lines, with no newline at the end of its message | D150 | 3 | a little |
+| `->can('apply')` as a test of what an object is | T416 | 2 | no: `isa` says it |
+| `X or return false if ...;` | D260 | 1 | a little |
+| `map EXPR, LIST` | D85 | 1 | no |
+| `$stream_class->new(...)`: a class named by a value | D173 | 1 method left out (`flat_map_as`) | not here: nothing ported calls it |
+| the tests: `'a' .. 'e'`; `sub ($a, $b)`; `$_[0]`; `sub open`; a class declared inside a subtest | D80 and T154; D55; D17; D21 and T28; step 17a | 3; 1; 2; 2; 1 | little: each is what the tests wrote, not the classes |
+| `use`, `package`, `export_lexically`: the loader | step 18 | every file | not yet a bend: one file, so the `use` lines go; `Some`, `None`, `Ok` and `Error` are subs of the program |
+
+What perl does with each is a row of `docs/briefs/claims24.py`,
+`E24-gs-...`. The rows under them:
+
+- **D171, and then D323** (E24-gs-class-method, E24-gs-class-state;
+  claims17.py, `D323-...`). perl calls `S->of(3)` with `S` first, and
+  `$class->new` makes an `S`; a `state` in such a sub is one value for
+  the run. First written: the constructors as subs of the program
+  (`stream_of(...)` in 81 calls), `ToList()` and `JoinWith($sep)` as subs,
+  and each `Error->throw(...)` as a `die`. A Perl `class` has `new` and
+  nothing else to make an object with, so a class method is how such
+  code spells a second constructor: of the 48 files of these three
+  directories, 12 have one. Stevan asked for class methods the same
+  day, and D323 took them in, reviewed first (TRAPS T785 to T790); the
+  three programs were then written again with them, and print what they
+  printed. What D323 does not give: `state` (Comparator's singletons
+  are variables of the file, set the first time), and `package`, so
+  `Stream::Collectors` is a class whose two subs are class methods.
+- **D18** (E24-gs-ternary-list, E24-gs-wantarray). `method result {
+  $finisher ? $finisher->(@acc) : @acc }`: in perl a scalar caller gets
+  the joined string from a collector with a finisher, and the count
+  from one without. The language faults `returned a list where one
+  value is wanted` for both, at run time. The count is the trap, and
+  the fault is right to stop it; the string is the cost, and 012's five
+  `JoinWith` tests are written `my ($result) = ...`. `Stream`'s
+  `return wantarray ? @result : $result[0]` is `return @result`: a
+  terminal with an `on_close` hook, called where one value is wanted,
+  faults; no test does that.
+- **Overloading** (E24-gs-overload). `use overload '""' => \&to_string`
+  in `Option` and `Result`: perl prints `Some(1)` for the object. Left
+  out, and `->to_string` written where the program prints one. Step
+  17's text took overloading up and cut it; it has no decision, and the
+  plan's survey (2026-11-26) counted seven modules that want `""`
+  alone.
+- **D160** (E24-gs-state-supplier, E24-gs-my-sub). `sub { state $i =
+  10; $i++ }` is a `my $i = 10;` before the closure; `my sub capture`,
+  passed as `\&capture`, a code reference in a `my`; `my sub execute
+  ($self, $terminal)` inside `class Stream` a `my method execute
+  ($terminal)`, called `$self->&execute(...)`.
+- **D150** (E24-gs-die-two-lines). `Stream::Match::Builder`'s three
+  `die "Cannot call ..."` with the `if` on the next line; perl names the
+  line of the `die` here. Joined to one line each.
+- **T416** (E24-gs-can). `FromIterator` checks `blessed($next) &&
+  $next->can('apply')`; written `$next isa Function`, which is what it
+  meant.
+- **D260** (E24-gs-or-return-if). `FlatMap`'s `$self->_populate_current
+  or return false if not defined $current;`, written as an `if` around
+  `return false unless ...`.
+- **D85** (E24-gs-map-expr), `map $_->source, @sources` in `concat`,
+  written `map { $_->source } @sources`; **D173**
+  (E24-gs-class-by-value), `flat_map_as($stream_class, $f)`, left out;
+  **D21, T28** (E24-gs-sub-open), the tests' `sub open` and `sub close`;
+  **step 17a** (E24-gs-class-in-sub), a class declared in a subtest's
+  sub; **D17** (E24-gs-underscore), `sub { $_[0] + 1 }`; **step 18**
+  (E24-gs-export-lexically), the four constructors the loader exports.
+
+**The tests' own bend.** The oracle's reading rule (`hash_order_shown`,
+above) reads `Stream::Match->new( %opts )` and `$self->build_matcher(
+%opts )`, a hash passed whole as named arguments, as an order shown,
+though a name can't be in a hash twice; the four places pass `map { ($_
+=> $opts{$_}) } sort keys %opts`.
+
+**What the language caught**: nothing. No program needed a change for a
+fault the code deserved; every fault met (D18's, above, and D80's for
+`'a' .. 'e'`) was at code that is right under perl.
+
+**What the port found in grey-static**, which perl agrees with and the
+language does too, since it prints what perl prints:
+
+- `Option::or_else` is `Option->new(some => $some) // ...`, and an
+  object is always defined, so `None()->or_else(Some(5))` is `None()`
+  (E24-gs-or-else-none; `grey-util.pl` prints it). The test checks
+  `or_else` on a `Some` only.
+- `stream.pm`'s POD says `Stream->iterate(1, sub ($x) { $x + 1
+  })->take(5)` prints 1 to 5. It prints 2 to 6: the seed is not
+  given, as `014-sources.t` says ("iterate does not include the seed
+  value") and `grey-stream.pl` shows.
+
+## grey-static's numeric classes
+
+`examples/grey-tensor.pl`, `grey-vector.pl` and `grey-matrix.pl`
+(2026-11-29): `stevan/grey-static`'s `datatypes/numeric/` at a2f7ad5,
+Tensor, Scalar, Vector, Matrix and `Tensor::Ops`, the same classes in
+each, with the tests of `t/grey/static/05-datatypes/` split three ways:
+`000-tensor` and `010-core` (812 checks), `100-vector` (497) and
+`200-matrix` (1,033). The tests are 6,489 lines of `Test::More`, too
+many to write out by hand as the streams' were: a script
+(`docs/briefs/grey-numeric-tests.py`) turns each `subtest`,
+`throws_ok`, `like` and `$_[N]` into the language, mechanically, and a
+`Test::More` of the program's own prints what each check saw. Every
+check prints what it prints under perl; perl's run is the expected
+output. Ported after D323, so every class method (`Tensor->initialize`,
+`->construct`, `->ones`, `Matrix->eye`, `Vector->concat`,
+`Scalar->initialize` and the rest, 14) is as written; before it, a
+measure of the same port found D171 its largest cost, since these
+constructors are inherited, and `Matrix->ones` makes a Matrix only
+because a parent's class method calls `$class->initialize`.
+
+| What | Decision | Places | Resented? |
+|---|---|---|---|
+| `use overload`: `+ - * / % ** ! == != < <= > >= <=> neg ""` on Tensor, `0+` and `bool` on Scalar | overloading, Cut with no decision of its own | 2 classes; 31 subtests and all of `010-core/001-scalar.t` that test them, left out | yes, for this code: a numeric class is what overloading is for. The methods (`add`, `mul`, `eq`, ...) say each operator, and the tests mostly call those; 17 subtests are named for an operator, 14 more use one (11 found by reading, 3 by perl, where each dies with an object's address for a class's name) |
+| `my sub` in a class | D160 | 4 | a little: subs of the program, called `main::tensor_...(...)` in the class (D178) |
+| `package Tensor::Ops { sub add ... }`, passed as `\&Tensor::Ops::add` | step 18 | 28 subs, 32 references and a call | a little: `sub ops_add` and `\&main::ops_add` |
+| `List::Util`'s `reduce`; POSIX's `floor` and `ceil` | step 18; 22d | 3; 2 | a little: loops, and `int` |
+| `@$data`, `@$shape` | D108 | 30 | no: mechanical, and not marked one by one |
+| `die` over two lines with no newline at the end of its message | D150 | 4 | a little |
+| `sub concat ($class, $a, $b)` | D55 | 3 | a little |
+| `Tensor::binary_op($self, $f, $other)`: a parent's method called as a sub | T411 | 1 | no: `$self->SUPER::binary_op(...)` says it |
+| `return $self->slice_data_array($i) if ...` where one value is wanted (`shift_horz`) | D18 | 1 | a little: perl gives the slice's last value; `(...)[0]` |
+| `map { $f->($_) } @$data` where `$f` is any code reference | D77, D163 | 1 | a little: the closed world sees a test's closure that changes the array; the elements are taken into a `my` first |
+| `map { (0) x ($_ - 1), 1, ... }` | D113 | 1 | no |
+| `╭─`, `╰─` printed by `to_string` | D39 | 1 | no: `use open ':std', ':encoding(UTF-8)';`, where perl warns "Wide character" |
+| the tests: `sub { $_[0] * 2 }`; `throws_ok { ... } qr/.../`, `like($e, qr/.../)`; `Test::More`, `Test::Exception` | D17; step 20; step 18 | 89; 28; every file | little: a signature; the message printed instead of matched; a `Test::More` of the program's |
+
+**What the port found in grey-static**, which perl agrees with:
+
+- `at` checks only the flat index, so on a 2×2 tensor `at(0, 2)` is the
+  element at `(1, 0)`. The tests expect an error there
+  (`010-access.t`, `210-access.t`), and both fail under perl: the two
+  `not ok` lines in the expected outputs are grey-static's, and run
+  against grey-static's own loader `Tensor->initialize([2, 2], [1, 2, 3,
+  4])->at(0, 2)` is 3.
+- `construct` for three dimensions and more gives each element the
+  coordinates `int($i / $stride)` over the reversed strides, with no
+  modulus: element 5 of a 2×2×2 is handed `(5, 2, 1)`, not `(1, 0, 1)`.
+  No test reaches it.
+- `Matrix->concat` and `->stack` name the first matrix's rows (or
+  columns) twice in their message: `Rows must be equal to concat (2) !=
+  (2)`.
+
+## grey-static's concurrency
+
+`examples/grey-executor.pl`, `grey-flow.pl` and `grey-flow-more.pl`
+(2026-11-30): `stevan/grey-static`'s `concurrency/util/` (Executor,
+ScheduledExecutor, Promise) and `concurrency/reactive/` (Flow: its
+publishers, subscribers, subscriptions and operations), 16 modules, the
+same classes in each, with the 25 test files of
+`t/grey/static/04-concurrency/` that are theirs, split three ways (170,
+121 and 158 checks), turned by `docs/briefs/grey-concurrency-tests.py`
+as the numeric tests were. Every check prints what it prints under perl.
+
+grey-static's concurrency is a loop of callbacks in plain Perl, an
+executor's queue run a tick at a time, with no thread and no
+input or output, so nothing of the runtime's own is needed for it;
+step 29, which is to give the runtime concurrency, has it as input. One
+thing in it reads the outside world: ScheduledExecutor's clock, which is
+`Time::HiRes`'s monotonic one, and its `wait`, which sleeps. Its bend is
+the largest here and the one that makes the programs possible: a clock
+of the executor's own, which `wait` moves on. perl and the language then
+run the same simulated time, and every timer fires in the same order in
+both; with the real clock no test of it could print the same thing twice.
+
+The actors (`concurrency/actor/`, 27 modules, 10 test files) are not
+ported, and wait for step 29 (Stevan, 2026-11-30). They are made of three
+things the language refuses by design, not for want of a step: a
+handler declared by an attribute, `method on_ping :Receive(Ping)`, whose
+`MODIFY_CODE_ATTRIBUTES` fills a registry as perl compiles (attributes
+but the class ones are Cut, and the registry is a `my` in a class's
+block, D171); a handler called through a value, `$actor->$coderef(...)`
+(Later); and an actor made from a class's name a field holds,
+`Actor::Props->new(class => 'MyActor')` and then `$class->new(%$args)`
+(D173). Porting them is rewriting how every actor is written.
+
+| What | Decision | Places | Resented? |
+|---|---|---|---|
+| `Time::HiRes`: the monotonic clock and `sleep` | 22d; and a test can't show real time | ScheduledExecutor's `now` and `wait` | not here: a simulation is what a test wants. It shows in two checks, `not ok` under perl too: grey-static rounds a timer's end down to the millisecond, `int($t * 1000) * 0.001`, and an exact clock reaches 14.999 ms where a real one is always a little late |
+| `use constant` in a class | step 18 | 5 (Promise's three states, ScheduledExecutor's two precisions) | a little: the precisions are written out; Promise's states are class methods (D323), as the tests call `Promise->IN_PROGRESS` |
+| `my sub wrap` in a class | D160 | 1 | a little: a sub of the program, as perl's sees no field |
+| `$self->new(...)` | D173 | 2 | no: `__CLASS__->new(...)` |
+| a parameter with a field's name, `sub ($error)`, `method unsubscribe ($downstream)` | D178, T430 | 2 | no, and the first is a real hazard: perl hides the field in silence |
+| `eval { }` and `$@`; `@_` | D20; D17 | 1 and 3 in the tests; 1 | no |
+| `split '::' => __CLASS__` for the last part of a class's name | step 20 | 3, in debugging strings no test prints | no: a match's capture |
+| `@$sources`, `@$args` | D108 | 9, and 8 in the tests | no |
+| the tests: a class in a `package` block; `sub ping` and `sub pong` in a file that is a block here; `sub ($a, $b)`; `{ value => $x }` as a sub's value; `map { refaddr($_) => 1 }` | step 18 and 17a; step 8; D55; D113; D113 | 4; 2; 4; 3; 1 | little |
+| the tests: one reads the real clock (`Time::HiRes::sleep`); one catches the die of a `new` not given a required parameter, which is a fault here, and a fault is not caught (D178, D13) | 22d; D178 | 2 subtests, left out | no |
+
+**What the port found besides**: `refaddr`, which `SURFACE.md` had had
+In since step 17, had never been built, and was refused wherever it was
+written; grey-static's Executor tells its executors apart by it. Built
+at D324, and these programs use it as grey-static wrote it.
 
 ## Not on this machine
 
