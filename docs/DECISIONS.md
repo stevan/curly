@@ -3743,3 +3743,23 @@ else holds it (there is no count of who holds a string, D26); the
 buffer for every `.` (a short concatenation would pay for room it never
 uses, and `$s = $s . $t` is rarer than `.=`); a buffer under 64 bytes
 (a copy that small costs what a header does).
+
+**D325. `shift` moves the start of an array and not its values, and
+`unshift` uses the room that leaves, as perl's arrays do.** *(Stevan,
+2026-11-30, on the report of `docs/briefs/perl-core/`, item T1; the
+design is perl's `av_shift` and `av_unshift`, reimplemented, not ported.)*
+T786: `shift` moved every value behind the first down one place, so a
+queue drained with it took time in the square of its length (100,000
+values, 1.65 seconds against perl's hundredth; a million, minutes).
+`bench/array.pl` did not show it, since its queue stays under fifty; the
+report found it by reading `rt_shift`. Now an array has a count of the
+unused values before its first (`front`, perl's `AvARRAY - AvALLOC`):
+`shift` moves the start along by one, and the room comes back when the
+array is empty or must grow. `unshift` writes into that room, and when
+there is not enough makes as much again as the array holds, as perl's
+`av_unshift` does, so that a loop of unshifts moves the values a few times
+in all. No program can tell, but by its time and its memory (an array
+built by `unshift` holds up to twice its values' room, as perl's does).
+`bench/queue.pl` drains a queue from full and would have shown it. Rejected:
+a ring buffer (every index would wrap, and the C that reads `items` would
+change everywhere).

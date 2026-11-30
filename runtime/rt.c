@@ -85,7 +85,7 @@ static const rt_str *slice_new(rt_block *block, rt_block *owner, const char *byt
 // An array's values are storage of its own, which grows; it is counted
 // with the block against the cap.
 static uint64_t storage(const rt_array *a) {
-    return a->room * sizeof(rt_value) + a->slots * sizeof(uint32_t);
+    return (a->front + a->room) * sizeof(rt_value) + a->slots * sizeof(uint32_t);
 }
 
 // With no knob set, the first collection comes after this many bytes, and
@@ -97,7 +97,8 @@ static void free_list(rt_block *list) {
     while (list) {
         rt_block *next = list->next;
         if (list->marked & IS_ARRAY) {
-            free(((rt_array *)(list + 1))->items);
+            rt_array *a = (rt_array *)(list + 1);
+            free(a->items == NULL ? NULL : a->items - a->front);
             free(((rt_array *)(list + 1))->index);
         }
         free(list);
@@ -248,11 +249,11 @@ void rt_collect(rt_ctx *cx) {
             rt_array *a = (rt_array *)(block + 1);
             cx->held -= storage(a);
             block->size -= storage(a);
-            free(a->items);
+            free(a->items == NULL ? NULL : a->items - a->front);
             free(a->index);
             a->items = NULL;
             a->index = NULL;
-            a->count = a->room = a->slots = 0;
+            a->count = a->room = a->slots = a->front = 0;
             a->dead = 1;
         } else {
             // A buffer's bytes are poisoned with it; a header of one has none.
@@ -1449,7 +1450,7 @@ rt_value rt_array_new(rt_ctx *cx) {
     rt_block *block = block_new(cx, sizeof(rt_block) + sizeof(rt_array));
     block->marked = IS_ARRAY;
     rt_array *a = (rt_array *)(block + 1);
-    a->count = a->room = a->slots = a->gone = 0;
+    a->count = a->room = a->slots = a->gone = a->front = 0;
     a->items = NULL;
     a->index = NULL;
     a->dead = 0;
@@ -1465,6 +1466,15 @@ rt_value rt_array_new(rt_ctx *cx) {
 // collector may not have been shown.
 static void reserve(rt_ctx *cx, rt_array *a, uint64_t count) {
     if (count <= a->room) return;
+    // The room `shift` left at the front is used first (D325): the values
+    // moved down to the start of the allocation, which `realloc` needs.
+    if (a->front != 0) {
+        if (a->count != 0) memmove(a->items - a->front, a->items, a->count * sizeof(rt_value));
+        a->items -= a->front;
+        a->room += a->front;
+        a->front = 0;
+        if (count <= a->room) return;
+    }
     if (count > ARRAY_MAX) rt_fault(cx, "array too long");
     uint64_t room = a->room < 8 ? 8 : a->room * 2;
     if (room < count) room = count;
@@ -1692,8 +1702,23 @@ rt_value rt_unshift(rt_ctx *cx, rt_value array, rt_value list) {
     rt_array *a = changing(cx, array);
     rt_array *from = array_of(cx, list);
     uint64_t more = from->count;
-    reserve(cx, a, a->count + more);
-    shift_values(a, more, 0, a->count);
+    // Into the room before the values (D325). When there is not enough, as
+    // much again as the array holds is made there, as perl's av_unshift
+    // does, so that a run of unshifts moves the values a few times in all
+    // and not once each.
+    if (more > a->front) {
+        uint64_t slide = a->count;
+        if (a->count + more > ARRAY_MAX) slide = 0;
+        else if (slide > ARRAY_MAX - a->count - more) slide = ARRAY_MAX - a->count - more;
+        reserve(cx, a, a->count + more + slide);
+        shift_values(a, more + slide, 0, a->count);
+        a->items += more + slide;
+        a->room -= more + slide;
+        a->front += more + slide;
+    }
+    a->items -= more;
+    a->room += more;
+    a->front -= more;
     for (uint64_t n = 0; n < more; n++) a->items[n] = from->items[n];
     a->count += more;
     return rt_count(cx, array);
@@ -1708,8 +1733,17 @@ rt_value rt_shift(rt_ctx *cx, rt_value array) {
     rt_array *a = changing(cx, array);
     if (a->count == 0) return rt_undef();
     rt_value first = a->items[0];
+    // The start moved along, and nothing else (D325, T786): a queue drained
+    // with shift takes time in its length, and not in its square.
     a->count -= 1;
-    shift_values(a, 0, 1, a->count);
+    a->items += 1;
+    a->room -= 1;
+    a->front += 1;
+    if (a->count == 0) {
+        a->items -= a->front;
+        a->room += a->front;
+        a->front = 0;
+    }
     return first;
 }
 

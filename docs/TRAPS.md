@@ -1152,13 +1152,15 @@ them.
 
 ## Found by the benchmarks
 
-Found by the first run of `make bench` (D323), and not a WRONG: the
-output is perl's, only too late. The row is a program in
-`briefs/claimsfuzz.py`, perl's output pasted from a run.
+Found by the first run of `make bench` (D323) and by the report on perl's
+core it led to, and not WRONGs: the output is perl's, only too late.
+Each row is a program in `briefs/claimsfuzz.py`, perl's output pasted
+from a run.
 
 | | Program | perl prints | Step | Way out |
 |---|---|---|---|---|
 | T785 | `my $s = ""; $s .= "x$_," for 1 .. 1_000_000; say length $s;` | `7888896`, in 0.06 seconds: perl grows the string where it is. The language copied the whole string at every `.=` (a string is immutable, D24) and collected about as often, so that 10,000 appends took 0.02 seconds, 20,000 took 0.08, 40,000 took 0.5 and 80,000 took 3.1, and a million would take hours. `bench/append.pl` stopped at its timeout | 3 | Agree in time: an append into room after the string, which no program can see (D324; 8301) |
+| T786 | `my @q = (1 .. 1_000_000); my $s = 0; while (@q) { $s += shift @q } say $s;` | `500000500000`, in 0.05 seconds: perl moves where the array starts. The language moved every value behind the first at each `shift`, so that 100,000 took 1.65 seconds and a million minutes. Found by reading the runtime for the report of `briefs/perl-core/`, not by `make bench`, whose queue stayed short | 9 | Agree in time: the start moved, and the room it leaves used by `unshift` (D325; 8302, `bench/queue.pl`) |
 
 ## The checks themselves
 

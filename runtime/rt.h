@@ -57,6 +57,11 @@ typedef struct rt_array {
     uint32_t *index;
     uint64_t slots;
     uint64_t gone;          // how many of its pairs are holes, deleted
+    // How many unused values come before `items` in its allocation, left
+    // by `shift` and kept for `unshift`, as perl's AvALLOC is to AvARRAY
+    // (D325): the allocation is `items - front`, and `room` counts from
+    // `items`. Always 0 for a hash.
+    uint64_t front;
 } rt_array;
 
 // A Str (D24): Unicode characters, held as UTF-8, and never changed once

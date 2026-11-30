@@ -68,4 +68,6 @@ FUZZ = [
     # ---- T785: .= of a long string, found by the benchmarks (D323); the
     # claim is what perl prints, and the trap is how long the language took
     c('T785', 'TRAPS; D323', 'my $s = ""; $s .= "x$_," for 1 .. 1_000_000; say length $s;', out='7888896\n'),
+    # ---- T786: shift of a long queue (D325)
+    c('T786', 'TRAPS; D325', 'my @q = (1 .. 1_000_000); my $s = 0; while (@q) { $s += shift @q } say $s;', out='500000500000\n'),
 ]

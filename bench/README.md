@@ -51,7 +51,8 @@ stale on arrival.
 The **micro** ones each measure one thing: `calls` (subs), `arith`
 (integers), `float`, `append` (`.=`), `utf8` (`substr` and `index` over
 UTF-8), `hash`, `array` (push, shift, sort), `regex`, `closures`,
-`objects` (classes), `io` (a file written and read). The **macro** ones
+`objects` (classes), `io` (a file written and read), `queue` (a queue
+drained from full with `shift`, and one built with `unshift`). The **macro** ones
 are small programs: `trees` (binary trees, the collector's test),
 `nbody`, `life`, `words` (word frequencies) and `bf` (an interpreter's
 dispatch loop).
