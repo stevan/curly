@@ -1150,6 +1150,16 @@ them.
 | T783 | `my $v = (5,6,7)["2 0" =~ /(\d)/g]; say $v;` | `5`: the one index is a list, `(2, 0)`, so the slice is `(7, 5)` and gives its last element where one value is wanted. The language printed `7`: the checker's `listy` did not see the match, so the slice was not refused there | 9a, 19 | Refused, a slice where one value is wanted (D322; 8105) |
 | T784 | `my $v = (5,6)[<STDIN>]; say "[$v]";` with the lines `1` and `0` | `[5]`: the readline is every line left, the same way. The language printed `[6]` | 9a, 21a | Refused, as T783 (D322; 8106) |
 
+## Found by the benchmarks
+
+Found by the first run of `make bench` (D323), and not a WRONG: the
+output is perl's, only too late. The row is a program in
+`briefs/claimsfuzz.py`, perl's output pasted from a run.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T785 | `my $s = ""; $s .= "x$_," for 1 .. 1_000_000; say length $s;` | `7888896`, in 0.06 seconds: perl grows the string where it is. The language copied the whole string at every `.=` (a string is immutable, D24) and collected about as often, so that 10,000 appends took 0.02 seconds, 20,000 took 0.08, 40,000 took 0.5 and 80,000 took 3.1, and a million would take hours. `bench/append.pl` stops at its timeout | 3 | Agree in time: an append that no program can see (to be proposed with the fix) |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only

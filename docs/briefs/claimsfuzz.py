@@ -65,4 +65,7 @@ FUZZ = [
     c('T782-places', 'TRAPS; D322', 'sub f($p, $q) { return "$p $q" } my $x = 1; say f($x, ($x = 5));', out='5 5\n'),
     c('T783', 'TRAPS; D322', 'my $v = (5,6,7)["2 0" =~ /(\\d)/g]; say $v;', out='5\n'),
     c('T784', 'TRAPS; D322', 'my $v = (5,6)[<STDIN>]; say "[$v]";', stdin=b'1\n0\n', out='[5]\n'),
+    # ---- T785: .= of a long string, found by the benchmarks (D323); the
+    # claim is what perl prints, and the trap is how long the language took
+    c('T785', 'TRAPS; D323', 'my $s = ""; $s .= "x$_," for 1 .. 1_000_000; say length $s;', out='7888896\n'),
 ]

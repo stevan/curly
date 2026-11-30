@@ -3686,3 +3686,33 @@ change, and the project prefers it, so it is the follow-up); no fault
 for it at run time (a refusal is what D76 already gives). The runtime's
 out-of-bounds read in `rindex` and the signed overflow in `$#a =` are
 bugs of the implementation, fixed to what perl does, and decide nothing.
+
+**D323. Benchmarks: `make bench` holds each program of `bench/` to
+perl 5.42 and times both, outside `make test`.** *(Stevan: accepted as
+proposed, 2026-11-30.)* Each program is a `.pl` file that takes its size
+from `@ARGV`, with `# bench: micro` or `macro` and `# sizes: A B C` in
+its first lines, and work linear in its size or nearly so.
+`tools/bench.py` compiles each with the driver as a user gets it (the
+program at `-O0`, the runtime at `-O1`), runs it and perl at each size
+with none of the collector's knobs (D63) set, and reports CPU time
+(user and system, the best of three), the ratio, peak memory, the
+compile time apart from the run, and how each one's time grows with
+the size, as an exponent. **Every timed run is also a test**: its
+output and exit status are held to perl's, taken live at the same size,
+and a run that differs counts for nothing and fails the run (D7: no
+expected output comes from the compiler, and none is written down).
+**A warning, not a failure**: curly's exponent more than 0.25 above
+perl's, which is a cost that grows faster than perl's and a bug on any
+machine; and a run past the timeout. Memory is measured by a launcher of
+its own (`tools/bench-run.c`), since on Linux a child of Python never
+reports less than Python's own peak. Rejected: benchmarks in `make test`
+(the tests use a virtual clock and never real time, and a shared
+machine's times move by tens of percent); a check that fails on a ratio
+(it is the machine's, not the program's); committed results (stale on
+arrival; they go to `build/bench/results.json` with the machine, the
+compilers and the commit); `.expected` files for the programs (perl is
+run anyway); counting instructions under cachegrind (steady, but about
+fifty times slower: later, if the noise is a problem); timing the
+program's C at `-O1` (not what a user gets). The first run found `.=`
+copying its string every time, so that its time grows as the square of
+the string's length or worse (T785).
