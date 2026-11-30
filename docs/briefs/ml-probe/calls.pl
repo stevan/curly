@@ -5,7 +5,8 @@ use v5.42;
 use FFI::Platypus 2.00;
 use Time::HiRes qw(time);
 my $ffi = FFI::Platypus->new(api => 2);
-$ffi->lib("$ARGV[0]/libggml-base.so");
+my $so = $^O eq 'darwin' ? 'dylib' : 'so';
+$ffi->lib("$ARGV[0]/libggml-base.$so");
 $ffi->attach(ggml_tensor_overhead => [] => 'size_t');
 $ffi->attach(ggml_blck_size => ['int'] => 'sint64');
 sub plain ($x) { return $x + 1 }

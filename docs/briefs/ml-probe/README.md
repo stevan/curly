@@ -73,14 +73,57 @@ Not a decision and not a step: evidence for one.
   long run, or of freeing contexts as values are collected.
 - **The other engines** (ONNX Runtime, XLA's PJRT, MLX): not tried.
 
-## What it would mean for the design
+## Decided (D329)
 
-Nothing is decided. If it were taken up: modules first (step 18); then
-foreign functions as a step of their own, which erase to FFI::Platypus so
-that perl, with FFI::Platypus installed, is their oracle (as the roles perl,
-D181, is for roles); a handle to a foreign object freed when it is collected
-(as a file handle is, D276); and a Tensor library over the engine that keeps
-the data in the engine and checks shapes before each call. The open
-questions: FFI::Platypus as a test-time dependency (`DESIGN.md`: "not for
-CPAN"), and whether a GPU run checked within a tolerance is an exception to
-D2 worth making.
+Stevan, 2026-11-30: FFI::Platypus as a dependency of the tests is fine;
+runs on a GPU are left unchecked; and this is taken further only once
+modules (step 18) are done, as step 18b, foreign functions, which is for
+any C library and not only ML. `PLAN.md` has the step; `SURFACE.md` its
+row, Later.
+
+## Running it
+
+    docs/briefs/ml-probe/run.sh /some/scratch/dir
+
+prints `1 thread(s): perl and C byte-identical`, the same for 4, and the
+cost of a call, and exits 0; it exits 1 on the first thread count where
+the two differ (made to, with the learning rate changed on perl's side).
+A second run reuses what the first built. It runs on Linux; it is written
+for macOS too (`.dylib`, and ggml's Metal and Accelerate turned off, so
+that only the CPU backend is built, as here), but has not been run there.
+
+| File | |
+|---|---|
+| `run.sh` | everything, from nothing: cpanm, FFI::Platypus, ggml, the probe |
+| `probe.c` | the C side, standing for the language: `probe THREADS EPOCHS` |
+| `probe.pl` | perl's side, the same calls: `perl probe.pl LIBDIR THREADS EPOCHS` |
+| `calls.pl` | a foreign call's cost against a perl sub's: `perl calls.pl LIBDIR` |
+| `badshape.pl` | mismatched shapes: ggml aborts, status 134, past `eval` |
+
+## Picking this up
+
+After step 18 is built, before step 18b is proposed:
+
+1. **Run it again.** ggml moves fast (version 1.1.1 was four days old
+   when the probe was run), and its API may have moved since; try the pinned commit first, then the newest,
+   and say which the step is written against. Check FFI::Platypus's
+   version against perl's.
+2. **Run it on the Mac**, which has never been tried, and with clang.
+3. **Write the language's side for real**, in place of `probe.c`: the
+   smallest foreign call the runtime could make, by hand in C beside the
+   runtime, holding the same bits. That is the step's first test.
+4. **What the step has to decide** (D329 lists them): how a declaration is
+   written and erases to FFI::Platypus (its `attach`, and `record` for a
+   struct by value, as `probe.pl` does); which types cross; how a foreign
+   object is freed when the collector finds it dead (as a file is, D276);
+   how a library is found (`.so` and `.dylib`, a path, an environment
+   variable); callbacks, or not; and the checks on the language's side
+   that keep the engine from aborting (`badshape.pl`).
+5. **The tests**: an oracle perl with FFI::Platypus installed, named as
+   `CURLY_PERL_ROLES` names the roles perl; the CPU backend and the thread
+   count pinned on both sides; a GPU never compared.
+6. **The first users**: a Tensor library over ggml, shaped like
+   grey-static's Tensor so that `bench/grey/xor.pl` and `mlp.pl` port to
+   it, held to perl exactly and to the pure-Perl version within a
+   tolerance as a check on the binding; and something that is not ML (a
+   database, compression, hashing), to keep the step general.

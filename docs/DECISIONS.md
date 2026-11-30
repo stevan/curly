@@ -3905,3 +3905,33 @@ threshold than D66's (measured, and not the problem). What types do to
 the runtime's checks, and what classes and modules do to what a program
 allocates, will change the numbers the choice rests on; the brief's are
 to be measured again then, not reused.
+
+**D329. Foreign functions, a step after modules: a C library's functions
+called from the language, with perl as their oracle through
+FFI::Platypus.** *(Stevan, 2026-11-30, on the ML probe: FFI::Platypus as a
+test-time dependency is fine; runs on a GPU are left unchecked; to be
+taken further only once modules (step 18) are done, since it opens the
+language to more than ML libraries.)* `docs/briefs/ml-probe/` called
+ggml (a tensor engine in C) from perl 5.42 through FFI::Platypus and from
+plain C, standing for the language: the same calls printed the same bits
+at 1 to 4 threads, where ggml's matrix product differs from perl's own
+arithmetic in 668 of 1,024 elements. The oracle holds because perl and
+the language run the same compiled library, not because either computes
+as the other does. What is agreed: step 18b, foreign functions, is in the
+plan, to be proposed after step 18 is built; a program that calls a
+foreign function is held to a perl with FFI::Platypus installed (as one
+with a role is held to the roles perl, D181), which `DESIGN.md`'s "not
+for CPAN" allows as a dependency of the tests, never of a compiled
+program; a run on a GPU, whose sums need not be in the same order twice,
+is not checked against anything, and the tests pin a CPU backend and a
+thread count. Not decided, and the step's to propose: how a declaration
+is written and how it erases to FFI::Platypus; the types that cross
+(numbers, strings, buffers, structs by value, opaque handles), callbacks
+if any; how a foreign object is freed when it is collected (D276 does it
+for files); and how the engine's own errors, which may `abort()` the
+process past `eval` (ggml's do), are kept from happening, by checks on
+the language's side before each call. Rejected: holding numeric code to
+perl within a tolerance instead (perl's own arithmetic need not be
+matched when both sides call the same engine); BLAS or a GPU inside the
+runtime itself (the oracle could not hold; the chat of 2026-11-30, and
+the brief).

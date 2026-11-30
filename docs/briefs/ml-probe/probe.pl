@@ -15,8 +15,10 @@ my ($dir, $threads, $epochs) = @ARGV;
 $threads //= 1;
 $epochs //= 500;
 
+# A shared library is a .dylib on macOS and a .so elsewhere.
+my $so = $^O eq 'darwin' ? 'dylib' : 'so';
 my $ffi = FFI::Platypus->new(api => 2);
-$ffi->lib("$dir/libggml-base.so", "$dir/libggml-cpu.so", "$dir/libggml.so");
+$ffi->lib("$dir/libggml-base.$so", "$dir/libggml-cpu.$so", "$dir/libggml.$so");
 $ffi->type('record(GgmlInitParams)' => 'init_params');
 $ffi->attach(ggml_init => ['init_params'] => 'opaque');
 $ffi->attach(ggml_free => ['opaque'] => 'void');
