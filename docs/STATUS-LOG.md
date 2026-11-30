@@ -597,3 +597,5 @@ The actors wait for step 29.
 
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).
+
+**The ML probe** (2026-11-30, Stevan: machine learning in the language without reinventing its wheels; `docs/briefs/ml-probe/`). Can perl stay the oracle for a program that calls an ML engine? perl 5.42 through FFI::Platypus 2.12 and plain C (standing for the language, which has no foreign calls yet) made the same calls of ggml 1.1.1 (CPU): a matrix multiply, and XOR trained with ggml's own gradients and SGD step. **Byte-identical**, every float, at 1 to 4 threads; a one-ulp change on one side shows; ggml's product differs from perl's own arithmetic in 668 of 1,024 elements, so the match is the shared engine's. Deterministic for a given thread count, not across 1 and several. A foreign call from perl costs about 80 to 150 ns. ggml's errors call `abort()` (status 134, past `eval`), so a binding must check shapes itself. Not a decision: modules (step 18) first, then foreign functions as a step to be proposed; FFI::Platypus as a test-time dependency and a GPU's tolerance are the open questions.
