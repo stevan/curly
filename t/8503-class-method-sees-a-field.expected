@@ -1,0 +1,2 @@
+t/8503-class-method-sees-a-field.pl:5:50: the field $n in a class method: it is called on a class, and has no object; perl does not compile it, "Field $n is not accessible outside a method" (D323)
+exit: 1

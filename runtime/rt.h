@@ -703,6 +703,7 @@ rt_value rt_class_name(rt_ctx *cx, rt_value obj);
 rt_value rt_isa(rt_ctx *cx, rt_value v, rt_value cls);
 rt_value rt_blessed(rt_ctx *cx, rt_value v);
 rt_value rt_reftype(rt_ctx *cx, rt_value v);
+rt_value rt_refaddr(rt_ctx *cx, rt_value v);
 void rt_new_args(rt_ctx *cx, const char *cls, int64_t argc, rt_value **argv, rt_value *flat, int64_t count,
                  const rt_str *const *names, const unsigned char *required, rt_value **places);
 #define RT_FIELD(o, k) ((o).as.a->items[(k) + 1])

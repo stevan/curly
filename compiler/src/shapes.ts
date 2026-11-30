@@ -2,7 +2,7 @@
 // has to agree on it (D18): whether a `return`'s value is list-shaped, and
 // which subs give a list back.
 import { infixOp, prefixOp } from './names.ts';
-import type { CallRef, Expr, Invoke, MethCall, New, Stmt, Sub } from './ast.ts';
+import type { CallRef, ClassCall, Expr, Invoke, MethCall, New, Stmt, Sub } from './ast.ts';
 
 // An expression behind any unary plus, which hands on where it stands.
 export const behind = (e: Expr): Expr => (e.kind === 'unary' && prefixOp(e.op)?.rt === undefined ? behind(e.operand) : e);
@@ -42,10 +42,11 @@ export const listy = (in_: Expr): boolean => {
 // Whether a call is of a sub that gives a list back. A call through a
 // reference is of any sub a reference can be to (step 14; D163).
 // (And a method call, of any method of its name, D172; `new` gives one
-// value, step 17a.)
-export type Call = Invoke | CallRef | MethCall | New;
+// value, step 17a; a class method's call, of any class method it may
+// reach, D323.)
+export type Call = Invoke | CallRef | MethCall | ClassCall | New;
 export type Gives = (call: Call) => boolean;
-export const isCall = (e: Expr): e is Call => e.kind === 'invoke' || e.kind === 'callref' || e.kind === 'methcall' || e.kind === 'new';
+export const isCall = (e: Expr): e is Call => e.kind === 'invoke' || e.kind === 'callref' || e.kind === 'methcall' || e.kind === 'classcall' || e.kind === 'new';
 
 // A call whose values a place hands on as they come: the call itself,
 // through a unary plus, a branch of `? :`, or the right of `|| && //`.

@@ -1150,6 +1150,23 @@ them.
 | T783 | `my $v = (5,6,7)["2 0" =~ /(\d)/g]; say $v;` | `5`: the one index is a list, `(2, 0)`, so the slice is `(7, 5)` and gives its last element where one value is wanted. The language printed `7`: the checker's `listy` did not see the match, so the slice was not refused there | 9a, 19 | Refused, a slice where one value is wanted (D322; 8105) |
 | T784 | `my $v = (5,6)[<STDIN>]; say "[$v]";` with the lines `1` and `0` | `[5]`: the readline is every line left, the same way. The language printed `[6]` | 9a, 21a | Refused, as T783 (D322; 8106) |
 
+## Found by the review of D323
+
+The adversarial review of D323, class methods, before they were built
+(2026-11-29; the programs and perl's outputs are its, each run under
+5.42). Each WRONG was a reading of D323 as first written; the decision
+as amended, and the build, answer every one, and `t/8502` to `t/8509`
+and the resolver's unit tests hold them.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T785 | `class A { sub B { return "Z" } method go { return B->name } } class B { sub name($c) { return "class B, given $c" } } class Z { sub name($c) { return "class Z, given $c" } } say A->new->go;`; and `class C { sub N { return "Z" } }` beside `class C::N`, `C::N->name` at the top level | `class Z, given Z` both times: perl calls the sub `B` (or `C::N`) and takes what it gives for the class. The language would have printed `class B, given B` | D323 | Refused: a class method named as a class is, or `N` of `C` beside `C::N`, as a method is (D178, T425) |
+| T786 | `class T { sub DESTROY { print "gone\n" } } { my $o = T->new; } say "end";`; `sub isa { 1 }` with `$t isa U`; `sub END`; `sub new($c) { "custom" }` | `gone` then `end`; `isa` for an object of another class; `x` then `end`; `Subroutine new redefined` and an empty `ref`: each name is perl's own. The language would have printed `end`, `not`, `x`, `[T]` | D323 | Refused: a class method's name takes a method's checks, METHOD_RESERVED, `__`, `_` and `SIG` (D178, T409, T416, T423, T732) |
+| T787 | `class T { sub length($c, $s) { return 99 } method go($s) { return length($s) } } say T->new->go("abc");` (and `ref`, `lc`, `join`, `sprintf`, `int`, `push` and others) | `Ambiguous call resolved as CORE::length(), qualify as such or use &` on stderr, then `3`: a sub of the class's package named for a builtin makes perl warn wherever the class uses the builtin; a method of the name does not | D323 | Refused: a class method takes a top-level sub's rule, no word of perl's (D21, T28) |
+| T788 | `class T { my method of { return "lexical" } sub of($c) { return "class sub given $c" } method go { return $self->&of } } say T->of;` | `Method of redefined`, then dies `Can't locate object method "of" via package "T"`; the other order prints `class sub given T` and `lexical` | D323 | Refused in either order: a `my method`, a method and a class method of one name in a class are redefinitions (T409) |
+| T789 | `my $x = "a"; class P { sub other($c) { $x = "b"; return "P" } } class T :isa(P) { sub of($c) { return $c->other } } class U :isa(T) { sub other($c) { return "U" } } say $x . "-" . T->of();`; the same through `__CLASS__->kind` | `b-P`: `$c->other` on `T` reaches the parent's, which changes `$x`, and perl reads `$x` late. Read as D323 first had it ("the class written in and the classes below it"), the walks would not see `P::other`, and the language would have printed `a-P` | D323, D69 | The calls reach, and the walks see, the class method each class at or below the one written in answers to, its own or a parent's: refused by D69 |
+| T790 | `my $x = "a"; class T { sub make($c) { return $c->new } } class U :isa(T) { ADJUST { $x = "b" } } say $x . "-" . ref(U->make);`; and `my @l = ($x, U->make);` with `make` giving `ref($c->new)` | `b-U`, and `b U`: the subclass's `ADJUST` runs. A walk that saw only the class written in would have printed `a-U` and `a U` | D323, D69, D76 | `$c->new` is seen as `__CLASS__->new` is, every class below's defaults and `ADJUST`s: refused by D69 and D76 |
+
 ## Found by the benchmarks
 
 Found by the first run of `make bench` (D325) and by the report on perl's

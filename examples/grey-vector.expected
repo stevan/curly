@@ -1,0 +1,593 @@
+# 100-vector/110-access.t
+# at method - accessing elements by index
+ok 1 - at(0) returns first element: '10'
+ok 2 - at(1) returns second element: '20'
+ok 3 - at(2) returns third element: '30'
+ok 4 - at(0) works with floating point numbers: '3.14'
+ok 5 - at(1) works with negative numbers: '-5.2'
+ok 6 - at(0) works with single element vector: '42'
+# at method - edge cases and error conditions
+ok 7 - at(2) on size-2 vector should cause error: Tensor index out of bounds: Index 2 is outside valid range [0, 1]
+ok 8 - at(-1) should cause error: Tensor index out of bounds: Index -1 is outside valid range [0, 1]
+# index_of method - finding element positions
+ok 9 - index_of(1) returns 0 for first occurrence: '0'
+ok 10 - index_of(3) returns 1 for first occurrence: '1'
+ok 11 - index_of(5) returns 2: '2'
+ok 12 - index_of(7) returns 4: '4'
+ok 13 - index_of works with floating point numbers: '1'
+ok 14 - index_of works with negative numbers: '0'
+ok 15 - index_of works with zero: '1'
+# index_of method - not found cases
+ok 16 - index_of(4) returns -1 when not found: '-1'
+ok 17 - index_of(0) returns -1 when not found: '-1'
+ok 18 - index_of(-1) returns -1 when not found: '-1'
+ok 19 - index_of on empty vector returns -1: '-1'
+# index_of method - precision and comparison
+ok 20 - index_of uses == comparison (1.0 == 1): '0'
+ok 21 - index_of uses == comparison (2.0 == 2): '1'
+ok 22 - index_of uses == comparison (3.0 == 3): '2'
+# 100-vector/120-scalar.t
+# sum method - basic summation
+ok 23 - sum of [1,2,3] is 6: '6'
+ok 24 - sum of [10,20,30,40] is 100: '100'
+ok 25 - sum of single element [42] is 42: '42'
+# sum method - with negative numbers
+ok 26 - sum of [-1,2,-3] is -2: '-2'
+ok 27 - sum of [-10,-20] is -30: '-30'
+ok 28 - sum of [1,-1,1,-1] is 0: '0'
+# sum method - with floating point numbers
+ok 29 - sum of [1.5,2.5,3.0] is 7.0: '7'
+ok 30 - sum of [0.1,0.2] is 0.3: '0.3'
+# sum method - edge cases
+ok 31 - sum of empty vector is 0: '0'
+ok 32 - sum of all zeros is 0: '0'
+# dot_product method - basic dot product
+ok 33 - dot product of [1,2,3] and [4,5,6] is 32: '32'
+ok 34 - dot product of [2,3] and [1,4] is 14: '14'
+# dot_product method - with negative numbers
+ok 35 - dot product with negative numbers: '-32'
+ok 36 - dot product of two negative vectors: '14'
+# dot_product method - with floating point numbers
+ok 37 - dot product with floating point numbers: '10.5'
+# dot_product method - orthogonal vectors
+ok 38 - dot product of orthogonal vectors is 0: '0'
+ok 39 - dot product of 3D orthogonal vectors is 0: '0'
+# dot_product method - same vector
+ok 40 - dot product of vector with itself: '29'
+ok 41 - dot product of [1,1] with itself is 2: '2'
+# dot_product method - edge cases
+ok 42 - dot product of zero vectors is 0: '0'
+ok 43 - dot product with zero vector is 0: '0'
+# 100-vector/130-matrix.t
+# matrix_multiply method - basic vector-matrix multiplication
+ok 44 - matrix_multiply returns a Vector isa Vector: Vector
+ok 45 - result vector has correct size: '2'
+ok 46 - first element of result is 7: '7'
+ok 47 - second element of result is 10: '10'
+# matrix_multiply method - with 3x3 matrix
+ok 48 - matrix_multiply returns a Vector isa Vector: Vector
+ok 49 - result vector has correct size: '3'
+ok 50 - first element of result is 30: '30'
+ok 51 - second element of result is 36: '36'
+ok 52 - third element of result is 42: '42'
+# matrix_multiply method - with identity matrix
+ok 53 - matrix_multiply returns a Vector isa Vector: Vector
+ok 54 - result vector has correct size: '3'
+ok 55 - first element unchanged (5): '5'
+ok 56 - second element unchanged (10): '10'
+ok 57 - third element unchanged (15): '15'
+# matrix_multiply method - with diagonal matrix
+ok 58 - matrix_multiply returns a Vector isa Vector: Vector
+ok 59 - result vector has correct size: '3'
+ok 60 - first element is 2: '2'
+ok 61 - second element is 3: '3'
+ok 62 - third element is 4: '4'
+# matrix_multiply method - with floating point numbers
+ok 63 - matrix_multiply returns a Vector isa Vector: Vector
+ok 64 - result vector has correct size: '2'
+ok 65 - first element of result is 13.5: '13.5'
+ok 66 - second element of result is 18.5: '18.5'
+# matrix_multiply method - with negative numbers
+ok 67 - matrix_multiply returns a Vector isa Vector: Vector
+ok 68 - result vector has correct size: '2'
+ok 69 - first element of result is -7: '-7'
+ok 70 - second element of result is -10: '-10'
+# matrix_multiply method - with zero matrix
+ok 71 - matrix_multiply returns a Vector isa Vector: Vector
+ok 72 - result vector has correct size: '2'
+ok 73 - first element is 0: '0'
+ok 74 - second element is 0: '0'
+# matrix_multiply method - with zero vector
+ok 75 - matrix_multiply returns a Vector isa Vector: Vector
+ok 76 - result vector has correct size: '2'
+ok 77 - first element is 0: '0'
+ok 78 - second element is 0: '0'
+# matrix_multiply method - size validation
+ok 79 - matrix_multiply returns a Vector isa Vector: Vector
+ok 80 - result vector has correct size (matrix cols): '2'
+# 100-vector/150-math.t
+# neg method - negation operation
+ok 81 - neg returns a Vector isa Vector: Vector
+ok 82 - result has correct size: '3'
+ok 83 - first element negated: '-1'
+ok 84 - second element negated: '-2'
+ok 85 - third element negated: '-3'
+ok 86 - negating negative gives positive: '1'
+ok 87 - negating negative gives positive: '2'
+ok 88 - negating negative gives positive: '3'
+ok 89 - negating -1 gives 1: '1'
+ok 90 - negating 2 gives -2: '-2'
+ok 91 - negating -3 gives 3: '3'
+# neg method - with floating point numbers
+ok 92 - negating 1.5 gives -1.5: '-1.5'
+ok 93 - negating -2.5 gives 2.5: '2.5'
+ok 94 - negating 3.14 gives -3.14: '-3.14'
+# add method - with scalar values
+ok 95 - add returns a Vector isa Vector: Vector
+ok 96 - result has correct size: '3'
+ok 97 - first element + 5 = 6: '6'
+ok 98 - second element + 5 = 7: '7'
+ok 99 - third element + 5 = 8: '8'
+ok 100 - first element + (-2) = -1: '-1'
+ok 101 - second element + (-2) = 0: '0'
+ok 102 - third element + (-2) = 1: '1'
+ok 103 - adding zero preserves original: '1'
+ok 104 - adding zero preserves original: '2'
+ok 105 - adding zero preserves original: '3'
+# add method - with another vector
+ok 106 - add returns a Vector isa Vector: Vector
+ok 107 - result has correct size: '3'
+ok 108 - first elements: 1 + 4 = 5: '5'
+ok 109 - second elements: 2 + 5 = 7: '7'
+ok 110 - third elements: 3 + 6 = 9: '9'
+ok 111 - first elements: 1 + (-1) = 0: '0'
+ok 112 - second elements: 2 + (-2) = 0: '0'
+ok 113 - third elements: 3 + (-3) = 0: '0'
+# sub method - with scalar values
+ok 114 - sub returns a Vector isa Vector: Vector
+ok 115 - result has correct size: '3'
+ok 116 - first element - 2 = 3: '3'
+ok 117 - second element - 2 = 8: '8'
+ok 118 - third element - 2 = 13: '13'
+ok 119 - first element - (-3) = 8: '8'
+ok 120 - second element - (-3) = 13: '13'
+ok 121 - third element - (-3) = 18: '18'
+# sub method - with another vector
+ok 122 - sub returns a Vector isa Vector: Vector
+ok 123 - result has correct size: '3'
+ok 124 - first elements: 10 - 3 = 7: '7'
+ok 125 - second elements: 20 - 7 = 13: '13'
+ok 126 - third elements: 30 - 12 = 18: '18'
+ok 127 - first elements: 1 - 5 = -4: '-4'
+ok 128 - second elements: 2 - 10 = -8: '-8'
+ok 129 - third elements: 3 - 15 = -12: '-12'
+# mul method - with scalar values
+ok 130 - mul returns a Vector isa Vector: Vector
+ok 131 - result has correct size: '3'
+ok 132 - first element * 3 = 6: '6'
+ok 133 - second element * 3 = 9: '9'
+ok 134 - third element * 3 = 12: '12'
+ok 135 - first element * (-2) = -4: '-4'
+ok 136 - second element * (-2) = -6: '-6'
+ok 137 - third element * (-2) = -8: '-8'
+ok 138 - multiplying by zero gives zero: '0'
+ok 139 - multiplying by zero gives zero: '0'
+ok 140 - multiplying by zero gives zero: '0'
+# mul method - with another vector
+ok 141 - mul returns a Vector isa Vector: Vector
+ok 142 - result has correct size: '3'
+ok 143 - first elements: 2 * 5 = 10: '10'
+ok 144 - second elements: 3 * 6 = 18: '18'
+ok 145 - third elements: 4 * 7 = 28: '28'
+ok 146 - first elements: -1 * 4 = -4: '-4'
+ok 147 - second elements: 2 * (-5) = -10: '-10'
+ok 148 - third elements: -3 * 6 = -18: '-18'
+# div method - with scalar values
+ok 149 - div returns a Vector isa Vector: Vector
+ok 150 - result has correct size: '3'
+ok 151 - first element / 3 = 2: '2'
+ok 152 - second element / 3 = 3: '3'
+ok 153 - third element / 3 = 4: '4'
+ok 154 - first element / (-2) = -3: '-3'
+ok 155 - second element / (-2) = -4.5: '-4.5'
+ok 156 - third element / (-2) = -6: '-6'
+# div method - with another vector
+ok 157 - div returns a Vector isa Vector: Vector
+ok 158 - result has correct size: '3'
+ok 159 - first elements: 12 / 3 = 4: '4'
+ok 160 - second elements: 15 / 5 = 3: '3'
+ok 161 - third elements: 18 / 6 = 3: '3'
+ok 162 - first elements: 7 / 2 = 3.5: '3.5'
+ok 163 - second elements: 8 / 3 ~~ 2.667: '2.66666666666667'
+ok 164 - third elements: 9 / 4 = 2.25: '2.25'
+# mod method - with scalar values
+ok 165 - mod returns a Vector isa Vector: Vector
+ok 166 - result has correct size: '3'
+ok 167 - first element % 3 = 1: '1'
+ok 168 - second element % 3 = 1: '1'
+ok 169 - third element % 3 = 0: '0'
+ok 170 - first element % 4 = 3: '3'
+ok 171 - second element % 4 = 2: '2'
+ok 172 - third element % 4 = 3: '3'
+# mod method - with another vector
+ok 173 - mod returns a Vector isa Vector: Vector
+ok 174 - result has correct size: '3'
+ok 175 - first elements: 10 % 3 = 1: '1'
+ok 176 - second elements: 15 % 4 = 3: '3'
+ok 177 - third elements: 20 % 6 = 2: '2'
+ok 178 - first elements: 12 % 3 = 0: '0'
+ok 179 - second elements: 15 % 5 = 0: '0'
+ok 180 - third elements: 18 % 6 = 0: '0'
+# math operations - edge cases
+ok 181 - adding zero vector preserves original: '1'
+ok 182 - adding zero vector preserves original: '2'
+ok 183 - adding zero vector preserves original: '3'
+ok 184 - multiplying by zero vector gives zero: '0'
+ok 185 - multiplying by zero vector gives zero: '0'
+ok 186 - multiplying by zero vector gives zero: '0'
+ok 187 - negating single element works: '-42'
+ok 188 - multiplying single element works: '84'
+# abs method - absolute value operation
+ok 189 - abs returns a Vector isa Vector: Vector
+ok 190 - result has correct size: '4'
+ok 191 - element at 0: abs(-1) is 1: '1'
+ok 192 - element at 1: abs(2) is 2: '2'
+ok 193 - element at 2: abs(-3) is 3: '3'
+ok 194 - element at 3: abs(4) is 4: '4'
+ok 195 - all negative: abs(-1) is 1: '1'
+ok 196 - all negative: abs(-2) is 2: '2'
+ok 197 - all negative: abs(-3) is 3: '3'
+ok 198 - all negative: abs(-4) is 4: '4'
+# abs method - with floating point numbers
+ok 199 - floating point: abs(-1.5) is 1.5: '1.5'
+ok 200 - floating point: abs(2.5) is 2.5: '2.5'
+ok 201 - floating point: abs(-3.5) is 3.5: '3.5'
+ok 202 - floating point: abs(4.5) is 4.5: '4.5'
+# trunc method - truncation operation
+ok 203 - trunc returns a Vector isa Vector: Vector
+ok 204 - result has correct size: '4'
+ok 205 - element at 0: trunc(1.7) is 1: '1'
+ok 206 - element at 1: trunc(2.3) is 2: '2'
+ok 207 - element at 2: trunc(3.9) is 3: '3'
+ok 208 - element at 3: trunc(4.1) is 4: '4'
+ok 209 - negative: trunc(-1.7) is -1: '-1'
+ok 210 - negative: trunc(-2.3) is -2: '-2'
+ok 211 - negative: trunc(-3.9) is -3: '-3'
+ok 212 - negative: trunc(-4.1) is -4: '-4'
+# trunc method - with integers
+ok 213 - integer: trunc(1) is 1: '1'
+ok 214 - integer: trunc(2) is 2: '2'
+ok 215 - integer: trunc(3) is 3: '3'
+ok 216 - integer: trunc(4) is 4: '4'
+# 100-vector/160-concat.t
+# concat method - basic concatenation
+ok 217 - concat returns a Vector isa Vector: Vector
+ok 218 - result vector has correct size (2+3=5): '5'
+ok 219 - first element is 1: '1'
+ok 220 - second element is 2: '2'
+ok 221 - third element is 3: '3'
+ok 222 - fourth element is 4: '4'
+ok 223 - fifth element is 5: '5'
+# concat method - with single element vectors
+ok 224 - concat returns a Vector isa Vector: Vector
+ok 225 - result vector has correct size (1+1=2): '2'
+ok 226 - first element is 10: '10'
+ok 227 - second element is 20: '20'
+# concat method - with empty vectors
+ok 228 - concat returns a Vector isa Vector: Vector
+ok 229 - result vector has correct size (0+3=3): '3'
+ok 230 - first element is 1: '1'
+ok 231 - second element is 2: '2'
+ok 232 - third element is 3: '3'
+ok 233 - concat returns a Vector isa Vector: Vector
+ok 234 - result vector has correct size (2+0=2): '2'
+ok 235 - first element is 4: '4'
+ok 236 - second element is 5: '5'
+ok 237 - concat returns a Vector isa Vector: Vector
+ok 238 - result vector has correct size (0+0=0): '0'
+# concat method - with floating point numbers
+ok 239 - concat returns a Vector isa Vector: Vector
+ok 240 - result vector has correct size (2+2=4): '4'
+ok 241 - first element is 1.5: '1.5'
+ok 242 - second element is 2.5: '2.5'
+ok 243 - third element is 3.14: '3.14'
+ok 244 - fourth element is 4.2: '4.2'
+# concat method - with negative numbers
+ok 245 - concat returns a Vector isa Vector: Vector
+ok 246 - result vector has correct size (2+3=5): '5'
+ok 247 - first element is -1: '-1'
+ok 248 - second element is -2: '-2'
+ok 249 - third element is -3: '-3'
+ok 250 - fourth element is 0: '0'
+ok 251 - fifth element is 3: '3'
+# concat method - with mixed data types
+ok 252 - concat returns a Vector isa Vector: Vector
+ok 253 - result vector has correct size (2+2=4): '4'
+ok 254 - first element is 1: '1'
+ok 255 - second element is 2.5: '2.5'
+ok 256 - third element is -3: '-3'
+ok 257 - fourth element is 0: '0'
+# concat method - order preservation
+ok 258 - concat returns a Vector isa Vector: Vector
+ok 259 - result vector has correct size (3+3=6): '6'
+ok 260 - first element from first vector: '10'
+ok 261 - second element from first vector: '20'
+ok 262 - third element from first vector: '30'
+ok 263 - first element from second vector: '40'
+ok 264 - second element from second vector: '50'
+ok 265 - third element from second vector: '60'
+# concat method - with large vectors
+ok 266 - concat returns a Vector isa Vector: Vector
+ok 267 - result vector has correct size (5+5=10): '10'
+ok 268 - element at index 0 is 1: '1'
+ok 269 - element at index 1 is 2: '2'
+ok 270 - element at index 2 is 3: '3'
+ok 271 - element at index 3 is 4: '4'
+ok 272 - element at index 4 is 5: '5'
+ok 273 - element at index 5 is 6: '6'
+ok 274 - element at index 6 is 7: '7'
+ok 275 - element at index 7 is 8: '8'
+ok 276 - element at index 8 is 9: '9'
+ok 277 - element at index 9 is 10: '10'
+# concat method - with zero vectors
+ok 278 - concat returns a Vector isa Vector: Vector
+ok 279 - result vector has correct size (3+2=5): '5'
+ok 280 - element at index 0 is 0: '0'
+ok 281 - element at index 1 is 0: '0'
+ok 282 - element at index 2 is 0: '0'
+ok 283 - element at index 3 is 0: '0'
+ok 284 - element at index 4 is 0: '0'
+# concat method - immutability of input vectors
+ok 285 - first vector first element unchanged: '1'
+ok 286 - first vector second element unchanged: '2'
+ok 287 - second vector first element unchanged: '3'
+ok 288 - second vector second element unchanged: '4'
+ok 289 - result vector has correct size: '4'
+ok 290 - result first element is 1: '1'
+ok 291 - result second element is 2: '2'
+ok 292 - result third element is 3: '3'
+ok 293 - result fourth element is 4: '4'
+# 100-vector/170-reductions.t
+# sum method - basic summation
+ok 294 - sum of [1,2,3,4] is 10: '10'
+ok 295 - sum of [1..5] is 15: '15'
+ok 296 - sum of negative numbers is correct: '-10'
+ok 297 - sum of mixed signs is correct: '-2'
+# sum method - with floating point numbers
+ok 298 - sum of floating point numbers is correct: '12'
+ok 299 - sum of small floating point numbers is correct: '1'
+# sum method - edge cases
+ok 300 - sum of zero vector is 0: '0'
+ok 301 - sum of single element is the element itself: '42'
+ok 302 - sum of 1..100 is 5050: '5050'
+# min_value method - finding minimum value
+ok 303 - min_value of [5,2,8,1] is 1: '1'
+ok 304 - min_value of [9..5] is 5: '5'
+ok 305 - min_value of negative numbers is correct: '-5'
+ok 306 - min_value of mixed signs is correct: '-4'
+# min_value method - with floating point numbers
+ok 307 - min_value of floating point numbers is correct: '0.5'
+ok 308 - min_value of negative floating point numbers is correct: '-3.5'
+# min_value method - edge cases
+ok 309 - min_value of all same values is that value: '5'
+ok 310 - min_value of single element is the element itself: '42'
+ok 311 - min_value of zero vector is 0: '0'
+# max_value method - finding maximum value
+ok 312 - max_value of [5,2,8,1] is 8: '8'
+ok 313 - max_value of [1..5] is 5: '5'
+ok 314 - max_value of negative numbers is correct: '-1'
+ok 315 - max_value of mixed signs is correct: '3'
+# max_value method - with floating point numbers
+ok 316 - max_value of floating point numbers is correct: '3.5'
+ok 317 - max_value of negative floating point numbers is correct: '-0.5'
+# max_value method - edge cases
+ok 318 - max_value of all same values is that value: '5'
+ok 319 - max_value of single element is the element itself: '42'
+ok 320 - max_value of zero vector is 0: '0'
+# 100-vector/180-comparisons.t
+# eq method - equality comparison with scalar
+ok 321 - eq returns a Vector isa Vector: Vector
+ok 322 - result has correct size: '4'
+ok 323 - element at 0: 1 == 2 is false (empty string): '0'
+ok 324 - element at 1: 2 == 2 is true (1): '1'
+ok 325 - element at 2: 3 == 2 is false (empty string): '0'
+ok 326 - element at 3: 4 == 2 is false (empty string): '0'
+ok 327 - element at 2: 3 == 3 is true (1): '1'
+ok 328 - element at 0: 1 == 3 is false (empty string): '0'
+# eq method - equality comparison with vector
+ok 329 - eq returns a Vector isa Vector: Vector
+ok 330 - identical vectors: element at 0 is equal: '1'
+ok 331 - identical vectors: element at 1 is equal: '1'
+ok 332 - identical vectors: element at 2 is equal: '1'
+ok 333 - identical vectors: element at 3 is equal: '1'
+ok 334 - different vectors: element at 0 is equal: '1'
+ok 335 - different vectors: element at 1 is equal: '1'
+ok 336 - different vectors: element at 2 is equal: '1'
+ok 337 - different vectors: element at 3 is not equal: '0'
+# ne method - inequality comparison with scalar
+ok 338 - ne returns a Vector isa Vector: Vector
+ok 339 - element at 0: 1 != 2 is true (1): '1'
+ok 340 - element at 1: 2 != 2 is false (empty string): '0'
+ok 341 - element at 2: 3 != 2 is true (1): '1'
+ok 342 - element at 3: 4 != 2 is true (1): '1'
+# ne method - inequality comparison with vector
+ok 343 - identical vectors: element at 0 is not unequal: '0'
+ok 344 - identical vectors: element at 1 is not unequal: '0'
+ok 345 - identical vectors: element at 2 is not unequal: '0'
+ok 346 - identical vectors: element at 3 is not unequal: '0'
+ok 347 - different vectors: element at 0 is not unequal: '0'
+ok 348 - different vectors: element at 1 is not unequal: '0'
+ok 349 - different vectors: element at 2 is not unequal: '0'
+ok 350 - different vectors: element at 3 is unequal: '1'
+# lt method - less than comparison with scalar
+ok 351 - lt returns a Vector isa Vector: Vector
+ok 352 - element at 0: 1 < 3 is true (1): '1'
+ok 353 - element at 1: 2 < 3 is true (1): '1'
+ok 354 - element at 2: 3 < 3 is false (empty string): '0'
+ok 355 - element at 3: 4 < 3 is false (empty string): '0'
+# lt method - less than comparison with vector
+ok 356 - lt returns a Vector isa Vector: Vector
+ok 357 - element at 0: 1 < 2 is true (1): '1'
+ok 358 - element at 1: 2 < 3 is true (1): '1'
+ok 359 - element at 2: 3 < 4 is true (1): '1'
+ok 360 - element at 3: 4 < 5 is true (1): '1'
+# le method - less than or equal comparison with scalar
+ok 361 - le returns a Vector isa Vector: Vector
+ok 362 - element at 0: 1 <= 3 is true (1): '1'
+ok 363 - element at 1: 2 <= 3 is true (1): '1'
+ok 364 - element at 2: 3 <= 3 is true (1): '1'
+ok 365 - element at 3: 4 <= 3 is false (empty string): '0'
+# gt method - greater than comparison with scalar
+ok 366 - gt returns a Vector isa Vector: Vector
+ok 367 - element at 0: 1 > 2 is false (empty string): '0'
+ok 368 - element at 1: 2 > 2 is false (empty string): '0'
+ok 369 - element at 2: 3 > 2 is true (1): '1'
+ok 370 - element at 3: 4 > 2 is true (1): '1'
+# ge method - greater than or equal comparison with scalar
+ok 371 - ge returns a Vector isa Vector: Vector
+ok 372 - element at 0: 1 >= 2 is false (empty string): '0'
+ok 373 - element at 1: 2 >= 2 is true (1): '1'
+ok 374 - element at 2: 3 >= 2 is true (1): '1'
+ok 375 - element at 3: 4 >= 2 is true (1): '1'
+# cmp method - comparison with scalar
+ok 376 - cmp returns a Vector isa Vector: Vector
+ok 377 - element at 0: 1 <=> 2 is -1: '-1'
+ok 378 - element at 1: 2 <=> 2 is 0: '0'
+ok 379 - element at 2: 3 <=> 2 is 1: '1'
+ok 380 - element at 3: 4 <=> 2 is 1: '1'
+# cmp method - comparison with vector
+ok 381 - cmp returns a Vector isa Vector: Vector
+ok 382 - element at 0: 1 <=> 2 is -1: '-1'
+ok 383 - element at 1: 2 <=> 2 is 0: '0'
+ok 384 - element at 2: 3 <=> 2 is 1: '1'
+ok 385 - element at 3: 4 <=> 5 is -1: '-1'
+# comparison methods - with floating point numbers
+ok 386 - floating point equality: 1.5 == 2.5 is false: '0'
+ok 387 - floating point equality: 2.5 == 2.5 is true: '1'
+ok 388 - floating point less than: 1.5 < 3.0 is true: '1'
+ok 389 - floating point less than: 3.5 < 3.0 is false: '0'
+ok 390 - floating point greater than: 1.5 > 2.0 is false: '0'
+ok 391 - floating point greater than: 2.5 > 2.0 is true: '1'
+# comparison methods - with negative numbers
+ok 392 - negative less than: -1 < -2 is false: '0'
+ok 393 - negative less than: -2 < -2 is false: '0'
+ok 394 - negative less than: -3 < -2 is true: '1'
+ok 395 - negative less than: -4 < -2 is true: '1'
+ok 396 - negative greater than: -1 > -3 is true: '1'
+ok 397 - negative greater than: -2 > -3 is true: '1'
+ok 398 - negative greater than: -3 > -3 is false: '0'
+ok 399 - negative greater than: -4 > -3 is false: '0'
+# comparison methods - edge cases
+ok 400 - zero vector equality with 0 is true: '1'
+ok 401 - zero vector equality with 0 is true: '1'
+ok 402 - single element equality is true: '1'
+ok 403 - single element less than is true: '1'
+ok 404 - large vector: 3 > 3 is false: '0'
+ok 405 - large vector: 5 > 3 is true: '1'
+# 100-vector/190-logical-math.t
+# not method - logical not operation
+ok 406 - not returns a Vector isa Vector: Vector
+ok 407 - result has correct size: '4'
+ok 408 - element at 0: !1 is 0: '0'
+ok 409 - element at 1: !0 is 1: '1'
+ok 410 - element at 2: !2 is 0: '0'
+ok 411 - element at 3: !0 is 1: '1'
+ok 412 - element at 0: !0 is 1: '1'
+ok 413 - element at 1: !1 is 0: '0'
+ok 414 - element at 2: !0 is 1: '1'
+ok 415 - element at 3: !1 is 0: '0'
+# not method - with floating point numbers
+ok 416 - floating point: !0.0 is 1: '1'
+ok 417 - floating point: !1.5 is 0: '0'
+ok 418 - floating point: !0.0 is 1: '1'
+ok 419 - floating point: !2.5 is 0: '0'
+# not method - with negative numbers
+ok 420 - negative: !0 is 1: '1'
+ok 421 - negative: !(-1) is 0: '0'
+ok 422 - negative: !0 is 1: '1'
+ok 423 - negative: !(-2) is 0: '0'
+# min method - minimum with scalar
+ok 424 - min returns a Vector isa Vector: Vector
+ok 425 - result has correct size: '4'
+ok 426 - element at 0: min(5, 3) is 3: '3'
+ok 427 - element at 1: min(2, 3) is 2: '2'
+ok 428 - element at 2: min(8, 3) is 3: '3'
+ok 429 - element at 3: min(1, 3) is 1: '1'
+# min method - minimum with vector
+ok 430 - min returns a Vector isa Vector: Vector
+ok 431 - element at 0: min(5, 3) is 3: '3'
+ok 432 - element at 1: min(2, 4) is 2: '2'
+ok 433 - element at 2: min(8, 2) is 2: '2'
+ok 434 - element at 3: min(1, 6) is 1: '1'
+# max method - maximum with scalar
+ok 435 - max returns a Vector isa Vector: Vector
+ok 436 - result has correct size: '4'
+ok 437 - element at 0: max(5, 3) is 5: '5'
+ok 438 - element at 1: max(2, 3) is 3: '3'
+ok 439 - element at 2: max(8, 3) is 8: '8'
+ok 440 - element at 3: max(1, 3) is 3: '3'
+# max method - maximum with vector
+ok 441 - max returns a Vector isa Vector: Vector
+ok 442 - element at 0: max(5, 3) is 5: '5'
+ok 443 - element at 1: max(2, 4) is 4: '4'
+ok 444 - element at 2: max(8, 2) is 8: '8'
+ok 445 - element at 3: max(1, 6) is 6: '6'
+# trunc method - truncation operation
+ok 446 - trunc returns a Vector isa Vector: Vector
+ok 447 - result has correct size: '4'
+ok 448 - element at 0: trunc(1.7) is 1: '1'
+ok 449 - element at 1: trunc(2.3) is 2: '2'
+ok 450 - element at 2: trunc(3.9) is 3: '3'
+ok 451 - element at 3: trunc(4.1) is 4: '4'
+ok 452 - negative: trunc(-1.7) is -1: '-1'
+ok 453 - negative: trunc(-2.3) is -2: '-2'
+ok 454 - negative: trunc(-3.9) is -3: '-3'
+ok 455 - negative: trunc(-4.1) is -4: '-4'
+# trunc method - with integers
+ok 456 - integer: trunc(1) is 1: '1'
+ok 457 - integer: trunc(2) is 2: '2'
+ok 458 - integer: trunc(3) is 3: '3'
+ok 459 - integer: trunc(4) is 4: '4'
+# abs method - absolute value operation
+ok 460 - abs returns a Vector isa Vector: Vector
+ok 461 - result has correct size: '4'
+ok 462 - element at 0: abs(-1) is 1: '1'
+ok 463 - element at 1: abs(2) is 2: '2'
+ok 464 - element at 2: abs(-3) is 3: '3'
+ok 465 - element at 3: abs(4) is 4: '4'
+ok 466 - all negative: abs(-1) is 1: '1'
+ok 467 - all negative: abs(-2) is 2: '2'
+ok 468 - all negative: abs(-3) is 3: '3'
+ok 469 - all negative: abs(-4) is 4: '4'
+# abs method - with floating point numbers
+ok 470 - floating point: abs(-1.5) is 1.5: '1.5'
+ok 471 - floating point: abs(2.5) is 2.5: '2.5'
+ok 472 - floating point: abs(-3.5) is 3.5: '3.5'
+ok 473 - floating point: abs(4.5) is 4.5: '4.5'
+# logical and math methods - edge cases
+ok 474 - zero vector: !0 is 1: '1'
+ok 475 - zero vector: !0 is 1: '1'
+ok 476 - zero vector: abs(0) is 0: '0'
+ok 477 - zero vector: trunc(0) is 0: '0'
+ok 478 - single element: !42 is 0: '0'
+ok 479 - single element: abs(42) is 42: '42'
+ok 480 - single element: trunc(42) is 42: '42'
+ok 481 - single element: min(42, 50) is 42: '42'
+ok 482 - single element: max(42, 30) is 42: '42'
+# logical and math methods - with larger vectors
+ok 483 - larger vector: !1 is 0: '0'
+ok 484 - larger vector: !0 is 1: '1'
+ok 485 - larger vector: !2 is 0: '0'
+ok 486 - larger vector: !0 is 1: '1'
+ok 487 - larger vector: !3 is 0: '0'
+ok 488 - larger vector: min(1, 2) is 1: '1'
+ok 489 - larger vector: min(0, 2) is 0: '0'
+ok 490 - larger vector: min(2, 2) is 2: '2'
+ok 491 - larger vector: min(0, 2) is 0: '0'
+ok 492 - larger vector: min(3, 2) is 2: '2'
+ok 493 - larger vector: max(1, 2) is 2: '2'
+ok 494 - larger vector: max(0, 2) is 2: '2'
+ok 495 - larger vector: max(2, 2) is 2: '2'
+ok 496 - larger vector: max(0, 2) is 2: '2'
+ok 497 - larger vector: max(3, 2) is 3: '3'
+1..497

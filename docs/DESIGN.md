@@ -119,7 +119,9 @@ programs, as it is built. In outline:
   given twice to `new` is a fault); step 17 (D170 to D178), its
   classes built (17a) and reviewed (D300, D301: a `my method` is not
   seen in its own body, an empty method with no signature has no list
-  to give), its roles (17b) and representations (17c) to come.
+  to give), and class methods, a `sub` in a class called on a class's
+  name, on `__CLASS__` or on its own first parameter, which is
+  read-only (D323); its roles (17b) and representations (17c) to come.
 - **Packages:** `package Name;` names a file's subs, and nothing
   more: no `bless`, no package variables (D19).
 - **Strings and regexes:** Unicode strings (D24); Perl 5's regexes, a

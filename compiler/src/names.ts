@@ -219,6 +219,8 @@ export const NAMES: ReadonlyMap<string, Name> = new Map<string, Name>([
     // `builtin`, are named unary operators to perl as `ref` is (D176).
     ['blessed', { kind: 'unary', rt: 'rt_blessed' }],
     ['reftype', { kind: 'unary', rt: 'rt_reftype' }],
+    // D324: `refaddr`, a named unary operator as perl has it.
+    ['refaddr', { kind: 'unary', rt: 'rt_refaddr' }],
     ['class', { kind: 'class' }],
     ['field', { kind: 'field' }],
     ['method', { kind: 'method' }],

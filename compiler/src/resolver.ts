@@ -22,7 +22,7 @@
 // declared before it, and no `last` or `next` in it reaches a loop
 // outside it (T60).
 import { refuse } from './errors.ts';
-import type { AnonSub, Binder, CallRef, Class, Expr, Field, Foreach, Sort, Invoke, Isa, Jump, Loop, My, MyArray, New, Pos, Program, Stmt, Sub, SubRef } from './ast.ts';
+import type { AnonSub, Binder, CallRef, Class, ClassCall, Expr, Field, Foreach, Sort, Invoke, Isa, Jump, Loop, My, MyArray, New, Pos, Program, Stmt, Sub, SubRef } from './ast.ts';
 import { listSubs, loneRange } from './shapes.ts';
 import { CORE_CLASSES, HELD_PACKAGES, METHOD_RESERVED, NAMES, PERL_WORDS, isVersionString } from './names.ts';
 
@@ -34,14 +34,23 @@ import { CORE_CLASSES, HELD_PACKAGES, METHOD_RESERVED, NAMES, PERL_WORDS, isVers
 // reader and a writer too, and `lexicals` its `my method`s, each by name
 // to its function; `table` every method its objects answer to, its
 // parent's where it has none of its own; `slot` the file declaration whose
-// slot holds the class, made as the program starts.
+// slot holds the class, made as the program starts. `subs` its own class
+// methods (D323), and `classTable` every class method a call on its name
+// reaches, its parent's where it has none of its own.
 export type ClassInfo = {
     name: string; decl: Class; parent: number;
     fields: { id: number; field: Field; index: number }[];
     params: { name: string; field: Field; required: boolean }[];
     base: number; total: number; init: number; adjusts: number[];
     methods: Map<string, number>; lexicals: Map<string, { fn: number; item: number }>; table: Map<string, number>; slot: number;
+    subs: Map<string, number>; classTable: Map<string, number>;
 };
+
+// A class method's call (D323): the class methods it may reach, each with
+// the class whose name chooses it as the program runs; `literal`, the
+// class a call on a class's name names, whose one method is found as the
+// program compiles.
+export type ClassReach = { literal?: number; reach: readonly { cls: number; fn: number }[] };
 
 const opens = (name: string): boolean => {
     const found = NAMES.get(name);
@@ -138,6 +147,12 @@ export type Resolution = {
     selfOf: readonly (number | undefined)[];
     fnClass: readonly number[];
     fieldOf: ReadonlyMap<number, { cls: number; index: number }>;
+    // D323: each class method's call (a `classcall`, or a method call on a
+    // class method's first parameter) and what it reaches; each
+    // `$c->new(...)` and the classes `$c` may name.
+    classCalls: ReadonlyMap<Expr, ClassReach>;
+    newVia: ReadonlyMap<New, readonly number[]>;
+    classParams: ReadonlySet<number>;
     // Step 21b (T700): for each call of a sub, by name or through a
     // reference, and each `open`, how many of its function's slots that
     // are numbered by depth are in scope while it runs, the statement's own
@@ -180,6 +195,7 @@ export const resolve = (program: Program): Resolution => {
         const found = [...scopes].reverse().find(scope => scope.has('%' + name));
         if (found === undefined) return refuse(`%${name} is not declared: my %${name}`, at);
         of.set(e, found.get('%' + name)!);
+        fieldGuard(found.get('%' + name)!, '%' + name, e.pos);
         seen(found.get('%' + name)!, at);
         // A hash named in the list of a loop, a map, a grep or a sort is
         // frozen while it runs, as an array is (D17, T217): not by its
@@ -201,6 +217,7 @@ export const resolve = (program: Program): Resolution => {
             return refuse(`@${name} is not declared: my @${name}${meant}`, e.pos);
         }
         of.set(e, found.get('@' + name)!);
+        fieldGuard(found.get('@' + name)!, '@' + name, e.pos);
         seen(found.get('@' + name)!, e.pos);
         // A string is a copy: an array in one is not named by the list
         // the string stands in (T209).
@@ -281,6 +298,13 @@ export const resolve = (program: Program): Resolution => {
     const fnClass: number[] = [-1, ...subs.map(() => -1)];
     const selfOf: (number | undefined)[] = [];
     const fieldOf = new Map<number, { cls: number; index: number }>();
+    // D323: what each class method's call reaches; the classes a
+    // `$c->new` may make; every class method's name; and, by declaration,
+    // a class method's first parameter and the class it is written in.
+    const classCalls = new Map<Expr, ClassReach>();
+    const newVia = new Map<New, number[]>();
+    const classSubNames = new Set<string>();
+    const classParam = new Map<number, number>();
     const targetsOf = new Map<Expr, readonly number[]>();
     const newOf = new Map<New, number>();
     const isaOf = new Map<Isa, number>();
@@ -318,6 +342,7 @@ export const resolve = (program: Program): Resolution => {
                 name: c.name, decl: c, parent, fields: [], base, total: base + ownFields.length, init, adjusts: [],
                 params: ownFields.filter(f => f.param !== undefined).map(f => ({ name: f.param!.name, field: f, required: f.default === undefined })),
                 methods: new Map(), lexicals: new Map(), table: new Map(parent < 0 ? [] : classes[parent]!.table), slot: -1,
+                subs: new Map(), classTable: new Map(parent < 0 ? [] : classes[parent]!.classTable),
             };
             // A parameter's name once along the chain (17-param-collide).
             const taken_ = new Set<string>();
@@ -337,16 +362,24 @@ export const resolve = (program: Program): Resolution => {
                     continue;
                 }
                 const name = b.name;
-                const said = how === 'lexical' ? `my method ${name}` : how === 'reader' ? `the reader ${name}` : how === 'writer' ? `the writer ${name}` : `method ${name}`;
+                const said = how === 'lexical' ? `my method ${name}` : how === 'reader' ? `the reader ${name}` : how === 'writer' ? `the writer ${name}` : how === 'classsub' ? `sub ${name}` : `method ${name}`;
                 if (METHOD_RESERVED.has(name)) refuse(`${said}: perl gives the name a meaning of its own, and the method is not what a call of it reaches (D178, T409, T416, T423)`, b.named);
                 if (name.startsWith('__') || isVersionString(name)) refuse(`${said}: a name perl reads as one of its own words or a version`, b.named);
                 // (perl keeps `_` and `SIG` in main whatever the package, as it
                 // does the file handles' names, so a class never has them: T732.)
                 if (name === '_' || name === 'SIG') refuse(`${said}: perl keeps the name ${name} in main, whatever the class, so the class never has the method and the call dies (T732)`, b.named);
                 if (how === 'lexical' && (PERL_WORDS.has(name) || NAMES.has(name))) refuse(`${said}: a my method of a word of perl's takes every use of the word below it (D178, T424)`, b.named);
-                if (info.methods.has(name) || info.lexicals.has(name)) refuse(`${said} again in class ${c.name}: perl warns that it is redefined, and takes the last (T409)`, b.named);
+                // (A class method is a sub of the class's package, and a sub
+                // named for a builtin makes perl warn "Ambiguous call" at the
+                // builtin's every use in the class: D21, T28, D323.)
+                if (how === 'classsub' && (PERL_WORDS.has(name) || NAMES.has(name))) refuse(`${said}: a class method named for a word of perl's, which perl warns is an ambiguous call wherever the class uses the word (D21, T28, D323)`, b.named);
+                if (info.methods.has(name) || info.lexicals.has(name) || info.subs.has(name)) refuse(`${said} again in class ${c.name}: perl warns that it is redefined, and takes the last (T409)`, b.named);
                 if (how === 'lexical') info.lexicals.set(name, { fn, item: k });
-                else {
+                else if (how === 'classsub') {
+                    info.subs.set(name, fn);
+                    info.classTable.set(name, fn);
+                    classSubNames.add(name);
+                } else {
                     info.methods.set(name, fn);
                     info.table.set(name, fn);
                     if (!methodIds.has(name)) methodIds.set(name, methodIds.size);
@@ -360,8 +393,14 @@ export const resolve = (program: Program): Resolution => {
         for (const info of classes) {
             for (const b of info.decl.body) {
                 if (b.kind !== 'sub' || b.method!.how === 'adjust') continue;
+                // A name is a method or a class method in the whole
+                // program (D323): perl makes the two one sub in a class,
+                // and `$x->m` reaches every method of its name (D172).
+                if (b.method!.how === 'classsub' && classes.some(k => k.methods.has(b.name))) {
+                    refuse(`sub ${b.name}: a class method with the name of a method of the program's (D323): perl makes the two one sub in a class, and the language cannot tell at $x->${b.name} an object from a class's name`, b.named);
+                }
                 if (classOf.has(b.name) || classOf.has(`${info.name}::${b.name}`)) {
-                    refuse(`${b.method!.how === 'lexical' ? 'my method' : b.method!.how === 'reader' ? 'the reader' : b.method!.how === 'writer' ? 'the writer' : 'method'} ${b.name} where a class is called ${classOf.has(b.name) ? b.name : `${info.name}::${b.name}`}: perl takes the class's name for a call of the method (D178, T425)`, b.named);
+                    refuse(`${b.method!.how === 'lexical' ? 'my method' : b.method!.how === 'reader' ? 'the reader' : b.method!.how === 'writer' ? 'the writer' : b.method!.how === 'classsub' ? 'sub' : 'method'} ${b.name} where a class is called ${classOf.has(b.name) ? b.name : `${info.name}::${b.name}`}: perl takes the class's name for a call of the method (D178, T425)`, b.named);
                 }
             }
         }
@@ -372,10 +411,15 @@ export const resolve = (program: Program): Resolution => {
     // of its block being read.
     let inClass = -1;
     let inItem = -1;
+    // Whether the function being read is a class method, or a sub with no
+    // name inside one (D323): it sees no field, no `$self`, no `__CLASS__`.
+    let inClassSub = false;
     // Every field name of the class being read: no `my` or parameter may
     // take one, nor `$self` (D178, T430).
     const guardName = (d: My | MyArray): void => {
-        if (inClass < 0 || d.name.startsWith(' ')) return;
+        // (A class method sees no field and no `$self`, so nothing is
+        // hidden there: D323.)
+        if (inClass < 0 || inClassSub || d.name.startsWith(' ')) return;
         const k = (d.kind === 'myarray' ? (d.hash ? '%' : '@') : '$') + d.name;
         if (d.kind === 'my' && d.name === 'self') refuse('$self declared again in a class: perl hides the object behind it, in silence (D178, T430); choose another name', d.pos);
         const fields = classes[inClass]!.decl.body.filter(b => b.kind === 'field');
@@ -451,11 +495,13 @@ export const resolve = (program: Program): Resolution => {
             }
             if (found === undefined && (e.name === 'a' || e.name === 'b')) return refuse(`$${e.name} outside the block of a sort: $a and $b are the two values a sort gives its block, and are seen there alone`, e.pos);
             if (found === undefined && e.name === '_') return refuse('$_ outside the block of a for, a map or a grep: it is the value they give their block, and is seen there alone (D17)', e.pos);
+            if (found === undefined && e.name === 'self' && inClassSub) return refuse('$self in a class method: it is called on a class, and has no object; perl does not compile it (D323)', e.pos);
             if (found === undefined && e.name === 'self' && inClass >= 0) return refuse("$self in a field's default: perl does not compile it (T401); a field's default sees the fields above it, and an ADJUST block sees $self", e.pos);
             if (found === undefined) {
                 return refuse(`$${e.name} is not declared: my $${e.name}${quoted ? '; in a string, \\$ is the character, and ${name} ends a name sooner' : ''}`, e.pos);
             }
             of.set(e, found.get(e.name)!);
+            fieldGuard(found.get(e.name)!, '$' + e.name, e.pos);
             seen(found.get(e.name)!, e.pos);
             return;
         }
@@ -625,6 +671,17 @@ export const resolve = (program: Program): Resolution => {
             sites?.push(e);
             walk(e.invocant, declared);
             e.args.forEach(a => walk(a, declared));
+            // D323: on a class method's first parameter, a class method's
+            // call, found as the program runs among the classes it may name.
+            const named = e.invocant.kind === 'var' ? classParam.get(of.get(e.invocant) ?? -1) : undefined;
+            if (named !== undefined) {
+                if (e.super) return refuse(`->SUPER::${e.name} on a class method's first parameter: not in the language (D323)`, e.pos);
+                if (e.lexical) return refuse(`->&${e.name} on a class method's first parameter: a my method is called on $self alone (D178, T424)`, e.pos);
+                return classReach(e, named, e.name, false);
+            }
+            if (!e.lexical && !e.super && classSubNames.has(e.name)) {
+                return refuse(`->${e.name}: ${e.name} is a class method, called on a class's name, NAME->${e.name}(...), on __CLASS__ in a method, or on a class method's first parameter (D323); perl would hand it whatever stands before the arrow`, e.pos);
+            }
             const self = e.invocant.kind === 'var' && e.invocant.name === 'self' && inClass >= 0;
             if (e.lexical) {
                 if (!self) return refuse(`->&${e.name}: a my method is called on $self alone (D178, T424): perl calls it on any object, of any class, with no dispatch`, e.pos);
@@ -649,15 +706,40 @@ export const resolve = (program: Program): Resolution => {
             targetsOf.set(e, found);
             return;
         }
+        case 'classcall': {
+            sites?.push(e);
+            e.args.forEach(a => walk(a, declared));
+            if (e.cls === undefined) {
+                if (inClassSub) return refuse(`__CLASS__->${e.name} in a class method: perl does not compile __CLASS__ there; its first parameter names the class (D323)`, e.pos);
+                if (inClass < 0 || isAnon[fn]) return refuse(`__CLASS__->${e.name} outside a method, an ADJUST block or a field's default: perl has no object there to take the class of`, e.pos);
+                return classReach(e, inClass, e.name, false);
+            }
+            if (CORE_CLASSES.has(e.cls)) return refuse(`${e.cls}->${e.name}: Object, Role and Class are held back (D177)`, e.pos);
+            const c = classOf.get(e.cls);
+            if (c === undefined) return refuse(`${e.cls}->${e.name}: the program has no class called ${e.cls}`, e.pos);
+            return classReach(e, c, e.name, true);
+        }
         case 'new': {
             sites?.push(e);
             e.args.forEach(a => walk(a, declared));
-            const chain = (c: number): number[] => (c < 0 ? [] : [...chain(classes[c]!.parent), c]);
+            const chain = chainOf;
             const runs = (c: number): number[] => {
                 const all = chain(c);
                 return [...all.map(k => classes[k]!.init), ...all.flatMap(k => classes[k]!.adjusts)];
             };
+            // `$c->new(...)` (D323): of any class `$c` may name, the class
+            // its class method is written in or one below it.
+            if (e.via !== undefined) {
+                walk(e.via, declared);
+                const named = classParam.get(of.get(e.via) ?? -1);
+                if (named === undefined) return refuse(`$${e.via.name}->new: new is called on a class's name (D173): NAME->new(...), __CLASS__->new(...) in a method, or $c->new(...) on a class method's first parameter (D323)`, e.pos);
+                const below = belowOf(named);
+                newVia.set(e, below);
+                targetsOf.set(e, [...new Set(below.flatMap(runs))]);
+                return;
+            }
             if (e.cls === undefined) {
+                if (inClassSub) return refuse('__CLASS__->new in a class method: perl does not compile __CLASS__ there; its first parameter names the class, $c->new(...) (D323)', e.pos);
                 if (inClass < 0 || isAnon[fn]) return refuse('__CLASS__->new outside a method, an ADJUST block or a field\'s default: perl has no object there to take the class of', e.pos);
                 const below = classes.map((_, k) => k).filter(k => chain(k).includes(inClass));
                 targetsOf.set(e, [...new Set(below.flatMap(runs))]);
@@ -671,6 +753,7 @@ export const resolve = (program: Program): Resolution => {
             return;
         }
         case 'curclass':
+            if (inClassSub) return refuse('__CLASS__ in a class method: perl does not compile it there; its first parameter is the class\'s name (D323)', e.pos);
             if (inClass < 0 || isAnon[fn]) return refuse('__CLASS__ outside a method, an ADJUST block or a field\'s default: perl does not compile it there', e.pos);
             return;
         case 'isa': {
@@ -705,6 +788,7 @@ export const resolve = (program: Program): Resolution => {
             if (e.name.includes('::') && !e.name.startsWith('main::')) return refuse(`${e.name}(...): a sub of another package, or a method called as a function, which is not in the language (T411); call a method as $obj->m(...)`, e.pos);
             if (e.name.startsWith('main::') && e.name.slice(6).includes('::')) return refuse(`${e.name}(...): a sub of another package is not in the language`, e.pos);
             const bare = e.name.replace(/^main::/, '');
+            if (inClass >= 0 && bare === e.name && classes[inClass]!.classTable.has(bare)) return refuse(`${e.name}(...) in a class: perl calls the class method ${classes[inClass]!.name}::${e.name} as a sub, with no class first (D178, D323); call it on the class, ${classes[inClass]!.name}->${e.name}(...)`, e.pos);
             if (inClass >= 0 && bare === e.name && called.has(bare)) return refuse(`${e.name}(...) in a class: perl looks it up in the class's package, ${classes[inClass]!.name}::${e.name}, and dies there (D178, T422); write main::${e.name}(...)`, e.pos);
             const found = called.get(bare);
             if (found === undefined) return refuse(`the program has no sub called ${bare}`, e.pos);
@@ -793,7 +877,7 @@ export const resolve = (program: Program): Resolution => {
     // sub is, with the fields above it in a scope round its own, and its
     // `$self` first, read-only (D175).
     const function_ = (s: Sub, number?: number, inside?: { cls: number; fields: Map<string, number>; item: number }): void => {
-        const outer = { fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, inClass, inItem, sites };
+        const outer = { fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, inClass, inItem, inClassSub, sites };
         sites = undefined;
         const lists = naming.splice(0);
         const chained = chains.splice(0);
@@ -809,13 +893,15 @@ export const resolve = (program: Program): Resolution => {
             hidden = new Set();
             inClass = inside.cls;
             inItem = inside.item;
-            declareSelf(s.method!.how === 'init' ? ' self' : 'self', s.pos);
+            inClassSub = s.method!.how === 'classsub';
+            if (!inClassSub) declareSelf(s.method!.how === 'init' ? ' self' : 'self', s.pos);
         } else if (number === undefined) {
             scopes = [fileScope, new Map()];
             round = [];
             nest = [0, fn];
             inClass = -1;
             inItem = -1;
+            inClassSub = false;
         } else {
             hidden = new Set(hidden);
             scopes = [...scopes.map(scope => {
@@ -845,12 +931,48 @@ export const resolve = (program: Program): Resolution => {
             names.push(p.my.name);
             declare(p.my);
         }
+        // A class method's first parameter: the class's name, read-only as
+        // `$self` is (D175), and the one value besides a class's name and
+        // `__CLASS__` a class method or `new` is called on (D323).
+        const first = s.params[0]?.my;
+        if (s.method?.how === 'classsub' && first !== undefined) {
+            readonly.add(of.get(first)!);
+            classParam.set(of.get(first)!, inside!.cls);
+        }
         if (s.method?.how === 'init') fields(inside!);
         else s.body.forEach(statement);
         frames[fn] = variables;
-        ({ fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, inClass, inItem, sites } = outer);
+        ({ fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, inClass, inItem, inClassSub, sites } = outer);
         naming.push(...lists);
         chains.push(...chained);
+    };
+
+    // A class and its parents, the root first; and the classes at or below
+    // one (step 17a).
+    const chainOf = (c: number): number[] => (c < 0 ? [] : [...chainOf(classes[c]!.parent), c]);
+    const belowOf = (c: number): number[] => classes.map((_, k) => k).filter(k => chainOf(k).includes(c));
+    // A class method's call (D323), on class `c`'s name when `literal`, or
+    // on what may name `c` or a class below it: the class method of that
+    // name each such class has, its own or a parent's.
+    const classReach = (e: Expr, c: number, name: string, literal: boolean): void => {
+        const at = (e as ClassCall).pos;
+        const shown = literal ? classes[c]!.name : e.kind === 'classcall' ? '__CLASS__' : 'its first parameter';
+        if (!classSubNames.has(name)) {
+            if (classes.some(k => k.methods.has(name))) return refuse(`${shown}->${name}: ${name} is a method, called on an object; perl dies "Cannot invoke method \"${name}\" on a non-instance" (T411, D323)`, at);
+            return refuse(`${shown}->${name}: no class of the program has a class method called ${name}, and perl dies "Can't locate object method" (D323)`, at);
+        }
+        const reach = (literal ? [c] : belowOf(c)).flatMap(k => {
+            const f = classes[k]!.classTable.get(name);
+            return f === undefined ? [] : [{ cls: k, fn: f }];
+        });
+        if (reach.length === 0) return refuse(`${shown}->${name}: ${literal ? `class ${classes[c]!.name} and its parents have` : `neither class ${classes[c]!.name} nor a class below it has`} no class method called ${name}, and perl dies "Can't locate object method" (D323)`, at);
+        classCalls.set(e, literal ? { literal: c, reach } : { reach });
+        targetsOf.set(e, [...new Set(reach.map(x => x.fn))]);
+    };
+
+    // A field seen in a class method (D323): perl does not compile it.
+    const fieldGuard = (id: number, shown: string, at: Pos): void => {
+        if (inClassSub && fieldOf.has(id)) refuse(`the field ${shown} in a class method: it is called on a class, and has no object; perl does not compile it, "Field ${shown} is not accessible outside a method" (D323)`, at);
     };
 
     // `$self`, in the scope of a class's function before its parameters.
@@ -1076,5 +1198,5 @@ export const resolve = (program: Program): Resolution => {
     frames[0] = file + variables;
     return { builtins, of, names, isArray, isHash, slots, owner, frames, file, fileIds: fileSlots, subs, calls, lists: listSubs(subs, calls, targets, targetsOf), loops, jumps, each, readonly, taken,
         anonOf, parents, captures, captured, constants, subrefs, targets, capturedAt, loopVars,
-        classes, classOf, methodIds, targetsOf, newOf, isaOf, selfOf, fnClass, fieldOf, live };
+        classes, classOf, methodIds, targetsOf, newOf, isaOf, selfOf, fnClass, fieldOf, classCalls, newVia, classParams: new Set(classParam.keys()), live };
 };

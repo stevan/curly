@@ -140,6 +140,12 @@ if [ "$1" = "--one" ]; then
     if ! node bin/curlyc.ts -o "$bin" "$src" >"$bin.fail" 2>&1; then
         echo "FAIL $name (compile)"
         exit 1
+    elif [ -s "$bin.fail" ]; then
+        # A compile that succeeds says nothing: what it said is the C
+        # compiler's (a warning on the generated C), and it would be on the
+        # user's stderr before the program ran.
+        echo "FAIL $name (the compile said something)"
+        exit 1
     elif output "$bin" "$bin.stdin" "$(header args "$src")" "$(header env "$src")" "$src" | diff -u "${src%.*}.expected" - >"$bin.fail"; then
         rm -f "$bin.fail"
         echo "ok   $name"

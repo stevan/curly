@@ -281,4 +281,43 @@ STEP17 += [
     c('T736-say', 'TRAPS; PLAN 17a, the independent review', "my $x = 'k'; say(({ $x => 1 }->{k}));", compiles=False, err=r'syntax error at .* near "say\(\(\{ "'),
     c('T736-word', 'TRAPS; PLAN 17a, the independent review', 'my $x = \'k\'; my %h = (1 => \'v\'); say $h{{ k => 1 }->{k}}; say $h{+{ $x => 1 }->{k}}; my @s = sort(({ k => 1 }->{k}), \'b\'); say "@s"; @s = sort((\'b\', { $x => 1 }->{k})); say "@s"; say two({ $x => 1 }); sub two($r) { join \',\', $r->%* }', out='v\nv\n1 b\n1 b\nk,1\n'),
     c('17a-adjust-dispatch-die', 'PLAN 17a', 'class P { field @a = (1, 2); method boom { for my $x (@a) { die "x\\n" } } method add { push @a, 3; scalar(@a) } } my $p = P->new; try { $p->boom } catch ($e) { print "caught $e" } say $p->add;', out='caught x\n3\n'),
+    # ---- D323, class methods: what perl does with a sub in a class
+    c('D323-basic', 'DECISIONS D323', r"""use experimental "class";
+class T { field $n :param :reader; sub of ($class, $n) { say "class=$class"; $class->new(n => $n) } } say T->of(3)->n;""", out='class=T\n3\n'),
+    c('D323-inherit', 'DECISIONS D323', r"""use experimental "class";
+class T { field $n :param :reader = 0; sub of ($class) { $class->new } } class M :isa(T) {} say ref M->of; say ref T->of;""", out='M\nT\n'),
+    c('D323-override', 'DECISIONS D323', r"""use experimental "class";
+class T { sub who ($class) { "T:$class" } } class M :isa(T) { sub who ($class) { "M:$class" } } say T->who, " ", M->who;""", out='T:T M:M\n'),
+    c('D323-on-object', 'DECISIONS D323', r"""use experimental "class";
+class T { sub of ($class) { "got " . (ref $class || $class) } } say T->new->of;""", out='got T\n'),
+    c('D323-inst-on-name', 'DECISIONS D323', r"""use experimental "class";
+class T { method rows { 1 } } say T->rows;""", out='', exit=255, err='^Cannot\\ invoke\\ method\\ "rows"\\ on\\ a\\ non\\-instance'),
+    c('D323-field-in-sub', 'DECISIONS D323', r"""use experimental "class";
+class T { field $n = 1; sub s ($c) { $n } } say 1;""", out='', exit=255, err='^Field\\ \\$n\\ is\\ not\\ accessible\\ outside\\ a\\ method'),
+    c('D323-class-in-sub', 'DECISIONS D323', r"""use experimental "class";
+class T { sub s ($c) { __CLASS__ } } say T->s;""", out='', exit=255, err='^Cannot\\ use\\ __CLASS__\\ outside\\ of\\ a\\ method\\ or\\ field\\ initializer\\ expression'),
+    c('D323-bare-call', 'DECISIONS D323', r"""use experimental "class";
+class T { sub helper ($x) { "h$x" } sub s ($c) { helper(1) } } say T->s;""", out='h1\n'),
+    c('D323-curclass-call', 'DECISIONS D323', r"""use experimental "class";
+class T { sub make ($c) { "make:$c" } method m { __CLASS__->make } } class M :isa(T) {} say M->new->m;""", out='make:M\n'),
+    c('D323-sub-and-method', 'DECISIONS D323', r"""use experimental "class";
+class T { sub x ($c) { "sub" } method x { "method" } } say T->new->x;""", out='method\n', err='^Subroutine\\ x\\ redefined'),
+    c('D323-empty-sig', 'DECISIONS D323', r"""use experimental "class";
+class T { sub z () { 1 } } say T->z;""", out='', exit=255, err="^Too\\ many\\ arguments\\ for\\ subroutine\\ 'T::z'\\ \\(got\\ 1;\\ expected\\ 0\\)"),
+    c('D323-no-sig', 'DECISIONS D323', r"""use experimental "class";
+class T { sub n { "none" } } say T->n(1, 2);""", out='none\n'),
+    c('D323-class-assign', 'DECISIONS D323', r"""use experimental "class";
+class T { sub s ($class) { $class = "X"; $class } } say T->s;""", out='X\n'),
+    c('D323-cm-ref', 'DECISIONS D323', r"""use experimental "class";
+class T { sub s ($class) { ref $class } } say "[", T->s, "]";""", out='[]\n'),
+    c('D323-unknown-cm', 'DECISIONS D323', r"""use experimental "class";
+class T { } say T->nope;""", out='', exit=255, err='^Can\'t\\ locate\\ object\\ method\\ "nope"\\ via\\ package\\ "T"'),
+    c('D323-empty', 'DECISIONS D323', r"""use experimental "class";
+class T { sub e { } method m { } }
+my @l = T->e(1, 2); say scalar(@l); my $s = T->e; say defined $s ? "def" : "undef";
+my @k = T->new->m(1); say scalar(@k);""", out='0\nundef\n2\n'),
+    # ---- D324, refaddr: what perl gives for each kind of value
+    c('D324-kinds', 'DECISIONS D324', r"""use experimental "class"; class P { } my $x = 1; my $p = P->new; for my $v (undef, 5, "s", "") { print defined(refaddr($v)) ? "d" : "u" } say ""; for my $v ([], {}, \$x, $p, sub { 1 }) { print refaddr($v) =~ /^[1-9][0-9]*$/ ? "n" : "x" } say "";""", out='uuuu\nnnnnn\n'),
+    c('D324-identity', 'DECISIONS D324', r"""my @a; my $r = \@a; my $s = $r; say refaddr($r) == refaddr($s) ? "same" : "differ"; say refaddr(\@a) == refaddr({}) ? "same" : "differ"; my $x = 1; say refaddr(\$x) == refaddr(\$x) ? "same" : "differ";""", out='same\ndiffer\nsame\n'),
+    c('D324-unary', 'DECISIONS D324', r"""my $r = [1]; my $s = $r; say((refaddr $r == refaddr $s) ? "unary" : "list");""", out='unary\n'),
 ]

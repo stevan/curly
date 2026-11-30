@@ -270,7 +270,7 @@ Precedence and associativity are `perlop`'s. Chalk's
 | `$r->$#* = N`, `++` of it | In; `++` Cut | 16 census | D251, as `$#a = N` |
 | `ref` | In | 13a, 13c | D112: ARRAY, HASH, SCALAR, or REF when the scalar holds a reference; else the empty string (T242) |
 | Reading the scalar through undef, `defined $$r` and a loop's list too | Fault | 13c | D107: perl makes `$r` in silence there (T350), and dies everywhere else a read stands |
-| `reftype`, `blessed`, `refaddr` | In | 17 | Imported by `use v5.42`; `refaddr`'s number is unspecified |
+| `reftype`, `blessed`, `refaddr` | In | 17, D324 | Imported by `use v5.42`; each a named unary operator; `refaddr`'s number is where the runtime keeps the thing, undef for no reference, and agrees with `==` (built at D324; until then refused) |
 | A later part changing what a reference reaches, read through by an earlier part | Cut | | D109, D114 (T235, T236, T249): refused, in every walk over names |
 | An index or key of a chain changing what holds the container before it, `$v->{f()}` with `f` assigning `$v` | Cut | | D246 (T602): perl reads or stores a freed container; refused |
 | `weaken`, `unweaken`, `is_weak`, `is_tainted` | Cut | | D26; all imported by `use v5.42`, so the names are still taken (D21) |
@@ -379,7 +379,10 @@ that names it.
 |---|---|---|
 | `class Name { }` | In | 17 |
 | `class Name;`, with no block | Later | | D174 |
-| A `my`, a statement, a `sub` or a `use` in a class's block | Cut | | D171, T408, T411: a class's block holds `field`, `method`, `my method` and `ADJUST` |
+| A `my`, a statement or a `use` in a class's block | Cut | | D171, T408, T411: a class's block holds `field`, `method`, `my method`, `ADJUST` and `sub` |
+| `sub NAME (...) { }` in a class's block: a class method | In | 17a, D323 | A sub of the class, called with the class's name first; it sees no field, no `$self`, no `__CLASS__`; named as a method may be and as a top-level sub may be (T785 to T788); a name is a method or a class method in the whole program |
+| `NAME->m(...)`, `__CLASS__->m(...)` in a method, `$c->m(...)` and `$c->new(...)` on a class method's first parameter | In | D323 | The first found as the program compiles, the others as it runs among the classes at or below the one written in, a parent's class method too (T789, T790); the first parameter read-only; a class with no such class method a fault |
+| A class method called on an object, `$obj->m`; a method on a class's name, `P->m`; `$c->SUPER::m`; `my $d = $c; $d->new` | Cut | | D323, D173: perl hands the object over, dies, or names a class by what a value holds |
 | `field $x`, `field @a`, `field %h`, defaults | In | 17 |
 | `:param`, `:reader` | In | 17 |
 | `:writer` | In | 17 | D174 |

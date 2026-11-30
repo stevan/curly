@@ -794,7 +794,13 @@ test('a method call, SUPER and a my method; new on a class\'s name; isa', () => 
     const [s] = parse(lex('$o->m(1)->SUPER::n->&k; P->new(a => 1); $o isa A::B;')).body;
     assert.ok(s?.kind === 'do' && s.expr.kind === 'methcall');
     assert.deepEqual([s.expr.name, s.expr.lexical, s.expr.invocant.kind === 'methcall' && s.expr.invocant.super], ['k', true, true]);
-    refused('P->m;', 'P->m: a method called on a class\'s name, which perl calls with the name for its object and which dies "Cannot invoke method on a non-instance" for a method of a class (T411); P->new(...) makes an object', 1, 4);
-    refused('$o->new;', "->new: new is called on a class's name (D173): NAME->new(...), or __CLASS__->new(...) in a method", 1, 5);
+    // A call on a class's name, and `$c->new`, are the resolver's to judge
+    // (D323): a class method's call, and a new on what may name a class.
+    const [c] = parse(lex('P->m(1); $o->new(a => 1); __CLASS__->m;')).body;
+    assert.ok(c?.kind === 'do' && c.expr.kind === 'classcall' && c.expr.cls === 'P' && c.expr.name === 'm');
+    const [, v, k] = parse(lex('P->m(1); $o->new(a => 1); __CLASS__->m;')).body;
+    assert.ok(v?.kind === 'do' && v.expr.kind === 'new' && v.expr.via?.name === 'o');
+    assert.ok(k?.kind === 'do' && k.expr.kind === 'classcall' && k.expr.cls === undefined);
+    refused('$o->SUPER::new;', "->SUPER::new: new is called on a class's name (D173): NAME->new(...), or __CLASS__->new(...) in a method, or $c->new(...) on a class method's first parameter (D323)", 1, 5);
     refused('my $x = !$o isa P;', "'!' before 'isa': perl warns of a precedence problem; write !(... isa ...)", 1, 9);
 });
