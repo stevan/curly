@@ -1,2 +1,2 @@
-t/1187-say-with-nothing-under-a-for.pl:4:5: say with no argument: perl prints $_, and the language has no implicit $_ (D85); write say $_ ...;
-exit: 1
+1
+2

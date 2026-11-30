@@ -1,2 +1,1 @@
-t/1175-grep-with-an-expression.pl:4:14: grep takes a block: grep { ... } LIST; with an expression and a comma it is not in the language (D85)
-exit: 1
+2

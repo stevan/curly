@@ -87,7 +87,7 @@ fatal and a severe style policy enforced by the compiler.
 
 | | Met often | Met sometimes | Met rarely |
 |---|---|---|---|
-| **An idiom** | implicit `$_`; `map EXPR, LIST`; changing a list in place; `... and last`; `@_`; `eval { }`; `bless` | a count from `return @list`; calls without brackets; `local`; `9**9**9`; `sort by_name @a`; `each`; `BEGIN` | string `++`; `() = `; a block to `last` out of; the flip-flop; `redo` |
+| **An idiom** | changing a list in place; `... and last`; `@_`; `eval { }`; `bless` | a count from `return @list`; calls without brackets; `local`; `9**9**9`; `sort by_name @a`; `each`; `BEGIN` | string `++`; `() = `; a block to `last` out of; the flip-flop; `redo` |
 | **A habit** | `use strict; use warnings;`; `#!`; an undef printed or added | `my $a`; pushing onto the array a loop is over; catching a division by zero; an expression in a string's index; `substr` without brackets; `do { } while` | `unless ... else`; `0 <= $i < $n`; `017`; integers past 2^63 |
 | **An accident** | | `say (1 + 2) * 3;`; `my $x = 10 if $c;`; `if ($x = 5)` | everything about 2^53; perl's parsing guesses; the order perl reads a row of dots in |
 
@@ -106,8 +106,8 @@ every one under both.
 
 | Program | perl 5.42 | Curly |
 |---|---|---|
-| `my @a = (1, 2); say for @a;` | `1` `2` | Refused |
-| `my @w = ("A", "B"); my @l = map lc, @w; say "@l";` | `a b` | Refused |
+| `my @a = (1, 2); say for @a;` | `1` `2` | Same |
+| `my @w = ("A", "B"); my @l = map lc, @w; say "@l";` | `a b` | Same |
 | `my @a = (1, 2, 3); $_ *= 2 for @a; say "@a";` | `2 4 6` | Refused |
 | `my @a = (1, 2, 3); for my $x (@a) { $x *= 2 } say "@a";` | `2 4 6` | Refused |
 | `for my $i (1 .. 5) { $i == 3 and last; say $i; }` | `1` `2` | Same |
@@ -186,9 +186,11 @@ every one under both.
 | `my %h; for my $x (@{ $h{list} }) { } say exists $h{list} ? "made" : "no";` | `made` | Fault: `undef where a reference is wanted` |
 | `my %h; push $h{list}->@*, 1; say scalar(@{ $h{list} });` | `1` | Same |
 | `my $r = [1, 2]; say @{$r}[1];` | `2` | Refused |
-| `my $r = [1, 2]; say $$r[0];` | `1` | Refused |
+| `my $r = [1, 2]; say $$r[0];` | `1` | Same |
 | `my $x = 1; my $r = \$x; $r->$* += 2; ${ $r } .= "!"; say $x, ref($r), ref(\$r);` | `3!SCALARREF` | Same |
-| `my $x = 1; my $r = \$x; say $$r;` | `1` | Refused |
+| `my $x = 1; my $r = \$x; say $$r;` | `1` | Same |
+| `for ("ab") { say length == 2 ? "two" : "no"; }` | `two` | Refused |
+| `my @l = map $_ => 1, "a", "b"; say "@l";` | `1 a b` | Refused |
 | `my $r; say defined $r->$* ? "d" : "u";` | `u` | Fault: `undef where a reference is wanted` |
 | `my $x = 1; my $r = \$x; for my $v ($x) { $r->$* = 9; say $v; }` | `9` | Refused |
 | `my $p = [1]; my $q = $p; say $p == $q ? "one" : "two", [] == [] ? "one" : "two";` | `onetwo` | Same |
@@ -220,8 +222,6 @@ is where the feel changes.
 
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
-| A builtin with no argument means `$_`: `say for @a;`, `grep { defined } @a` | `$_` is always written: `say $_ for @a;`, `grep { defined($_) } @a` | idiom | often | loops | D85 † |
-| `map EXPR, LIST` and `grep EXPR, LIST`: `map lc, @w` | A block always: `map { lc($_) } @w` | idiom | often | loops | D85 † |
 | A loop variable or `$_` is the element itself: `$_ *= 2 for @a;`, `for my $x (@a) { $x *= 2 }`, `chomp` or `s///` on one | Read-only (108 and 58 of the census's programs). `@a = map { $_ * 2 } @a;`, or `for my $i (0 .. $n) { $a[$i] *= 2 }` | idiom | often | loops | D17 |
 | `last` and `next` are expressions: `my $x = ($done and last);`, `say 1 if $ok or next;` | Statements: alone, under `if` or `unless`, or after a statement and `or` or `and`: `$done and last;` is in (D260) | idiom | often | control | D62 † |
 | `my ($x, $y) = @_;`, `my $self = shift;`, `$_[0]` | A sub names its arguments in a signature. With none, `sub f { ... }`, it takes any arguments and sees none (about 900 of the census's programs use `@_`) | idiom | often | subs, old code | D17, D105 |
@@ -235,7 +235,6 @@ is where the feel changes.
 | `each %h`; `while (my ($k, $v) = each %h)` | Cut: `for my $k (sort keys %h)` | idiom | sometimes | data | D22, D101 |
 | A set or an index built by `map`: `my %seen = map { $_ => 1 } @list;` | Refused, for the comma in the block (perl has to guess whether the braces are a block or a hash): `map { ($_ => 1) } @list` | idiom | sometimes | data | D102 † |
 | `BEGIN`, `eval STRING`, a `require` at run time, `do FILE`, `__DATA__` | Cut: the compiler sees the whole program before any of it runs | idiom | sometimes | layout | D20 |
-| A dereference without braces: `@$r`, `%$r`, `$$r`, `$$r[0]`, `$#$r`, the commonest spelling in old Perl | The arrow: `$r->[0]`, `$r->{k}`; for the whole container `$r->@*` or `@{ $r }`, and for a scalar `$r->$*` or `${ $r }`. (237 of the 795 census programs that wait for references use a spelling without braces) | idiom | often | data, old code | D108 |
 | `my $n = chomp($s)`, `chomp(@lines)`, `chomp;` | `chomp` and `chop` are statements on one scalar variable, `chomp $line;`, or of its assignment, `chomp(my $line = <STDIN>);` (about 20 of the census's programs use the rest) | idiom | sometimes | strings | D130, D131, D219 |
 | `while (<STDIN>) { chomp; ... }`, `while (<$fh>) { ... }`, `print while <STDIN>;`: each line in `$_` | Refused: `while (my $line = <$fh>) { chomp($line); ... }`, which perl tests with `defined` as it does the other; a file's handle is read by the rules stdin is | idiom | often | loops | D212, D281 |
 | `while (<>) { ... }`: the files named in `@ARGV`, or stdin | Refused, and `<<>>` too; `<STDIN>` reads stdin, and `<$fh>` a file that `open` opened | idiom | sometimes | loops | D211 |
@@ -251,7 +250,6 @@ is where the feel changes.
 | `$1`, `$2`, `$&` after a match: `if ($s =~ /(\d+)/) { say $1 }` | Not in: a match where a list is wanted gives its captures, `my ($n) = $s =~ /(\d+)/;` (a guess: most of the 190 census programs that wait at `=~` use `$1`) | idiom | often | strings | D228 |
 | A variable in a pattern: `$s =~ /^$prefix/`, `/\Q$x\E/` | Refused: a pattern is known when the program compiles; `index` finds a string | idiom | often | strings | D229 |
 | `while ($s =~ /(\w+)/g) { ... }`, `pos`, `\G`: a match that goes on from where the last left off | Refused: `/g` only where a list is wanted, `for my $w ($s =~ /(\w+)/g) { ... }` | idiom | sometimes | strings, loops | D233 |
-| A pattern alone matching `$_`: `grep { /x/ } @l`, `next if /^#/;` | `$_` is written: `grep { $_ =~ /x/ } @l` | idiom | sometimes | strings | D234, D85 † |
 
 ## 2. Habits that now stop
 
@@ -312,6 +310,8 @@ someone.
 
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
+| `$_` left out before an operator, `length == 1`, `defined ? 1 : 0`, `ref eq ""`, or in empty brackets, `lc()`, `say()` | Refused: write the `$_`. Left out where the expression ends it is read, `say for @a`, `map { lc } @w` (a guess at Met) | idiom | rarely | loops | D328 † |
+| A dereference without braces and a blank before its subscript, `@$r [0]`, or through a scalar a reference holds, `@$$r`, `$$$r`, `$$r->[0]` | Refused: hard against, `@$r[0]`; through the scalar, a `my` first | habit | rarely | data, old code | D328 |
 | A reader of an array or a hash field where one value is wanted: `my $n = $p->items;` | Fault: `P->items returned a list where one value is wanted`; `my @l = $p->items; my $n = scalar(@l);` | habit | rarely | objects | D18, D172 |
 | A method call whose method in some class returns a list, where one value is wanted | Fault where the method reached is list-shaped, whichever class it is; a call's arguments are built as one list if any method of a name among them may give one | idiom | rarely | objects | D172 |
 | `$o->m (1)`, a blank before a method's bracket; `: param`, `:param( x)` | Refused: hard against the name, and hard against the colon and brackets (a guess at how often) | habit | rarely | objects, layout | D178 |
@@ -375,6 +375,7 @@ quiet has met few of them.
 
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
+| `map $_ => 1, @a`: the fat comma ends `map`'s expression, so the list is `(1, @a)` and each maps to itself; `print $$s "a"`, `$$s` taken for a file handle | Refused: `map { ($_ => 1) } @a`; `print {$$s} "a"` for the handle, `$s->$*` for its value | accident | rarely | data, printing | D328, D85 |
 | `P->new(x => 1, x => 2)`; `P->new("x")`; a name that is no parameter; a required one missing | Each a fault, found before any of the construction runs: perl lets the last win in silence, warns of the odd count, and dies of the others only after the defaults and `ADJUST` blocks have run | accident | rarely | objects | D178, D187 |
 | An object printed or made a hash's key: `say $obj;`, `$seen{$obj} = 1` | Fault: `a reference where a string is wanted`, where perl uses its address | accident | sometimes | objects | D176 |
 | `$self = ...` in a method | Refused: `$self` is read-only | accident | rarely | objects | D175 |

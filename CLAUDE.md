@@ -23,7 +23,8 @@ ports of grey-static (`functional/`, `stream/`, `datatypes/util/`,
 `datatypes/numeric/`, `concurrency/util/` and `reactive/`; the actors
 wait for step 29); the
 fuzzer and several independent reviews; the benchmarks against perl
-(D325, `make bench`). **Not built**: 17b (roles) and
+(D325, `make bench`); D328, a dereference without braces and `$_` where
+perl reads it unwritten. **Not built**: 17b (roles) and
 17c (representations), 18 (modules), 20 (`s///`, `split`, `tr`, `qr`),
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward
 (the prelude, types, the metaobject protocol, concurrency, tooling).

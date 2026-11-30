@@ -368,7 +368,8 @@ step, roughly in the order it will matter:
    for elements at 13a and for the whole container at 13b. And
    **dereference without braces**, `@$x` and `$$x[0]`: cut (D108),
    leaving the arrow, `->@*` and `@{ }`, as Stevan's style guide has
-   it.
+   it; then taken in, each the arrow form it is to perl (D328,
+   2026-11-30), with `$_` where perl reads it unwritten.
 8. **A closure over a loop variable** (step 14): settled, D162. A
    copy, and what the loop froze stays frozen for good; refused when
    the loop's list names a scalar variable (D166), but for a list that

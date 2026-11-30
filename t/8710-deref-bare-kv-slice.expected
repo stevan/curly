@@ -1,0 +1,2 @@
+t/8710-deref-bare-kv-slice.pl:5:5: %$h{...}: a slice of keys and values is cut (D108)
+exit: 1

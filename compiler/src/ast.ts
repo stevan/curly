@@ -202,7 +202,9 @@ export type ListAssign = { kind: 'listassign'; targets: readonly Expr[]; my?: tr
 // A variable, `$name`; and `my $name`, which declares one where it stands
 // and is that variable (D56). Which declaration a `Var` means is the
 // resolver's to say.
-export type Var = { kind: 'var'; name: string; pos: Pos; bracketed?: true };
+// `implicit` (D328): a `$_` the program left out, after the builtin it
+// names, so that a refusal can say which.
+export type Var = { kind: 'var'; name: string; pos: Pos; bracketed?: true; implicit?: string };
 export type My = { kind: 'my'; name: string; pos: Pos; bracketed?: true };
 
 // `$x = E`, `$x += E`: `pos` is the operator's. Its value is the variable.

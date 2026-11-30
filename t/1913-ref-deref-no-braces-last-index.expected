@@ -1,2 +1,1 @@
-t/1913-ref-deref-no-braces-last-index.pl:5:5: $#$ before a name is cut (D108): the last index through a reference is written $r->$#* or $#{ $r }
-exit: 1
+1

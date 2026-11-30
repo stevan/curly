@@ -394,11 +394,32 @@ export const lex = (src: string): Token[] => {
             open = '$#';
         }
         const kind = open === '$' ? 'var' : open === '@' ? 'array' : 'lastindex';
-        // (Step 13d: a dereference without braces is cut, in a string as
-        // outside one, D108: `"$$r[1]"` is `${$r}[1]` to perl, T246.)
-        if (at() === '$' && (isWordStart(src[i + 1] ?? '') || src[i + 1] === '{')) {
-            const spelled = open === '$' ? '${ $r } or $r->$*, and $r->[0] for an element' : open === '@' ? '@{ $r } or $r->@*' : '$#{ $r } or $r->$#*';
-            refuse(`${open}$ in a string: a dereference without braces is cut (D108); write ${spelled}`, where);
+        // A dereference without braces (D328, amending D108), in a string as
+        // outside one: `"@$r"`, `"@$r[0, 1]"`, `"$#$r"`, `"$$s"`, and
+        // `"$$r[1]"`, which is `$r->[1]` to perl (T246), and the chain after
+        // it, `"$$r[1]{k}"`. The name is the reference's alone.
+        if (at() === '$' && src[i + 1] === '{') refuse(`${open}\${ in a string: going on through a reference that a scalar through a reference holds is not in the language; take the scalar into a my first`, where);
+        if (at() === '$' && src[i + 1] === '$' && (isWordStart(src[i + 2] ?? '') || src[i + 2] === '{')) refuse(`${open}$$ in a string: going on through a reference that a scalar through a reference holds is not in the language; take the scalar into a my first`, where);
+        if (at() === '$' && isWordStart(src[i + 1] ?? '')) {
+            take();
+            if (open === '$') return scalar(where, false, true);
+            const name = run(isWord);
+            if (name.length > NAME_MAX_LENGTH) refuse(`a name of more than ${NAME_MAX_LENGTH} characters: perl refuses it as too long`, where);
+            const shown = src.slice(from, i);
+            if (src.startsWith('::', i)) refuse(`'::' hard after ${shown} in a string: perl reads a variable of another package; write ${shown}\\::`, pos());
+            const next = src.codePointAt(i) ?? 0;
+            if (next > 0x7f && line >= utf8From) {
+                refuse(`a character past ASCII (${codePoint(next)}) hard after ${shown} in a string: perl takes a letter, a digit or a mark there into the name; write ${open}{$${name}}`, pos());
+            }
+            const head: Piece = { kind: 'var', name, pos: where };
+            if (open === '@' && at() === '{') {
+                refuse(`'{' hard after ${shown} in a string: a slice of a hash through a reference, which is not in a string (D99, D111): join it first; or write ${shown}\\{`, pos());
+            }
+            const piece: Piece = open === '@' && at() === '[' ? { kind: 'dslice', head, indexes: indexes(true), pos: where }
+                : open === '@' ? { kind: 'deref', head, pos: where }
+                : { kind: 'deref', head, last: true, pos: where };
+            ends(piece, src.slice(from, i));
+            return piece;
         }
         const tooLong = (name: string): void => {
             if (name.length > NAME_MAX_LENGTH) refuse(`a name of more than ${NAME_MAX_LENGTH} characters: perl refuses it as too long`, where);
@@ -526,15 +547,29 @@ export const lex = (src: string): Token[] => {
     // before `[`, `{`, `@` or `$` is hard after it; past anything else it
     // is text. Each index is one D91 allows and each key one D99 does.
     // `inner`: in the braces of `@{ ... }`, where what follows is the
-    // caller's.
-    const scalar = (where: Pos, inner: boolean): Piece => {
+    // caller's. `through`: the name came after `$$` (D328), and is a
+    // reference's: a subscript hard after it is the first link of a chain,
+    // `$$r[0]` being `$r->[0]`, and with none it is the scalar through it.
+    const scalar = (where: Pos, inner: boolean, through = false): Piece => {
         const from = i - 1;
         if (!isWordStart(at())) refuse(`in a string what stands in braces after a sigil is a scalar variable, with subscripts or without (D111): take the reference into a my first`, where);
         const name = run(isWord);
         if (name.length > NAME_MAX_LENGTH) refuse(`a name of more than ${NAME_MAX_LENGTH} characters: perl refuses it as too long`, where);
-        if (name === '_' && (at() === '[' || at() === '{')) refuse(`$_${at()} is an element of perl's own @_ or %_, which are not in the language`, where);
+        if (name === '_' && !through && (at() === '[' || at() === '{')) refuse(`$_${at()} is an element of perl's own @_ or %_, which are not in the language`, where);
         let piece: Piece = { kind: 'var', name, pos: where };
-        if (at() === '{') piece = { kind: 'helem', name, key: key(), pos: where };
+        if (through) {
+            const shown = '$$' + name;
+            if (src.startsWith('::', i)) refuse(`'::' hard after ${shown} in a string: perl reads a variable of another package; write ${shown}\\::`, pos());
+            const next = src.codePointAt(i) ?? 0;
+            if (next > 0x7f && line >= utf8From) {
+                refuse(`a character past ASCII (${codePoint(next)}) hard after ${shown} in a string: perl takes a letter, a digit or a mark there into the name; write \${ $${name} }`, pos());
+            }
+            if (at() !== '[' && at() !== '{') {
+                const sd: Piece = { kind: 'sderef', head: piece, pos: where };
+                ends(sd, shown);
+                return sd;
+            }
+        } else if (at() === '{') piece = { kind: 'helem', name, key: key(), pos: where };
         else if (at() === '[') piece = { kind: 'elem', name, index: indexes(false)[0]!, pos: where };
         // (A variable with a bracket hard after it was an element above, so
         // a bracket here follows a subscript.)
@@ -847,6 +882,66 @@ export const lex = (src: string): Token[] => {
         }
     };
 
+    // A dereference with no braces (D328, amending D108), the sigil taken
+    // and the `$` next: `@$r`, `%$r`, `$#$r` and `$$r`, and with a
+    // subscript hard after, `@$r[...]`, `@$r{...}`, `$$r[...]`, `$$r{...}`.
+    // perl reads each as the arrow form, the name the reference's alone
+    // (`$$r[0]` is `$r->[0]`, T246), and so they are lexed as those tokens:
+    // the variable, then the arrow. A third sigil (`@$$r`, `$$$r`) is
+    // going on through the scalar a reference holds, which `->$*->` is not
+    // here either.
+    const bareDeref = (sigil: '@' | '%' | '$#' | '$', start: Pos): void => {
+        const spelled = sigil === '$' ? '$r->[...], $r->{...} or $r->$*' : `$r->${sigil}*`;
+        const at$ = pos();
+        take();
+        if (at() === '$' || at() === '{') {
+            refuse(`${sigil}$${at()}: going on through a reference that a scalar through a reference holds is not in the language; take the scalar into a my first, my $s = $r->$*; ${sigil === '$' ? '$s->$*' : `${sigil}$s`}`, start);
+        }
+        if (!isWordStart(at())) refuse(`after '${sigil}$' comes the name of a scalar variable that holds a reference: ${sigil}$r, which is ${spelled}`, start);
+        const name = run(isWord);
+        if (name.length > NAME_MAX_LENGTH) refuse(`a name of more than ${NAME_MAX_LENGTH} characters: perl refuses it as too long`, start);
+        if (src.startsWith('::', i)) refuse(`'::' hard after ${sigil}$${name}: perl reads a variable of another package; write $${name}->...`, start);
+        const shown = `${sigil}$${name}`;
+        push({ kind: 'var', text: '$' + name, name, pos: at$ });
+        const arrowAt = pos();
+        const sub = at() === '[' || at() === '{';
+        if (sub && sigil === '%') refuse(`${shown}${at()}...}: a slice of keys and values is cut (D108)`, start);
+        if (sub && sigil === '$#') refuse(`a subscript after ${shown}: perl does not compile it`, start);
+        if (sub) {
+            // `@$r[...]` is `$r->@[...]`, a slice; `$$r[...]` is `$r->[...]`.
+            push({ kind: 'op', text: sigil === '@' ? '->@' : '->', pos: arrowAt });
+            return;
+        }
+        const whole = sigil === '@' ? '->@*' : sigil === '%' ? '->%*' : sigil === '$#' ? '->$#*' : '->$*';
+        push({ kind: 'op', text: whole, pos: arrowAt });
+        const after = past(i, true);
+        // perl reads a subscript after the blank (`@$r [0]` is a slice,
+        // `$$r [0]` an element), and an arrow after an array through a
+        // reference dies or does not compile.
+        if (src[after] === '[' || src[after] === '{') refuse(`a blank between ${shown} and its subscript: perl reads on into the subscript; write it hard against, ${shown}${src[after] === '[' ? '[...]' : '{...}'}`, start);
+        if (src.startsWith('->', after)) {
+            refuse(sigil === '$'
+                ? `an arrow after ${shown}: going on through a reference that a scalar through a reference holds is not in the language; take the scalar into a my first, my $s = $${name}->$*; $s->...`
+                : `an arrow after ${shown}: perl does not compile it, or dies; take the element through the reference itself, $${name}->[...]`, start);
+        }
+        // perl takes `$$s` first after `say`, `print` or `printf` for a file
+        // handle when what follows the blank after it begins a value, as it
+        // does `$s` (T26, D278): `print $$s "a"` writes "a" to it.
+        if (sigil === '$' && isBlank(at())) {
+            let before = tokens.length - 3;
+            while (tokens[before]?.kind === '(') before -= 1;
+            const lop = tokens[before];
+            if (lop?.kind === 'word' && NAMES.get(lop.text)?.kind === 'statement') {
+                const a = src[after] ?? '';
+                const b = src[after + 1] ?? '';
+                const word = isWordStart(a) ? src.slice(after, wordEnd(after)) : '';
+                const begins = a === '"' || a === "'" || isDigit(a) || a === '$' || a === '@' || a === '\\' || a === '(' || a === '[' || a === '{' || a === '<'
+                    || (a === '!' && b !== '=' && b !== '~') || (word !== '' && !HANDLE_NOT.has(word));
+                if (begins) refuse(`${lop.text} ${shown} ...: perl takes ${shown} for a file handle here (T26, D278); write ${lop.text} {${shown}} ... for a handle, or ${lop.text} $${name}->$*, ... for its value`, start);
+            }
+        }
+    };
+
     // A word that is a string: the next characters, taken.
     const bare = (): void => {
         const start = pos();
@@ -1156,7 +1251,10 @@ export const lex = (src: string): Token[] => {
                 push({ kind: 'hash', text: '%', name: '', pos: start });
                 continue;
             }
-            if (at() === '$') refuse("%$ before a name is cut (D108): a hash through a reference is written $r->%* or %{ $r }", start);
+            if (at() === '$') {
+                bareDeref('%', start);
+                continue;
+            }
             if (at() === '{') {
                 cast('%', start);
                 continue;
@@ -1282,7 +1380,10 @@ export const lex = (src: string): Token[] => {
             // and warns, and `$# name` not at all.
             if (at() === '#') {
                 take();
-                if (at() === '$') refuse("$#$ before a name is cut (D108): the last index through a reference is written $r->$#* or $#{ $r }", start);
+                if (at() === '$') {
+                    bareDeref('$#', start);
+                    continue;
+                }
                 if (at() === '{') {
                     cast('$#', start);
                     continue;
@@ -1294,7 +1395,8 @@ export const lex = (src: string): Token[] => {
                 continue;
             }
             if (at() === '$' && (isWordStart(src[i + 1] ?? '') || src[i + 1] === '{' || src[i + 1] === '$')) {
-                refuse("$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* or ${ $r }", start);
+                bareDeref('$', start);
+                continue;
             }
             if (at() === '{') {
                 if (src[i + 1] === '!' && src[i + 2] === '}') refuse("${!}: perl's $! is written $! (D273)", start);
@@ -1398,7 +1500,10 @@ export const lex = (src: string): Token[] => {
                 push({ kind: 'array', text: '@', name: '', pos: start });
                 continue;
             }
-            if (at() === '$') refuse("@$ before a name is cut (D108): an array through a reference is written $r->@* or @{ $r }", start);
+            if (at() === '$') {
+                bareDeref('@', start);
+                continue;
+            }
             if (at() === '{') {
                 cast('@', start);
                 continue;

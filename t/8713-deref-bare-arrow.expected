@@ -1,0 +1,2 @@
+t/8713-deref-bare-arrow.pl:5:5: an arrow after @$r: perl does not compile it, or dies; take the element through the reference itself, $r->[...]
+exit: 1

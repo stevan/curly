@@ -1,2 +1,2 @@
-t/1172-map-in-brackets.pl:4:12: map takes no brackets of its own: map { ... } LIST
+t/1172-map-in-brackets.pl:4:12: map takes no brackets of its own: map { ... } LIST, or map EXPR, LIST
 exit: 1

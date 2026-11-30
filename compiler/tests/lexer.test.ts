@@ -216,7 +216,7 @@ test('what a string may not hold of a variable, each at its character (D91, D92)
     at('"@{a[0, 1]}"', '@{a[...]} in a string: perl warns that it is ambiguous; write @a[...]', 2);
     at('"${\\ $x}"', '${\\ in a string puts code in it, which is cut (D111): work the value out before the string, into a my, and put that in it', 2);
     at('"@{[ $x ]}"', '@{[ in a string puts code in it, which is cut (D111): work the value out before the string, into a my, and put that in it', 2);
-    at('"$$x"', '$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element', 2);
+    at('"$${x}"', '$${ in a string: going on through a reference that a scalar through a reference holds is not in the language; take the scalar into a my first', 2);
     at('"$$"', "'$' in a double-quoted string begins a variable, and no name is hard against it: write \\$ for the character", 2);
     at('"$#"', "after '$#' in a string comes an array's name, or one in braces: write \\$ for the character", 2);
     at('"@_"', '@_ is not in the language: a sub has a signature (D17)', 2);
@@ -552,7 +552,7 @@ test('a word is a string on one line (T223, T224), and what a % may not begin', 
     // (A minus before anything else is a minus.)
     assert.equal(lex('$h{-1} $h{-$x} $h{-bar + 1}').length, 18);
     refused('say %_;', "%_ is perl's own, and not in the language", 1, 5);
-    refused('say %$r;', '%$ before a name is cut (D108): a hash through a reference is written $r->%* or %{ $r }', 1, 5);
+    refused('say %$r{a};', '%$r{...}: a slice of keys and values is cut (D108)', 1, 5);
     refused('say %h{"a"};', '%h{...} is a slice of keys and values, and not in the language', 1, 5);
     refused('say %a[0];', '%a[...] is a slice of indexes and values, and not in the language', 1, 5);
     // A slice of a hash (step 12b): the array's token, and the braces a key's.
@@ -580,8 +580,28 @@ test('a brace where a value may begin is a new hash; where a statement may, a bl
     // A method call (step 17a): an arrow, and the name a plain word.
     assert.deepEqual(lex('$r->foo;').map(t => t.kind), ['var', 'op', 'word', ';', 'eof']);
     refused('$r->$m;', "'->' and a variable: a method chosen by what a variable holds is not in the language yet", 1, 3);
-    refused('say @$r;', '@$ before a name is cut (D108): an array through a reference is written $r->@* or @{ $r }', 1, 5);
-    refused('say $$r[0];', '$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* or ${ $r }', 1, 5);
+});
+
+// D328: a dereference without braces is lexed as the arrow form perl reads
+// it as, the name the reference's alone (T246).
+test('a dereference without braces is the arrow form (D328)', () => {
+    const shown = (src: string) => lex(src).map(t => `${t.kind} ${t.text}`).join(', ');
+    assert.equal(shown('@$r; %$h; $#$r; $$s'), 'var $r, op ->@*, ; ;, var $h, op ->%*, ; ;, var $r, op ->$#*, ; ;, var $s, op ->$*, eof ');
+    // After a value `%` is the modulus, to perl as here.
+    assert.equal(shown('@$r %$h'), 'var $r, op ->@*, op %, var $h, eof ');
+    assert.equal(shown('$$r[0] $$h{k} @$r[1] @$h{k}'), 'var $r, op ->, [ [, int 0, ] ], var $h, op ->, { {, str k, } }, var $r, op ->@, [ [, int 1, ] ], var $h, op ->@, { {, str k, } }, eof ');
+    assert.equal(shown('@$_ $$_[0] $x %$h'), 'var $_, op ->@*, var $_, op ->, [ [, int 0, ] ], var $x, op %, var $h, eof ');
+    // The arrow is hard against the variable, as `sort $r->@*` needs.
+    assert.deepEqual(lex('@$r').slice(0, 2).map(t => t.pos.col), [2, 4]);
+    refused('say %$r{a};', '%$r{...}: a slice of keys and values is cut (D108)', 1, 5);
+    refused('say @$r [0];', 'a blank between @$r and its subscript: perl reads on into the subscript; write it hard against, @$r[...]', 1, 5);
+    refused('say @$r->[0];', 'an arrow after @$r: perl does not compile it, or dies; take the element through the reference itself, $r->[...]', 1, 5);
+    refused('say $$r->[0];', 'an arrow after $$r: going on through a reference that a scalar through a reference holds is not in the language; take the scalar into a my first, my $s = $r->$*; $s->...', 1, 5);
+    refused('say $#$r[0];', 'a subscript after $#$r: perl does not compile it', 1, 5);
+    refused('say @$1;', "after '@$' comes the name of a scalar variable that holds a reference: @$r, which is $r->@*", 1, 5);
+    refused('say @$r::x;', "'::' hard after @$r: perl reads a variable of another package; write $r->...", 1, 5);
+    refused('print $$s "a";', 'print $$s ...: perl takes $$s for a file handle here (T26, D278); write print {$$s} ... for a handle, or print $s->$*, ... for its value', 1, 7);
+    assert.equal(lex('print $$s . "a"; print $$s if 1;').length, 13);
 });
 
 // Step 13c: the scalar through a reference, its tokens, and what may not
@@ -591,7 +611,7 @@ test('the scalar through a reference: a postfix form is one token, braces a cast
     assert.deepEqual(shown('$r->$* ${ $r }'), ['var $r', 'op ->$*', 'cast $', '{! {', 'var $r', '}! }', 'eof ']);
     // After each a value has ended, and a step after it is one too.
     assert.deepEqual(lex('$r->$* x 2; ${$r} % 2; $r->$*++ - 1;').filter(t => t.kind === 'op').map(t => t.text), ['->$*', 'x', '%', '->$*', '++', '-']);
-    refused('say $$$r;', '$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* or ${ $r }', 1, 5);
+    refused('say $$$r;', '$$$: going on through a reference that a scalar through a reference holds is not in the language; take the scalar into a my first, my $s = $r->$*; $s->$*', 1, 5);
     refused('say ${$r}[0];', 'a subscript after the braces of a dereference is cut (D108): write $r->[...], $r->{...}, or the slice $r->@[...], $r->@{...}', 1, 9);
     refused('say ${$r}->[0];', 'an arrow after ${ ... }: going on through a reference that a scalar through a reference holds is not in the language; take the scalar into a my first, my $s = ${ $r }; $s->[0]', 1, 9);
     refused('say $r->$*[0];', 'a subscript after ->$*: perl does not compile it, or dies; take the element through the reference itself, $r->[...]', 1, 7);
@@ -656,6 +676,13 @@ test('references in a string: a chain, the whole container, the scalar and a sli
     refused('"$r->@{k}"', "'->@{' hard after $r in a string: a slice of a hash through a reference, which is not in a string (D99, D111): join it first; or write $r\\->@{", 1, 4);
     refused('"@{$r [0]}"', 'in a string what stands in @{ ... } is a scalar variable, with subscripts or without (D111): take the reference into a my first', 1, 7);
     refused('"@{[ 1 ]}"', '@{[ in a string puts code in it, which is cut (D111): work the value out before the string, into a my, and put that in it', 1, 2);
-    refused('"$$r[0]"', '$$ in a string: a dereference without braces is cut (D108); write ${ $r } or $r->$*, and $r->[0] for an element', 1, 2);
+    refused('"@$$r"', '@$$ in a string: going on through a reference that a scalar through a reference holds is not in the language; take the scalar into a my first', 1, 2);
+    refused('"@$r{a}"', "'{' hard after @$r in a string: a slice of a hash through a reference, which is not in a string (D99, D111): join it first; or write @$r\\{", 1, 5);
+    // D328: the same pieces as the arrow forms.
+    const same = (src: string) => JSON.stringify((lex(src)[0] as { pieces?: unknown }).pieces).replaceAll(/"pos":\{[^}]*\}/g, '');
+    assert.ok(same('"$$r[0]{a}"').includes('chain'));
+    assert.equal(same('"$$r[0]{a}"'), same('"$r->[0]{a}"'));
+    assert.equal(same('"$$_[0]"'), same('"$_->[0]"'));
+    assert.equal(same('"@$r $#$r @$r[0, 1] $$s"'), same('"$r->@* $r->$#* $r->@[0, 1] $s->$*"'));
     refused('"$a[0]::x"', "'::' hard after $a[0] in a string: perl reads a variable of another package; write $a[0]\\::", 1, 7);
 });

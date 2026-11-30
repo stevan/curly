@@ -1,2 +1,2 @@
-t/3142-try-say-stderr-of-nothing.pl:4:11: say STDERR with nothing to print: perl prints $_
+t/3142-try-say-stderr-of-nothing.pl:4:1: say with no argument, which reads $_, outside the block of a for, a map or a grep: $_ is the value they give their block, and is seen there alone (D17)
 exit: 1

@@ -1180,6 +1180,21 @@ main, which has its own.)
 | T791 | `my $s = ""; $s .= "x$_," for 1 .. 1_000_000; say length $s;` | `7888896`, in 0.06 seconds: perl grows the string where it is. The language copied the whole string at every `.=` (a string is immutable, D24) and collected about as often, so that 10,000 appends took 0.02 seconds, 20,000 took 0.08, 40,000 took 0.5 and 80,000 took 3.1, and a million would take hours. `bench/append.pl` stopped at its timeout | 3 | Agree in time: an append into room after the string, which no program can see (D326; 8301) |
 | T792 | `my @q = (1 .. 1_000_000); my $s = 0; while (@q) { $s += shift @q } say $s;` | `500000500000`, in 0.05 seconds: perl moves where the array starts. The language moved every value behind the first at each `shift`, so that 100,000 took 1.65 seconds and a million minutes. Found by reading the runtime for the report of `briefs/perl-core/`, not by `make bench`, whose queue stayed short | 9 | Agree in time: the start moved, and the room it leaves used by `unshift` (D327; 8302, `bench/queue.pl`) |
 
+## Found taking in D328
+
+Where perl's reading of a dereference without braces, or of `$_` left
+out, is not what it looks like (2026-11-30; each program run under
+5.42, its output pasted). D328 refuses or faults each, and `t/8710` to `t/8720`
+hold them.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T793 | `my $x = "x"; my $s = \$x; print $$s "a";`; and `my $x = 1; my $s = \$x; print $$s -1;` | The first takes `$$s` for a file handle, `String found where operator expected`, then dies `Can't use string ("x") as a symbol ref`; the second prints `0`, a subtraction, where `print $x -1` takes `$x` for the handle (T26) | D328 | `$$s` first after `say`, `print` or `printf`, a blank and a value after it: refused; before an operator it is the value |
+| T794 | `my @l = map $_ => 1, "a", "b"; say "@l";` | `1 a b`: the fat comma ends the expression, and the list is `(1, "a", "b")` | D328 | Refused: `=>` after `map`'s or `grep`'s expression |
+| T795 | `my $r = [1, 2]; say @$r [1];`, `say $$r [1];`; and `say "$$r [1]";` | `2` and `2`: perl reads on past the blank into a slice and an element; in a string the blank ends it, and `"$$r [1]"` dies `Not a SCALAR reference` | D328 | Refused in code: a blank before the subscript of a dereference without braces. In a string it is text, as perl has it, and `$$r` the scalar through `$r` (a fault, D107) |
+| T796 | `for ("abcd") { say length / 2; }`; `for ("2.7") { say int + 1; }`; `for ("ab") { say length . "x"; }` | `Search pattern not terminated`; `Use of "int" without parentheses is ambiguous`, then `1`; `2x`: after a named unary operator perl reads a term where it can, and `/` begins a pattern, `+` a sign | D328 | `$_` is read only where the expression ends; before any operator the builtin with nothing after it is refused |
+| T797 | `my $r = [1]; my $n = 5; say $n %$r ? "rest" : "none";` | `rest`: after a value `%$r` is the modulus by the reference's address | D328 | The modulus, as here: a fault, a reference where a number is wanted (D112) |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only

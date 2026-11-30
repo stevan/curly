@@ -1,0 +1,25 @@
+# D328: stores through a dereference without braces.
+use v5.42;
+my $r = [1, 2, 3];
+push @$r, 4;
+unshift @$r, 0;
+say "@$r";
+my $last = pop @$r;
+say $last;
+@$r[0, 1] = (7, 8);
+say "@$r";
+$$r[5] = 9;
+say scalar(@$r);
+$#$r = 1;
+say "@$r";
+my $h = {};
+$$h{a} = 1;
+@$h{qw(b c)} = (2, 3);
+delete $$h{c};
+say join ",", map { "$_=$$h{$_}" } sort keys %$h;
+say exists $$h{b} ? "yes" : "no";
+my $x = 1;
+my $s = \$x;
+$$s = 5;
+$$s++;
+say $x;

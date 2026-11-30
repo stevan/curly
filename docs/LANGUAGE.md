@@ -1895,9 +1895,20 @@ an inner one is outside it, so it sees the outer `$_`:
         my @upto = map { $_ * 10 } 1 .. $_;     # 1 .. $_ is the outer one
     }
 
-`$_` is always written: `grep { defined($_) } @a`, `say $_ for @a;`.
-perl's builtins that mean `$_` when given nothing are refused without
-it.
+**Where perl reads `$_` unwritten, so does the language**: `say for
+@a;`, `print;`, `map { ucfirst lc } @words`, `grep { length } @lines`,
+`next unless defined;`. The builtins that do it are `length`, `uc`,
+`lc`, `ucfirst`, `lcfirst`, `quotemeta`, `ord`, `chr`, `defined`, `ref`,
+`int`, `abs`, `sqrt`, `sin`, `cos`, `exp`, `log`, `hex` and `oct`, with
+nothing where their argument would be: before `;`, `)`, `,`, `}`, `]`
+or a modifier. Before an operator they are refused, `length == 1`,
+`defined ? 1 : 0`, `ref eq ""`, since perl reads on there for an
+argument where it can (`length / 2` is a pattern to it): write the
+`$_`. So are empty brackets, `lc()`; `printf;`; `chomp;` and `chop;`,
+which have no `$_` (D130); and `say {$fh};`, which perl does not
+compile. The `$_` read is the one above: where no `for`, `map` or
+`grep` gives one, the builtin is refused, and says it read `$_`. A
+pattern alone matches `$_` too ("Patterns").
 
 #### map
 
@@ -1958,7 +1969,13 @@ In a block:
   }` and `map { "x" . $_ }` are blocks.
 
 `map` and `grep` may stand as statements, for what their blocks do.
-`map EXPR, LIST`, with no block, is not in the language.
+
+**`map EXPR, LIST`** and **`grep EXPR, LIST`** are the block with that
+one expression in it: `map lc, @words`, `grep defined, @a`, `grep
+/x/, @lines`, `map +($_ * 2), @a`. A bracket first is refused, `map
+($_ * 2), @a`, which perl takes for all of `map`'s arguments; and so is
+`=>` after the expression: `map $_ => 1, @a` maps the list `(1, @a)` to
+itself, to perl. Write `map { ($_ => 1) } @a`.
 
 For "what a list may not do", below: a block is part of its `map` or
 `grep`, so what the block changes, they change; and `grep` hands on
@@ -2494,6 +2511,21 @@ one value is wanted, its count, or the last index (`$r->@* + 1`, `if
 (D18); and on the left of `=`: `$r->@* = (1, 2);`, `%{$h} = (a => 1);`,
 and last among a list assignment's targets, `($x, $r->@*) = LIST;`.
 
+**Without braces**, a scalar variable's name after the sigil, as
+perl has them: `@$r` is `$r->@*`, `%$h` is `$h->%*`, `$#$r` is
+`$r->$#*`, `$$s` is `$s->$*`, `$$r[0]` is `$r->[0]` and `$$h{k}` is
+`$h->{k}` (the chain goes on after them, `$$r[0][1]`), and `@$r[0, 1]`
+and `@$h{qw(a b)}` are the slices below. The name is the reference's
+alone: `$$r[0]` is an element of the array `$r` points at, never the
+scalar `$r[0]` points at. `$_` may be the name, `map { scalar @$_ }
+@rows`, and so may `$a` and `$b` in a sort's block, `sort { $$a[0] <=>
+$$b[0] } @rows`. After a value `%` is the modulus, `$n %$r`, to perl as
+here. Refused: a blank before a subscript (`@$r [0]` is a slice to
+perl); an arrow after (`@$r->[0]`); a third sigil, `@$$r` or `$$$r`;
+`%$h{...}`; and `$$s` first after `say`, `print` or `printf` with a
+value after it, `print $$s "a"`, which perl takes for a file handle
+(write `print {$$s} ...` for that, or `$s->$*`).
+
 **Slices**: `EXPR->@[I, J]` and `EXPR->@{K1, K2}`, read as `@a[...]` and
 `@h{...}` are (a slice of one is allowed here, which perl does not warn
 of), the one target of a list assignment (`$r->@[0, 1] = (5, 6);`), and
@@ -2613,8 +2645,7 @@ of a C-style `for` is one variable for the whole loop, and a file's
 variable is one from the start: a sub may take `\$x` before the `my`
 that declares `$x` has run.
 
-Not in the language: `$$r`, as for every dereference without braces;
-a reference to a loop's variable, to `$_`, `$a` or `$b`, which perl
+Not in the language: a reference to a loop's variable, to `$_`, `$a` or `$b`, which perl
 makes the list's own element; `\$r->$*` and `\${ $r }`, where the
 reference itself is the reference; and anything after the scalar
 through a reference, `$r->$*->[0]` or `${ $r }->{k}`, which perl takes
@@ -2653,6 +2684,10 @@ reference is outside a string it is inside one:
 - **In braces**, `"@{$r}"`, `"$#{$r}"` and `"${$s}"`, with blanks round
   what they hold if wanted, `"@{ $r->[1] }"`: what stands in them is a
   scalar variable, with its subscripts or without, hard together.
+- **Without braces**, as outside a string: `"@$r"`, `"@$r[0, 1]"`,
+  `"$#$r"`, `"$$s"`, and `"$$r[0]"`, `"$$h{k}"` with the chain going on
+  after them, `"$$r[0]{k}"`. `"@$h{...}"`, a hash's slice, is refused,
+  as `"$h->@{...}"` is.
 
 Each is made a string where it stands, as `.` makes one, and the
 string is one value, made before anything after it in the statement
@@ -2677,9 +2712,7 @@ does not compile; take another bracket.
 
 ### What references may not do, and what is to come
 
-Not in the language: a dereference without braces, `@$r`, `%$r`,
-`$$r`, `$$r[0]`, `$#$r`, which perl reads by rules of its own; the
-arrow says it, `$r->[0]`, and the braces, `@{$r}`. A subscript after
+Not in the language: a subscript after
 the braces, `@{$r}[0]`, `${$r}[0]`, `%{$h}{...}` (perl reads on, past a
 blank too), and after a postfix form, `$r->@*[0]`, which perl does not
 compile: the slice is `$r->@[0]`. The key-and-value slices,
@@ -2723,9 +2756,8 @@ with `Modification of a read-only value attempted`, where the language
 would read or store what it took (D246). Work the index out first, into
 a `my`.
 
-In a string: code, `"@{[ ... ]}"`, `"${\ ... }"`; a dereference without
-braces, `"@$r"`, `"$$r[0]"`; anything but a scalar variable and its
-subscripts in the braces; a slice of a hash through a reference,
+In a string: code, `"@{[ ... ]}"`, `"${\ ... }"`; anything but a
+scalar variable and its subscripts in the braces; a slice of a hash through a reference,
 `"$r->@{...}"` ("References in a string").
 
 ## Subs with no name
@@ -3597,6 +3629,10 @@ The flags are `i` (letters either case: ASCII's, below), `m`, `s`, `x`
 (blanks, and `#` to the end of a line, are dropped between the pieces
 of the pattern; `\ ` and `\#` are themselves) and `g` (below).
 
+**A pattern alone matches `$_`**, as `$_ =~ /.../` would: `next if
+/^#/;`, `grep { /x/ } @lines`, `grep /x/, @lines`. Everything below
+holds of it as of the match it is.
+
 ### What a match gives
 
 **Where one value is wanted** a match is `true` or `false`: in a test,
@@ -3657,7 +3693,6 @@ wants one value is a fault, as for every list-shaped `return`.
 - **No `/g` where one value is wanted**, and so no `while ($s =~
   /x/g)`: perl goes on from where the last match left off, and `pos`
   is not in the language. Take the matches as a list.
-- **A pattern alone** does not match `$_`: write `$_ =~ /.../`.
 - Refused because perl would warn of them, read them otherwise, or
   decide by rules of its own: the empty pattern; a quantifier on what
   can match the empty string; a group that captures inside a repeated

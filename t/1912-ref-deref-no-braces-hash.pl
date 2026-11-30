@@ -1,5 +1,4 @@
-# kind: refused
-# perl runs it, and says nothing.
+# perl: '1,a' (D328).
 use v5.42;
 my $h = {a => 1};
-my %c = %$h;
+say join ",", sort %$h;
