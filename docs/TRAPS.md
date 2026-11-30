@@ -1184,8 +1184,9 @@ main, which has its own.)
 
 Where perl's reading of a dereference without braces, or of `$_` left
 out, is not what it looks like (2026-11-30; each program run under
-5.42, its output pasted). D328 refuses or faults each, and `t/8710` to `t/8720`
-hold them.
+5.42, its output pasted). D328 refuses or faults each, and `t/8710` to `t/8720` hold them (T797
+in the lexer's unit tests: `%$r` after a value is the modulus, which the
+oracle's reading rule would take for a whole hash).
 
 | | Program | perl prints | Step | Way out |
 |---|---|---|---|---|
