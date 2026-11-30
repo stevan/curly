@@ -60,7 +60,7 @@ and how many places in them.
 | an expression as an index in a string: `"$m[$i - 1]"` | D91 | 1 | 1 | a little |
 | `do { ... }` as a value | D58 (later) | 1 | 1 | a little |
 
-**Since** (2026-11-30): D328 took in the first row's forms, `@$r`,
+**Since** (2026-11-30): D330 took in the first row's forms, `@$r`,
 `%$r`, `$#$r`, `$$r[0]` and the slices (not `@{$r}[...]`, a subscript
 after braces, which stays cut), and of the seventh's every form but
 the default before an operator: `say for @a`, `map { ucfirst lc }`,
@@ -603,6 +603,30 @@ block, D171); a handler called through a value, `$actor->$coderef(...)`
 | `@$sources`, `@$args` | D108 | 9, and 8 in the tests | no |
 | the tests: a class in a `package` block; `sub ping` and `sub pong` in a file that is a block here; `sub ($a, $b)`; `{ value => $x }` as a sub's value; `map { refaddr($_) => 1 }` | step 18 and 17a; step 8; D55; D113; D113 | 4; 2; 4; 3; 1 | little |
 | the tests: one reads the real clock (`Time::HiRes::sleep`); one catches the die of a `new` not given a required parameter, which is a fault here, and a fault is not caught (D178, D13) | 22d; D178 | 2 subtests, left out | no |
+
+**Changed, not bent** (2026-11-30): four changes to ScheduledExecutor's
+timers, each marked `change:` in the code, which perl runs as it runs
+grey-static's text and which print the same. Stevan asked for the second,
+after the benchmarks (D325) named it; the others are the builder's.
+
+- **The hang**: `should_wait` made any wait under a millisecond 0, and
+  `1.025 - 1.024` is `0.000999...`, so with two timers a millisecond
+  apart the simulated clock could stop just short of the second, which
+  then never fired: the run loop turned for ever, under perl as here.
+  With grey-static's real clock it is a spin of under a millisecond.
+  Now only a wait of 0 or less is 0.
+- **`_get_next_timer`** grepped every timer each time it was called, and
+  the run loop calls it once for each timer that fires: a count of the
+  timers not cancelled says the same.
+- **`cancel_scheduled`** looked for its timer through all of them: a hash
+  from id to timer.
+- **`schedule_delayed`** sorted every timer again for one that came out
+  of order: it halves its way to the place the stable sort put it.
+
+With 4,000 promises a millisecond apart, half under a timeout that is
+cancelled, perl took 4.7 seconds with the hang alone fixed and 0.13 with
+all four; 16,000 took 1.1 seconds, where the hash alone left 44. The port's
+own test at the end of `grey-executor.pl` hangs on the old class.
 
 **What the port found besides**: `refaddr`, which `SURFACE.md` had had
 In since step 17, had never been built, and was refused wherever it was

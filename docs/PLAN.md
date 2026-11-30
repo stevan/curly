@@ -738,6 +738,19 @@ cut); `package Name { }` as a block; `__PACKAGE__`; core modules
 modules are the worked example of what a port has to bend: `use
 Exporter 'import'; our @EXPORT_OK`, and a trailing `1;`.
 
+### 18b. Foreign functions (D329)
+
+Referee: perl with FFI::Platypus installed. Size: large, to be measured.
+
+To be proposed once step 18 is built, and not before (Stevan,
+2026-11-30). A C library's functions declared in a module and called
+from the language; written for perl, the same declarations go through
+FFI::Platypus, so that perl and the language run the same library and
+print the same bits. The evidence and what is left to decide are in
+`docs/briefs/ml-probe/README.md` ("Picking this up"). The first user in
+mind is a Tensor library over ggml for machine learning, but the step is
+for any C library. GPU runs are not checked (D329).
+
 ### 19, 20. Regexes
 
 Referee: perl. Size: large, twice.
@@ -885,6 +898,10 @@ value's type is known, and turning D18's fault and several of D15's
 into refusals. Starting points: Chalk's lattice and `Maybe[T]`
 (`BACKGROUND.md`), Opal's typed builtins, Allium's tower. D2 holds:
 erased, it's Perl.
+
+Once types, classes and modules are in, **revisit D328**: an allocator
+of the runtime's own, which `docs/briefs/fanin/` measured and Stevan
+put off until then; its numbers to be taken again, not reused.
 
 ### 27, 28. Roles; the metaobject protocol
 

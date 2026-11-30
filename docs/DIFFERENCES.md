@@ -310,8 +310,8 @@ someone.
 
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
-| `$_` left out before an operator, `length == 1`, `defined ? 1 : 0`, `ref eq ""`, or in empty brackets, `lc()`, `say()` | Refused: write the `$_`. Left out where the expression ends it is read, `say for @a`, `map { lc } @w` (a guess at Met) | idiom | rarely | loops | D328 † |
-| A dereference without braces and a blank before its subscript, `@$r [0]`, or through a scalar a reference holds, `@$$r`, `$$$r`, `$$r->[0]` | Refused: hard against, `@$r[0]`; through the scalar, a `my` first | habit | rarely | data, old code | D328 |
+| `$_` left out before an operator, `length == 1`, `defined ? 1 : 0`, `ref eq ""`, or in empty brackets, `lc()`, `say()` | Refused: write the `$_`. Left out where the expression ends it is read, `say for @a`, `map { lc } @w` (a guess at Met) | idiom | rarely | loops | D330 † |
+| A dereference without braces and a blank before its subscript, `@$r [0]`, or through a scalar a reference holds, `@$$r`, `$$$r`, `$$r->[0]` | Refused: hard against, `@$r[0]`; through the scalar, a `my` first | habit | rarely | data, old code | D330 |
 | A reader of an array or a hash field where one value is wanted: `my $n = $p->items;` | Fault: `P->items returned a list where one value is wanted`; `my @l = $p->items; my $n = scalar(@l);` | habit | rarely | objects | D18, D172 |
 | A method call whose method in some class returns a list, where one value is wanted | Fault where the method reached is list-shaped, whichever class it is; a call's arguments are built as one list if any method of a name among them may give one | idiom | rarely | objects | D172 |
 | `$o->m (1)`, a blank before a method's bracket; `: param`, `:param( x)` | Refused: hard against the name, and hard against the colon and brackets (a guess at how often) | habit | rarely | objects, layout | D178 |
@@ -375,7 +375,7 @@ quiet has met few of them.
 
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
-| `map $_ => 1, @a`: the fat comma ends `map`'s expression, so the list is `(1, @a)` and each maps to itself; `print $$s "a"`, `$$s` taken for a file handle | Refused: `map { ($_ => 1) } @a`; `print {$$s} "a"` for the handle, `$s->$*` for its value | accident | rarely | data, printing | D328, D85 |
+| `map $_ => 1, @a`: the fat comma ends `map`'s expression, so the list is `(1, @a)` and each maps to itself; `print $$s "a"`, `$$s` taken for a file handle | Refused: `map { ($_ => 1) } @a`; `print {$$s} "a"` for the handle, `$s->$*` for its value | accident | rarely | data, printing | D330, D85 |
 | `P->new(x => 1, x => 2)`; `P->new("x")`; a name that is no parameter; a required one missing | Each a fault, found before any of the construction runs: perl lets the last win in silence, warns of the odd count, and dies of the others only after the defaults and `ADJUST` blocks have run | accident | rarely | objects | D178, D187 |
 | An object printed or made a hash's key: `say $obj;`, `$seen{$obj} = 1` | Fault: `a reference where a string is wanted`, where perl uses its address | accident | sometimes | objects | D176 |
 | `$self = ...` in a method | Refused: `$self` is read-only | accident | rarely | objects | D175 |
@@ -611,7 +611,7 @@ decisions since retired.
 D1, D3, D4, D6, D7, D8, D9, D10, D11, D25, D28, D29, D30, D31, D32,
 D64, D71, D86, D90, D94, D96, D97, D98, D106, D140, D141, D149, D161, D164,
 D186, D170, D210, D220, D223, D282, D225, D226, D235, D237, D238, D241, D242,
-D324, D325, D326, D327.
+D324, D325, D326, D327, D328, D329.
 
 ## What this leaves out
 

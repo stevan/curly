@@ -582,9 +582,9 @@ test('a brace where a value may begin is a new hash; where a statement may, a bl
     refused('$r->$m;', "'->' and a variable: a method chosen by what a variable holds is not in the language yet", 1, 3);
 });
 
-// D328: a dereference without braces is lexed as the arrow form perl reads
+// D330: a dereference without braces is lexed as the arrow form perl reads
 // it as, the name the reference's alone (T246).
-test('a dereference without braces is the arrow form (D328)', () => {
+test('a dereference without braces is the arrow form (D330)', () => {
     const shown = (src: string) => lex(src).map(t => `${t.kind} ${t.text}`).join(', ');
     assert.equal(shown('@$r; %$h; $#$r; $$s'), 'var $r, op ->@*, ; ;, var $h, op ->%*, ; ;, var $r, op ->$#*, ; ;, var $s, op ->$*, eof ');
     // After a value `%` is the modulus, to perl as here.
@@ -678,7 +678,7 @@ test('references in a string: a chain, the whole container, the scalar and a sli
     refused('"@{[ 1 ]}"', '@{[ in a string puts code in it, which is cut (D111): work the value out before the string, into a my, and put that in it', 1, 2);
     refused('"@$$r"', '@$$ in a string: going on through a reference that a scalar through a reference holds is not in the language; take the scalar into a my first', 1, 2);
     refused('"@$r{a}"', "'{' hard after @$r in a string: a slice of a hash through a reference, which is not in a string (D99, D111): join it first; or write @$r\\{", 1, 5);
-    // D328: the same pieces as the arrow forms.
+    // D330: the same pieces as the arrow forms.
     const same = (src: string) => JSON.stringify((lex(src)[0] as { pieces?: unknown }).pieces).replaceAll(/"pos":\{[^}]*\}/g, '');
     assert.ok(same('"$$r[0]{a}"').includes('chain'));
     assert.equal(same('"$$r[0]{a}"'), same('"$r->[0]{a}"'));

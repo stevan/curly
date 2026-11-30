@@ -1,4 +1,4 @@
-# D328: a builtin with nothing where its argument would be reads $_.
+# D330: a builtin with nothing where its argument would be reads $_.
 use v5.42;
 say for qw(a b);
 print for qw(c d);

@@ -23,9 +23,11 @@ ports of grey-static (`functional/`, `stream/`, `datatypes/util/`,
 `datatypes/numeric/`, `concurrency/util/` and `reactive/`; the actors
 wait for step 29); the
 fuzzer and several independent reviews; the benchmarks against perl
-(D325, `make bench`); D328, a dereference without braces and `$_` where
-perl reads it unwritten. **Not built**: 17b (roles) and
-17c (representations), 18 (modules), 20 (`s///`, `split`, `tr`, `qr`),
+(D325, `make bench`), with six of grey-static's ports (Stream, Flow
+and its scaling, two networks; `make grey-bench`); D330, a dereference
+without braces and `$_` where perl reads it unwritten. **Not built**: 17b (roles) and
+17c (representations), 18 (modules) and 18b (foreign functions, D329,
+after 18), 20 (`s///`, `split`, `tr`, `qr`),
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward
 (the prelude, types, the metaobject protocol, concurrency, tooling).
 
@@ -213,6 +215,7 @@ in `pmmc-labs/esoteric-language-workbench`.
 | `t/` | Golden tests `NNN-name.pl` and `.expected` ... (full text in `docs/LAYOUT.md`) |
 | `docs/` | The documents above ... (full text in `docs/LAYOUT.md`) |
 | `bench/`, `tools/bench.py`, `tools/bench-run.c` | The benchmarks (D325): each `NAME.pl` takes its size from `@ARGV` and names its kind and sizes in its first lines; `bench.py` holds every run to perl and times it; `bench-run.c` is its launcher, which measures memory |
+| `bench/grey/`, `tools/grey-bench.py` | The ports' benchmarks' scenarios, and the script that makes each `bench/grey-NAME.pl` from its scenario and an example's classes (`make grey-bench`; `make test` checks they are current) |
 | `examples/` | Step 24's programs, each `NAME.pl` and `NAME.expected`, a `same` test held to perl; `BENDS.md`, every refusal or fault the programs met and what was written instead, by decision, and the five refusals it would loosen |
 | `compiler/src/regex.ts` | Step 19's pattern compiler: a pattern to the matcher's instructions and classes (D225 to D244) |
 | `exp/`, `tools/decisions/` | The workbench's: its experiments (`MODELS.md` cites them) and the decision-log browser |

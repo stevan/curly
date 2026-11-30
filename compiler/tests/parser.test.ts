@@ -402,7 +402,7 @@ test('a named unary operator: brackets are its argument, and without them all th
     assert.equal(grouped('say ord(chr 65) + 1;'), '(ord[chr[65]] + 1)');
     assert.equal(grouped('say(length "abc");'), 'length["abc"]*');
     assert.equal(grouped('say (length "abc");'), 'length["abc"]*');
-    // With nothing where its argument would be, `$_` (D328); before an
+    // With nothing where its argument would be, `$_` (D330); before an
     // operator perl may read on, and the language refuses.
     assert.equal(grouped('say length;'), 'length[$_]');
     assert.equal(grouped('say (uc);'), 'uc[$_]*');
@@ -676,7 +676,7 @@ test('for (LIST), the for modifier, map and grep', () => {
     refused('my @r = map { $_ } , @a;', "a comma after map's block: perl does not compile it", 1, 20);
     refused('my @r = map { $_ };', 'map needs a list after its block', 1, 19);
     refused('my @r = map($_, @a);', 'map takes no brackets of its own: map { ... } LIST, or map EXPR, LIST', 1, 12);
-    // `map EXPR, LIST` (D328): the expression is the block's one statement.
+    // `map EXPR, LIST` (D330): the expression is the block's one statement.
     const mapped = (src: string) => { const d = parse(lex(src)).body[0]!; return d.kind === 'do' && d.expr.kind === 'assign' ? d.expr.value : assert.fail(); };
     const flat = (e: Expr) => JSON.stringify(e).replaceAll(/"pos":\{[^}]*\}/g, '').replaceAll(/,"implicit":"[^"]*"/g, '');
     assert.equal(flat(mapped('$x = map lc, @a;')), flat(mapped('$x = map { lc $_ } @a;')));

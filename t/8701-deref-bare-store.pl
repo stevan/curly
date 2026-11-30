@@ -1,4 +1,4 @@
-# D328: stores through a dereference without braces.
+# D330: stores through a dereference without braces.
 use v5.42;
 my $r = [1, 2, 3];
 push @$r, 4;

@@ -1,4 +1,4 @@
-# D328: a pattern alone matches $_.
+# D330: a pattern alone matches $_.
 use v5.42;
 for ("ab") {
     say "m" if /b/;

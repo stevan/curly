@@ -394,7 +394,7 @@ export const lex = (src: string): Token[] => {
             open = '$#';
         }
         const kind = open === '$' ? 'var' : open === '@' ? 'array' : 'lastindex';
-        // A dereference without braces (D328, amending D108), in a string as
+        // A dereference without braces (D330, amending D108), in a string as
         // outside one: `"@$r"`, `"@$r[0, 1]"`, `"$#$r"`, `"$$s"`, and
         // `"$$r[1]"`, which is `$r->[1]` to perl (T246), and the chain after
         // it, `"$$r[1]{k}"`. The name is the reference's alone.
@@ -547,7 +547,7 @@ export const lex = (src: string): Token[] => {
     // before `[`, `{`, `@` or `$` is hard after it; past anything else it
     // is text. Each index is one D91 allows and each key one D99 does.
     // `inner`: in the braces of `@{ ... }`, where what follows is the
-    // caller's. `through`: the name came after `$$` (D328), and is a
+    // caller's. `through`: the name came after `$$` (D330), and is a
     // reference's: a subscript hard after it is the first link of a chain,
     // `$$r[0]` being `$r->[0]`, and with none it is the scalar through it.
     const scalar = (where: Pos, inner: boolean, through = false): Piece => {
@@ -882,7 +882,7 @@ export const lex = (src: string): Token[] => {
         }
     };
 
-    // A dereference with no braces (D328, amending D108), the sigil taken
+    // A dereference with no braces (D330, amending D108), the sigil taken
     // and the `$` next: `@$r`, `%$r`, `$#$r` and `$$r`, and with a
     // subscript hard after, `@$r[...]`, `@$r{...}`, `$$r[...]`, `$$r{...}`.
     // perl reads each as the arrow form, the name the reference's alone

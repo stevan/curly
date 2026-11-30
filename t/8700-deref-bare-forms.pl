@@ -1,4 +1,4 @@
-# D328: every dereference without braces, each the arrow form perl reads it as.
+# D330: every dereference without braces, each the arrow form perl reads it as.
 use v5.42;
 my $r = [3, 1, 2];
 my $h = {b => 2, a => 1};

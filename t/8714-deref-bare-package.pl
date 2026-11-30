@@ -1,5 +1,5 @@
 # kind: refused
-# D328.
+# D330.
 use v5.42;
 my $r = [1];
 say @$r::x;

@@ -14,7 +14,7 @@ export type Name =
     // One of perl's named unary operators (D41): one argument, in brackets
     // or without, and without them it takes everything that binds tighter
     // than the row of perlop's table that is theirs.
-    // `topic` (D328): with no argument it is of `$_`, as perl's is.
+    // `topic` (D330): with no argument it is of `$_`, as perl's is.
     | { kind: 'unary'; rt: string; bare?: string; effect?: true; volatile?: true; topic?: true }
     // Step 22 (D207): `bare` is the runtime function for the operator with
     // no argument, which `rand` and `srand` may be written with where an

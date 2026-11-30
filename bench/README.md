@@ -40,7 +40,7 @@ arith       8000000    0.650s    0.982s      1.51x      5.3      2.3
 - **past 30s**: the run was stopped (`--timeout`), and the larger sizes
   are not run.
 - At the end, the geometric mean of curly/perl at the largest size, for
-  the micro programs, the macro ones and all.
+  the micro programs, the macro ones, the ports and all.
 
 Every number, with the machine, the compilers and the commit, is in
 `build/bench/results.json`. Nothing here is committed: the numbers are
@@ -57,11 +57,39 @@ are small programs: `trees` (binary trees, the collector's test),
 `nbody`, `life`, `words` (word frequencies) and `bf` (an interpreter's
 dispatch loop).
 
+The **port** ones are larger programs made of grey-static's classes as
+`examples/` ports them, each running a scenario rather than a test:
+
+- `grey-stream` and `grey-flow`: the same work, a made-up access log
+  parsed with a match, filtered, keyed and totalled by method and route,
+  pulled through Stream and pushed through Flow (a publisher, four
+  operations, a subscriber, each with its executor). Their output is
+  the same, so the two times compare the two designs as well as the two
+  languages.
+- `grey-flow-depth` and `grey-flow-fanin`: how Flow scales. The size is
+  the number of operations chained (2000 values through them), or of
+  publishers merged (200 values each); the work is linear in it, so the
+  growth says what one more operation or publisher costs.
+- `grey-xor` and `grey-mlp`: Matrix and Vector training a network, from
+  stevan/p5-matrix-utils's examples. `grey-xor` is `xor_training.pl`
+  (2, 4 and 2, by epochs), whose time is in the tensor classes' objects
+  and methods; `grey-mlp` is `mnist_training.pl`'s network (64, 32 and
+  10, by samples, three epochs) on made-up 8x8 digits, whose loops run
+  over the tensors' arrays, so that its time is in arithmetic.
+
+There are no modules (step 18), so each carries its classes. Each
+`bench/grey-NAME.pl` is made by `tools/grey-bench.py` (`make grey-bench`)
+from its scenario, `bench/grey/NAME.pl`, which names the example whose
+classes it takes (`# classes:`) and any part of `bench/grey/` it shares
+(`# with:`); `make test` fails when one is not what the script makes now,
+so the classes are the examples' own and cannot drift. Edit the
+scenario or the example, never the file made from them.
+
 ## Adding one
 
 A program here is a Curly program that perl runs as it is (D2), and
 bends to the language (D8). It takes its size as its first argument and
-begins:
+begins (a port's kind is `port`):
 
 ```perl
 # bench: micro

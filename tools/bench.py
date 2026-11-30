@@ -63,10 +63,10 @@ def programs(names):
         if names and name not in names:
             continue
         text = open(os.path.join(BENCH, f), encoding='utf-8').read()
-        kind = re.search(r'(?m)^# bench: (micro|macro)$', text)
+        kind = re.search(r'(?m)^# bench: (micro|macro|port)$', text)
         sizes = re.search(r'(?m)^# sizes: ([\d ]+)$', text)
         if not kind or not sizes:
-            sys.exit(f'bench: {f} has no "# bench: micro|macro" or "# sizes: N N N" line')
+            sys.exit(f'bench: {f} has no "# bench: micro|macro|port" or "# sizes: N N N" line')
         found.append({'name': name, 'path': os.path.join(BENCH, f), 'kind': kind.group(1),
                       'sizes': [int(s) for s in sizes.group(1).split()]})
     missing = set(names) - {p['name'] for p in found}
@@ -180,8 +180,9 @@ def main():
     # The runtime is compiled once, by a first program, and not counted in its compile time.
     built = env() | {'CURLY_RT_OBJ': rt}
     results, failed, warned = [], 0, 0
+    w = max([10] + [len(p['name']) for p in progs])
     print(f'perl {v}, cc {machine()["cc"]}, {a.reps} runs a size, best CPU time (user + system)\n')
-    header = f'{"":10} {"size":>8} {"perl":>9} {"curly":>9} {"curly/perl":>10} {"perl MB":>8} {"curly MB":>8}'
+    header = f'{"":{w}} {"size":>8} {"perl":>9} {"curly":>9} {"curly/perl":>10} {"perl MB":>8} {"curly MB":>8}'
     print(header)
     for p in progs:
         exe = os.path.join(OUT, p['name'])
@@ -193,7 +194,7 @@ def main():
         rec = {'name': p['name'], 'kind': p['kind'], 'compile': compile_s, 'sizes': []}
         results.append(rec)
         if c.returncode != 0:
-            print(f'{p["name"]:10} FAILED to compile: {c.stderr.strip()}')
+            print(f'{p["name"]:{w}} FAILED to compile: {c.stderr.strip()}')
             rec['error'] = c.stderr.strip()
             failed += 1
             continue
@@ -227,14 +228,14 @@ def main():
             pt = pb['cpu'] if pb else None
             ct = cb['cpu'] if cb and same else None
             ratio = f'{ct / pt:.2f}x' if pt and ct else '-'
-            print(f'{p["name"]:10} {n:>8} {seconds(pt):>9} {seconds(ct):>9} {ratio:>10} '
+            print(f'{p["name"]:{w}} {n:>8} {seconds(pt):>9} {seconds(ct):>9} {ratio:>10} '
                   f'{megabytes(pb and pb["rss"]):>8} {megabytes(cb and cb["rss"]):>8}{note}')
             rec['sizes'].append({'size': n, 'perl': pt, 'curly': ct, 'same': same,
                                  'perl_rss': pb and pb['rss'], 'curly_rss': cb and cb['rss']})
         pg = slope([(s['size'], s['perl']) for s in rec['sizes'] if s['perl'] is not None])
         cg = slope([(s['size'], s['curly']) for s in rec['sizes'] if s['curly'] is not None])
         rec['growth'] = {'perl': pg, 'curly': cg}
-        line = f'{"":10} compiled in {compile_s:.2f}s'
+        line = f'{"":{w}} compiled in {compile_s:.2f}s'
         if pg is not None and cg is not None:
             line += f'; time grows as size^{pg:.2f} under perl, size^{cg:.2f} here'
             smallest = rec['sizes'][0]['perl']
@@ -248,7 +249,7 @@ def main():
     timed = [r for r in results if r['sizes'] and r['sizes'][-1]['perl'] and r['sizes'][-1]['curly']]
     if timed and not a.quick:
         print()
-        for kind in ('micro', 'macro', None):
+        for kind in ('micro', 'macro', 'port', None):
             rs = [r['sizes'][-1]['curly'] / r['sizes'][-1]['perl'] for r in timed if kind in (None, r['kind'])]
             if rs:
                 g = math.exp(sum(math.log(x) for x in rs) / len(rs))

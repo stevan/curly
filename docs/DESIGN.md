@@ -15,7 +15,8 @@ settle is listed at the end.
 
 - **Perl, freed from `perl`** (D1). A language that reads as Perl 5 and
   is smaller and cleaner, with a runtime of its own. Not backward
-  compatible, not for CPAN.
+  compatible, not for CPAN. (The tests may use a CPAN module as part of
+  an oracle: FFI::Platypus, for foreign functions, D329.)
 - **Erase and it's Perl** (D2). The core rule, below.
 - **Aggressively simple.** Anything that adds complexity gets cut or
   changed. In this language that has a second meaning: cutting a
@@ -368,7 +369,7 @@ step, roughly in the order it will matter:
    for elements at 13a and for the whole container at 13b. And
    **dereference without braces**, `@$x` and `$$x[0]`: cut (D108),
    leaving the arrow, `->@*` and `@{ }`, as Stevan's style guide has
-   it; then taken in, each the arrow form it is to perl (D328,
+   it; then taken in, each the arrow form it is to perl (D330,
    2026-11-30), with `$_` where perl reads it unwritten.
 8. **A closure over a loop variable** (step 14): settled, D162. A
    copy, and what the loop froze stays frozen for good; refused when

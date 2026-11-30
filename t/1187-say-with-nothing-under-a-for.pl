@@ -1,3 +1,3 @@
-# perl prints $_ (D328).
+# perl prints $_ (D330).
 use v5.42;
 say for 1, 2;

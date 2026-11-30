@@ -489,7 +489,7 @@ export const resolve = (program: Program): Resolution => {
             const found = [...scopes].reverse().find(s => s.has(e.name));
             // (In a sub with no name: perl's are the globals, read when the
             // sub runs, T362.)
-            // (A `$_` the program left out, D328, says what left it out.)
+            // (A `$_` the program left out, D330, says what left it out.)
             const said = e.implicit === undefined ? `$${e.name}` : `${e.implicit}, which reads $_,`;
             if (found === undefined && hidden.has(e.name)) return refuse(`${said} in a sub with no name: to perl it is the global $${e.name}, read when the sub runs, and not the ${e.name === '_' ? "for's, map's or grep's" : "sort's"} round it (D162); take the value into a my first`, e.pos);
             if (found === undefined && pending.some(q => q.fn !== fn && q.ds.some(d => d.kind === 'my' && d.name === e.name))) {
