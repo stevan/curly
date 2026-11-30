@@ -13,6 +13,11 @@
 # Error class is the port's own. The tests are turned into calls of a
 # small Test::More of the program's, by docs/briefs/grey-concurrency-tests.py;
 # each check prints what it saw, and perl's run is the expected output.
+# Besides the bends, four changes to ScheduledExecutor's timers, each
+# marked "change:" and recorded in examples/BENDS.md (Stevan asked for the
+# second): a wait just short of a millisecond is waited, which the
+# simulated clock needs; and a count, a hash and a halving in place of
+# three scans of every timer, so that n timers cost about n, not n squared.
 use v5.42;
 use experimental 'class';
 
@@ -266,6 +271,10 @@ class ScheduledExecutor :isa(Executor) {
     field $time;
     field $next_timer_id = 1;
     field @timers;  # Array of [end_time, id, callback, cancelled]
+    # change: a count of the timers in @timers that are
+    # not cancelled, so that _get_next_timer need not grep them all each time
+    field $active = 0;
+    field %by_id;  # change: id to timer, for cancel_scheduled
 
     ADJUST {
         # Initialize time to current monotonic clock
@@ -307,6 +316,8 @@ class ScheduledExecutor :isa(Executor) {
         my $end_time = $self->_calculate_end_time($delay_ms < 1 ? 1 : $delay_ms);
 
         my $timer = [$end_time, $timer_id, $callback, 0];  # [end_time, id, callback, cancelled]
+        $active++;
+        $by_id{$timer_id} = $timer;
 
         if (@timers == 0) {
             # Fast path: first timer
@@ -322,7 +333,14 @@ class ScheduledExecutor :isa(Executor) {
         }
         elsif ($timers[-1][0] > $end_time) {
             # Need to sort - insert in correct position
-            @timers = sort { $a->[0] <=> $b->[0] } @timers, $timer;
+            # change: after the last timer due no later, as the stable sort
+            # put it, found by halving rather than by sorting them all
+            my ($lo, $hi) = (0, scalar @timers);
+            while ($lo < $hi) {
+                my $mid = int(($lo + $hi) / 2);
+                if ($timers[$mid][0] <= $end_time) { $lo = $mid + 1 } else { $hi = $mid }
+            }
+            splice(@timers, $lo, 0, $timer);
         }
 
         return $timer_id;
@@ -331,34 +349,22 @@ class ScheduledExecutor :isa(Executor) {
     # Cancel scheduled callback
     method cancel_scheduled ($timer_id) {
         # Mark as cancelled (lazy deletion)
-        for my $timer (@timers) {
-            if ($timer->[1] == $timer_id) {
-                $timer->[3] = 1;  # Set cancelled flag
-                return 1;
-            }
-        }
-        return 0;
+        my $timer = $by_id{$timer_id};
+        return 0 unless $timer;
+        $active-- unless $timer->[3];
+        $timer->[3] = 1;  # Set cancelled flag
+        return 1;
     }
 
     # Get next timer, cleaning up cancelled ones
+    # change: it grepped every timer at each call, and
+    # the run loop calls it once for each timer that fires, so that n timers
+    # waiting cost n squared; the count says the same, that all are cancelled
     method _get_next_timer {
-        while (my $next_timer = $timers[0]) {
-            # If we have timers
-            if (@{$next_timer}) {
-                # Check if all are cancelled
-                my @active = grep { !$_->[3] } @timers;
-                if (@active == 0) {
-                    # All cancelled, clear and continue
-                    shift @timers;
-                    next;
-                }
-                else {
-                    last;
-                }
-            }
-            else {
-                shift @timers;
-            }
+        # All cancelled: clear them
+        if ($active == 0) {
+            @timers = ();
+            %by_id = ();
         }
 
         return $timers[0];
@@ -373,7 +379,11 @@ class ScheduledExecutor :isa(Executor) {
         }
 
         # Do not wait for negative values
-        if ($wait < 0.001) {
+        # change: `< 0.001` made a wait of the float
+        # just under a millisecond 0 (1.025 - 1.024 is 0.000999...), and
+        # the simulated clock, which moves only by waiting, then never
+        # reached the timer: the run loop turned for ever
+        if ($wait <= 0) {
             $wait = 0;
         }
 
@@ -386,7 +396,10 @@ class ScheduledExecutor :isa(Executor) {
 
         my @pending;
         while (@timers && $timers[0][0] <= $now) {
-            push @pending, shift @timers;
+            my $timer = shift @timers;
+            $active-- unless $timer->[3];
+            delete $by_id{$timer->[1]};
+            push @pending, $timer;
         }
 
         return @pending;
@@ -3091,6 +3104,34 @@ subtest('should_wait calculation', sub {
     my $wait = $executor->should_wait;
     cmp_ok($wait, '>', 0, 'should_wait is positive with pending timer');
     cmp_ok($wait, '<=', 0.1, 'should_wait is <= 100ms (0.1s)');
+});
+}
+
+# ---- the port's own test, not grey-static's: ScheduledExecutor's changes
+# (BENDS.md, "grey-static's concurrency"). Sixty promises a millisecond
+# apart, where the simulated clock fell just short of a timer and the run
+# loop turned for ever; half under a timeout, which is cancelled when the
+# promise resolves; one timer scheduled out of order, and two cancelled.
+{
+subtest('many timers a millisecond apart, some cancelled, one out of order', sub {
+    my $executor = ScheduledExecutor->new;
+    my @seen;
+    for my $i (1 .. 60) {
+        my $p = Promise->delay($i, $i, $executor);
+        $p = $p->timeout(100, $executor) if $i % 2;
+        $p->then(sub ($v) { push @seen, $v; $v });
+    }
+    my $late  = $executor->schedule_delayed(sub { push @seen, 'late' }, 200);
+    my $early = $executor->schedule_delayed(sub { push @seen, 'early' }, 30);
+    ok($executor->cancel_scheduled($late), 'the late timer cancelled');
+    ok($executor->cancel_scheduled($late), 'and cancelled again');
+    ok(!$executor->cancel_scheduled(99999), 'no timer with that id');
+    is($executor->timer_count, 92, 'every timer waiting');
+    $executor->run;
+    is(scalar @seen, 61, 'sixty promises and the early timer');
+    is_deeply([grep { $_ ne 'early' } @seen], [1 .. 60], 'in the order of their delays');
+    ok(!$executor->has_active_timers, 'no timer left');
+    is($executor->timer_count, 0, 'and none counted');
 });
 }
 say "1..$tests";
