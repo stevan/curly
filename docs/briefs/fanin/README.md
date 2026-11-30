@@ -1,5 +1,9 @@
 # Why `grey-flow-fanin` grows faster than perl
 
+**Deferred** (D328, Stevan, 2026-11-30): kept as data, and revisited once
+classes, modules and types are in (`PLAN.md`, steps 25 and 26), when its
+numbers are to be measured again.
+
 Stevan asked (2026-11-30) why `bench/grey-flow-fanin.pl`, SIZE publishers
 merged into one Flow, takes time that grows faster than its work, where
 perl's grows with it. Measured on the cloud machine (Intel Xeon at

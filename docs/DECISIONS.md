@@ -3884,3 +3884,24 @@ built by `unshift` holds up to twice its values' room, as perl's does).
 `bench/queue.pl` drains a queue from full and would have shown it. Rejected:
 a ring buffer (every index would wrap, and the C that reads `items` would
 change everywhere).
+
+**D328. The collector keeps `malloc`'s blocks and its list of them, for
+now: an allocator of the runtime's own waits until classes, modules and
+types are in.** *(Stevan, 2026-11-30: classes (17b, 17c), modules (18)
+and types (25, 26) could all move this a long way; the review is kept as
+data, and the question revisited then.)* `docs/briefs/fanin/` found why
+`grey-flow-fanin` grows faster than perl: each collection walks the list
+of every block, which `malloc` scatters, and once the heap outgrows the
+L2 nearly every block visited is a miss. A prototype in a copy of the
+runtime (the perl-core report's T8, and blocks of 256 bytes or less
+carved from chunks of their own size class) took `make bench` from 1.08x
+of perl's time to 0.90x and halved fan-in, which still grew faster than
+perl's. Rejected for now: the prototype made a design (about 60 lines;
+the cap of D65, the poison knob of D63 and D322's rule to settle); the
+sweep by chunk in the memory's order with arrays' storage in the chunks
+too (larger; the list of blocks goes); linking jemalloc or mimalloc (a
+dependency the Mac lacks, and a second allocator to trust); a larger
+threshold than D66's (measured, and not the problem). What types do to
+the runtime's checks, and what classes and modules do to what a program
+allocates, will change the numbers the choice rests on; the brief's are
+to be measured again then, not reused.

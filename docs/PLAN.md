@@ -886,6 +886,10 @@ into refusals. Starting points: Chalk's lattice and `Maybe[T]`
 (`BACKGROUND.md`), Opal's typed builtins, Allium's tower. D2 holds:
 erased, it's Perl.
 
+Once types, classes and modules are in, **revisit D328**: an allocator
+of the runtime's own, which `docs/briefs/fanin/` measured and Stevan
+put off until then; its numbers to be taken again, not reused.
+
 ### 27, 28. Roles; the metaobject protocol
 
 Referee: to be decided. Size: large, twice.
