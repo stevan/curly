@@ -1167,6 +1167,19 @@ and the resolver's unit tests hold them.
 | T789 | `my $x = "a"; class P { sub other($c) { $x = "b"; return "P" } } class T :isa(P) { sub of($c) { return $c->other } } class U :isa(T) { sub other($c) { return "U" } } say $x . "-" . T->of();`; the same through `__CLASS__->kind` | `b-P`: `$c->other` on `T` reaches the parent's, which changes `$x`, and perl reads `$x` late. Read as D323 first had it ("the class written in and the classes below it"), the walks would not see `P::other`, and the language would have printed `a-P` | D323, D69 | The calls reach, and the walks see, the class method each class at or below the one written in answers to, its own or a parent's: refused by D69 |
 | T790 | `my $x = "a"; class T { sub make($c) { return $c->new } } class U :isa(T) { ADJUST { $x = "b" } } say $x . "-" . ref(U->make);`; and `my @l = ($x, U->make);` with `make` giving `ref($c->new)` | `b-U`, and `b U`: the subclass's `ADJUST` runs. A walk that saw only the class written in would have printed `a-U` and `a U` | D323, D69, D76 | `$c->new` is seen as `__CLASS__->new` is, every class below's defaults and `ADJUST`s: refused by D69 and D76 |
 
+## Found by the benchmarks
+
+Found by the first run of `make bench` (D325) and by the report on perl's
+core it led to, and not WRONGs: the output is perl's, only too late.
+Each row is a program in `briefs/claimsfuzz.py`, perl's output pasted
+from a run. (Committed first as T785 and T786, and renumbered on merging
+main, which has its own.)
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T791 | `my $s = ""; $s .= "x$_," for 1 .. 1_000_000; say length $s;` | `7888896`, in 0.06 seconds: perl grows the string where it is. The language copied the whole string at every `.=` (a string is immutable, D24) and collected about as often, so that 10,000 appends took 0.02 seconds, 20,000 took 0.08, 40,000 took 0.5 and 80,000 took 3.1, and a million would take hours. `bench/append.pl` stopped at its timeout | 3 | Agree in time: an append into room after the string, which no program can see (D326; 8301) |
+| T792 | `my @q = (1 .. 1_000_000); my $s = 0; while (@q) { $s += shift @q } say $s;` | `500000500000`, in 0.05 seconds: perl moves where the array starts. The language moved every value behind the first at each `shift`, so that 100,000 took 1.65 seconds and a million minutes. Found by reading the runtime for the report of `briefs/perl-core/`, not by `make bench`, whose queue stayed short | 9 | Agree in time: the start moved, and the room it leaves used by `unshift` (D327; 8302, `bench/queue.pl`) |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only

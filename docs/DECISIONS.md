@@ -3788,3 +3788,83 @@ asked for, which would print the same in every run but needs a table of
 what was asked, and would still not be perl's number; leaving it out and
 taking the row back to Later (the census and grey-static use it, for
 identity and as a key).
+
+**D325. Benchmarks: `make bench` holds each program of `bench/` to
+perl 5.42 and times both, outside `make test`.** *(Stevan: accepted as
+proposed, 2026-11-30. Committed first as D323, and renumbered on
+merging main, whose D323 is class methods.)* Each program is a `.pl` file that takes its size
+from `@ARGV`, with `# bench: micro` or `macro` and `# sizes: A B C` in
+its first lines, and work linear in its size or nearly so.
+`tools/bench.py` compiles each with the driver as a user gets it (the
+program at `-O0`, the runtime at `-O1`), runs it and perl at each size
+with none of the collector's knobs (D63) set, and reports CPU time
+(user and system, the best of three), the ratio, peak memory, the
+compile time apart from the run, and how each one's time grows with
+the size, as an exponent. **Every timed run is also a test**: its
+output and exit status are held to perl's, taken live at the same size,
+and a run that differs counts for nothing and fails the run (D7: no
+expected output comes from the compiler, and none is written down).
+**A warning, not a failure**: curly's exponent more than 0.25 above
+perl's, which is a cost that grows faster than perl's and a bug on any
+machine; and a run past the timeout. Memory is measured by a launcher of
+its own (`tools/bench-run.c`), since on Linux a child of Python never
+reports less than Python's own peak. Rejected: benchmarks in `make test`
+(the tests use a virtual clock and never real time, and a shared
+machine's times move by tens of percent); a check that fails on a ratio
+(it is the machine's, not the program's); committed results (stale on
+arrival; they go to `build/bench/results.json` with the machine, the
+compilers and the commit); `.expected` files for the programs (perl is
+run anyway); counting instructions under cachegrind (steady, but about
+fifty times slower: later, if the noise is a problem); timing the
+program's C at `-O1` (not what a user gets). The first run found `.=`
+copying its string every time, so that its time grows as the square of
+the string's length or worse (T791).
+
+**D326. A long result of `.=` is made in a buffer with room after it,
+and the next `.=` to it writes there.** *(Stevan asked for the fix,
+2026-11-30; the design is the builder's, his to overturn. Committed
+first as D324, and renumbered on merging main, whose D324 is `refaddr`.)* T791: `.=`
+copied its whole string every time, so a loop of appends took time in
+the square of the string's length (80,000 appends, 3.1 seconds, against
+perl's hundredth; a million, hours). Now a result of 64 bytes or more is
+a header over a buffer of twice its length; a `.=` to a string that ends
+where its buffer's bytes end, with room enough, writes the new bytes
+there and makes a header of the longer length over the same bytes, and
+any other copies into a new buffer. A string is still never changed
+(D24): the older value keeps its own length, the bytes below it are
+never written again, and a second `.=` to the older one copies, since it
+would write over the newer one's. No program can tell, but by its time.
+What it costs: a string's bytes are no longer followed by a NUL, so the
+numeric read copies its text before `strtod` (which read on into a
+longer string's digits: `"0" x 70 . "1.5"`, then `.= "7"`, read the
+first as `1.57` and faulted); the collector marks a buffer through each
+header of it; and memory is about twice perl's for a string built this
+way. Measured (`make bench`): `bench/append.pl` from past its timeout at
+a million appends to 0.23 seconds (perl's 0.06), its growth with the
+size 1.06 against perl's 0.94. Rejected: a rope (every reader of a
+string would walk pieces); changing the string in place when nothing
+else holds it (there is no count of who holds a string, D26); the
+buffer for every `.` (a short concatenation would pay for room it never
+uses, and `$s = $s . $t` is rarer than `.=`); a buffer under 64 bytes
+(a copy that small costs what a header does).
+
+**D327. `shift` moves the start of an array and not its values, and
+`unshift` uses the room that leaves, as perl's arrays do.** *(Stevan,
+2026-11-30, on the report of `docs/briefs/perl-core/`, item T1; the
+design is perl's `av_shift` and `av_unshift`, reimplemented, not ported.
+Committed first as D325, and renumbered on merging main.)*
+T792: `shift` moved every value behind the first down one place, so a
+queue drained with it took time in the square of its length (100,000
+values, 1.65 seconds against perl's hundredth; a million, minutes).
+`bench/array.pl` did not show it, since its queue stays under fifty; the
+report found it by reading `rt_shift`. Now an array has a count of the
+unused values before its first (`front`, perl's `AvARRAY - AvALLOC`):
+`shift` moves the start along by one, and the room comes back when the
+array is empty or must grow. `unshift` writes into that room, and when
+there is not enough makes as much again as the array holds, as perl's
+`av_unshift` does, so that a loop of unshifts moves the values a few times
+in all. No program can tell, but by its time and its memory (an array
+built by `unshift` holds up to twice its values' room, as perl's does).
+`bench/queue.pl` drains a queue from full and would have shown it. Rejected:
+a ring buffer (every index would wrap, and the C that reads `items` would
+change everywhere).
