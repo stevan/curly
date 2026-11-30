@@ -905,7 +905,7 @@ export const lex = (src: string): Token[] => {
         push({ kind: 'var', text: '$' + name, name, pos: at$ });
         const arrowAt = pos();
         const sub = at() === '[' || at() === '{';
-        if (sub && sigil === '%') refuse(`${shown}${at()}...}: a slice of keys and values is cut (D108)`, start);
+        if (sub && sigil === '%') refuse(`${shown}${at() === '[' ? '[...]' : '{...}'}: a slice of keys and values is cut (D108)`, start);
         if (sub && sigil === '$#') refuse(`a subscript after ${shown}: perl does not compile it`, start);
         if (sub) {
             // `@$r[...]` is `$r->@[...]`, a slice; `$$r[...]` is `$r->[...]`.
@@ -935,7 +935,7 @@ export const lex = (src: string): Token[] => {
                 const a = src[after] ?? '';
                 const b = src[after + 1] ?? '';
                 const word = isWordStart(a) ? src.slice(after, wordEnd(after)) : '';
-                const begins = a === '"' || a === "'" || isDigit(a) || a === '$' || a === '@' || a === '\\' || a === '(' || a === '[' || a === '{' || a === '<'
+                const begins = a === '"' || a === "'" || isDigit(a) || a === '$' || a === '@' || a === '\\' || a === '(' || a === '[' || a === '{' || (a === '<' && (b === '<' || b === '$' || isWordStart(b)))
                     || (a === '!' && b !== '=' && b !== '~') || (word !== '' && !HANDLE_NOT.has(word));
                 if (begins) refuse(`${lop.text} ${shown} ...: perl takes ${shown} for a file handle here (T26, D278); write ${lop.text} {${shown}} ... for a handle, or ${lop.text} $${name}->$*, ... for its value`, start);
             }

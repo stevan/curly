@@ -3916,8 +3916,11 @@ where perl takes the brackets for all of `map`'s arguments (T180), and
 so is `=>` after the expression: `map $_ => 1, @a` is the expression
 `$_` over the list `(1, @a)` to perl, which is never what was meant. A
 pattern alone is `$_ =~` that pattern, with every rule of D229 to D235.
-The `$_` read is the one D17 has, seen where a `for`, a `map` or a
-`grep` gives it and nowhere else; the refusal outside says which
+A named unary operator with a pattern written `/.../` after it is
+refused, where perl warns that it is ambiguous (T798, found by the
+review); `uc(/a/)` and `uc m{a}` are taken. The `$_` read is the one
+D17 has, seen where a `for`, a `map` or a `grep` gives it and nowhere
+else; the refusal outside says which
 builtin read it. Not taken: empty brackets (`lc()`, `say()`), `chomp;`
 and `chop;` (D130 has no `$_` for them), and the builtins of
 `Scalar::Util`, which take no default.

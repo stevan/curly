@@ -257,6 +257,9 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
             if (name.bare !== undefined && (open.kind === 'op' || open.kind === 'word') && infixOp(open.text) && !prefixOp(open.text)) {
                 refuse(`${head.text} before '${open.text}': perl takes what follows ${head.text} for its argument; write ${head.text}() ${open.text} ...`, head.pos);
             }
+            // A pattern written `/.../` right after one: perl warns that it is
+            // ambiguous (T798), and not of `m{...}` or brackets.
+            if (open.kind === 'match' && open.text.startsWith('/')) refuse(`${head.text} /.../: perl warns that this is ambiguous; write ${head.text}(/.../)`, head.pos);
             const arg = expression(NAMED_UNARY_ROW);
             // `ref $r . "x"` is `ref($r . "x")` to perl, which is never a
             // reference (T242): what was meant is the other grouping.
