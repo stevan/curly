@@ -2,7 +2,7 @@
 
 *Kept as written, by a reader who did not build the runtime, asked by
 Stevan (2026-11-30). Its `scratchpad/` paths are in this directory
-where they were kept ("Files", at the end). Since: T1 is D325; the rest
+where they were kept ("Files", at the end). Since: T1 is D327; the rest
 is not taken up.*
 
 Research report, 2026-11-30. Read only: nothing under `/home/user/curly`
@@ -39,7 +39,7 @@ The golden suite (3231 tests, gcc, stress knobs on) passed in full against
 a scratch copy of the runtime with every prototype the compiler can reach
 (all except T7 and T13). Details are under "Validation" at the end.
 
-One finding is a bug of the T785 kind rather than a speedup: **`shift` is
+One finding is a bug of the T791 kind rather than a speedup: **`shift` is
 O(n)** (`rt_shift` memmoves the whole array), so a program that drains a
 queue is quadratic. Draining a 400,000-element array with `shift` takes
 51 seconds in Curly and 0.04 s in perl. perl's fix (an offset into the
@@ -440,7 +440,7 @@ value (`rt_array_new` is 11.6% of array once the rest is done); the
   the refcount to know it is not. Curly's strings are immutable (D24), so
   sharing is already free and needs no copy-on-write; and there is no
   refcount to prove a string unshared, so modifying in place has no safe
-  trigger. The nearest thing, D324's buffer with room for `.=`, is already
+  trigger. The nearest thing, D326's buffer with room for `.=`, is already
   built. Does not transfer.
 - **TARG and PADTMP reuse** (every op writes its result into a pad SV kept
   from one run to the next; `chomp` works in place, pp.c `S_do_chomp`
@@ -458,7 +458,7 @@ value (`rt_array_new` is 11.6% of array once the rest is done); the
 - **`SvGROW`, `sv_grow` (sv.c 1368) and `PERL_STRLEN_ROUNDUP`.** Rounding a
   mutable buffer up leaves room to grow; an immutable string never grows,
   so `str_new`'s exact size is right, and the one case that grows (`.=`)
-  has D324.
+  has D326.
 - **Formatting a Num** (`SNPRINTF_G`, sv.c 44 to 48 and 3153): perl calls
   the C library's `%g` too, so Curly's `snprintf("%.15g")` is already
   perl's way. A shortest-round-trip algorithm (Ryu and the like) prints
@@ -469,7 +469,7 @@ value (`rt_array_new` is 11.6% of array once the rest is done); the
   a decimal with the C library's `strtod` (`Perl_strtod` is defined in this
   build, numeric.c 29 to 121), as Curly does; Curly's integer path is
   already one pass. Nothing to borrow. (`from_string` copies the text
-  before `strtod` because of D324's slices; that copy is not in any
+  before `strtod` because of D326's slices; that copy is not in any
   profile.)
 - **`re_intuit_start` (regexec.c 937): a required substring, a least
   length, anchored or floating, found with `fbm_instr` (util.c 1100).** D240
@@ -548,5 +548,5 @@ profiles were not kept: `apply.py` writes the copies again from a
 - `io_cat.c`, `regex_cat.c`: T7, generated C edited by hand.
 - `trees_exact.c`: T13, the same.
 - `itoa.c`, `itoa2.c`: `snprintf` against two digits at a time.
-- `shiftq.pl`: the quadratic `shift` (T786, fixed since by D325).
+- `shiftq.pl`: the quadratic `shift` (T792, fixed since by D327).
 - `cpu.py`, `rss.py`: the measuring scripts.

@@ -1,6 +1,6 @@
 # Benchmarks
 
-Curly against perl 5.42 (D323). `make bench` runs every program here
+Curly against perl 5.42 (D325). `make bench` runs every program here
 under perl and compiled by `curlyc`, at three sizes, and holds each
 run's output to perl's before its time counts. About three minutes;
 real time, so never part of `make test`.
@@ -33,7 +33,7 @@ arith       8000000    0.650s    0.982s      1.51x      5.3      2.3
 - **grows as size^k**: how each one's time grows with the size. Every
   program's work is linear in its size, or nearly, so perl's k is about
   1. **GROWS FASTER than perl** when curly's k is more than 0.25 above
-  perl's: a cost that is a bug whatever the machine (T785 was found this
+  perl's: a cost that is a bug whatever the machine (T791 was found this
   way). Not trusted when perl's smallest run is under 0.05 seconds.
 - **DIFFERS from perl**: the run printed something else or exited
   otherwise; its time is not counted, and `make bench` exits 1.

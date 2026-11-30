@@ -53,7 +53,7 @@ typedef struct rt_block {
 #define IS_ARRAY ((uint64_t)2)
 #define IS_BUFFER ((uint64_t)4)
 
-// A string `.=` made (D324): its header is followed by the block that
+// A string `.=` made (D326): its header is followed by the block that
 // holds its bytes, its owner, which it keeps alive. The owner is a buffer:
 // this header again (its own owner), then its room, then the bytes. Every
 // string of one buffer begins at the buffer's first byte, and the bytes
@@ -650,7 +650,7 @@ static number from_string(rt_ctx *cx, const rt_str *s) {
     // The C library reads a decimal as perl does, to the nearest double
     // (docs/briefs/step2-literals.py). It is given a copy of the text from
     // `start` to `stop`, ended by a NUL: what follows a string's bytes may
-    // be a longer string's (D324), and `strtod` would read on into it.
+    // be a longer string's (D326), and `strtod` would read on into it.
     uint64_t n = (uint64_t)(stop - start);
     char small[128];
     char *text = n < sizeof small ? small : malloc(n + 1);
@@ -1079,7 +1079,7 @@ static int below_zero(number v) {
     return v.is_int ? v.i < 0 : v.n < 0.0;
 }
 
-// `.=` (D324, T785). perl grows the string where it is, so a loop of
+// `.=` (D326, T791). perl grows the string where it is, so a loop of
 // appends takes time in proportion to what it appends; a copy at every
 // `.=` takes time in proportion to the square of it. A string is never
 // changed (D24), and still a long result of `.=` is made in a buffer with
@@ -1466,7 +1466,7 @@ rt_value rt_array_new(rt_ctx *cx) {
 // collector may not have been shown.
 static void reserve(rt_ctx *cx, rt_array *a, uint64_t count) {
     if (count <= a->room) return;
-    // The room `shift` left at the front is used first (D325): the values
+    // The room `shift` left at the front is used first (D327): the values
     // moved down to the start of the allocation, which `realloc` needs.
     if (a->front != 0) {
         if (a->count != 0) memmove(a->items - a->front, a->items, a->count * sizeof(rt_value));
@@ -1702,7 +1702,7 @@ rt_value rt_unshift(rt_ctx *cx, rt_value array, rt_value list) {
     rt_array *a = changing(cx, array);
     rt_array *from = array_of(cx, list);
     uint64_t more = from->count;
-    // Into the room before the values (D325). When there is not enough, as
+    // Into the room before the values (D327). When there is not enough, as
     // much again as the array holds is made there, as perl's av_unshift
     // does, so that a run of unshifts moves the values a few times in all
     // and not once each.
@@ -1733,7 +1733,7 @@ rt_value rt_shift(rt_ctx *cx, rt_value array) {
     rt_array *a = changing(cx, array);
     if (a->count == 0) return rt_undef();
     rt_value first = a->items[0];
-    // The start moved along, and nothing else (D325, T786): a queue drained
+    // The start moved along, and nothing else (D327, T792): a queue drained
     // with shift takes time in its length, and not in its square.
     a->count -= 1;
     a->items += 1;

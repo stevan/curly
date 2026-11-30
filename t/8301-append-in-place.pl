@@ -1,6 +1,6 @@
 # kind: same
-# .= in a loop, and what an append in place must leave alone (D324,
-# T785): a hundred thousand appends, which under the test knobs (a
+# .= in a loop, and what an append in place must leave alone (D326,
+# T791): a hundred thousand appends, which under the test knobs (a
 # collection at every allocation, the dead kept, a cap of 256 MB) ran out
 # of memory when every .= copied; an older value appended to again, read
 # as a number, appended to itself, kept with nothing else holding its

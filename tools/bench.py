@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The benchmarks (D323): each program of bench/ run under perl 5.42 and
+"""The benchmarks (D325): each program of bench/ run under perl 5.42 and
 compiled by curlyc, at each of its sizes, and timed.
 
     python3 tools/bench.py [NAME ...] [--sizes A,B,C] [--reps N]
@@ -21,7 +21,7 @@ that grows faster than perl's and is a bug whatever the machine; and a
 run past the timeout. The exponent is not trusted when perl's smallest
 run takes less than FLOOR seconds, and the report says so.
 
-Not part of `make test` (D323): the tests use a virtual clock and never
+Not part of `make test` (D325): the tests use a virtual clock and never
 real time, and a shared machine's timings move by tens of percent. The
 compile time is reported apart from the run: perl pays for nothing ahead
 of time, and curlyc pays for Node and the C compiler.
@@ -151,7 +151,7 @@ def megabytes(b):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Curly against perl 5.42, timed (D323).')
+    ap = argparse.ArgumentParser(description='Curly against perl 5.42, timed (D325).')
     ap.add_argument('names', nargs='*', help='the programs of bench/ to run (all, by default)')
     ap.add_argument('--sizes', help='sizes to run at instead of each program\'s own, as A,B,C')
     ap.add_argument('--reps', type=int, default=3, help='runs at each size, the best kept (3)')

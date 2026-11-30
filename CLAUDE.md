@@ -20,7 +20,7 @@ with it), 17a (classes), 19 (regex matching), 21a (stdin, `@ARGV`,
 `%ENV`, `exit`) and 21b (files and handles), and 22a to 22c (numbers
 and the virtual clock); the examples of step 24 that do not wait; the
 fuzzer and several independent reviews; the benchmarks against perl
-(D323, `make bench`). **Not built**: 17b (roles) and
+(D325, `make bench`). **Not built**: 17b (roles) and
 17c (representations), 18 (modules), 20 (`s///`, `split`, `tr`, `qr`),
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward
 (the prelude, types, the metaobject protocol, concurrency, tooling).
@@ -203,7 +203,7 @@ in `pmmc-labs/esoteric-language-workbench`.
 | `runtime/` | `rt.h`, `rt.c` ... (full text in `docs/LAYOUT.md`) |
 | `t/` | Golden tests `NNN-name.pl` and `.expected` ... (full text in `docs/LAYOUT.md`) |
 | `docs/` | The documents above ... (full text in `docs/LAYOUT.md`) |
-| `bench/`, `tools/bench.py`, `tools/bench-run.c` | The benchmarks (D323): each `NAME.pl` takes its size from `@ARGV` and names its kind and sizes in its first lines; `bench.py` holds every run to perl and times it; `bench-run.c` is its launcher, which measures memory |
+| `bench/`, `tools/bench.py`, `tools/bench-run.c` | The benchmarks (D325): each `NAME.pl` takes its size from `@ARGV` and names its kind and sizes in its first lines; `bench.py` holds every run to perl and times it; `bench-run.c` is its launcher, which measures memory |
 | `examples/` | Step 24's programs, each `NAME.pl` and `NAME.expected`, a `same` test held to perl; `BENDS.md`, every refusal or fault the programs met and what was written instead, by decision, and the five refusals it would loosen |
 | `compiler/src/regex.ts` | Step 19's pattern compiler: a pattern to the matcher's instructions and classes (D225 to D244) |
 | `exp/`, `tools/decisions/` | The workbench's: its experiments (`MODELS.md` cites them) and the decision-log browser |
@@ -265,7 +265,7 @@ in `pmmc-labs/esoteric-language-workbench`.
   them and the links (`tools/exe.sh`).
 - `make bench`: each program of `bench/` held to perl and timed, at
   three sizes: CPU time, the ratio, memory, the compile time, and how
-  time grows with the size against perl (D323). About three minutes,
+  time grows with the size against perl (D325). About three minutes,
   real time, and not part of `make test`; a run that differs from perl
   fails it, and a cost that grows faster than perl's is a warning.
   `BENCH="calls hash"` runs some, `BENCH_ARGS=--quick` each once at its

@@ -59,7 +59,7 @@ typedef struct rt_array {
     uint64_t gone;          // how many of its pairs are holes, deleted
     // How many unused values come before `items` in its allocation, left
     // by `shift` and kept for `unshift`, as perl's AvALLOC is to AvARRAY
-    // (D325): the allocation is `items - front`, and `room` counts from
+    // (D327): the allocation is `items - front`, and `room` counts from
     // `items`. Always 0 for a hash.
     uint64_t front;
 } rt_array;
@@ -76,7 +76,7 @@ typedef struct rt_array {
 // string, on the C stack for as long as one operation runs, and never
 // what a runtime function returns. A dead one was a heap string, and was
 // collected: nothing may read it. A slice is a result of `.=`, whose bytes
-// are in a buffer that later appends to it may extend (D324), and are not
+// are in a buffer that later appends to it may extend (D326), and are not
 // followed by a NUL.
 enum { RT_STR_CONSTANT = 0, RT_STR_HEAP = 1, RT_STR_SCRATCH = 2, RT_STR_DEAD = 3, RT_STR_SLICE = 4 };
 
@@ -209,7 +209,7 @@ typedef struct rt_ctx {
     // byte `cursor_at`. It holds no reference and is no root: a string is
     // freed only in a collection, which moves the generation, and a string
     // never changes (D24), so while all three match it is the same string
-    // (two strings of one buffer with one length have the same bytes, D324).
+    // (two strings of one buffer with one length have the same bytes, D326).
     // When they don't, it is not used.
     const char *cursor_bytes;
     uint64_t cursor_len;

@@ -27,7 +27,7 @@
 #               with every document in docs/ beside it, as
 #               build/decisions-*.html
 # make bench    every program of bench/ run under perl and compiled, each run
-#               held to perl's output, and timed (D323); not part of make
+#               held to perl's output, and timed (D325); not part of make
 #               test. BENCH="calls hash" runs some; BENCH_ARGS="--quick"
 #               runs each once at its smallest size
 # make clean    remove build/
@@ -69,7 +69,7 @@ oracle:
 census:
 	@python3 t/census.py
 
-# Real time, so never part of make test (D323): build/bench/results.json.
+# Real time, so never part of make test (D325): build/bench/results.json.
 bench:
 	@python3 tools/bench.py $(BENCH_ARGS) $(BENCH)
 

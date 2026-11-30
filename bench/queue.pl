@@ -3,7 +3,7 @@
 # Queues: an array of the size drained from full with shift, one built
 # with unshift and drained with pop, and a ring of a thousand turned the
 # size times with shift and push. (array.pl's queue stays short, and so
-# never showed that shift moved everything behind it: T786.)
+# never showed that shift moved everything behind it: T792.)
 use v5.42;
 
 my $n = 0 + (shift(@ARGV) // 1000);

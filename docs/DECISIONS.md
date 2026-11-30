@@ -3687,9 +3687,10 @@ for it at run time (a refusal is what D76 already gives). The runtime's
 out-of-bounds read in `rindex` and the signed overflow in `$#a =` are
 bugs of the implementation, fixed to what perl does, and decide nothing.
 
-**D323. Benchmarks: `make bench` holds each program of `bench/` to
+**D325. Benchmarks: `make bench` holds each program of `bench/` to
 perl 5.42 and times both, outside `make test`.** *(Stevan: accepted as
-proposed, 2026-11-30.)* Each program is a `.pl` file that takes its size
+proposed, 2026-11-30. Committed first as D323, and renumbered on
+merging main, whose D323 is class methods.)* Each program is a `.pl` file that takes its size
 from `@ARGV`, with `# bench: micro` or `macro` and `# sizes: A B C` in
 its first lines, and work linear in its size or nearly so.
 `tools/bench.py` compiles each with the driver as a user gets it (the
@@ -3715,11 +3716,12 @@ run anyway); counting instructions under cachegrind (steady, but about
 fifty times slower: later, if the noise is a problem); timing the
 program's C at `-O1` (not what a user gets). The first run found `.=`
 copying its string every time, so that its time grows as the square of
-the string's length or worse (T785).
+the string's length or worse (T791).
 
-**D324. A long result of `.=` is made in a buffer with room after it,
+**D326. A long result of `.=` is made in a buffer with room after it,
 and the next `.=` to it writes there.** *(Stevan asked for the fix,
-2026-11-30; the design is the builder's, his to overturn.)* T785: `.=`
+2026-11-30; the design is the builder's, his to overturn. Committed
+first as D324, and renumbered on merging main, whose D324 is `refaddr`.)* T791: `.=`
 copied its whole string every time, so a loop of appends took time in
 the square of the string's length (80,000 appends, 3.1 seconds, against
 perl's hundredth; a million, hours). Now a result of 64 bytes or more is
@@ -3744,11 +3746,12 @@ buffer for every `.` (a short concatenation would pay for room it never
 uses, and `$s = $s . $t` is rarer than `.=`); a buffer under 64 bytes
 (a copy that small costs what a header does).
 
-**D325. `shift` moves the start of an array and not its values, and
+**D327. `shift` moves the start of an array and not its values, and
 `unshift` uses the room that leaves, as perl's arrays do.** *(Stevan,
 2026-11-30, on the report of `docs/briefs/perl-core/`, item T1; the
-design is perl's `av_shift` and `av_unshift`, reimplemented, not ported.)*
-T786: `shift` moved every value behind the first down one place, so a
+design is perl's `av_shift` and `av_unshift`, reimplemented, not ported.
+Committed first as D325, and renumbered on merging main.)*
+T792: `shift` moved every value behind the first down one place, so a
 queue drained with it took time in the square of its length (100,000
 values, 1.65 seconds against perl's hundredth; a million, minutes).
 `bench/array.pl` did not show it, since its queue stays under fifty; the

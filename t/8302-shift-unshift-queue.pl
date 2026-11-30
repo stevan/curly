@@ -1,6 +1,6 @@
 # kind: same
-# shift and unshift move the start of an array, and not its values (D325,
-# T786): a queue of a million drained with shift, which took minutes when
+# shift and unshift move the start of an array, and not its values (D327,
+# T792): a queue of a million drained with shift, which took minutes when
 # every shift moved what was left; unshift in a loop; and every other way
 # of changing an array after shift and unshift have left room before its
 # values, and arrays collected with that room still there.

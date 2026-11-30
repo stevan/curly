@@ -165,10 +165,10 @@ Four ideas do the cleaning, and `SURFACE.md` applies them:
   open ':std', ':encoding(UTF-8)';` (D39). A long result of `.=` sits
   in a buffer with room after it, which the next `.=` to it fills, so
   a loop of appends takes the time perl's does; the older value keeps
-  its length, and a string's bytes are not followed by a NUL (D324).
+  its length, and a string's bytes are not followed by a NUL (D326).
   An array keeps room before its first value as well as after its
   last: `shift` moves where it starts, and `unshift` fills that room,
-  as perl's arrays do (D325).
+  as perl's arrays do (D327).
 - A string where a number is wanted is a number if it is written as
   one of the shapes perl takes in silence, and faults otherwise (D40).
   perl settles what a string is worth at its first use as a number and
