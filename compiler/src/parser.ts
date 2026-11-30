@@ -3,9 +3,10 @@
 // operator means comes from the table of names; the rules of the language
 // (which `use`, which integers) are the checker's.
 import { refuse } from './errors.ts';
-import { AND_ROW, COMMA_ROW, NAMED_UNARY_ROW, NAMES, NAME_MAX_LENGTH, OPERATORS, PERL_KEYWORDS, PERL_WORDS, PRAGMAS, PRECEDENCE, TERNARY_ROW, infixOp, isLabel, isVersionString, prefixOp, stepOp } from './names.ts';
+import { AND_ROW, COMMA_ROW, CUT_WORDS, NAMED_UNARY_ROW, NAMES, NAME_MAX_LENGTH, OPERATORS, PERL_KEYWORDS, PERL_WORDS, PRAGMAS, PRECEDENCE, TERNARY_ROW, infixOp, isLabel, isVersionString, prefixOp, stepOp } from './names.ts';
 import type { Index, Key, Piece, Token } from './lexer.ts';
-import type { Arm, Chain, Deref, Elem, Expr, HashOp, Label, Param, Pos, Program, Stmt } from './ast.ts';
+import { compileRegex } from './regex.ts';
+import type { Arm, ArrayVar, Attribute, CallRef, Chain, Class, Deref, Elem, Expr, Field, HashOp, Label, Param, Pos, Program, Sderef, Stmt, Sub, Var } from './ast.ts';
 
 // A token as a diagnostic names it. A string is shown if it is short.
 const show = (t: Token): string =>
@@ -20,7 +21,19 @@ const show = (t: Token): string =>
 const unexpected = (t: Token, wanted: string): never =>
     t.kind === 'word' && OPERATORS.has(t.text) && !infixOp(t.text) && !prefixOp(t.text)
         ? refuse(`'${t.text}' is not in the language yet`, t.pos)
+        : t.kind === 'word' && CUT_WORDS.has(t.text)
+        ? refuse(`'${t.text}' is not in the language (${CUT_WORDS.get(t.text)})`, t.pos)
         : refuse(`expected ${wanted}, found ${show(t)}`, t.pos);
+
+// perl's bitwise operators that warn of a numeric comparison as an operand
+// (step 22b, T489), and those comparisons.
+const BITWISE = new Set(['&', '|', '^']);
+const NUMERIC_COMPARISONS = new Set(['==', '!=', '<', '>', '<=', '>=', '<=>']);
+
+// The operators that may follow `rand` or `srand` with no argument (step
+// 22c, T488): none can begin a value, and perl reads each as an operator,
+// in silence.
+const AFTER_BARE = new Set(['==', '!=', '>', '>=', '|', '^', '&&', '||', '>>']);
 
 // The postfix forms of the whole container through a reference (step 13b).
 const WHOLE_OPS = new Set(['->@*', '->%*', '->$#*']);
@@ -31,7 +44,8 @@ const isModifier = (t: Token): boolean => {
     return kind === 'if' || kind === 'while' || kind === 'for';
 };
 
-export const parse = (tokens: readonly Token[]): Program => {
+// `file` is the program's path, as perl is given it too: `__FILE__` (D255).
+export const parse = (tokens: readonly Token[], file = '-'): Program => {
     let i = 0;
     // How many blocks of a `map` or a `grep` are open.
     let blocks = 0;
@@ -46,6 +60,9 @@ export const parse = (tokens: readonly Token[]): Program => {
     // the top level, and a `return` in a sub (D72).
     let depth = 0;
     let inSub = false;
+    // Where the statement being read begins: `$#a = N` stands there and
+    // nowhere else (step 16d, D251).
+    let statementAt: Pos | undefined;
     // Step 15 (D150): the `die`s and `warn`s read in each unit that names
     // a line of its own to perl (a statement, a test, a loop's header, a
     // default), the innermost last. perl's line for a unit over several
@@ -54,12 +71,19 @@ export const parse = (tokens: readonly Token[]): Program => {
     // line may not be made in either.
     const units: Expr[][] = [];
     // A message that ends in a newline written as such carries no line.
-    const endsInNewline = (d: Expr): boolean => {
-        if (d.kind !== 'listop') return false;
-        const last = d.args.at(-1);
-        const text = last?.kind === 'str' ? last.value : last?.kind === 'interp' && last.parts.at(-1)?.kind === 'str' ? (last.parts.at(-1) as { value: string }).value : '';
-        return text.endsWith('\n');
+    // (Step 16d, D261: and a concatenation whose last piece does, and a
+    // `sprintf` whose literal format ends in one, after its last
+    // conversion; perl adds no line to either, E24-die-concat,
+    // E24-die-sprintf.)
+    const newlineAtEnd = (e: Expr | undefined): boolean => {
+        if (e === undefined) return false;
+        if (e.kind === 'str') return e.value.endsWith('\n');
+        if (e.kind === 'interp') { const p = e.parts.at(-1); return p?.kind === 'str' && p.value.endsWith('\n'); }
+        if (e.kind === 'binary' && e.op === '.') return newlineAtEnd(e.right);
+        if (e.kind === 'listop' && e.op === 'sprintf') { const f = e.args[0]; return f?.kind === 'str' && f.value.endsWith('\n'); }
+        return false;
     };
+    const endsInNewline = (d: Expr): boolean => d.kind === 'listop' && newlineAtEnd(d.args.at(-1));
     // Where token `t` ends: a string may hold the ends of lines.
     const lastLine = (t: Token): number => t.pos.line + (t.text.match(/\n/g)?.length ?? 0);
     const unit = <T>(from: Pos, read: () => T, loopTest = false): T => {
@@ -174,11 +198,29 @@ export const parse = (tokens: readonly Token[]): Program => {
             // modifier: `$x = undef if $y;`.
             const follows = open.kind === 'op' ? infixOp(open.text)?.logic
                 : open.kind === 'word' ? isModifier(open)
-                : open.kind !== 'int' && open.kind !== 'num' && open.kind !== 'str' && open.kind !== 'version' && open.kind !== 'var' && open.kind !== '{';
+                : open.kind !== 'int' && open.kind !== 'num' && open.kind !== 'str' && open.kind !== 'version' && open.kind !== 'var' && open.kind !== '{' && open.kind !== 'array' && open.kind !== 'hash' && open.kind !== 'cast';
             if (name.bare && !follows) {
                 refuse(`${head.text} before ${show(open)}: perl takes what follows ${head.text} for its argument; write (${head.text})`, head.pos);
             }
+            // The line of the token itself, as perl has it (T665), and the
+            // path the program was given by.
+            if (head.text === '__LINE__') return { kind: 'int', text: String(head.pos.line), value: BigInt(head.pos.line), pos: head.pos };
+            if (head.text === '__FILE__') {
+                // perl's is bytes, which a program that prints it would
+                // print otherwise than the language.
+                if (/[^\x20-\x7e]/.test(file)) refuse('__FILE__ of a path that is not printable ASCII: perl gives its bytes', head.pos);
+                return { kind: 'str', text: '__FILE__', value: file, pos: head.pos };
+            }
             return { kind: 'constant', name: head.text, pos: head.pos };
+        }
+        // `time` (step 22c, D207): no argument, `time()` too.
+        if (name.kind === 'term') {
+            if (open.kind === '(') {
+                next();
+                if (peek().kind !== ')') refuse(`${head.text} takes no argument`, peek().pos);
+                next();
+            }
+            return { kind: 'apply', name: head.text, args: [], pos: head.pos };
         }
         if (name.kind === 'unary') {
             // One of perl's named unary operators (D41). Brackets after
@@ -188,32 +230,181 @@ export const parse = (tokens: readonly Token[]): Program => {
             // arithmetic and `.`: `length "ab" . "c"` is 3 (T87).
             if (open.kind === '(') {
                 next();
+                if (peek().kind === ')' && name.bare !== undefined) {
+                    next();
+                    return { kind: 'apply', name: head.text, args: [], pos: head.pos };
+                }
                 if (peek().kind === ')') refuse(`${head.text} needs an argument`, head.pos);
                 return { kind: 'apply', name: head.text, args: [bracketed()], pos: head.pos };
             }
-            if (open.kind === ';' || open.kind === ')' || open.kind === ',' || open.kind === '}' || open.kind === 'eof') {
-                refuse(`${head.text} needs an argument`, head.pos);
+            const ends = open.kind === ';' || open.kind === ')' || open.kind === ',' || open.kind === '}' || open.kind === 'eof' || (open.kind === 'word' && isModifier(open));
+            // `rand` and `srand` with no argument (step 22c, D207): where an
+            // expression ends, and before the operators that cannot begin a
+            // value, which perl reads as operators (T488); before any other
+            // perl takes what follows for the argument if it can (`rand * 2`
+            // is `rand(*2)`, T485).
+            const operator = open.kind === '?' || (open.kind === 'op' && AFTER_BARE.has(open.text));
+            if ((ends || operator) && name.bare !== undefined) return { kind: 'apply', name: head.text, args: [], pos: head.pos };
+            if (ends) refuse(`${head.text} needs an argument`, head.pos);
+            if (name.bare !== undefined && (open.kind === 'op' || open.kind === 'word') && infixOp(open.text) && !prefixOp(open.text)) {
+                refuse(`${head.text} before '${open.text}': perl takes what follows ${head.text} for its argument; write ${head.text}() ${open.text} ...`, head.pos);
             }
             const arg = expression(NAMED_UNARY_ROW);
             // `ref $r . "x"` is `ref($r . "x")` to perl, which is never a
             // reference (T242): what was meant is the other grouping.
-            if (head.text === 'ref' && arg.kind === 'binary' && !arg.bracketed) {
-                refuse(`ref before '${arg.op}': perl takes all of it for ref's argument, which is then no reference; write ref(...) ${arg.op} ...`, head.pos);
+            // (And `blessed` and `reftype`, step 17a.)
+            if ((head.text === 'ref' || head.text === 'blessed' || head.text === 'reftype') && arg.kind === 'binary' && !arg.bracketed) {
+                refuse(`${head.text} before '${arg.op}': perl takes all of it for ${head.text}'s argument, which is then no reference; write ${head.text}(...) ${arg.op} ...`, head.pos);
             }
             return { kind: 'apply', name: head.text, args: [arg], pos: head.pos };
         }
         if (name.kind !== 'function') return refuse(`${head.text} is a statement, and has no value`, head.pos);
+        // `close $fh;` (step 21b, D283): one scalar variable with no
+        // brackets, before the statement's end, a modifier or `or`. perl's
+        // `close $fh || die` is `close($fh || die)`.
+        if (head.text === 'close' && open.kind === 'var') {
+            const v = next();
+            const after = peek();
+            if (!(ends(after) || isModifier(after) || (after.kind === 'op' && after.text === 'or'))) {
+                refuse(`${show(after)} after close $${open.name}: without brackets close takes one scalar variable, and then the statement ends, or a modifier or 'or' follows (D283); write close(...)`, after.pos);
+            }
+            return { kind: 'apply', name: head.text, args: [{ kind: 'var', name: open.name, pos: v.pos }], pos: head.pos };
+        }
+        if (head.text === 'close' && open.kind === '(' && tokens[i + 1]!.kind === ')') refuse('close() with no file handle: to perl it closes the handle selected last, which is not in the language (D283); write close($fh)', head.pos);
         // perl takes `substr $s, 0, 1` as well: a list operator's
         // arguments without brackets, which D21 is wary of.
         if (open.kind !== '(') refuse(`${head.text} needs brackets round its arguments: ${head.text}(...)`, head.pos);
         next();
         const args = peek().kind === ')' ? [] : list();
         closing();
-        const max = name.min + name.rt.length - 1;
+        const max = name.min + name.rt.length - 1 - (name.changes !== undefined ? 1 : 0);
+        // `substr($s, OFFSET, LENGTH, REPLACEMENT);` (step 16d, D254): a
+        // statement that begins with it and is no more than it, on a
+        // scalar variable, which `simple` makes an assignment of.
+        if (name.changes !== undefined && args.length === name.changes) {
+            const after = peek();
+            const alone = statementAt !== undefined && statementAt.line === head.pos.line && statementAt.col === head.pos.col && (ends(after) || isModifier(after));
+            if (!alone) refuse(`${head.text} of ${args.length} arguments is a statement of its own here, ${head.text}($s, ...);: perl gives it a value too, which is not in the language`, head.pos);
+            const target = args[0]!;
+            if (target.kind !== 'var' || target.bracketed) refuse(`${head.text} of ${args.length} arguments changes its first, which is a scalar variable here: $s`, target.pos);
+            return { kind: 'apply', name: head.text, args, pos: head.pos };
+        }
         if (args.length < name.min || args.length > max) {
             refuse(`${head.text} takes ${name.min} to ${max} arguments, and here are ${args.length}`, head.pos);
         }
         return { kind: 'apply', name: head.text, args, pos: head.pos };
+    };
+
+    // `open(TARGET, MODE, PATH)`, the word just read (step 21b; D270,
+    // D271): three arguments in brackets, the first `my $fh` or a scalar
+    // variable, the second one of three literals. Built as the builtin
+    // named for the mode, of the path and then of the target assigned its
+    // handle: the path is worked out first, and the variable is given a
+    // handle whether the file opens or not (T686).
+    const open_ = (head: Token): Expr => {
+        const shape = "open is written open(my $fh, MODE, PATH), or with a scalar variable for my $fh: three arguments, in brackets (D270)";
+        if (peek().kind !== '(') return refuse(`open without brackets: ${shape}`, head.pos);
+        next();
+        const first = next();
+        let target: Expr & ({ kind: 'my' } | { kind: 'var' });
+        if (first.kind === 'word' && NAMES.get(first.text)?.kind === 'my') {
+            const v = next();
+            if (v.kind !== 'var') return refuse(`after 'my' in open, expected a scalar variable, found ${show(v)}: ${shape}`, v.pos);
+            target = { kind: 'my', name: own(v), pos: first.pos };
+        } else if (first.kind === 'var') {
+            target = { kind: 'var', name: first.name, pos: first.pos };
+        } else if (first.kind === 'word' && /^[A-Z_][A-Z0-9_]*$/.test(first.text)) {
+            return refuse(`open(${first.text}, ...): a bareword file handle, which perl ${NAMES.has(first.text) ? 'keeps for its own' : 'refuses under use v5.42'} (D270); ${shape}`, first.pos);
+        } else {
+            return refuse(`open's first argument is my $fh or a scalar variable, and here is ${show(first)}: take the handle into a my, and store it after (D271)`, first.pos);
+        }
+        if (peek().kind !== ',') return refuse(`${show(peek())} after open's first argument: it is my $fh or a scalar variable alone, not an element or anything worked out (D271); ${shape}`, peek().pos);
+        next();
+        const mode = next();
+        if (peek().kind === ')' ) {
+            return refuse(`open with two arguments: perl reads the mode out of the name, by its first characters; ${shape}`, mode.pos);
+        }
+        // (A string with a variable in it has no value of its own.)
+        if (mode.kind !== 'str' || mode.bare || !(mode.value === '<' || mode.value === '>' || mode.value === '>>')) {
+            return refuse(`open's second argument is one of the literals '<', '>' and '>>', and here is ${show(mode)}: a mode with a layer, a '+', a pipe or a blank, and one worked out, are not in the language (D270)`, mode.pos);
+        }
+        if (peek().kind !== ',') return refuse(`${show(peek())} after open's mode: ${shape}`, peek().pos);
+        next();
+        const outer = inList;
+        inList = true;
+        const path = expression(COMMA_ROW);
+        inList = outer;
+        if (peek().kind === ',') return refuse(`open with more than three arguments: ${shape}`, peek().pos);
+        const after = peek();
+        if (after.kind === 'op' && (infixOp(after.text)?.row ?? 0) > COMMA_ROW) {
+            refuse(`'${after.text}' in open's arguments takes them all for its left side, to perl: put it after the closing bracket, open(...) ${after.text} ...`, after.pos);
+        }
+        closing();
+        const handle: Expr = { kind: 'apply', name: 'open handle', args: target.kind === 'my' ? [] : [{ kind: 'var', name: target.name, pos: target.pos }], pos: target.pos };
+        // The handle first, then the name: perl has made the handle, or taken
+        // the one the variable holds, before the name is worked out (step
+        // 21b's independent review; T698, D287).
+        return { kind: 'apply', name: `open ${mode.value}`, args: [{ kind: 'assign', op: '=', target, value: handle, pos: target.pos }, path], pos: head.pos };
+    };
+
+    // A sub's signature, or its block with none, next (D72): its
+    // parameters, the closing bracket read. A sub with no signature takes
+    // any number of arguments and sees none (D105): to perl they are in
+    // @_, which is not in the language. That is `sub f(@)`, a slurpy
+    // parameter with no name.
+    const signature = (): Param[] => {
+        const bare = peek().kind === '{';
+        const open = bare ? peek() : next();
+        const params: Param[] = bare ? [{ slurpy: true, pos: open.pos }] : [];
+        while (!bare && peek().kind !== ')') {
+            const v = next();
+            // A slurpy parameter, `@rest` or `@`: the last, and with
+            // no default; perl compiles neither otherwise (T182).
+            if (v.kind === 'array') {
+                const after = peek();
+                if (after.kind === 'op' && (after.text === '=' || after.text === '//=' || after.text === '||=')) refuse('a slurpy parameter has no default: perl refuses one', after.pos);
+                if (after.kind !== ')') refuse(`${v.text} takes every argument that is left, so it is the last parameter: perl refuses one after it`, after.pos);
+                params.push(v.name === '' ? { slurpy: true, pos: v.pos } : { slurpy: true, rest: { kind: 'myarray', name: v.name, pos: v.pos }, pos: v.pos });
+                continue;
+            }
+            // A last parameter that is a hash, `%opts` or `%` alone
+            // (step 12b). tree-sitter-perl takes `:$x`, and perl
+            // doesn't (T55).
+            if (v.kind === 'hash') {
+                const after = peek();
+                if (after.kind === 'op' && (after.text === '=' || after.text === '//=' || after.text === '||=')) refuse('a slurpy parameter has no default: perl refuses one', after.pos);
+                if (after.kind !== ')') refuse(`${v.text} takes every argument that is left, so it is the last parameter: perl refuses one after it`, after.pos);
+                params.push(v.name === '' ? { slurpy: true, hash: true, pos: v.pos } : { slurpy: true, hash: true, rest: { kind: 'myarray', name: v.name, hash: true, pos: v.pos }, pos: v.pos });
+                continue;
+            }
+            if (v.kind !== 'var') return refuse(`a parameter is $name or, last, @name, found ${show(v)}`, v.pos);
+            const assign = peek();
+            let param: Param = v.name === '' ? { pos: v.pos } : { my: { kind: 'my', name: own(v), pos: v.pos }, pos: v.pos };
+            if (assign.kind === 'op' && (assign.text === '=' || assign.text === '//=' || assign.text === '||=')) {
+                next();
+                param = { ...param, op: assign.text };
+                if (peek().kind !== ',' && peek().kind !== ')') {
+                    const outer = inList;
+                    inList = true;
+                    param = { ...param, default: unit(v.pos, () => expression(COMMA_ROW)) };
+                    inList = outer;
+                } else if (v.name !== '') {
+                    refuse(`'${assign.text}' with no default after it: perl refuses it`, assign.pos);
+                }
+            } else if (assign.kind === 'op') {
+                refuse(`'${assign.text}' in a signature: a default is given with =, //= or ||=`, assign.pos);
+            }
+            params.push(param);
+            const after = peek();
+            if (after.kind === ',') {
+                next();
+                if (peek().kind === ',') refuse('two commas together in a signature', peek().pos);
+            } else if (after.kind !== ')') {
+                unexpected(after, "',' or ')'");
+            }
+        }
+        if (!bare) next();
+        return params;
     };
 
     // The items of a list as far as `end`, the opening bracket read: each
@@ -289,8 +480,46 @@ export const parse = (tokens: readonly Token[]): Program => {
 
     // What an arrow may follow (step 13a): a scalar variable, an element, a
     // call, `[ ]` and `{ }`, and brackets round one value.
+    // (Step 14: and a call through a reference, a sub with no name, and
+    // `__SUB__`; `\&name` in brackets, T373.)
     const arrowable = (e: Expr): boolean =>
-        e.kind === 'var' || e.kind === 'elem' || e.kind === 'chain' || e.kind === 'invoke' || e.kind === 'anon' || (e.bracketed === true && e.kind !== 'list');
+        e.kind === 'var' || e.kind === 'elem' || e.kind === 'chain' || e.kind === 'invoke' || e.kind === 'anon' || (e.bracketed === true && e.kind !== 'list')
+        || e.kind === 'callref' || e.kind === 'anonsub' || e.kind === 'cursub'
+        // (Step 17a: and a method call, and `new`; D323, a class method's.)
+        || e.kind === 'methcall' || e.kind === 'classcall' || e.kind === 'new';
+
+    // A method's name, after its arrow, and its arguments (step 17a): in
+    // brackets hard against the name, or none. `$o->m (1)` is perl's too,
+    // and refused, as a blank before the bracket of a call through a
+    // reference is.
+    const methodArguments = (name: Token): Expr[] => {
+        const open = peek();
+        if (open.kind !== '(') return [];
+        if (!touching(i - 1)) refuse(`a blank between the method's name ${name.text} and its bracket: perl takes it, and reads on; write it hard against the name, ->${name.text}(...)`, open.pos);
+        return callArguments();
+    };
+
+    // The arguments of a call through a reference, its bracket next (step
+    // 14): as a call by name has them (D72, T137).
+    const callArguments = (): Expr[] => {
+        next();
+        const outer = inList;
+        inList = true;
+        const args: Expr[] = [];
+        while (peek().kind !== ')') {
+            if (peek().kind === ',') refuse("a comma with no argument before it: perl leaves it out, in silence, where it doesn't refuse it", peek().pos);
+            args.push(expression(COMMA_ROW));
+            const t = peek();
+            if (t.kind === 'op' && (infixOp(t.text)?.row ?? 0) > COMMA_ROW) {
+                refuse(`'${t.text}' in a list of arguments takes the whole list for its left side, to perl: bracket what it joins`, t.pos);
+            }
+            if (t.kind !== ',') break;
+            next();
+        }
+        inList = outer;
+        closing();
+        return args;
+    };
 
     // The subscripts that follow what an arrow may follow, each an element
     // through a reference (step 13a): after an arrow, and between two
@@ -327,11 +556,51 @@ export const parse = (tokens: readonly Token[]): Program => {
                 const deref: Deref = hash ? { kind: 'deref', head: e, hash: true, pos: e.pos } : { kind: 'deref', head: e, pos: e.pos };
                 return hash ? { kind: 'slice', name: '', deref, indexes, hash: true, pos: e.pos } : { kind: 'slice', name: '', deref, indexes, pos: e.pos };
             }
+            // A call through a reference (step 14): after an arrow, and with
+            // the arrow left out after a subscript or another such call, as
+            // perl has it (T367, T374).
+            const callable_ = subscripted || e.kind === 'callref';
+            if ((t.kind === 'op' && t.text === '->' && tokens[i + 1]!.kind === '(' && arrowable(e)) || (callable_ && t.kind === '(')) {
+                if (t.kind === '(' && !touching(i - 1)) refuse("a blank before the bracket of a call through a reference: perl takes it, and reads on; write it hard against what it calls, $h{f}(...)", t.pos);
+                if (t.kind === 'op') next();
+                const call: CallRef = { kind: 'callref', head: e, args: callArguments(), pos: e.pos };
+                e = call;
+                continue;
+            }
+            // A method call (step 17a; D172), `->&` a `my method`'s (T424).
+            if (t.kind === 'op' && (t.text === '->' || t.text === '->&') && tokens[i + 1]!.kind === 'word' && arrowable(e)) {
+                next();
+                const name = next();
+                const lexical = t.text === '->&';
+                if (name.text.includes('::') && !(name.text.startsWith('SUPER::') && !name.text.slice(7).includes('::') && !lexical)) {
+                    refuse(name.text.startsWith('next::') ? `->${name.text}: perl's next::method is not in the language (T417); $self->SUPER::m(...) says it`
+                        : `->${name.text}: a method named with its class is called with no dispatch, and is not in the language (T431); $self->SUPER::m(...) calls the parent's`, name.pos);
+                }
+                const method = name.text.startsWith('SUPER::') ? name.text.slice(7) : name.text;
+                // `$c->new(...)`, which the resolver allows on a class
+                // method's first parameter alone (D323).
+                if (!lexical && name.text === 'new' && e.kind === 'var' && !e.bracketed) {
+                    const args = methodArguments(name);
+                    e = { kind: 'new', via: e, args, pos: e.pos };
+                    continue;
+                }
+                if (!lexical && method === 'new') refuse(`->${name.text}: new is called on a class's name (D173): NAME->new(...), or __CLASS__->new(...) in a method, or $c->new(...) on a class method's first parameter (D323)`, name.pos);
+                if (!lexical && ['isa', 'can', 'DOES', 'VERSION'].includes(method)) refuse(`->${method}: the methods UNIVERSAL gives every object are not in the language (T416)${method === 'isa' ? ': the operator says it, $o isa NAME' : ''}`, name.pos);
+                const args = methodArguments(name);
+                e = name.text.startsWith('SUPER::') ? { kind: 'methcall', invocant: e, name: method, args, super: true, pos: name.pos }
+                    : lexical ? { kind: 'methcall', invocant: e, name: method, args, lexical: true, pos: name.pos }
+                    : { kind: 'methcall', invocant: e, name: method, args, pos: name.pos };
+                continue;
+            }
+            if (t.kind === 'op' && t.text === '->&') refuse("'->&' after this: a call of a my method is $self->&name(...)", t.pos);
+            if (e.kind === 'var' && t.kind === '(' && touching(i - 1)) refuse(`$${e.name}(...) is not perl's: a call through a reference is $${e.name}->(...)`, t.pos);
+            if (e.kind === 'invoke' && t.kind === '(') refuse("a bracket after a call by name: perl does not compile name()(...) (T374); write name()->(...)", t.pos);
+            if (e.kind === 'callref' && t.kind === '{' && touching(i - 1)) refuse("'{' hard after a call through a reference: perl takes it for a key of what the call gives; write the arrow, ->{...}", t.pos);
             if (t.kind === 'op' && t.text === '->') {
                 if (!arrowable(e)) break;
                 // (The lexer has seen that a bracket is hard after it.)
                 next();
-            } else if (subscripted && t.kind === '[') {
+            } else if ((subscripted || e.kind === 'callref') && t.kind === '[') {
                 if (!touching(i - 1)) refuse("a blank between two subscripts: perl takes it, and reads on; write them hard together, $a[0][1]", t.pos);
             } else if (subscripted && t.kind === '{' && t.subscript) {
                 // (A key's brace hard after the last.)
@@ -466,21 +735,47 @@ export const parse = (tokens: readonly Token[]): Program => {
         const name = NAMES.get(head.text)!;
         if (name.kind !== 'arrayop') throw new Error('not an array builtin');
         const open = peek().kind === '(';
-        if (!open && (name.shape === 'splice' || name.shape === 'scalar')) refuse(`${head.text} needs brackets: ${head.text}(@a${name.shape === 'splice' ? ', ...' : ''})`, head.pos);
+        if (!open && name.shape === 'splice') refuse(`${head.text} needs brackets: ${head.text}(@a, ...)`, head.pos);
+        // `scalar @a`, `scalar %h`, `scalar $r->@*` (step 16d, D250): the
+        // named unary operator it is. perl's takes any expression, and
+        // reads on through anything that binds tighter than it: `scalar @a
+        // + 1` is `scalar(@a + 1)`. Here it takes an array or a hash and
+        // nothing more, and what perl would read on through is refused.
+        const bare = !open && name.shape === 'scalar';
+        if (bare) {
+            const t = peek();
+            const may = t.kind === 'array' || t.kind === 'hash' || t.kind === 'var' || t.kind === 'cast' || (t.kind === 'word' && (t.text === 'keys' || t.text === 'values' || t.text === 'reverse'));
+            if (!may) refuse(`scalar without brackets takes an array or a hash, found ${show(t)}: scalar @a, or scalar(...)`, t.pos);
+        }
+        const shut = (): void => {
+            if (bare) bareOperand(head, 'scalar @a');
+            else closing();
+        };
         if (open) next();
+        // `scalar reverse LIST` and `scalar(reverse LIST)` (step 16d,
+        // D258): the list joined and its characters reversed. perl's
+        // `reverse` where one value is wanted is that too, decided by its
+        // context, which the language does not lean on; with `scalar` the
+        // program says which it means.
+        if (name.shape === 'scalar' && peek().kind === 'word' && peek().text === 'reverse') {
+            const word = next();
+            const of = listOp(word);
+            shut();
+            return { kind: 'listop', op: 'scalar reverse', args: of.kind === 'listop' ? of.args : [], pos: head.pos };
+        }
         // `scalar(%h)`, `scalar(keys %h)` and `scalar(values %h)`: how
         // many keys the hash has (T219).
         if (name.shape === 'scalar' && (peek().kind === 'hash' || (peek().kind === 'word' && (peek().text === 'keys' || peek().text === 'values')))) {
             const first = next();
             const of: { name: string; at: Pos; deref?: Deref } = first.kind === 'hash' ? { name: first.name, at: first.pos } : hashOp(first);
-            closing();
+            shut();
             return of.deref === undefined ? { kind: 'hashop', op: 'count', name: of.name, pos: head.pos, at: of.at } : { kind: 'hashop', op: 'count', name: '', deref: of.deref, pos: head.pos, at: of.at };
         }
         const array = peek();
         // Through a reference (step 13b): `push $r->@*, ...`, `scalar(%{ $h })`.
         const d = array.kind === 'array' ? undefined : container();
         if (d !== undefined && name.shape === 'scalar' && d.kind === 'deref' && d.hash) {
-            closing();
+            shut();
             return { kind: 'hashop', op: 'count', name: '', deref: d, pos: head.pos, at: array.pos };
         }
         // perl's `shift` alone shifts the program's arguments, or a sub's
@@ -507,8 +802,8 @@ export const parse = (tokens: readonly Token[]): Program => {
             next();
             return made(itemsTo(')'));
         }
-        if (open) {
-            closing();
+        if (open || bare) {
+            shut();
             return made([]);
         }
         // `pop @a + 1` doesn't compile in perl, and `pop @a || 0` does
@@ -538,8 +833,26 @@ export const parse = (tokens: readonly Token[]): Program => {
 
     // `sort LIST` and `sort { ... } LIST`, the word just read (step 10c).
     const sort = (head: Token): Expr => {
+        // `sort(LIST)` and `sort({ ... } LIST)`, the bracket hard against
+        // the word (step 16d, D262): perl is silent for it, and reads in
+        // the brackets what it reads after a bare `sort`, so the same
+        // refusals hold there (a word or a scalar first is a sub to compare
+        // by: perl's `sort(l ("cab"))` sorts by `l`). With a blank before
+        // the bracket perl warns, as T190 has it; and it does not compile
+        // a subscript after the brackets.
+        if (peek().kind === '(') {
+            if (!touching(i - 1)) refuse('sort, a blank and a bracket: perl warns that it is read as a function, and the brackets hold all of its list; write sort(...) or sort LIST', peek().pos);
+            next();
+            if (peek().kind === ')') refuse('sort needs a list', peek().pos);
+            const made = sortBody(head);
+            closing();
+            if (peek().kind === '[') refuse("'[' after sort(...): perl does not compile it; bracket the whole, (sort(...))[...]", peek().pos);
+            return made;
+        }
+        return sortBody(head);
+    };
+    const sortBody = (head: Token): Expr => {
         const first = peek();
-        if (first.kind === '(') refuse('sort takes no brackets of its own: sort LIST, or sort { ... } LIST', first.pos);
         if (first.kind === '{') {
             next();
             const { body, items } = blockAndList(head, false);
@@ -585,7 +898,7 @@ export const parse = (tokens: readonly Token[]): Program => {
         // The block's value is its last statement's (T176).
         const last = body.at(-1);
         // And `true` after a `say` or a `print`, as a sub's is (D70).
-        if (last?.kind !== 'do' && !(says && last?.kind === 'call')) refuse(`${head.text}'s block ends in an expression, which is its value`, (last ?? close).pos);
+        if ((last?.kind !== 'do' || last.novalue) && !(says && last?.kind === 'call')) refuse(`${head.text}'s block ends in an expression, which is its value`, (last ?? close).pos);
         const after = peek();
         if (after.kind === ',') refuse(`a comma after ${head.text}'s block: perl does not compile it`, after.pos);
         if (ends(after) || after.kind === ')' || after.kind === ']' || after.kind === 'eof' || isModifier(after)) refuse(`${head.text} needs a list after its block`, after.pos);
@@ -638,6 +951,21 @@ export const parse = (tokens: readonly Token[]): Program => {
         return { kind: 'invoke', name: head.text, args, pos: head.pos };
     };
 
+    // A class's name, or `__CLASS__` (`cls` undefined), and the arrow
+    // after it (step 17a): `new` and its arguments (D173), or a class
+    // method's name and its (D323); which names are class methods is the
+    // resolver's to say.
+    const classCall = (head: Token, cls: string | undefined): Expr => {
+        const arrow = next();
+        const shown = cls ?? '__CLASS__';
+        if (arrow.text === '->&' || tokens[i]!.kind !== 'word') refuse(`${shown}${arrow.text}...: after a class's name comes ->new(...)`, arrow.pos);
+        const name = next();
+        if (name.text.includes('::')) refuse(`${shown}->${name.text}: a method named with its class is called with no dispatch, and is not in the language (T431)`, name.pos);
+        const args = methodArguments(name);
+        if (name.text !== 'new') return cls === undefined ? { kind: 'classcall', name: name.text, args, pos: name.pos } : { kind: 'classcall', cls, name: name.text, args, pos: name.pos };
+        return cls === undefined ? { kind: 'new', args, pos: head.pos } : { kind: 'new', cls, args, pos: head.pos };
+    };
+
     // A prefix operator and its operand, the operator just read: the
     // operand may hold only what binds tighter than the operator.
     const prefixed = (t: Token, row: number): Expr => {
@@ -667,6 +995,8 @@ export const parse = (tokens: readonly Token[]): Program => {
     // a prefix operator and its operand.
     const primary = (): Expr => {
         const t = next();
+        // A pattern alone matches `$_` (D234, D85).
+        if (t.kind === 'match') return refuse('a pattern alone matches $_: write $_ =~ /.../, or the variable it is for (D234, D85)', t.pos);
         // JavaScript reads `0x1F`, `0b101` and `0o17` as perl does, and a
         // decimal to the nearest double, as perl does too.
         const digits = t.text.replaceAll('_', '');
@@ -694,6 +1024,10 @@ export const parse = (tokens: readonly Token[]): Program => {
                 : p.kind === 'deref' ? (p.last ? { kind: 'deref', head: piece(p.head), last: true, pos: p.pos } : { kind: 'deref', head: piece(p.head), pos: p.pos })
                 : p.kind === 'sderef' ? { kind: 'sderef', head: piece(p.head), pos: p.pos }
                 : p.kind === 'dslice' ? { kind: 'slice', name: '', deref: { kind: 'deref', head: piece(p.head), pos: p.pos }, indexes: p.indexes.map(index), pos: p.pos }
+                // A case escape (step 16d, D256): the builtin it is, of
+                // the string its pieces make.
+                : p.kind === 'case' ? { kind: 'apply', name: p.op, args: [{ kind: 'interp', text: t.text, parts: p.pieces.length > 0 ? p.pieces.map(piece) : [{ kind: 'str', text: '', value: '', pos: p.pos }], pos: p.pos }], pos: p.pos }
+                : p.kind === 'errno' ? { kind: 'apply', name: '$!', args: [], pos: p.pos }
                 : { kind: p.kind, name: p.name, pos: p.pos };
             const parts = t.pieces.map(piece);
             return { kind: 'interp', text: t.text, parts, pos: t.pos };
@@ -708,6 +1042,17 @@ export const parse = (tokens: readonly Token[]): Program => {
             return { kind: 'str', text: t.text, value: t.value, pos: t.pos };
         }
         if (t.kind === 'hash') return { kind: 'array', name: t.name, hash: true, pos: t.pos };
+        if (t.kind === 'readline') {
+            // `<STDIN>` (step 21a, D211): a line, or every line where a
+            // list is wanted. perl does not compile a subscript after it.
+            const after = peek();
+            if (after.kind === '[' || after.kind === '{' || (after.kind === 'op' && after.text === '->')) {
+                refuse(`${show(after)} after ${t.text}: take the line into a my first, or the lines into an array`, after.pos);
+            }
+            // `<$fh>` (step 21b, D281): of the handle the variable holds.
+            if (t.name !== undefined) return { kind: 'readline', handle: { kind: 'var', name: t.name, pos: { line: t.pos.line, col: t.pos.col + 1 } }, pos: t.pos };
+            return { kind: 'readline', pos: t.pos };
+        }
         if (t.kind === 'qw') {
             // `qw(a b)` is `('a', 'b')`, a bracketed list (step 16a, D122;
             // T260), and may be sliced as one.
@@ -736,6 +1081,8 @@ export const parse = (tokens: readonly Token[]): Program => {
             }
             // Brackets round one value, and an arrow (step 13a).
             if (!isList && peek().kind === 'op' && peek().text.startsWith('->')) return stepAfter(chained(inner));
+            // perl does not compile `(EXPR)(...)` (T374).
+            if (peek().kind === '(') refuse('a bracket after brackets: perl does not compile (...)(...) (T374); a call through a reference is (...)->(...)', peek().pos);
             if (peek().kind !== '[') return inner;
             const open = next();
             const indexes = itemsTo(']');
@@ -793,10 +1140,44 @@ export const parse = (tokens: readonly Token[]): Program => {
         // and a new hash (step 13a; D113). Which brace is a hash is the
         // lexer's to say.
         if (t.kind === '[') return stepAfter(chained({ kind: 'anon', items: itemsTo(']'), pos: t.pos }));
-        if (t.kind === '{' && t.anon) return stepAfter(chained({ kind: 'anon', items: itemsTo('}'), hash: true, pos: t.pos }));
+        if (t.kind === '{' && t.anon) {
+            // perl guesses between a block and a new hash for a brace
+            // first in a hash's key, and first in the brackets, however
+            // many, hard after `sort`, `say`, `print` or `printf`: a hash
+            // when `}` is next, or a word, a whole number or a string
+            // and then `=>`, or a comma if the word does not begin with
+            // a small letter; anything else is a block to it, which it
+            // does not compile there (T736, D304). Here the two stand
+            // on one line, where perl looks past the end of a line too.
+            let b = i - 2;
+            const before = tokens[b];
+            const inKey = before?.kind === '{' && before.subscript === true;
+            while (tokens[b]?.kind === '(') b -= 1;
+            const word = tokens[b];
+            const kind = word?.kind === 'word' && b < i - 2 ? NAMES.get(word.text)?.kind : undefined;
+            if (inKey || kind === 'statement' || kind === 'sort') {
+                const [first, second] = [tokens[i]!, tokens[i + 1]];
+                const term = (first.kind === 'str' && /^(?:['"q]|\w+$)/.test(first.text)) || ((first.kind === 'word' || first.kind === 'int') && /^\w+$/.test(first.text));
+                const hash = first.kind === '}' || (term && second?.kind === ',' && second.pos.line === first.pos.line && (second.text === '=>' || !/^[a-z]/.test(first.text) || first.kind === 'str'));
+                if (!hash) refuse(`'{' first in ${inKey ? "a hash's key" : `the brackets of ${word!.text}`}: perl guesses whether it is a block, and compiles a new hash there only when it begins with a word or a string and a comma (T736); write +{ ... }`, t.pos);
+            }
+            return stepAfter(chained({ kind: 'anon', items: itemsTo('}'), hash: true, pos: t.pos }));
+        }
         // `\@a` and `\%h` (step 13a; D110).
         if (t.kind === 'op' && t.text === '\\') {
             const what = next();
+            // `\&name` (step 14): a reference to a named sub of the
+            // program's. perl takes what follows for `\(&name...)`: a call
+            // and a reference to what it gives (T373).
+            if (what.kind === 'op' && what.text === '&') {
+                const word = next();
+                if (!callable(word) || !touching(i - 2)) return refuse(`\\& before ${show(word)}: \\& takes the name of one of the program's subs, hard against it, \\&name`, what.pos);
+                const after = peek();
+                if (after.kind === '(' || after.kind === '[' || after.kind === '{' || (after.kind === 'op' && after.text.startsWith('->'))) {
+                    refuse(`${show(after)} after \\&${word.text}: perl calls ${word.text} and takes a reference to what it gives; bracket the reference, (\\&${word.text})->(...)`, after.pos);
+                }
+                return { kind: 'subref', name: word.text, pos: t.pos };
+            }
             const after = peek();
             const subscripted = after.kind === '[' || (after.kind === '{' && after.subscript === true) || (after.kind === 'op' && after.text.startsWith('->'));
             // `\$r->@*` and `\@{ $r }` (step 13b): a list of a reference to
@@ -849,7 +1230,35 @@ export const parse = (tokens: readonly Token[]): Program => {
             return { kind: 'my', name: own(v), pos: t.pos };
         }
         const name = t.kind === 'word' ? NAMES.get(t.text) : undefined;
-        if (name?.kind === 'constant' || name?.kind === 'unary' || name?.kind === 'function' || name?.kind === 'statement') return apply(t);
+        if (name?.kind === 'constant' || name?.kind === 'unary' || name?.kind === 'function' || name?.kind === 'statement' || name?.kind === 'term') return apply(t);
+        // `eof(STDIN)` (step 21a, D214): brackets always, and STDIN in them.
+        // `eof()` is the files of @ARGV to perl, and `eof` alone the handle
+        // read last (T509).
+        if (name?.kind === 'eof') {
+            const open = next();
+            if (open.kind !== '(') return refuse(`eof is written with brackets, eof(STDIN) or eof($fh): eof alone is the handle perl read last (D214)`, t.pos);
+            const h = peek();
+            if (h.kind === ')') return refuse('eof() is the files named in @ARGV, or stdin, to perl, and not in the language (D214): eof(STDIN)', t.pos);
+            // `eof($fh)` (step 21b, D281): of a file handle, one value.
+            if (h.kind !== 'word' || NAMES.get(h.text)?.kind !== 'stdin') {
+                if (h.kind === 'word' && (NAMES.get(h.text)?.kind === 'handle' || /^[A-Z][A-Z0-9_]*$/.test(h.text))) return refuse(`eof(${h.text}): eof takes STDIN, or a file handle in a variable, eof($fh) (D214, D281)`, h.pos);
+                const of = expression(COMMA_ROW);
+                if (peek().kind !== ')') return refuse('eof takes one file handle, eof($fh) (D281)', peek().pos);
+                next();
+                return { kind: 'apply', name: 'eof handle', args: [of], pos: t.pos };
+            }
+            next();
+            if (peek().kind !== ')') return refuse('eof takes STDIN here, eof(STDIN), or one file handle, eof($fh) (D214, D281)', h.pos);
+            next();
+            return { kind: 'stdineof', pos: t.pos };
+        }
+        // A handle where a value is wanted (step 21a, D218): perl reads
+        // `printf(STDOUT ...)` as a handle and a list, which the language
+        // writes without the bracket.
+        if (name?.kind === 'open') return open_(t);
+        if (name?.kind === 'errno') return { kind: 'apply', name: t.text, args: [], pos: t.pos };
+        if (name?.kind === 'handle') return refuse(`${t.text} stands right after say, print or printf, a blank between and no bracket before it: printf ${t.text} ...;`, t.pos);
+        if (name?.kind === 'stdin') return refuse('STDIN is read by <STDIN>, and asked of by eof(STDIN), and stands nowhere else (D211)', t.pos);
         if (name?.kind === 'arrayop') return arrayOp(t);
         if (name?.kind === 'hashop') return hashOp(t);
         if (name?.kind === 'listop') return listOp(t);
@@ -857,19 +1266,87 @@ export const parse = (tokens: readonly Token[]): Program => {
         if (name?.kind === 'sort') return sort(t);
         // perl takes `$done and last` and `$x ? last : next` (T120), and
         // `my $x = return 5;` (T139).
-        if (name?.kind === 'jump' || name?.kind === 'return') {
+        if (name?.kind === 'jump' || name?.kind === 'return' || name?.kind === 'exit') {
             return refuse(`${t.text} is a statement, not a value: write '${t.text} if ...;' or '${t.text} unless ...;'`, t.pos);
         }
-        if (name?.kind === 'sub') return refuse('a sub with no name, as a value, is not in the language yet', t.pos);
+        // A sub with no name (step 14; D161): its signature, or its block
+        // with none (D105), and its block, which is a sub's, `return` and
+        // all, wherever it stands; then what an arrow may follow it with.
+        if (name?.kind === 'sub') {
+            const open = peek();
+            if (open.kind === 'word' && callable(open)) refuse(`sub ${open.text} as a value: a named sub stands at the top level of the file, as a statement; a sub with no name is sub (...) { ... }`, open.pos);
+            if (open.kind !== '(' && open.kind !== '{') refuse(`after sub comes its signature or its block, found ${show(open)}: a prototype or an attribute is not in the language (D165)`, open.pos);
+            const params = signature();
+            if (peek().kind !== '{') unexpected(peek(), "'{' after the signature");
+            const outer = { inSub, blocks, inList };
+            inSub = true;
+            blocks = 0;
+            inList = false;
+            const body = block();
+            ({ inSub, blocks, inList } = outer);
+            const made: Expr = { kind: 'anonsub', sub: { kind: 'sub', name: '', params, body, pos: t.pos, named: t.pos, end: tokens[i - 1]!.pos, anon: true }, pos: t.pos };
+            return stepAfter(chained(made));
+        }
+        // `__SUB__` (step 14): the sub with no name it stands in, which the
+        // resolver says.
+        if (name?.kind === 'cursub') {
+            if (peek().kind === '(') refuse('__SUB__ is written without brackets: __SUB__->(...) calls the sub', peek().pos);
+            return stepAfter(chained({ kind: 'cursub', pos: t.pos }));
+        }
+        // `__CLASS__` (step 17a): the object's own class, as a value, or
+        // before `->new`.
+        if (name?.kind === 'curclass') {
+            if (peek().kind === '(') refuse('__CLASS__ is written without brackets', peek().pos);
+            if (peek().kind === 'op' && peek().text === '->' && tokens[i + 1]!.kind === 'word') return stepAfter(chained(classCall(t, undefined)));
+            return { kind: 'curclass', pos: t.pos };
+        }
+        // `NAME->new(...)` (step 17a; D173): a class's name and an arrow.
+        if (t.kind === 'word' && (callable(t) || t.text.includes('::')) && peek().kind === 'op' && (peek().text === '->' || peek().text === '->&')) {
+            return stepAfter(chained(classCall(t, t.text)));
+        }
         // perl refuses each of these where a value stands (T315, D143).
         if (name?.kind === 'try' || name?.kind === 'catch') return refuse(`${t.text} is a statement, not a value: perl does not compile it here`, t.pos);
         if (t.kind === 'op' && NAMES.get(t.text)?.kind === 'yada') return refuse("'...' is a statement alone, which dies: perl does not compile it anywhere else", t.pos);
         if (name?.kind === 'changer') return refuse(`${t.text} is a statement here, and has no value: perl gives ${t.text === 'chomp' ? 'how many characters it took' : 'the character it took'} (D130)`, t.pos);
-        if (callable(t)) {
+        // `main::f(...)` (step 17a, T422): a sub of the program's by its
+        // whole name, which is how a class calls one.
+        if (callable(t) || (t.text.includes('::') && t.kind === 'word')) {
             if (peek().kind === '(') return stepAfter(chained(invoke(t)));
             return refuse(`'${t.text}' is not in the language; a call of a sub of the program's has brackets: ${t.text}(...)`, t.pos);
         }
         return unexpected(t, 'a value');
+    };
+
+    // `left =~ PATTERN` and `left !~ PATTERN` (step 19; D229 to D235), the
+    // operator just taken.
+    const matchOf = (left: Expr, t: Token): Expr => {
+        let first = left;
+        while (first.kind === 'unary' && !first.bracketed && prefixOp(first.op)?.rt === undefined) first = first.operand;
+        if (first.kind === 'unary' && !first.bracketed && prefixOp(first.op)?.bang) {
+            refuse(`'${first.op}' before the left side of '${t.text}': perl warns of a precedence problem, and applies it first (T547); write ${first.op}(... ${t.text} ...), or (${first.op}...) ${t.text} ...`, first.pos);
+        }
+        // `$s !~ /a/ =~ /1/` is `!($s =~ /a/) =~ /1/` to perl, and gets the
+        // same warning (T560).
+        if (left.kind === 'match' && left.negate && !left.bracketed) {
+            refuse(`a '!~' match on the left of '${t.text}': perl warns of a precedence problem between ! and the match (T547, T560); bracket it, (... !~ ...) ${t.text} ...`, t.pos);
+        }
+        const many = left.kind === 'array' || left.kind === 'myarray' || (left.kind === 'deref' && !left.last) || left.kind === 'list' || left.kind === 'slice'
+            || left.kind === 'binder' || left.kind === 'sort' || (left.kind === 'hashop' && (left.op === 'keys' || left.op === 'values'));
+        if (many) refuse(`${left.kind === 'list' ? 'a list' : (left as { hash?: true }).hash ? 'a hash' : 'more than one value'} on the left of '${t.text}': perl matches one value, a count or the last (T547)`, t.pos);
+        const right = next();
+        if (right.kind !== 'match') {
+            if (right.kind === 'word' && ['s', 'tr', 'y'].includes(right.text)) refuse(`${right.text}/// is not in the language yet (step 20)`, right.pos);
+            return refuse(`the right side of '${t.text}' is a pattern, /.../ or m{...}: anything else is matched as a pattern made as the program runs, which is cut (D229)`, right.pos);
+        }
+        const regex = compileRegex(right.body, right.bodyPos, right.flags, right.flagsPos);
+        // `**` binds tighter than `=~`: to perl the right side is then
+        // `/.../ ** N`, the pattern matched against `$_` and that number
+        // matched as a pattern made as the program runs (T561).
+        if (peek().kind === 'op' && peek().text === '**') {
+            refuse(`'**' after the pattern of '${t.text}': it binds tighter, so perl matches the pattern against $_ and raises that (T561); bracket the match, (... ${t.text} /.../) ** ...`, peek().pos);
+        }
+        if (t.text === '!~' && regex.global) refuse("/g with '!~': perl ignores it there, or goes on from where the last match left off (D233)", right.flagsPos);
+        return t.text === '!~' ? { kind: 'match', subject: left, negate: true, regex, pos: t.pos } : { kind: 'match', subject: left, regex, pos: t.pos };
     };
 
     // Everything that binds tighter than row `limit` of the table. A row
@@ -897,6 +1374,25 @@ export const parse = (tokens: readonly Token[]): Program => {
             const infix = t.kind === 'op' ? infixOp(t.text) : undefined;
             if (!infix || infix.row >= limit) return left;
             next();
+            // `EXPR isa NAME` (step 17a): NAME a class's name, which the
+            // resolver says is one. perl warns of `!$x isa P` (T115's kin).
+            if (t.text === 'isa') {
+                let first = left;
+                while (first.kind === 'unary' && !first.bracketed && prefixOp(first.op)?.rt === undefined) first = first.operand;
+                if (first.kind === 'unary' && !first.bracketed && prefixOp(first.op)?.bang) refuse(`'${first.op}' before 'isa': perl warns of a precedence problem; write ${first.op}(... isa ...)`, first.pos);
+                const cls = next();
+                if (cls.kind !== 'word' || NAMES.has(cls.text)) refuse(`after isa comes a class's name, found ${show(cls)}: a class named by what a value holds is not in the language`, cls.pos);
+                left = { kind: 'isa', left, cls: cls.text, pos: t.pos };
+                if (peek().kind === 'op' && peek().text === 'isa') refuse("'isa' after 'isa': perl does not compile it", peek().pos);
+                // What binds tighter than `isa` perl gives the name, a
+                // bareword then, and a comparison of the row below it does
+                // not compile beside one; read from the left either would
+                // be taken here (`$o isa A - 1`, `$o isa A < 2`).
+                const after = peek();
+                const tighter = after.kind === 'op' ? infixOp(after.text) : undefined;
+                if (tighter && tighter.row <= infix.row + 1) refuse(`'${after.text}' after isa and its class: perl does not compile it; write (... isa ${cls.text}) ${after.text} ...`, after.pos);
+                continue;
+            }
             // An assignment: its left side is a variable, and nothing
             // else. perl takes `($x = 5) = 7` and `(1 ? $x : $y) = 8`;
             // values flow here, and places don't (D17, D56). `($x) = 5`
@@ -927,10 +1423,35 @@ export const parse = (tokens: readonly Token[]): Program => {
                     left = { kind: 'assign', op: t.text, target: left, value: expression(infix.row + 1), pos: t.pos };
                     continue;
                 }
+                // `$#a = N;`, `$#{ $r } = N;`, `$r->$#* = N;` (step 16d,
+                // D251): a statement that makes the array that long. perl's
+                // has a value, and takes every assigning operator; here it
+                // is a statement alone, with `=`.
+                if ((left.kind === 'lastindex' || (left.kind === 'deref' && left.last)) && !left.bracketed) {
+                    const shown = left.kind === 'lastindex' ? `$#${left.name}` : '$#{...}';
+                    if (t.text !== '=') refuse(`'${t.text}' on ${shown}: the last index is set with =, ${shown} = N;`, t.pos);
+                    if (statementAt === undefined || statementAt.line !== left.pos.line || statementAt.col !== left.pos.col || limit !== AND_ROW) {
+                        refuse(`${shown} = N is a statement of its own here: perl gives it a value, which is not in the language`, t.pos);
+                    }
+                    const value = expression(infix.row + 1);
+                    if (left.kind === 'lastindex') {
+                        left = { kind: 'arrayop', op: '$#=', name: left.name, args: [value], pos: t.pos, at: left.pos };
+                    } else {
+                        const { last: _, ...d } = left;
+                        left = { kind: 'arrayop', op: '$#=', name: '', args: [value], deref: d, pos: t.pos, at: left.pos };
+                    }
+                    continue;
+                }
                 if (left.kind !== 'var' && left.kind !== 'my' && left.kind !== 'elem' && left.kind !== 'chain' && left.kind !== 'sderef') {
                     return refuse(`the left side of '${t.text}' is a variable, an element, an array, a hash, or a list of them in brackets`, t.pos);
                 }
                 left = { kind: 'assign', op: t.text, target: left, value: expression(infix.row + 1), pos: t.pos };
+                continue;
+            }
+            // A pattern match (step 19): its left side one value (D234),
+            // and its right a pattern and nothing else.
+            if (t.text === '=~' || t.text === '!~') {
+                left = matchOf(left, t);
                 continue;
             }
             // `!$x == $y` is `(!$x) == $y`, and perl 5.42 warns of a
@@ -942,6 +1463,23 @@ export const parse = (tokens: readonly Token[]): Program => {
                 refuse(`'${first.op}' before '${t.text}': perl warns of a precedence problem; write ${first.op}(... ${t.text} ...), or (${first.op}...) ${t.text} ...`, first.pos);
             }
             const right = expression(infix.assoc === 'right' ? infix.row + 1 : infix.row);
+            // perl does not compile `2 < $o isa A`: the comparisons of the
+            // row below `isa` take no `isa` beside them.
+            if (right.kind === 'isa' && !right.bracketed && infix.row === infixOp('isa')!.row + 1) {
+                refuse(`'${t.text}' before an isa: perl does not compile it; write ... ${t.text} (... isa ${right.cls})`, right.pos);
+            }
+            // `$x & $y == 3` is `$x & ($y == 3)`, and perl warns `Possible
+            // precedence problem on bitwise & operator` when a numeric
+            // comparison, unbracketed, is either operand of `&`, `|` or
+            // `^`, unless it folds the comparison away first: refused
+            // with constants too (step 22b, T489).
+            if (BITWISE.has(t.text)) {
+                for (const side of [left, right]) {
+                    if (side.kind === 'binary' && !side.bracketed && NUMERIC_COMPARISONS.has(side.op)) {
+                        refuse(`'${side.op}' as an operand of '${t.text}': perl warns of a precedence problem, '${t.text}' binding more loosely; bracket the one that is meant`, side.pos);
+                    }
+                }
+            }
             left = { kind: 'binary', op: t.text, left, right, pos: t.pos };
             if (infix.range && peek().kind === 'op' && infixOp(peek().text)?.range) {
                 refuse("'..' after a range: perl does not compile a range of a range", peek().pos);
@@ -1059,13 +1597,35 @@ export const parse = (tokens: readonly Token[]): Program => {
     const simple = (): Stmt => {
         const head = peek();
         const name = head.kind === 'word' ? NAMES.get(head.text) : undefined;
-        if (head.kind === 'word' && name === undefined && !(callable(head) && tokens[i + 1]!.kind === '(')) {
+        // (A class's name and an arrow begins one too, step 17a.)
+        const arrow = tokens[i + 1]!;
+        if (head.kind === 'word' && name === undefined && !(callable(head) && arrow.kind === '(') && !(arrow.kind === 'op' && arrow.text.startsWith('->'))) {
             return refuse(callable(head) ? `'${head.text}' is not in the language; a call of a sub of the program's has brackets: ${head.text}(...)`
                 : `'${head.text}' is not in the language`, head.pos);
         }
         // `return;` and `return VALUE;` (D72). What follows the value may
         // be a modifier, and no operator: `return $v or 9;` is `(return
         // $v) or 9` to perl, which warns (T139).
+        if (name?.kind === 'exit') {
+            // `exit;`, `exit EXPR;`, `exit(EXPR);` (step 21a, D217): a
+            // statement, its argument a named unary operator's, as perl
+            // has it: `exit 2 < 3` exits 2, and perl warns (T506).
+            next();
+            const open = peek();
+            if (ends(open) || isModifier(open)) return { kind: 'exit', pos: head.pos };
+            let value: Expr;
+            if (open.kind === '(') {
+                next();
+                value = peek().kind === ')' ? { kind: 'int', text: '0', value: 0n, pos: open.pos } : bracketed();
+            } else {
+                value = expression(NAMED_UNARY_ROW);
+            }
+            const after = peek();
+            if (!ends(after) && !isModifier(after)) {
+                refuse(`${show(after)} after exit's argument: exit takes only what binds more tightly than a named unary operator, and perl warns of the rest; bracket the argument, exit(...)`, after.pos);
+            }
+            return { kind: 'exit', value, pos: head.pos };
+        }
         if (name?.kind === 'return') {
             next();
             if (!inSub) refuse("return outside a sub: perl dies there, when it gets to it", head.pos);
@@ -1087,6 +1647,34 @@ export const parse = (tokens: readonly Token[]): Program => {
             // a list that is not in brackets of its own.
             const handle = peek();
             const stderr = handle.kind === 'word' && NAMES.get(handle.text)?.kind === 'handle';
+            if (handle.kind === 'word' && NAMES.get(handle.text)?.kind === 'stdin') refuse(`${head.text} STDIN: stdin is read, not written`, handle.pos);
+            // `print $fh LIST;` and `print { EXPR } LIST;` (step 21b; D278):
+            // the lexer has said which variable, and which brace, gives a
+            // file handle. The list has no brackets of its own, as after
+            // STDERR; to perl they would not hold all of it (T684).
+            let to: Expr | undefined;
+            if (handle.kind === 'var' && handle.handle) {
+                next();
+                to = { kind: 'var', name: handle.name, pos: handle.pos };
+            } else if (handle.kind === '{' && handle.handle) {
+                next();
+                if (peek().kind === '}') refuse(`${head.text} { } with nothing in the braces: what stands there gives the file handle, ${head.text} {$fh} ...;`, handle.pos);
+                const named = peek();
+                if (named.kind === 'word' && (NAMES.get(named.text)?.kind === 'handle' || NAMES.get(named.text)?.kind === 'stdin')) {
+                    refuse(`${head.text} {${named.text}}: ${named.text} is written without the braces, ${head.text} ${named.text} ...; in them stands what gives a file handle of the program's own (D278)`, named.pos);
+                }
+                to = expression(Infinity);
+                const close = next();
+                if (close.kind !== '}' || !close.handle) {
+                    return refuse(`a brace first after ${head.text} holds one expression, which gives the file handle to write to, and here ${show(close)} follows it (D278); write +{ ... } for a new hash`, close.pos);
+                }
+            }
+            if (to !== undefined) {
+                const after = peek();
+                if (ends(after) || isModifier(after)) refuse(`${head.text} to a file handle with nothing to print: perl prints $_`, after.pos);
+                if (after.kind === '(') refuse(`${head.text} to a file handle, and then (...): write the list without brackets of its own; to perl they would not hold all of it (T684)`, after.pos);
+                if (after.kind === ',') refuse(`',' after the file handle: perl prints the handle itself; no comma stands between the handle and the list`, after.pos);
+            }
             if (stderr) {
                 next();
                 const after = peek();
@@ -1094,13 +1682,16 @@ export const parse = (tokens: readonly Token[]): Program => {
                 if (after.kind === '(') refuse(`${head.text} ${handle.text} (...): write the list without brackets of its own, ${head.text} ${handle.text} ...;`, after.pos);
                 if (touching(i - 2)) refuse(`${head.text}${handle.text}: a blank between ${head.text} and ${handle.text}`, handle.pos);
             }
+            // The argument is missing: perl would print $_ (D85).
+            if (ends(peek()) || isModifier(peek())) refuse(`${head.text} with no argument: perl prints $_, and the language has no implicit $_ (D85); write ${head.text} $_ ...;`, peek().pos);
             const args = argument(head);
             const after = peek();
             if (after.kind === ',') refuse(`',' after ${head.text}'s argument: a list is not in the language yet`, after.pos);
             if (after.kind === 'op' && infixOp(after.text)) {
                 refuse(`'${after.text}' after ${head.text}'s argument: it binds more loosely than ${head.text} does, and joins what ${head.text} returns, to perl; bracket the argument, ${head.text}(... ${after.text} ...)`, after.pos);
             }
-            return stderr ? { kind: 'call', name: head.text, args, stderr: true, pos: head.pos } : { kind: 'call', name: head.text, args, pos: head.pos };
+            if (to !== undefined) return { kind: 'call', name: head.text, args: [{ kind: 'apply', name: 'print handle', args: [to], pos: to.pos }, ...args], to: true, pos: head.pos };
+            return stderr ? { kind: 'call', name: head.text, args, handle: handle.text, pos: head.pos } : { kind: 'call', name: head.text, args, pos: head.pos };
         }
         if (name?.kind === 'changer') {
             // `chomp($x);` and `chop $x;` (step 16c, D130): `$x` assigned
@@ -1109,6 +1700,21 @@ export const parse = (tokens: readonly Token[]): Program => {
             // character taken.
             next();
             const open = peek().kind === '(' ? next() : undefined;
+            // `chomp(my $x = EXPR);` and `chomp($x = EXPR);` (step 21a,
+            // D219): the assignment, and then the chomp of the variable.
+            const first = peek();
+            const declares = first.kind === 'word' && NAMES.get(first.text)?.kind === 'my';
+            if (open !== undefined && head.text === 'chomp' && (declares || (first.kind === 'var' && tokens[i + 1]?.kind === 'op' && tokens[i + 1]!.text === '='))) {
+                const assigned = expression(COMMA_ROW);
+                if (assigned.kind !== 'assign' || assigned.op !== '=' || (assigned.target.kind !== 'my' && assigned.target.kind !== 'var')) {
+                    return refuse(`${head.text}(...) takes one scalar variable, or the assignment of one, ${head.text}(my $x = ...) (D219)`, first.pos);
+                }
+                if (next().kind !== ')') return refuse(`${head.text}(...) takes one scalar variable, or the assignment of one, ${head.text}(my $x = ...) (D219)`, first.pos);
+                // The variable assigned what the chomp makes of the value:
+                // one statement, so that a `my` is the enclosing block's.
+                // And no value, as `chomp($x);` is none (D130, T522).
+                return { kind: 'do', expr: { ...assigned, value: { kind: 'apply', name: head.text, args: [assigned.value], pos: head.pos } }, novalue: true, pos: head.pos };
+            }
             const v = next();
             const one = `${head.text} takes one scalar variable here, ${head.text}($x): its value, an array, a hash, an element and $_ are not in the language (D130)`;
             if (v.kind !== 'var') return refuse(one, v.pos);
@@ -1117,6 +1723,30 @@ export const parse = (tokens: readonly Token[]): Program => {
             const target: Expr = { kind: 'var', name: v.name, pos: v.pos };
             const change: Stmt = { kind: 'do', expr: { kind: 'assign', op: '=', target: { kind: 'var', name: v.name, pos: v.pos }, value: { kind: 'apply', name: head.text, args: [target], pos: head.pos }, pos: head.pos }, pos: head.pos };
             return { kind: 'block', body: [change], pos: head.pos };
+        }
+        // `undef $x;`, `undef @a;`, `undef %h;`, `undef $a[0];` and
+        // through a reference (step 16d, D252): the assignment of undef, or
+        // of an empty list to an array or a hash, which is what perl does,
+        // in a block of its own so that it is no sub's value; and so every
+        // rule about an assignment holds of it. perl's `undef @a[0, 1]`
+        // makes only the last element undef.
+        if (head.kind === 'word' && head.text === 'undef') {
+            const at = tokens[i + 1]!;
+            const inside = at.kind === '(' ? tokens[i + 2]! : at;
+            if (inside.kind === 'var' || inside.kind === 'array' || inside.kind === 'hash' || inside.kind === 'cast') {
+                next();
+                const open = peek().kind === '(' ? next() : undefined;
+                const target = primary();
+                if (open !== undefined) closing();
+                const whole = target.kind === 'array' || (target.kind === 'deref' && !target.last);
+                const one = target.kind === 'var' || target.kind === 'elem' || target.kind === 'chain' || target.kind === 'sderef';
+                if (!whole && !one) return refuse(`undef takes a scalar variable, an element, an array or a hash here, found ${target.kind === 'slice' ? 'a slice: perl makes only its last element undef' : 'something else'}`, inside.pos);
+                const after = peek();
+                if (!ends(after) && !isModifier(after)) refuse(`undef ... is a statement of its own here: perl gives it a value, which is not in the language; found ${show(after)} after it`, after.pos);
+                const value: Expr = whole ? { kind: 'list', items: [], pos: head.pos } : { kind: 'constant', name: 'undef', pos: head.pos };
+                const change: Stmt = { kind: 'do', expr: { kind: 'assign', op: '=', target: target as Var | Elem | Chain | Sderef | ArrayVar | Deref, value, pos: head.pos }, pos: head.pos };
+                return { kind: 'block', body: [change], pos: head.pos };
+            }
         }
         if (name?.kind === 'elsif' || name?.kind === 'else') return refuse(`${head.text} without an if before it`, head.pos);
         // `last;`, `next NAME;`, and nothing else after either but an
@@ -1138,8 +1768,59 @@ export const parse = (tokens: readonly Token[]): Program => {
         // block's value, and may be two joined by a word operator (`$a
         // <=> $b or $a cmp $b`); one that is not the last only has a
         // value, and the checker refuses it.
+        const outer = statementAt;
+        statementAt = blocks > 0 ? undefined : head.pos;
         const expr = expression(blocks > 0 ? Infinity : AND_ROW);
+        // After `open(...)` or `close(...)` as a statement (step 21b, D274),
+        // what may follow is D260's: `or die LIST`, `or return`, `or last`,
+        // `or next`, or `and` with one of them.
+        const opens = expr.kind === 'apply' && (expr.name.startsWith('open ') || expr.name === 'close') && !expr.bracketed;
+        const d260 = (peek().kind === 'op' && (peek().text === 'or' || peek().text === 'and') && tokens[i + 1]?.kind === 'word'
+            && (tokens[i + 1]!.text === 'die' || NAMES.get(tokens[i + 1]!.text)?.kind === 'return' || NAMES.get(tokens[i + 1]!.text)?.kind === 'jump'));
+        if (blocks === 0 && opens && peek().kind === 'op' && infixOp(peek().text) && !d260) {
+            refuse(`'${peek().text}' after ${expr.kind === 'apply' && expr.name === 'close' ? 'close' : 'open'}(...): what may follow it as a statement is 'or die ...', 'or return', 'or last' or 'or next' (D274, D260); for anything else, test it with an if or an unless`, peek().pos);
+        }
+        statementAt = outer;
+        // `EXPR or die LIST;`, `EXPR and return ...;`, `or last`, `or next`
+        // (D260): to perl the expression, then the statement after the
+        // word if its value is false (`or`) or true (`and`), which is
+        // `STATEMENT unless EXPR;`, written the other way round. A `my` on
+        // the left is declared for what follows, as perl has it. Anything
+        // else after the word is two statements joined, refused below.
+        const word = peek();
+        const then = tokens[i + 1];
+        const thenName = then?.kind === 'word' ? NAMES.get(then.text) : undefined;
+        if (blocks === 0 && word.kind === 'op' && (word.text === 'or' || word.text === 'and') && then !== undefined
+            && ((then.kind === 'word' && then.text === 'die') || thenName?.kind === 'return' || thenName?.kind === 'jump')) {
+            if (expr.kind === 'listassign' || (expr.kind === 'assign' && (expr.target.kind === 'array' || expr.target.kind === 'myarray' || expr.target.kind === 'deref'))) {
+                refuse(`'${word.text} ${then.text}' after an assignment of a list: perl tests the count of its right side; test what was assigned in a statement of its own`, word.pos);
+            }
+            // `$#a = N or die` (T676): a statement alone (D251), and perl
+            // warns `Found = in conditional` where N is a constant.
+            if (expr.kind === 'arrayop' && expr.op === '$#=') {
+                refuse(`'${word.text} ${then.text}' after $#a = N: setting an array's last index is a statement alone (D251); test the array in a statement of its own`, word.pos);
+            }
+            next();
+            const rhs = simple();
+            const after = peek();
+            if (!ends(after)) refuse(`${show(after)} after '${word.text} ${then.text} ...': a statement joined by ${word.text} ends there here; write it as two statements, or with an if`, after.pos);
+            const arm: Arm = word.text === 'or' ? { test: expr, negate: true, body: [rhs], pos: word.pos } : { test: expr, body: [rhs], pos: word.pos };
+            return { kind: 'if', arms: [arm], modifier: true, joined: true, pos: head.pos };
+        }
         loose();
+        // `$#a = N;` (D251) in a block of its own, so that it is no sub's
+        // value: perl's would be N.
+        if (expr.kind === 'arrayop' && expr.op === '$#=') return { kind: 'block', body: [{ kind: 'do', expr, pos: head.pos }], pos: head.pos };
+        // `substr($s, ...)` of four (D254): `$s` assigned the string it
+        // makes, in a block of its own, so that every rule about an
+        // assignment holds and it is no sub's value: perl's would be the
+        // piece taken out.
+        const fn = expr.kind === 'apply' ? NAMES.get(expr.name) : undefined;
+        if (expr.kind === 'apply' && fn?.kind === 'function' && fn.changes === expr.args.length) {
+            const v = expr.args[0] as Var;
+            const change: Stmt = { kind: 'do', expr: { kind: 'assign', op: '=', target: { kind: 'var', name: v.name, pos: v.pos }, value: expr, pos: head.pos }, pos: head.pos };
+            return { kind: 'block', body: [change], pos: head.pos };
+        }
         return { kind: 'do', expr, pos: head.pos };
     };
 
@@ -1254,11 +1935,13 @@ export const parse = (tokens: readonly Token[]): Program => {
         }
         // `sub NAME(PARAMETERS) { ... }` (D72). perl ties a named sub in a
         // loop or a sub to the first time round (T31).
-        if (name?.kind === 'sub') {
+        // (A sub with no name may begin one, as a value: step 14, T367's
+        // `sub ($x) { sub ($y) { ... } }`, below.)
+        if (name?.kind === 'sub' && tokens[i + 1]!.kind !== '{' && tokens[i + 1]!.kind !== '(') {
             next();
             if (depth > 0) refuse('a sub stands at the top level of the file: not in a block, a loop or another sub', head.pos);
             const named = next();
-            if (named.kind !== 'word' && named.kind !== 'version') return refuse(`after 'sub' comes a name, found ${show(named)}: a sub with no name is not in the language yet`, named.pos);
+            if (named.kind !== 'word' && named.kind !== 'version') return refuse(`after 'sub' comes a name, found ${show(named)}`, named.pos);
             // perl ignores a sub named for one of its own words, or doesn't
             // compile the call (T28); it reads `v1_0` as a version string
             // where it hasn't seen the sub yet (T136); and it stops at a
@@ -1269,64 +1952,15 @@ export const parse = (tokens: readonly Token[]): Program => {
                 refuse(`a sub may not be called ${named.text}: perl reads v and digits as a version, where it has not yet seen the sub`, named.pos);
             }
             if (named.text.length > NAME_MAX_LENGTH) refuse(`a name of more than ${NAME_MAX_LENGTH} characters: perl refuses it as too long`, named.pos);
-            // A sub with no signature takes any number of arguments and
-            // sees none (D105): to perl they are in @_, which is not in the
-            // language. That is `sub f(@)`, a slurpy parameter with no name.
-            const bare = peek().kind === '{';
-            const open = bare ? peek() : next();
-            if (!bare && open.kind !== '(') return refuse(`after sub ${named.text} comes its signature, sub ${named.text}(...) { ... }, or its block, found ${show(open)}`, open.pos);
-            const params: Param[] = bare ? [{ slurpy: true, pos: open.pos }] : [];
-            while (!bare && peek().kind !== ')') {
-                const v = next();
-                // A slurpy parameter, `@rest` or `@`: the last, and with
-                // no default; perl compiles neither otherwise (T182).
-                if (v.kind === 'array') {
-                    const after = peek();
-                    if (after.kind === 'op' && (after.text === '=' || after.text === '//=' || after.text === '||=')) refuse('a slurpy parameter has no default: perl refuses one', after.pos);
-                    if (after.kind !== ')') refuse(`${v.text} takes every argument that is left, so it is the last parameter: perl refuses one after it`, after.pos);
-                    params.push(v.name === '' ? { slurpy: true, pos: v.pos } : { slurpy: true, rest: { kind: 'myarray', name: v.name, pos: v.pos }, pos: v.pos });
-                    continue;
-                }
-                // A last parameter that is a hash, `%opts` or `%` alone
-                // (step 12b). tree-sitter-perl takes `:$x`, and perl
-                // doesn't (T55).
-                if (v.kind === 'hash') {
-                    const after = peek();
-                    if (after.kind === 'op' && (after.text === '=' || after.text === '//=' || after.text === '||=')) refuse('a slurpy parameter has no default: perl refuses one', after.pos);
-                    if (after.kind !== ')') refuse(`${v.text} takes every argument that is left, so it is the last parameter: perl refuses one after it`, after.pos);
-                    params.push(v.name === '' ? { slurpy: true, hash: true, pos: v.pos } : { slurpy: true, hash: true, rest: { kind: 'myarray', name: v.name, hash: true, pos: v.pos }, pos: v.pos });
-                    continue;
-                }
-                if (v.kind !== 'var') return refuse(`a parameter is $name or, last, @name, found ${show(v)}`, v.pos);
-                const assign = peek();
-                let param: Param = v.name === '' ? { pos: v.pos } : { my: { kind: 'my', name: own(v), pos: v.pos }, pos: v.pos };
-                if (assign.kind === 'op' && (assign.text === '=' || assign.text === '//=' || assign.text === '||=')) {
-                    next();
-                    param = { ...param, op: assign.text };
-                    if (peek().kind !== ',' && peek().kind !== ')') {
-                        const outer = inList;
-                        inList = true;
-                        param = { ...param, default: unit(v.pos, () => expression(COMMA_ROW)) };
-                        inList = outer;
-                    } else if (v.name !== '') {
-                        refuse(`'${assign.text}' with no default after it: perl refuses it`, assign.pos);
-                    }
-                } else if (assign.kind === 'op') {
-                    refuse(`'${assign.text}' in a signature: a default is given with =, //= or ||=`, assign.pos);
-                }
-                params.push(param);
-                const after = peek();
-                if (after.kind === ',') {
-                    next();
-                    if (peek().kind === ',') refuse('two commas together in a signature', peek().pos);
-                } else if (after.kind !== ')') {
-                    unexpected(after, "',' or ')'");
-                }
-            }
-            if (!bare) next();
+            // (`sub A::f`: a sub of another package, which nothing here could call; T734.)
+            if (named.text.includes('::')) refuse(`sub ${named.text}: a sub of another package is not in the language (D19): a sub has a plain name, and a class has methods`, named.pos);
+            const open = peek();
+            if (open.kind !== '{' && open.kind !== '(') return refuse(`after sub ${named.text} comes its signature, sub ${named.text}(...) { ... }, or its block, found ${show(open)}`, open.pos);
+            const params = signature();
+            const outer = inSub;
             inSub = true;
             const body = block();
-            inSub = false;
+            inSub = outer;
             return { kind: 'sub', name: named.text, params, body, pos: head.pos, named: named.pos, end: tokens[i - 1]!.pos };
         }
         // A block. An empty one is an anonymous hash to perl, `{}`, and a
@@ -1358,6 +1992,38 @@ export const parse = (tokens: readonly Token[]): Program => {
             return loop({ name: head.text, pos: head.pos });
         }
         if (name?.kind === 'while' || name?.kind === 'for') return loop(undefined);
+        if (name?.kind === 'class') return classStatement();
+        if (name?.kind === 'field' || name?.kind === 'method' || name?.kind === 'adjust') {
+            return refuse(`${head.text} outside a class's block: it is a declaration of a class, class NAME { ${head.text} ... }`, head.pos);
+        }
+        // `do { ... } while TEST;` and `until` (step 16d, D253): the block
+        // runs first. To perl it is no loop (T64): a `last` or `next` in
+        // it leaves the loop round it, or dies, and a `my` in the block is
+        // not seen by the test. `do { }` as a value is not in the language.
+        if (head.kind === 'word' && head.text === 'do' && tokens[i + 1]!.kind === '{') {
+            next();
+            const open = peek();
+            const body = block();
+            const word = peek();
+            const kind = word.kind === 'word' ? NAMES.get(word.text) : undefined;
+            if (kind?.kind !== 'while') return refuse(`do { ... } is in the language followed by while or until, found ${show(word)}: do BLOCK as a value is not (D253)`, word.pos);
+            next();
+            // perl's `my` in the test is a variable of the statement's, seen
+            // after it; and its line for a die there is its own (T316).
+            for (let k = i, nested = 0; tokens[k]!.kind !== 'eof' && nested >= 0; k++) {
+                const t = tokens[k]!;
+                if (nested === 0 && (t.kind === ';' || t.kind === '}')) break;
+                nested += t.kind === '(' || t.kind === '[' || t.kind === '{' ? 1 : t.kind === ')' || t.kind === ']' || t.kind === '}' ? -1 : 0;
+                if (t.kind === 'word' && NAMES.get(t.text)?.kind === 'my') refuse(`my in the test of do { } ${word.text}: perl declares it for what follows the statement`, t.pos);
+                // perl 5.42 runs `do { } while (die "x\n")` for ever (T663).
+                if (t.kind === 'word' && t.text === 'die') refuse(`die in the test of do { } ${word.text}: perl 5.42 runs do { } while (die ...) for ever (T663); test in the block, or write the loop with while`, t.pos);
+            }
+            const test = unit(head.pos, () => expression(Infinity), true);
+            if (isModifier(peek())) refuse(`a second modifier after do { } ${word.text}: perl does not compile it`, peek().pos);
+            ending();
+            const inner: Stmt = { kind: 'block', body, pos: open.pos };
+            return { kind: 'while', test, body: [inner], post: true, pos: head.pos, ...(kind.until ? { negate: true as const } : {}) };
+        }
         // `try { } catch ($e) { }` (step 15; D143). perl wants the catch
         // and its variable (T53), takes one catch, and warns of `finally`
         // (T313, D144).
@@ -1413,6 +2079,181 @@ export const parse = (tokens: readonly Token[]): Program => {
             return otherwise === undefined ? { kind: 'if', arms, pos: head.pos } : { kind: 'if', arms, otherwise, pos: head.pos };
         }
         return unit(head.pos, () => modified(head));
+    };
+
+    // An attribute, its colon next (step 17a): hard against its colon, its
+    // argument in brackets hard against it, a word, and nothing else in the
+    // brackets (T434). `wanted` says which may stand here.
+    const attribute = (wanted: readonly string[]): { name: Attribute; arg?: Attribute } => {
+        const colon = next();
+        const word = next();
+        if (word.kind !== 'word' || !touching(i - 2)) return refuse(`an attribute is written hard against its colon, :${wanted[0]}${word.kind === 'word' ? `; perl takes ': ${word.text}' too, and the language does not` : `, found ${show(word)}`}`, word.kind === 'word' ? colon.pos : word.pos);
+        if (!wanted.includes(word.text)) return refuse(`:${word.text} is not an attribute the language has here: ${wanted.map(w => ':' + w).join(', ')}`, word.pos);
+        const name = { name: word.text, pos: word.pos };
+        if (peek().kind !== '(') return { name };
+        if (!touching(i - 1)) refuse(`a blank between :${word.text} and its bracket: perl does not compile it (T434)`, peek().pos);
+        const open = next();
+        const arg = next();
+        if (arg.kind === ')') return refuse(`:${word.text}() with nothing in its brackets: write :${word.text} for the field's own name (T434)`, open.pos);
+        if (arg.kind !== 'word' || !touching(i - 2)) return refuse(`:${word.text}(...) takes a name hard against its brackets, :${word.text}(name)${arg.kind === 'word' ? '; perl trims the blanks, and the language does not (T434)' : `, found ${show(arg)}`}`, arg.pos);
+        const close = next();
+        if (close.kind !== ')' || !touching(i - 2)) {
+            if (close.kind === 'version' || close.kind === 'num' || close.kind === 'int') refuse(`a version in :${word.text}(...) is not in the language yet (D174)`, close.pos);
+            return refuse(`:${word.text}(...) takes one name hard against its brackets, :${word.text}(name) (T434)`, close.pos);
+        }
+        return { name, arg: { name: arg.text, pos: arg.pos } };
+    };
+
+    // `class NAME { DECLARATIONS }` and `class NAME :isa(PARENT) { ... }`,
+    // the word next (step 17a; D171, D174). Which names may stand is the
+    // resolver's to say.
+    const classStatement = (): Stmt => {
+        const head = next();
+        if (depth > 0) refuse('a class stands at the top level of the file: not in a block, a loop or a sub', head.pos);
+        const named = next();
+        if (named.kind !== 'word') return refuse(`after class comes its name, found ${show(named)}`, named.pos);
+        const cls = named.text;
+        let isa: Attribute | undefined;
+        if (peek().kind === ';') refuse(`class ${cls}; with no block: a class that runs to the end of the file is not in the language yet (D174); class ${cls} { ... }`, peek().pos);
+        if (peek().kind === 'version' || peek().kind === 'num' || peek().kind === 'int') refuse(`class ${cls} and a version: not in the language yet (D174)`, peek().pos);
+        while (peek().kind === ':') {
+            const { name, arg } = attribute(['isa']);
+            if (isa !== undefined) refuse(':isa twice: a class has one parent', name.pos);
+            if (arg === undefined) refuse(':isa takes its parent in brackets, :isa(PARENT)', name.pos);
+            isa = arg;
+        }
+        if (peek().kind !== '{') unexpected(peek(), `'{' after class ${cls}`);
+        next();
+        depth += 1;
+        const body: (Field | Sub)[] = [];
+        const defaults: Stmt[] = [];
+        const method = (how: 'method' | 'lexical' | 'adjust' | 'classsub', at: Token, word: Token): Sub => {
+            const outer = { inSub, blocks, inList };
+            inSub = true;
+            blocks = 0;
+            inList = false;
+            let params: Param[] = [];
+            let bare = false;
+            if (how !== 'adjust') {
+                const open = peek();
+                bare = open.kind === '{';
+                const said = how === 'classsub' ? 'sub' : 'method';
+                if (open.kind === ';') refuse(how === 'classsub' ? `sub ${word.text}; with no block: a declaration of a sub is not in the language` : `method ${word.text}; with no block: perl takes it, and dies when it is called (T419); a role's required method is step 17b's`, open.pos);
+                if (open.kind !== '{' && open.kind !== '(') refuse(`after ${said} ${word.text} comes its signature or its block, found ${show(open)}: an attribute is not in the language`, open.pos);
+                params = signature();
+            }
+            if (peek().kind !== '{') unexpected(peek(), how === 'adjust' ? "'{' after ADJUST" : "'{' after the signature");
+            const block_ = block();
+            ({ inSub, blocks, inList } = outer);
+            return { kind: 'sub', name: how === 'adjust' ? 'ADJUST' : word.text, params, body: block_, pos: at.pos, named: word.pos, end: tokens[i - 1]!.pos, method: bare && how !== 'classsub' ? { cls, how, bare } : { cls, how } };
+        };
+        while (peek().kind !== '}' && peek().kind !== 'eof') {
+            const t = peek();
+            const kind = t.kind === 'word' ? NAMES.get(t.text)?.kind : undefined;
+            if (kind === 'field') {
+                const field = unit(t.pos, () => fieldDeclaration(cls));
+                body.push(field);
+                if (field.default !== undefined) defaults.push({ kind: 'do', expr: field.default, pos: field.pos });
+                const v = field.var;
+                const value: Expr = v.kind === 'my' ? { kind: 'var', name: v.name, pos: v.pos } : { kind: 'array', name: v.name, pos: v.pos, ...(v.hash ? { hash: true as const } : {}) };
+                if (field.reader !== undefined) {
+                    const r = field.reader;
+                    body.push({ kind: 'sub', name: r.name, params: [], body: [{ kind: 'do', expr: value, pos: r.pos }], pos: r.pos, named: r.pos, end: r.pos, method: { cls, how: 'reader', field } });
+                }
+                if (field.writer !== undefined) {
+                    const w = field.writer;
+                    const given: Expr = { kind: 'var', name: ' value', pos: w.pos };
+                    const store: Stmt = { kind: 'do', expr: { kind: 'assign', op: '=', target: { kind: 'var', name: v.name, pos: w.pos }, value: given, pos: w.pos }, pos: w.pos };
+                    body.push({ kind: 'sub', name: w.name, params: [{ my: { kind: 'my', name: ' value', pos: w.pos }, pos: w.pos }], body: [store, { kind: 'do', expr: { kind: 'var', name: 'self', pos: w.pos }, pos: w.pos }], pos: w.pos, named: w.pos, end: w.pos, method: { cls, how: 'writer', field } });
+                }
+            } else if (kind === 'method') {
+                next();
+                const word = next();
+                if (word.kind !== 'word') refuse(`after method comes its name, found ${show(word)}`, word.pos);
+                body.push(method('method', t, word));
+            } else if (kind === 'my' && tokens[i + 1]!.kind === 'word' && tokens[i + 1]!.text === 'method') {
+                next();
+                next();
+                const word = next();
+                if (word.kind !== 'word') refuse(`after my method comes its name, found ${show(word)}`, word.pos);
+                body.push(method('lexical', t, word));
+            } else if (kind === 'adjust') {
+                next();
+                if (peek().kind !== '{') refuse('ADJUST takes a block and nothing else: ADJUST { ... }', peek().pos);
+                body.push(method('adjust', t, t));
+            } else if (kind === 'sub') {
+                // A class method (D323), called on a class's name.
+                next();
+                const word = next();
+                if (word.kind !== 'word') refuse(`after sub comes its name, found ${show(word)}: a sub with no name is a value, and a class's block holds declarations (D171)`, word.pos);
+                body.push(method('classsub', t, word));
+            } else {
+                const what = kind === 'my' ? 'a my in a class\'s block, which perl runs where the block stands, so that it is undef until then (D171, T408); a field says it'
+                    : kind === 'use' || kind === 'no' ? 'a pragma in a class\'s block (D171): the pragmas go at the top of the file'
+                    : kind === 'class' ? 'a class in a class (D171)'
+                    : `${show(t)} in a class's block: it holds field, method, my method and ADJUST, and perl runs anything else where the block stands (D171, T408)`;
+                refuse(what, t.pos);
+            }
+        }
+        depth -= 1;
+        const close = next();
+        if (close.kind !== '}') unexpected(close, "'}'");
+        const init: Sub = { kind: 'sub', name: ' init', params: [], body: defaults, pos: head.pos, named: named.pos, end: close.pos, method: { cls, how: 'init' } };
+        const made: Class = isa === undefined ? { kind: 'class', name: cls, body, init, pos: head.pos, named: named.pos } : { kind: 'class', name: cls, isa, body, init, pos: head.pos, named: named.pos };
+        return made;
+    };
+
+    // `field VARIABLE ATTRIBUTES = DEFAULT;`, the word next (step 17a).
+    const fieldDeclaration = (cls: string): Field => {
+        const head = next();
+        const v = next();
+        if (v.kind !== 'var' && v.kind !== 'array' && v.kind !== 'hash') return refuse(`after field comes a variable, $x, @a or %h, found ${show(v)}`, v.pos);
+        if (v.name === '' ) return refuse('a field has a name', v.pos);
+        if (v.kind === 'var') own(v);
+        if (v.name === 'self') refuse(`field ${v.text}: perl hides the object behind it, in silence (D178, T430); choose another name`, v.pos);
+        const variable = v.kind === 'var' ? { kind: 'my' as const, name: v.name, pos: v.pos } : v.kind === 'hash' ? { kind: 'myarray' as const, name: v.name, hash: true as const, pos: v.pos } : { kind: 'myarray' as const, name: v.name, pos: v.pos };
+        let param: Attribute | undefined;
+        let reader: Attribute | undefined;
+        let writer: Attribute | undefined;
+        const bare = v.text.replace(/^[$@%]/, '');
+        while (peek().kind === ':') {
+            const { name, arg } = attribute(['param', 'reader', 'writer']);
+            const as = { name: arg?.name ?? (name.name === 'writer' ? `set_${bare}` : bare), pos: arg?.pos ?? name.pos };
+            if (name.name === 'param') {
+                if (param !== undefined) refuse(':param twice on one field (T434)', name.pos);
+                if (v.kind !== 'var') refuse(`:param on ${v.text}: perl takes it on a scalar field alone`, name.pos);
+                param = as;
+            } else if (name.name === 'reader') {
+                if (reader !== undefined) refuse(':reader twice on one field: perl makes two readers (T434)', name.pos);
+                reader = as;
+            } else {
+                if (writer !== undefined) refuse(':writer twice on one field (T434)', name.pos);
+                if (v.kind !== 'var') refuse(`:writer on ${v.text}: perl takes it on a scalar field alone`, name.pos);
+                writer = as;
+            }
+        }
+        const assign = peek();
+        let op: string | undefined;
+        let given: Expr | undefined;
+        if (assign.kind === 'op' && (assign.text === '=' || assign.text === '//=' || assign.text === '||=')) {
+            next();
+            op = assign.text;
+            if (op !== '=' && param === undefined) refuse(`'${op}' on a field with no :param: a default with ${op} is for a parameter that may be given undef or false`, assign.pos);
+            const outer = inList;
+            inList = false;
+            given = expression(infixOp('=')!.row + 1);
+            inList = outer;
+        } else if (assign.kind === 'op') {
+            refuse(`'${assign.text}' after a field: its default is given with =, //= or ||=`, assign.pos);
+        }
+        const after = peek();
+        if (after.kind === ',') refuse("a comma after a field's default: perl takes the field and its default for the first item of a list; put the list in brackets", after.pos);
+        if (after.kind === 'op' && infixOp(after.text)) refuse(`'${after.text}' after a field's default joins it to what follows, to perl: bracket the default`, after.pos);
+        if (after.kind === 'word' && isModifier(after)) refuse(`${after.text} after a field: a field is declared whatever happens; a modifier is not in the language there`, after.pos);
+        ending();
+        void cls;
+        const field: Field = { kind: 'field', var: variable, pos: head.pos, ...(param ? { param } : {}), ...(reader ? { reader } : {}), ...(writer ? { writer } : {}), ...(op ? { op } : {}), ...(given ? { default: given } : {}) };
+        return field;
     };
 
     // A statement that is not a block, a loop, an `if` or a `try`, and

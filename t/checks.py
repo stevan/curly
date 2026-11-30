@@ -188,6 +188,17 @@ def headers_and_problems(path):
         if not m:
             continue
         name, value = m.group(1), m.group(2)
+        # `# file: NAME=bytes`, as many as wanted (step 21b, D282): the
+        # files that stand in the directory the test runs in.
+        if name == 'file':
+            fm = re.fullmatch(r'([A-Za-z0-9_][A-Za-z0-9_.-]*)=(.*)', value)
+            if not fm:
+                problems.append(f'`# file: {value}`: NAME=bytes, the name of letters, digits, `_`, `.` and `-`')
+            elif fm.group(1) in found.setdefault('files', {}):
+                problems.append(f'more than one `# file:` header for {fm.group(1)}')
+            else:
+                found['files'][fm.group(1)] = fm.group(2)
+            continue
         if name in found:
             problems.append(f'more than one `# {name}:` header')
         found[name] = value
@@ -238,10 +249,35 @@ def knobs():
 # only the fault would end is such a loop (step 6).
 OUTPUT_LIMIT = 16 * 1024 * 1024
 
+# How many files a test's program, and perl on it, may have open at once.
+OPEN_FILES = 256
+
 class Runaway(Exception):
     pass
 
-def run_capped(argv, env, stdin, limit):
+import contextlib
+
+@contextlib.contextmanager
+def run_dir(path, hdr):
+    """The directory one run of a test is in (step 21b, D282): its own,
+    empty but for the files the test's `# file:` headers name, and for the
+    test's source at the path it has in the repository, so that perl,
+    given that path, names it in its messages as it does from the
+    repository's root."""
+    import shutil, tempfile
+    d = tempfile.mkdtemp(prefix='curly-run-')
+    try:
+        # (A path from the root is run where it is.)
+        if not os.path.isabs(path) and os.path.exists(path):
+            os.makedirs(os.path.join(d, os.path.dirname(path)), exist_ok=True)
+            shutil.copyfile(path, os.path.join(d, path))
+        for name, text in hdr.get('files', {}).items():
+            open(os.path.join(d, name), 'wb').write(printf_b(text))
+        yield d
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+def run_capped(argv, env, stdin, limit, cwd=None):
     """A program run to its end, with what it printed. None if it didn't
     end in `limit` seconds. What it prints goes to two files, each with
     the system's limit on its size: past it the program is stopped
@@ -249,9 +285,12 @@ def run_capped(argv, env, stdin, limit):
     import resource, signal, tempfile
     def cap():
         resource.setrlimit(resource.RLIMIT_FSIZE, (OUTPUT_LIMIT, OUTPUT_LIMIT))
+        # At most 256 files open at once, as t/run.sh has it (step 21b).
+        hard = resource.getrlimit(resource.RLIMIT_NOFILE)[1]
+        resource.setrlimit(resource.RLIMIT_NOFILE, (OPEN_FILES if hard == resource.RLIM_INFINITY else min(OPEN_FILES, hard), hard))
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         try:
-            r = subprocess.run(argv, env=env, input=stdin, stdout=out, stderr=err, timeout=limit, preexec_fn=cap)
+            r = subprocess.run(argv, env=env, input=stdin, stdout=out, stderr=err, timeout=limit, preexec_fn=cap, cwd=cwd)
         except subprocess.TimeoutExpired:
             return None
         if r.returncode == -signal.SIGXFSZ:
@@ -261,12 +300,35 @@ def run_capped(argv, env, stdin, limit):
         return subprocess.CompletedProcess(argv, r.returncode, out.read(), err.read())
 
 def run_perl(flags, path, hdr, seed, limit):
-    """perl on a test, from the repository's root and by the path the
-    compiler is given, with the test's stdin, arguments and environment
-    and nothing else of this process's. None if it didn't end in time."""
-    env = {'PATH': os.environ.get('PATH', ''), 'PERL_HASH_SEED': str(seed)}
+    """perl on a test, by the path the compiler is given, in a directory
+    of the run's own (D282), with the test's stdin, arguments, environment
+    and files and nothing else of this process's. None if it didn't end
+    in time."""
+    env = {**program_environment(hdr), 'PERL_HASH_SEED': str(seed)}
+    perl = shutil_which(PERL)
+    with run_dir(path, hdr) as d:
+        return run_capped([perl, *flags, path, *words(hdr.get('args', ''))], env, printf_b(hdr.get('stdin', '')), limit, cwd=d)
+
+def shutil_which(program):
+    """The program by its whole path: it is run from another directory,
+    and with another PATH."""
+    import shutil
+    found = shutil.which(program)
+    return os.path.abspath(found) if found else program
+
+# The PATH a test's program and perl are given: one value on every machine,
+# as t/run.sh has it (D223), so that a test that prints it prints the same
+# everywhere. Neither is found by it.
+TEST_PATH = '/usr/bin:/bin'
+
+def program_environment(hdr):
+    """The one environment perl and the compiled program are both given
+    (D220): PATH (one value everywhere, D223), the collector's knobs, and the test's `# env:`, nothing
+    else of this machine's. perl has its seed beside them (T514), and the
+    program what the sanitizers are told, which is no part of it."""
+    env = {'PATH': TEST_PATH, **knobs()}
     env.update(pair.split('=', 1) for pair in words(hdr.get('env', '')))
-    return run_capped([PERL, *flags, path, *words(hdr.get('args', ''))], env, printf_b(hdr.get('stdin', '')), limit)
+    return env
 
 def clip(data, n=300):
     text = data.decode('utf-8', 'replace')
@@ -303,7 +365,8 @@ ORDERED = re.compile(r'\b(?:keys|values|each)\b|->%\*|%(?=[A-Za-z_${])')
 HEAD = r'\$\w+(?:(?:->)?(?:\[[^\[\]]*\]|\{[^{}]*\}))*'
 HASH = r'(?:%\w+|%\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}|' + HEAD + r'->%\*)'
 THROUGH = ('map', 'grep', 'reverse')
-OWNERS = ('my', 'state', 'keys', 'values', 'each', 'exists', 'delete')
+# (`undef %h` empties it: step 16d, D252.)
+OWNERS = ('my', 'state', 'keys', 'values', 'each', 'exists', 'delete', 'undef')
 
 def strip_strings_and_comments(text):
     """The program with its quoted strings emptied and its comments gone,
@@ -497,8 +560,9 @@ def counted(code, m):
     # does, and the seeds are left to see it.
     if re.search(r'\breturn\s+$', before):
         return True
-    # A parameter of a sub.
-    if m.group(0)[0] == '%' and re.search(r'\bsub\s+\w+\s*\([^{;]*$', before):
+    # A parameter of a sub, one with no name too (step 14), and of a method
+    # (step 17a).
+    if m.group(0)[0] == '%' and re.search(r'\b(?:sub|method)\s*(?:\w+\s*)?\([^{;]*$', before):
         return True
     return False
 
@@ -522,6 +586,9 @@ def hash_order_shown(path):
         if what[0] not in '%-' and (re.match(r'\s*=>', code[m.end():]) or (re.match(r'[ \t]*\}', code[m.end():]) and re.search(r'\{[ \t]*$', code[:start]))):
             continue
         if counted(code, m):
+            continue
+        # A method called `keys` (step 17a), declared or called, is a name.
+        if what[0] not in '%-' and re.search(r'(?:->|\bmethod\s+)$', code[:start]):
             continue
         # A variable called `$keys` or `@values` is a name.
         if what[0] != '%' and start > 0 and code[start - 1] in '$@':
@@ -548,6 +615,14 @@ def hash_order_shown(path):
         if word == '' and found and found[-1].startswith(f'line {line}: a ') and 'block that does more' in found[-1]:
             continue
         if whole and word in OWNERS:
+            continue
+        # A hash field (step 17a): declared, and filled from its default,
+        # whatever the order; but its reader gives its pairs in perl's
+        # order, which the check can't follow through the call (step 17's
+        # review, finding 17): a test with one is a `new` test.
+        if whole and word == 'field':
+            if re.match(r'%\w+\s*(?::\w+(?:\(\w+\))?\s*)*?:reader\b', code[start:]):
+                found.append(f'line {line}: a reader of a hash field gives its pairs in perl\'s order, which the check can\'t follow: without sort')
             continue
         if what[0] == '%' and re.match(r'%[\w$]+\s*=(?![=~>])', code[start:]):
             continue
@@ -598,6 +673,8 @@ def perl_says(path, hdr, kind, limit):
     marked = None if kind == 'same' else run_perl(['-I' + os.path.join(ROOT, 't', 'oracle'), '-MWarned'], path, hdr, SEEDS[0], limit)
     if marked is not None and b'PERL WARNED: ' in marked.stderr:
         return f'perl warned as it ran, so the language should fault or refuse (D15): {clip(marked.stderr)}', None
+    if kind == 'dies' and marked is not None and b'PERL EXITED: ' in marked.stderr:
+        return 'perl ended by exit, not by an uncaught die: a dies test is a die (D12, D220)', None
     if len(set(outputs)) > 1:
         return 'perl\'s output changes from run to run: with the hash seed, or with something else D14 lists', None
     return None, outputs[0]
@@ -618,10 +695,10 @@ def program_stdout(path, hdr, errors=False):
     c = subprocess.run(['node', 'bin/curlyc.ts', '-o', binary, path], capture_output=True)
     if c.returncode != 0:
         return f'it does not compile: {clip(c.stderr)}', None
-    env = dict(os.environ)
-    env.update(knobs())
-    env.update(pair.split('=', 1) for pair in words(hdr.get('env', '')))
-    r = run_capped([binary, *words(hdr.get('args', ''))], env, printf_b(hdr.get('stdin', '')), int(os.environ.get('TIMEOUT', '60')))
+    env = program_environment(hdr)
+    env.update({k: v for k, v in os.environ.items() if k in ('ASAN_OPTIONS', 'UBSAN_OPTIONS', 'LSAN_OPTIONS')})
+    with run_dir(path, hdr) as d:
+        r = run_capped([os.path.abspath(binary), *words(hdr.get('args', ''))], env, printf_b(hdr.get('stdin', '')), int(os.environ.get('TIMEOUT', '60')), cwd=d)
     if r is None:
         return ('the compiled program did not finish', None, None) if errors else ('the compiled program did not finish', None)
     cut = r.stderr.rfind(b'fault: ')

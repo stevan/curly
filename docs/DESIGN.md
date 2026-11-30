@@ -109,18 +109,35 @@ programs, as it is built. In outline:
   warnings can't be turned off.
 - **Values:** undef, booleans (`true`, `false`), Int, Num, Str,
   references to arrays, hashes, scalars and code, and objects.
-- **Variables:** lexical only, `my` and `state`. No package
+- **Variables:** lexical only, `my`, and `state` later (D160). No package
   variables, no `local` (D17, D19).
 - **Control:** `if`, `unless`, `while`, `until`, both `for`s, the
-  statement modifiers, `last` and `next` with labels, `try` and
-  `catch`, `die`.
-- **Subs:** named, anonymous and lexical, each with a signature;
-  closures. Called with brackets (D21). No `@_`, no `wantarray`.
-- **Classes:** `class`, `field`, `method`, `ADJUST`, `:isa` (D19).
+  statement modifiers, `do { } while` (D253), `EXPR or die` and its
+  kin (D260), `last` and `next` with labels, `try` and `catch`, `die`.
+- **Subs:** named and anonymous, with a signature or none (D105);
+  closures (step 14; D160 to D166); lexical `my sub` later (D160).
+  Called with brackets (D21). No `@_`, no `wantarray`.
+- **Classes:** `class`, `field`, `method`, `ADJUST`, `:isa` (D19), on
+  a core of `Object`, `Role` and `Class` the runtime holds (D182);
+  stricter than perl's where perl's is lax (D179, D187: a `:param`
+  given twice to `new` is a fault); step 17 (D170 to D178), its
+  classes built (17a) and reviewed (D300, D301: a `my method` is not
+  seen in its own body, an empty method with no signature has no list
+  to give), and class methods, a `sub` in a class called on a class's
+  name, on `__CLASS__` or on its own first parameter, which is
+  read-only (D323); its roles (17b) and representations (17c) to come.
 - **Packages:** `package Name;` names a file's subs, and nothing
   more: no `bless`, no package variables (D19).
 - **Strings and regexes:** Unicode strings (D24); Perl 5's regexes, a
-  subset, compiled ahead of time (steps 19 and 20).
+  subset, compiled ahead of time into a program for a backtracking
+  matcher with perl's order of trying (steps 19 and 20; D226 to D244):
+  `\d \w \s` perl's own, `/i` ASCII's, captures only by the list a
+  match gives, no variable in a pattern. The matcher remembers where
+  it has been (D240), so a pattern with no backreference is matched in
+  time in proportion to the pattern and the string; its memory is
+  counted against the cap (D243); a limit on steps that grows with
+  both (D244) is the fault for a pattern with a backreference that
+  tries too many ways.
 - **Data:** arrays, hashes in insertion order (D27), nested through
   references, postfix dereference, slices.
 
@@ -151,7 +168,13 @@ Four ideas do the cleaning, and `SURFACE.md` applies them:
 - A string is immutable, a sequence of Unicode scalar values (D24,
   D42), held as UTF-8 with its length in characters beside its length
   in bytes. A program that prints a character past ASCII says `use
-  open ':std', ':encoding(UTF-8)';` (D39).
+  open ':std', ':encoding(UTF-8)';` (D39). A long result of `.=` sits
+  in a buffer with room after it, which the next `.=` to it fills, so
+  a loop of appends takes the time perl's does; the older value keeps
+  its length, and a string's bytes are not followed by a NUL (D326).
+  An array keeps room before its first value as well as after its
+  last: `shift` moves where it starts, and `unshift` fills that room,
+  as perl's arrays do (D327).
 - A string where a number is wanted is a number if it is written as
   one of the shapes perl takes in silence, and faults otherwise (D40).
   perl settles what a string is worth at its first use as a number and
@@ -195,6 +218,22 @@ Four ideas do the cleaning, and `SURFACE.md` applies them:
   (D111, D114). The collector walks from a container to what it
   holds with a stack of its own, so a chain of references takes none of
   C's, and a cycle is collected like anything else (D26).
+- **A sub's reference** (step 14; D161) is a reference too, CODE: a
+  block of the collector's whose first item is the sub's C function
+  and the rest what it captured, each the variable itself, a scalar's
+  cell (13c's) or a container's block. A sub with no name that uses no
+  outside variable is one value for the run, kept in a slot of the
+  file's, as is each named sub with a `\&name`. Every compiled sub is
+  one C type, handed its context, its arguments and the slot holding
+  the reference it was called through; **the generated code calls the
+  function the reference holds, so the runtime still calls no
+  generated code** (D83), and a call is a C call, counted against the
+  limit on depth as any other (D68). A closure over a `foreach`'s
+  variable takes a copy in a cell of its own each time round, and
+  freezes for good what the loop froze, a bit of the count no `die`
+  gives back (D162). To every walk a call through a reference is a
+  call of any sub a reference can be to (D163), and what stands before
+  the arrow is the last part of its call (D166).
 - The collector traces: precise, non-moving, roots on a shadow stack
   (D26), with stress and poison knobs. No `DESTROY`. Built at step 7
   (D66): every variable and temporary of a function is a slot of one
@@ -210,7 +249,12 @@ Four ideas do the cleaning, and `SURFACE.md` applies them:
   in a slot the collector sees. What it returns is a copy. The
   file's variables are the first slots of the file's frame, each its
   own, undef from the start, and a sub reaches them through the
-  context.
+  context. For a call that wants nothing, a sort it gives
+  back is the list it was given, and a range, `(LIST) x N` or
+  `reverse` a fault (D245). `substr` of two or three arguments among a
+  call's arguments is a place to perl, read late, and names its
+  string for D76 (D303); so do the items of `[ ]` and `{ }` name what
+  a list's would (D302).
 - **Recursion has a limit that is the implementation's** (D68): the
   frames that are open are counted, 16 bytes a slot and 1 KB a call,
   and past 4 MB the next call is the fault `recursion too deep`. The
@@ -239,7 +283,8 @@ Knobs, set by `t/run.sh` so no test depends on its machine: the
 collector's stress interval, poison and heap cap (step 7; D63 to D65:
 `CURLY_GC_STRESS`, `CURLY_GC_POISON` and `CURLY_HEAP_CAP`, read from
 the environment by every compiled program, and said for the tests in
-`t/knobs.sh`); a virtual clock and a fixed seed (step 22).
+`t/knobs.sh`); `CURLY_RE_PLAIN`, the matcher with nothing remembered,
+which the tests of the matcher hold it to (D240); a virtual clock and a fixed seed (step 22).
 
 ## The compiler
 
@@ -293,7 +338,7 @@ optimization plan.
 
 ## Open questions
 
-D1 to D114 are decided. What is left is what the decisions hand to a
+D1 to D166 are decided. What is left is what the decisions hand to a
 step, roughly in the order it will matter:
 
 1. **Whether perl 5.42 agrees with what was run under 5.38.2**: it
@@ -305,8 +350,9 @@ step, roughly in the order it will matter:
    past ASCII it must, and the oracle runs perl plain.
 3. **The exact line of D23**: settled, D35 to D38 (step 2), and for a
    string used as a number, D40 and D45 (step 3). Left to later steps:
-   a negative zero given to `atan2` (T79; step 22), where formatted
-   with `%e`, `%f` or `%g` it is a fault (D127, D131: step 16); `--` on a Num (T93, step 5); and **whether a variable's
+   a negative zero given to `atan2`, a fault (T79, T484; D202: step
+   22), as where formatted with `%e`, `%f` or `%g` (D127, D131: step
+   16); `--` on a Num (T93, step 5); and **whether a variable's
    past can show anywhere the rules don't fault**, which step 5 has to
    ask again once there are variables to have one.
 4. **How deep a program may recurse**: settled for now, D67 and D68
@@ -329,26 +375,58 @@ step, roughly in the order it will matter:
    **dereference without braces**, `@$x` and `$$x[0]`: cut (D108),
    leaving the arrow, `->@*` and `@{ }`, as Stevan's style guide has
    it.
-8. **A closure over a loop variable** (step 14): refused until then,
-   and too common an idiom to leave refused.
+8. **A closure over a loop variable** (step 14): settled, D162. A
+   copy, and what the loop froze stays frozen for good; refused when
+   the loop's list names a scalar variable (D166), but for a list that
+   is one range, whose ends perl works out once (D259, Stevan's to
+   veto).
 9. **`finally` and `defer`; how `warn` is tested**: settled, D144
-   and D149 (step 15). Both are refused, to be revisited with files at
-   step 21; a test that writes to stderr is of kind `warns`, and the
-   oracle marks every warning of perl's own.
+   and D149 (step 15). Both are refused, and stay so (D221, step 21);
+   a test that writes to stderr is of kind `warns`, and the oracle
+   marks every warning of perl's own.
+9a. **The outside but files** (step 21a): settled, D211 to D220.
+   What comes in is bytes, a character each, or UTF-8 under `use
+   open` with every malformation a fault; `<STDIN>` is a line or every
+   line, as an array is its count or its elements; `@ARGV` an array
+   and `%ENV` a read-only hash, filled as the program starts; `exit`
+   a statement; one environment for perl and the program in every
+   check.
+9b. **Files and handles** (step 21b): settled, D270 to D287. A handle
+   is a reference (`GLOB`); `open` has three arguments and one of
+   three modes; `<$fh>` is `<STDIN>`'s rules; `print $fh LIST` and
+   `print { EXPR } LIST`; a handle is taken before the list or the
+   name after it is worked out, which may not change what gave it
+   (D287); `$!` is a string, read only while the last
+   `open` failed; **the language keeps perl's errno**, which an
+   uncaught `die` exits with; no file is open twice when one of the
+   two writes, so the runtime buffers as it likes and a collection
+   closes a dropped handle; a message with no newline while a file is
+   being read is a fault, perl naming the handle only while it lives;
+   each run of a test in a directory of its own. File tests,
+   `unlink` and directories are 21c's.
 10. **Modules** (step 18): `package Name;` is decided (D19); imports,
    and how files are found, are not.
-11. **Regex captures** (step 19): `$1`, or only named and returned.
+11. **Regex captures** (step 19): settled, D228. Only the list a
+   match gives where a list is wanted; `$1` and its kin are not in,
+   and named captures and `%+` wait for step 20.
 12. **Bytes**, for binary files, as a type apart from strings (with
-    step 21).
-13. **The syntax of a type** (step 25); **roles**, as part of the
-    object system and whether they erase by flattening into classes,
-    which would keep perl as their oracle (step 17, which reads
-    `stevan/p5-roles-algebra` and `stevan/p5-core-role-tests` first;
-    step 27 before); the shape of concurrency, and D13 revisited with it
+    step 21b; 21a reads each byte as a character, as perl does).
+13. **The syntax of a type** (step 25); **roles**, refereed by a
+    perl with Stevan's roles (D181), his branch ported to 5.42.0
+    (D186, `tools/perl-roles/`); the core of the object
+    system bootstrapped in the runtime (D182); representations and
+    the construction protocol (D180), and what referees them; how
+    step 17 is cut (D185, D170), what of perl's `class` is not wanted
+    (D179) and its two open items (D187: a `:param` given twice is a
+    fault; the order of construction perl's for 17a, open again at
+    17c with the construction protocol); the referee of representations (17c);
+    the metaobject protocol's API (D183, step 28); the shape of concurrency, and D13 revisited with it
     (step 29).
 14. **The extension of a file that carries type annotations** (step
     25). A program is a `.pl` file until then.
 15. **Which libraries the implementation ships**, now that a program
     can bind none of its own (D152): each by proposal, none named
     yet. And the process library, which is how a program reaches
-    anything that is not shipped.
+    anything that is not shipped, with the pipes D270 refuses today:
+    a pipe's closing is seen by the process at its other end, so it
+    cannot be left to the collector as a file's is (D276).

@@ -1,0 +1,67 @@
+# An object wherever a number, a string, a handle, a count or a pattern's subject is wanted
+# (D112 through steps 16d, 19, 21 and 22), methods' values in every place, inheritance and SUPER.
+CASES = []
+H = "class A { field $x :param :reader = 3; method me { $self } method s { 'abc' } method l { (4, 5) } }\nmy $o = A->new; my $p = A->new; my $n = 2; my @l = (1, 2); my %h = (a => 1);\n"
+OB = ['uc $o', 'lc $o', 'ucfirst $o', 'lcfirst($o)', 'quotemeta $o', 'length $o', 'ord $o', 'chr $o', 'int($o)', 'abs($o)', 'sqrt($o)', 'sin($o)', 'cos($o)', 'exp($o)', 'log($o)', 'hex($o)', 'oct($o)', 'atan2($o, 1)', 'atan2(1, $o)', '$o & 1', '1 | $o', '$o ^ $o', '~$o', '$o << 1', '1 >> $o', '$o + 1', '$o - $o', '$o * 1', '$o / 1', '$o % 2', '$o ** 1', '-$o', '+$o', '$o . ""', '"" . $o', '$o x 1', '"a" x $o', '$o == $p', '$o != $p', '$o == $o', '$o == 1', '0 == $o', '$o == undef', '$o < $p', '$o <=> $p', '$o eq $p', '$o ne $o', '$o lt $p', '$o cmp $p', '$o =~ /x/', '$o !~ /x/', '"x" =~ $o', 'sprintf("%s", $o)', 'sprintf("%d", $o)', 'sprintf("%s", $o->x)', 'join(",", $o)', 'join($o, 1, 2)', 'join($o, 1)', 'substr($o, 0, 1)', 'substr("abc", $o)', 'index($o, "A")', 'index("A", $o)', 'rindex($o, "A")', '"$o"', '"${o}"', '"@{[ $o ]}"', '$l[$o]', '$h{$o}', '@l[$o, 0]', '1 .. $o', '$o .. 1', 'scalar reverse $o', 'reverse($o)', 'sort($o, $p)', 'sort { $a <=> $b } $o, $p', 'sort { $a->x <=> $b->x } $o, $p', '!$o', '!!$o', 'not $o', 'defined $o', '$o ? 1 : 0', '$o && 1', '$o || 1', '$o // 1', '$o and 1', '$o xor 1', 'ref $o', 'rand($o)', 'srand($o)', 'exit($o)', 'die $o', 'die $o, "x"', 'warn $o', 'print $o', 'print STDOUT $o', 'print {$o} "x"', 'print $o "x"', 'say {$o->me} "x"', 'printf("%s\\n", $o)', 'printf $o "x"', '<$o>', 'eof($o)', 'close($o)', 'open($o, "<", "in.txt")', 'open(my $f, "<", $o)', 'my @q = (1) x $o', 'my $q = ++$o', '$o++', '$o += 1', '$o .= "s"', 'my $q = $o; $q++', 'my $q = $o; $q .= 1', 'my %q = ($o => 1)', 'my %q = ($o, 1)', 'my $q = { $o => 1 }', 'exists $h{$o}', 'delete $h{$o}', '$o->[0]', '$o->{x}', '$o->()', '$o->@*', '$o->%*', '$o->$*', '@{$o}', '%{$o}', '${$o}', '$#{$o}', 'push $o->@*, 1', 'keys $o->%*', 'for my $v ($o->@*) { }', 'chomp(my $q = $o)', 'my $q = $o; chomp $q; ref($q)', 'my $q = $o; chop $q; ref($q)', 'splice(@l, $o)', 'my $q = $l[$o // 0]', 'time + $o', 'my $q = $o; substr($q, 0, 1, "z")', 'ucfirst(lc($o))', '"\\U$o"', '"\\Q$o\\E"', 'my ($q) = $o =~ /(A)/', 'my @q = $o =~ /(.)/g', 'sprintf($o)', 'sprintf("%s")', 'sprintf("%s%s", $o->l)', 'sprintf("%s", $o->l)', '$o->x->x', '$o->s->x', '$o->l->x', '($o->l)[0]->x', 'undef $o; defined($o) ? 1 : 0', '$o = undef; $o->x', '$o == $o->me ? "id" : "no"', '$o->me == $p->me ? "id" : "no"', '\\$o == \\$o ? 1 : 0', 'A->new == A->new ? 1 : 0', 'my $q = $o; $q == $o ? 1 : 0', '$o isa A ? $o->x : 0', 'my @q = ($o) x 2; $q[0] == $q[1] ? 1 : 0', 'my @q = sort { $a->x <=> $b->x } map { A->new(x => $_) } 3, 1, 2; join(",", map { $_->x } @q)', 'my @q = grep { $_ isa A } ($o, 1, undef, [], $p); scalar(@q)', 'my %q = (k => $o); $q{k}->x', 'my @q = ([$o]); $q[0][0]->x', 'my $q = { o => [$o] }; $q->{o}[0]->me->x', 'my $q = sub { $o }; $q->()->x', 'my $q = \\$o; $$q->x', 'my $q = \\$o; $q->$*->x', 'my $q = \\$o; ${$q}->x', 'my $q = [$o]; "$q->[0]"', 'my $q = [$o]; "@{$q}"', '"$o->x"', '"@{[ $o->x ]}"', '"$o->me->x"', '"${\\ $o->x}"']
+for e in OB:
+    CASES.append(H + f'my $r = ({e}); say "end";' if not any(w in e for w in ['my ', 'for ', 'undef $o', 'print', 'printf', 'say', 'die', 'warn', 'exit', '++', '+=', '.=', 'push', 'chomp', 'open', 'close', '$o = ']) else H + e + '; say "end";')
+    CASES.append(H + f'say {e};' if not any(w in e for w in ['my ', 'for ', 'print', 'say', 'die', 'warn', 'exit', 'push', 'chomp', 'open(', 'close']) else H + 'try { ' + e + '; say "ran" } catch ($e) { say "caught" }')
+# inheritance, SUPER, readers and writers
+I = [
+ "class A { method m { 'A' } method n { 'An' . $self->m } } class B :isa(A) { method m { 'B' . $self->SUPER::m } } class C :isa(B) { method m { 'C' . $self->SUPER::m() } method n { 'Cn' . $self->SUPER::n } }\nsay C->new->m, C->new->n, B->new->n, A->new->n;",
+ "class A { method m { 'A' } } class B :isa(A) { } class C :isa(B) { method m { 'C' . $self->SUPER::m } }\nsay C->new->m;",
+ "class A { } class B :isa(A) { method m { $self->SUPER::m } }\nsay 'c'; say B->new->m;",
+ "class A { method m { $self->SUPER::m } }\nsay 'c'; say A->new->m;",
+ "class A { method m { 'Am' } } class B :isa(A) { method k($o) { $o->SUPER::m } method m { 'Bm' } } class Q { method m { 'Qm' } }\nsay B->new->k(B->new); say B->new->k(A->new); say B->new->k(Q->new);",
+ "class A { method m { 'Am' } } class B :isa(A) { method k { my $f = sub { $self->SUPER::m }; $f->() } method m { 'Bm' } }\nsay B->new->k;",
+ "class A { method m { 'Am' } } class B :isa(A) { method k { join ',', map { $self->SUPER::m . $_ } 1, 2 } method m { 'Bm' } }\nsay B->new->k;",
+ "class A { method new2 { 1 } } class B :isa(A) { method k { $self->SUPER::new } }\nsay B->new->k;",
+ "class A { field $x :reader = 'ax'; } class B :isa(A) { field $x :reader = 'bx'; method px { $self->SUPER::x } }\nsay B->new->x, B->new->px;",
+ "class A { field $x :reader = 'ax'; method gx { $x } } class B :isa(A) { field $x = 'bx'; method hx { $x . $self->gx . $self->x } }\nsay B->new->hx;",
+ "class A { field $x :reader = 'ax'; } class B :isa(A) { method x { 'meth' . $self->SUPER::x } }\nsay B->new->x;",
+ "class A { method x { 'meth' } } class B :isa(A) { field $x :reader = 'bx'; }\nsay B->new->x, A->new->x;",
+ "class A { field $x :reader :writer = 1; } class B :isa(A) { method set_x($v) { $self->SUPER::set_x($v * 2) } }\nsay B->new->set_x(4)->x;",
+ "class A { field $x :reader :writer = 1; field $y :reader :writer = 2; }\nmy $o = A->new; say $o->set_x(5)->set_y(6)->x, $o->y; say ref($o->set_x(1)); say $o->set_x(7) == $o ? 'self' : 'other';",
+ "class A { field $x :reader :writer = 1; }\nmy $o = A->new; $o->set_x; say $o->x;",
+ "class A { field $x :reader :writer = 1; }\nmy $o = A->new; $o->set_x(1, 2); say $o->x;",
+ "class A { field $x :reader :writer = 1; }\nmy $o = A->new; say $o->x(5);",
+ "class A { field $x :reader :writer = 1; }\nmy $o = A->new; my @l = (8, 9); $o->set_x(@l[0, 0][0]); say $o->x; $o->set_x(undef); say defined($o->x) ? 1 : 0; $o->set_x($o); say $o->x == $o ? 'cyc' : 'no';",
+ "class A { field $x :reader :writer = 1; }\nmy $o = A->new; my $v = 5; $o->set_x($v); $v = 6; say $o->x; my @a = (1); $o->set_x(\\@a); push @a, 2; say scalar($o->x->@*);",
+ "class A { field @a :reader :writer; }\nsay 1;",
+ "class A { field %h :writer; }\nsay 1;",
+ "class A { field @a :param; }\nsay 1;",
+ "class A { field %h :param; }\nsay 1;",
+ "class A { field @a :reader = (1, 2, 3); field %h :reader = (k => 'v'); }\nmy $o = A->new; my @l = $o->a; say \"@l\"; my %c = $o->h; say $c{k}; say scalar(() = $o->a); my ($f) = $o->a; say $f; say join(',', $o->a, $o->h); push @l, 9; say scalar($o->a);",
+ "class A { field @a :reader = (1, 2, 3); }\nmy $o = A->new; my $n = $o->a; say $n;",
+ "class A { field @a :reader = (1, 2, 3); }\nmy $o = A->new; say $o->a + 0;",
+ "class A { field @a :reader = (1, 2, 3); }\nmy $o = A->new; if ($o->a) { say 'non-empty' }",
+ "class A { field @a :reader = (1, 2, 3); }\nmy $o = A->new; say 'n' . $o->a;",
+ "class A { field @a :reader = (1, 2, 3); }\nmy $o = A->new; for my $v ($o->a) { print $v } say ''; say for $o->a; say join ',', map { $_ * 2 } $o->a; say join ',', sort { $b <=> $a } $o->a; say join ',', reverse $o->a; say(($o->a)[1]);",
+ "class A { field @a :reader = (1, 2, 3); method add { push @a, 4 } }\nmy $o = A->new; for my $v ($o->a) { $o->add; print $v } say ''; say scalar(() = $o->a);",
+ "class A { field @a = (1, 2, 3); method a { @a } method add { push @a, 4 } }\nmy $o = A->new; for my $v ($o->a) { $o->add; print $v } say ''; my $n = $o->a; say $n;",
+ "class A { field @a = (1, 2, 3); method a { return @a } method b { return (@a) } method c { return @a[0, 1] } method d { return scalar(@a) } method e { my @c = @a; @c } }\nmy $o = A->new; my $n = $o->d; say $n; $n = $o->a; say $n;",
+ "class A { field @a = (1, 2, 3); method c { return @a[0, 1] } }\nmy $o = A->new; my $n = $o->c; say $n;",
+ "class A { field @a = (1, 2, 3); method e { my @c = @a; @c } }\nmy $o = A->new; my $n = $o->e; say $n;",
+ "class A { field @a = (5, 6, 7); method a { @a } } class B { method a { 'scalar' } }\nmy $n = B->new->a; say $n; my @l = (A->new->a, B->new->a); say \"@l\"; $n = A->new->a; say $n;",
+ "class A { method l { return (1, 2) } } class B { method l { return 7 } }\nsub two($p, $q = 'd', @r) { \"$p $q @r\" } say two(B->new->l); say two(A->new->l); say two(A->new->l, B->new->l); my $v = 3; sub ch() { $v = 4; 1 } say two($v, B->new->l, ch(), $v);",
+ "class A { method l($v, $w) { return \"$v$w\" } }\nmy $v = 1; sub ch() { $v = 2; 'c' } say A->new->l($v, ch()); my @a = (1); say A->new->l($a[0], shift(@a));",
+ "class A { field $n :param :reader; method m($w) { \"$n:$w\" } }\nmy @a = (A->new(n => 1), A->new(n => 2)); say $a[0]->m(shift(@a)->n);",
+ "class A { field $n :param :reader; method m($w) { \"$n:$w\" } }\nmy @a = (A->new(n => 1), A->new(n => 2)); say $a[0]->m(scalar(unshift(@a, A->new(n => 3))));",
+ "class A { field $n :param :reader; method m($w) { \"$n:$w\" } }\nmy @a = (A->new(n => 1), A->new(n => 2)); say $a[0]->m(scalar(@a = reverse @a));",
+ "class A { field $n :param :reader; method m($w) { \"$n:$w\" } }\nmy @a = (A->new(n => 1), A->new(n => 2)); say $a[0]->m(($a[0] = A->new(n => 9)) ? 'x' : 'y');",
+ "class A { field $n :param :reader; method m($w) { \"$n:$w\" } }\nmy %h = (k => A->new(n => 1)); say $h{k}->m(ref(delete $h{k}));",
+ "class A { field $n :param :reader; method m($w) { \"$n:$w\" } }\nmy %h = (k => A->new(n => 1)); say $h{k}->m(scalar(%h = (k => A->new(n => 5))));",
+ "class A { field $n :param :reader; method m($w) { \"$n:$w\" } }\nmy $r = { k => A->new(n => 1) }; say $r->{k}->m(ref($r = { k => A->new(n => 5) }));",
+ "class A { field $n :param :reader; method m($w) { \"$n:$w\" } }\nmy $r = [A->new(n => 1)]; say $r->[0]->m(ref($r = [A->new(n => 5)]));",
+ "class A { field $n :param :reader; method m($w) { \"$n:$w\" } }\nmy $r = [A->new(n => 1)]; sub sw() { $r = [A->new(n => 5)]; 'sw' } say $r->[0]->m(sw());",
+ "class A { field $n :param :reader; method m($w) { \"$n:$w\" } }\nmy $o = A->new(n => 1); sub sw() { $o = A->new(n => 5); 'sw' } say $o->m(sw()); my $q = \\$o; sub sx() { $$q = A->new(n => 7); 'sx' } say $o->m(sx()); say $$q->m(sw());",
+ "class A { field $n :param :reader; method m($w) { \"$n:$w\" } method me { $self } }\nmy $o = A->new(n => 1); sub sw() { $o = A->new(n => 5); 'sw' } say $o->me->m(sw()); say((1 ? $o : undef)->m(sw())); say(($o // 0)->m(sw())); say(($o)->m(sw()));",
+ "class A { field $n :param :reader; method m($w) { \"$n:$w\" } method ch($t) { $$t = A->new(n => 8); 'c' } }\nmy $o = A->new(n => 1); say $o->m($o->ch(\\$o)); say $o->n;",
+ "class A { field $n :param :reader; method m($w = $n, $z = $self->n . $w) { \"$n:$w:$z\" } method k($w, @r) { scalar(@r) } method h($w, %o) { join ',', map { \"$_$o{$_}\" } sort keys %o } }\nmy $o = A->new(n => 1); say $o->m; say $o->m(2); say $o->m(2, 3); say $o->k(1, 2, 3); say $o->h(1, a => 2, b => 3); $o->h(1, 2);",
+ "class A { method m($w) { 1 } }\nmy $o = A->new; say 'c'; $o->m;",
+ "class A { method m($w) { 1 } }\nmy $o = A->new; say 'c'; $o->m(1, 2);",
+ "class A { method m() { 1 } }\nmy $o = A->new; say 'c'; $o->m(1);",
+ "class A { method m { 1 } }\nmy $o = A->new; say 'c'; say $o->m(1, 2, 3);",
+ "class A { method m($w, $v = main::t()) { 1 } } sub t() { say 't'; 1 }\nmy $o = A->new; say 'c'; try { $o->m } catch ($e) { print $e }",
+]
+CASES.extend(I)

@@ -74,9 +74,18 @@ rt_value rt_caught(rt_ctx *cx) {
 // the bytes. stdout first, so that what the program printed comes first
 // wherever the two streams meet.
 static void to_stderr(rt_ctx *cx, rt_value message) {
-    emit_checked(cx, message, 0, 0);
     scratch none;
     const rt_str *s = to_str(cx, message, &none);
+    // The path in ` at FILE line N.` is not the program's text (D322).
+    uint64_t tail = cx->path_tail;
+    cx->path_tail = 0;
+    if (tail != 0 && tail <= s->len) {
+        int past = 0;
+        for (uint64_t at = 0; at < s->len - tail; at++) past |= (unsigned char)s->bytes[at] >= 0x80;
+        if (past) check_text(cx, s->bytes, s->len - tail);
+    } else {
+        emit_checked(cx, message, 0, 0);
+    }
     fflush(stdout);
     fwrite(s->bytes, 1, s->len, stderr);
     fflush(stderr);
@@ -84,15 +93,18 @@ static void to_stderr(rt_ctx *cx, rt_value message) {
 
 void rt_throw(rt_ctx *cx, rt_value v) {
     rt_try *t = cx->tries;
+    if (t != NULL) cx->path_tail = 0;
     if (t == NULL) {
         // perl exits with errno when it is set, and a number that
         // underflowed set it (T319, D151): the language keeps no errno.
         if (cx->underflowed) rt_fault(cx, "an uncaught die after a number underflowed: perl exits with the status of $! there, which the language does not keep");
-        if (v.tag == RT_TAG_AREF || v.tag == RT_TAG_HREF || v.tag == RT_TAG_SREF) rt_fault(cx, "a reference where a string is wanted");
-        // Uncaught: the message on stderr, and 255 (D12).
+        if (rt_ref_tag(v.tag)) rt_fault(cx, "a reference where a string is wanted");
+        // Uncaught: the message on stderr, and 255 (D12); or perl's
+        // errno, when it is not 0 (step 21b; D272, T680).
         to_stderr(cx, v);
+        int status = (cx->perl_errno & 255) != 0 ? cx->perl_errno & 255 : 255;
         release(cx);
-        exit(255);
+        exit(status);
     }
     while (cx->frozen_count > t->frozen) {
         rt_array *a = cx->frozen[--cx->frozen_count];
@@ -101,6 +113,9 @@ void rt_throw(rt_ctx *cx, rt_value v) {
     }
     sorts_release_to(cx, t->sorts);
     cx->frames = t->frames;
+    // The frame of the `try` was in a call, maybe, and is not now: every
+    // slot of it is kept again (T700).
+    if (cx->frames != NULL) cx->frames->top = 0;
     cx->deep = t->deep;
     cx->tries = t->outer;
     cx->thrown = v;
@@ -118,7 +133,7 @@ static rt_value message(rt_ctx *cx, rt_value list, const char *empty) {
     for (uint64_t n = 0; n < a->count; n++) {
         rt_value v = a->items[n];
         // A reference among the values would be its address to perl (D112).
-        if (v.tag == RT_TAG_AREF || v.tag == RT_TAG_HREF || v.tag == RT_TAG_SREF) rt_fault(cx, "a reference where a string is wanted");
+        if (rt_ref_tag(v.tag)) rt_fault(cx, "a reference where a string is wanted");
         if (v.tag < RT_TAG_INT || v.tag > RT_TAG_BOOL) rt_internal(cx, "a die or a warn was handed what is not a value");
         const rt_str *s = to_str(cx, v, &x);
         len += s->len;
@@ -136,8 +151,17 @@ static rt_value message(rt_ctx *cx, rt_value list, const char *empty) {
         newline = s->bytes[s->len - 1] == '\n';
         break;
     }
-    char tail[64];
-    int taillen = newline ? 0 : snprintf(tail, sizeof tail, " line %" PRId64 ".\n", cx->line);
+    // Once a line has been read, perl names the handle and how many lines
+    // it has given (step 21a, T516): `, <STDIN> line N`.
+    // And of a file's handle, while it lives (step 21b; T682), which a
+    // collector cannot know: a fault for one that has given a line and
+    // was not closed since (D279).
+    if (!newline && cx->last_read >= 2 && file_lines(cx) != 0) {
+        rt_fault(cx, "a die or a warn with no newline at its end while a file a line was read from is open");
+    }
+    char tail[96];
+    int taillen = newline ? 0 : cx->last_read != 1 || cx->stdin_lines == 0 ? snprintf(tail, sizeof tail, " line %" PRId64 ".\n", cx->line)
+        : snprintf(tail, sizeof tail, " line %" PRId64 ", <STDIN> line %" PRIu64 ".\n", cx->line, cx->stdin_lines);
     uint64_t filelen = newline ? 0 : strlen(cx->file) + 4;
     uint64_t filechars = 0;
     if (!newline) {
@@ -159,6 +183,7 @@ static rt_value message(rt_ctx *cx, rt_value list, const char *empty) {
         memcpy(bytes + 4, cx->file, filelen - 4);
         memcpy(bytes + filelen, tail, (size_t)taillen);
     }
+    cx->path_tail = !newline && filechars != filelen ? filelen + (uint64_t)taillen : 0;
     return rt_string(made);
 }
 
@@ -167,7 +192,7 @@ void rt_die(rt_ctx *cx, rt_value list) {
     // (D142): a `catch` gets the container. Uncaught, perl writes its
     // address, which is D112's fault (`rt_throw`).
     rt_array *a = array_of(cx, list);
-    if (a->count == 1 && (a->items[0].tag == RT_TAG_AREF || a->items[0].tag == RT_TAG_HREF || a->items[0].tag == RT_TAG_SREF)) rt_throw(cx, a->items[0]);
+    if (a->count == 1 && rt_ref_tag(a->items[0].tag)) rt_throw(cx, a->items[0]);
     rt_throw(cx, message(cx, list, "Died"));
 }
 

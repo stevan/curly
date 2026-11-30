@@ -6,7 +6,7 @@
 // a dot begins `.5` and `x` is a word (T90). D29 has the parser tell it;
 // the last token says as much, and will until `/` can begin a pattern.
 import { refuse } from './errors.ts';
-import { NAMES, NAME_MAX_LENGTH, OPERATORS, infixOp, isScalarValue, prefixOp, stepOp } from './names.ts';
+import { NAMES, NAME_MAX_LENGTH, OPERATORS, STRINGWISE, infixOp, isScalarValue, prefixOp, stepOp } from './names.ts';
 import type { Pos } from './ast.ts';
 
 export type Token =
@@ -25,7 +25,10 @@ export type Token =
     // `qw(...)`, its words (step 16a, D122): a bracketed list of strings.
     | { kind: 'qw'; text: string; words: readonly string[]; pos: Pos }
     // A variable: `text` is `$name`.
-    | { kind: 'var'; text: string; name: string; pos: Pos }
+    // (`handle`: it stands first after `say`, `print` or `printf`, a blank
+    // and what begins a value after it: the file handle written to, step
+    // 21b, D278.)
+    | { kind: 'var'; text: string; name: string; pos: Pos; handle?: true }
     // An array, `@name`, and its last index, `$#name`.
     | { kind: 'array' | 'lastindex'; text: string; name: string; pos: Pos }
     // A hash, `%name` (step 12).
@@ -36,12 +39,21 @@ export type Token =
     // begin (step 13a; D113). A `,` whose text is `=>` is the fat comma.
     // `deref`: the brace opens or closes what the whole container through
     // a reference is worked out from, `@{ EXPR }` (step 13b).
-    | { kind: ';' | '(' | ')' | ',' | '?' | ':' | '{' | '}' | '[' | ']'; text: string; pos: Pos; subscript?: true; anon?: true; deref?: true }
+    // `sub`: the brace opens or closes the block of a sub with no name,
+    // whose end ends a value (step 14).
+    | { kind: ';' | '(' | ')' | ',' | '?' | ':' | '{' | '}' | '[' | ']'; text: string; pos: Pos; subscript?: true; anon?: true; deref?: true; sub?: true; inline?: true; handle?: true }
     // The sigil of a whole container through a reference, `@`, `%` or
     // `$#`, its brace next (step 13b; D108); and `$`, the scalar through
     // one, `${ EXPR }` (step 13c).
     | { kind: 'cast'; text: '@' | '%' | '$#' | '$'; pos: Pos }
     | { kind: 'op'; text: string; pos: Pos }
+    // `<STDIN>`, the one readline of step 21a (D211); and `<$name>`, of a
+    // file handle in a scalar variable, `name` (step 21b, D281).
+    | { kind: 'readline'; text: string; pos: Pos; name?: string }
+    // A pattern (step 19): `/.../FLAGS`, or `m` and a bracket. `body` is
+    // what stands between its delimiters as written, `bodyPos` where it
+    // begins; compiler/src/regex.ts reads it.
+    | { kind: 'match'; text: string; body: string; bodyPos: Pos; flags: string; flagsPos: Pos; pos: Pos }
     | { kind: 'eof'; text: string; pos: Pos };
 
 // An index in a string (D91): a whole number, with a minus or without, or
@@ -53,6 +65,11 @@ export type Index =
 
 // A piece of a string that has a variable in it (D92): text, or one of
 // the shapes that interpolate. `pos` is the `$`'s or the `@`'s.
+// The words after `print $x ` that are operators, or begin no value: with
+// one of them `$x` is no file handle to perl, but what is printed (T684;
+// toke.c's list, and the modifiers, which begin no list).
+const HANDLE_NOT = new Set(['x', 'eq', 'ne', 'lt', 'gt', 'le', 'ge', 'cmp', 'and', 'or', 'xor', 'if', 'unless', 'while', 'until', 'for', 'foreach', 'isa']);
+
 export type Piece =
     | { kind: 'text'; value: string }
     | { kind: 'var' | 'array' | 'lastindex'; name: string; pos: Pos }
@@ -68,7 +85,13 @@ export type Piece =
     | { kind: 'chain'; head: Piece; index?: Index; key?: Key; pos: Pos }
     | { kind: 'deref'; head: Piece; last?: true; pos: Pos }
     | { kind: 'sderef'; head: Piece; pos: Pos }
-    | { kind: 'dslice'; head: Piece; indexes: readonly Index[]; pos: Pos };
+    | { kind: 'dslice'; head: Piece; indexes: readonly Index[]; pos: Pos }
+    // Step 16d (D256): what a case escape covers, `\U...\E`, `\L...\E`,
+    // `\Q...\E`, and `\u` or `\l`, which covers the rest of the string;
+    // `op` the builtin it is.
+    | { kind: 'case'; op: 'uc' | 'lc' | 'ucfirst' | 'lcfirst' | 'quotemeta'; pieces: readonly Piece[]; pos: Pos }
+    // `$!` (step 21b; D273).
+    | { kind: 'errno'; pos: Pos };
 
 // A key in a string (D99): a word, or a scalar variable.
 export type Key = { kind: 'word'; text: string } | { kind: 'var'; name: string; pos: Pos };
@@ -99,7 +122,9 @@ export const lex = (src: string): Token[] => {
     const tokens: Token[] = [];
     // `i` counts UTF-16 units and `col` code points: a character past
     // U+FFFF is two of the first and one of the second.
-    let i = 0;
+    // A byte-order mark at offset 0 is skipped, as perl does; anywhere
+    // else U+FEFF stays a character past ASCII (D322).
+    let i = src.charCodeAt(0) === 0xfeff ? 1 : 0;
     let line = 1;
     let col = 1;
     // The first line on which a character past ASCII may stand: the one
@@ -115,7 +140,17 @@ export const lex = (src: string): Token[] => {
     // For each brace that is open, what it opened: a hash's key, a new
     // hash, or a block (step 13a).
     // (`sderef`: the braces of `${ EXPR }`, step 13c.)
-    const braces: ('subscript' | 'anon' | 'block' | 'deref' | 'sderef')[] = [];
+    const braces: ('subscript' | 'anon' | 'block' | 'deref' | 'sderef' | 'sub' | 'handle')[] = [];
+    // For each block that is open, whether it stands in an expression: the
+    // block of a `do`, a `map`, a `grep` or a `sort`, after whose closing
+    // brace perl looks for an operator or a list and never for a statement
+    // (T674).
+    const inline: boolean[] = [];
+    // Whether the signature that is open is a sub's with no name, and the
+    // index of the `)` that closed the last such one: the block after it is
+    // that sub's (step 14).
+    let anonSignature = false;
+    let anonClosed = -1;
     const at = (): string => src[i] ?? '';
     const pos = (): Pos => ({ line, col });
     const push = (t: Token): void => {
@@ -340,6 +375,16 @@ export const lex = (src: string): Token[] => {
     // mark by perl's tables (T205). After a name in braces nothing is.
     const variable = (sigil: string, where: Pos): Piece => {
         const from = i - 1;
+        // `$!` (step 21b; D273). perl reads on into an element of `@!` or
+        // `%!`, or through an arrow (T689).
+        if (sigil === '$' && at() === '!') {
+            take();
+            if (at() === '[' || at() === '{' || (src.startsWith('->', i) && (src[i + 2] === '[' || src[i + 2] === '{'))) {
+                const next = at() === '-' ? '->' + src[i + 2] : at();
+                refuse(`'${next}' hard after $! in a string: perl reads an element of its own @! or %! there, or goes through $! as a reference (D273, T689); write $!\\${next}`, pos());
+            }
+            return { kind: 'errno', pos: where };
+        }
         let open = sigil;
         if (sigil === '$' && at() === '#') {
             if (!isWordStart(src[i + 1] ?? '') && src[i + 1] !== '{' && src[i + 1] !== '$') {
@@ -407,6 +452,12 @@ export const lex = (src: string): Token[] => {
             return { kind, name, pos: where };
         }
         if (!isWordStart(at())) {
+            // A digit or a match punctuation after `$` is a capture variable
+            // the writer wanted, and \$ would print a dollar sign instead (D228).
+            const c = at();
+            if (sigil === '$' && c !== '' && (isDigit(c) || c === '&' || c === '`' || c === "'" || c === '+')) {
+                refuse(`$${c} in a double-quoted string: a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(l+)/; (D228, T554)`, where);
+            }
             refuse(sigil === '$'
                 ? "'$' in a double-quoted string begins a variable, and no name is hard against it: write \\$ for the character"
                 : "'@' in a double-quoted string begins an array, and no name is hard against it: write \\@ for the character", where);
@@ -551,14 +602,109 @@ export const lex = (src: string): Token[] => {
         }
     };
 
+    // The text and the pieces of a string that interpolates, with its case
+    // escapes (step 16d, D256). perl's rules for them nest and replace one
+    // another; the language takes a plain subset: `\U`, `\L` and `\Q`
+    // each begin a run to `\E` or the end of the string, and another of
+    // them inside one is refused; `\u` and `\l` cover all that follows
+    // them to the end of the string, as perl's do (`"\u${x}d"` with `$x`
+    // empty is `D`), and may stand first in a run: perl reads `\L\u` as
+    // `\u\L` and `\U\l` as `\l\U`, and any other is in the run and ends
+    // with it (T677); anywhere else in a run they are refused. Outside a run
+    // they nest, each over all that follows it (`"\u\lABC"` is `ABC`).
+    // `\E` with no run open is refused (perl warns),
+    // and `\F` is not in the language.
+    type CaseFrame = { op?: 'uc' | 'lc' | 'ucfirst' | 'lcfirst' | 'quotemeta'; run: boolean; pieces: Piece[]; value: string; pos: Pos };
+    const casing = (start: Pos) => {
+        const stack: CaseFrame[] = [{ run: false, pieces: [], value: '', pos: start }];
+        let used = false;
+        const top = (): CaseFrame => stack.at(-1)!;
+        const flush = (f: CaseFrame): void => {
+            if (f.value !== '') f.pieces.push({ kind: 'text', value: f.value });
+            f.value = '';
+        };
+        const close = (): void => {
+            const f = stack.pop()!;
+            flush(f);
+            const parent = top();
+            flush(parent);
+            parent.pieces.push({ kind: 'case', op: f.op!, pieces: f.pieces, pos: f.pos });
+        };
+        const run = (): CaseFrame | undefined => stack.find(f => f.run);
+        const empty = (f: CaseFrame): boolean => f.value === '' && f.pieces.length === 0;
+        return {
+            text: (s: string): void => { top().value += s; },
+            piece: (p: Piece): void => {
+                flush(top());
+                top().pieces.push(p);
+            },
+            // Whether the escape at `where`, its letter `c` next, is a case
+            // escape; if it is, it is taken.
+            escape: (c: string, where: Pos): boolean => {
+                if (!'ULQEulF'.includes(c) || c === '') return false;
+                take();
+                used = true;
+                if (c === 'F') refuse('\\F, the fold case, is not in the language: lc says it for most strings, and perl folds some characters to more than one (D256)', where);
+                if (c === 'E') {
+                    if (run() === undefined) refuse('\\E with no \\U, \\L or \\Q before it to end: perl warns that it is useless', where);
+                    // A `\u` or `\l` in a run ends with it (T677). With
+                    // nothing after it before the `\E`, perl's answer is
+                    // its own (`"\U\u\Eabc"` is `ABC`).
+                    if (!top().run && empty(top())) {
+                        refuse(`\\E hard after \\${top().op === 'ucfirst' ? 'u' : 'l'} in a run: perl's answer for it is its own (T677); take the \\${top().op === 'ucfirst' ? 'u' : 'l'} out`, where);
+                    }
+                    while (!top().run) close();
+                    close();
+                    return true;
+                }
+                if (c === 'U' || c === 'L' || c === 'Q') {
+                    const open = run();
+                    if (open !== undefined) refuse(`\\${c} inside a \\${open.op === 'uc' ? 'U' : open.op === 'lc' ? 'L' : 'Q'} that has not ended: perl's rules for these are its own; end the first with \\E`, where);
+                    stack.push({ op: c === 'U' ? 'uc' : c === 'L' ? 'lc' : 'quotemeta', run: true, pieces: [], value: '', pos: where });
+                    return true;
+                }
+                // \u and \l.
+                const op = c === 'u' ? 'ucfirst' : 'lcfirst';
+                const open = run();
+                if (open !== undefined) {
+                    // First in a run, and the run the last thing open.
+                    if (top() !== open || !empty(open)) refuse(`\\${c} inside a run of \\U, \\L or \\Q, after its start: perl's rules for these are its own; put it before the run`, where);
+                    // `\L\u` is `\u\L` to perl, and `\U\l` is `\l\U`: those
+                    // two and no others (T677), and then the `\u` or `\l`
+                    // goes on past the run's `\E`. Any other is in the run,
+                    // and ends with it.
+                    if ((open.op === 'lc' && c === 'u') || (open.op === 'uc' && c === 'l')) {
+                        stack.pop();
+                        flush(top());
+                        stack.push({ op, run: false, pieces: [], value: '', pos: where }, open);
+                    } else {
+                        stack.push({ op, run: false, pieces: [], value: '', pos: where });
+                    }
+                    return true;
+                }
+                flush(top());
+                stack.push({ op, run: false, pieces: [], value: '', pos: where });
+                return true;
+            },
+            // The string's text, or its pieces when it has a variable or a
+            // case escape in it.
+            finish: (): { value: string; pieces?: Piece[] } => {
+                while (stack.length > 1) close();
+                const root = stack[0]!;
+                if (!used && root.pieces.length === 0) return { value: root.value };
+                flush(root);
+                return { value: '', pieces: root.pieces };
+            },
+        };
+    };
+
     // A string literal. In single quotes a backslash is itself, except
     // before a backslash or the quote. In double quotes it begins an
     // escape, and a `$` or an `@` begins a variable (step 11a).
     const string = (start: Pos): Token => {
         const from = i;
         const quote = take();
-        let value = '';
-        const pieces: Piece[] = [];
+        const b = casing(start);
         for (;;) {
             if (i >= src.length) refuse(`a string that never ends: it begins with ${quote} here`, start);
             const where = pos();
@@ -566,21 +712,40 @@ export const lex = (src: string): Token[] => {
             if (c === quote) break;
             if (c !== '\\') {
                 if (quote === '"' && (c === '$' || c === '@')) {
-                    if (value !== '') pieces.push({ kind: 'text', value });
-                    value = '';
-                    pieces.push(variable(c, where));
+                    b.piece(variable(c, where));
                     continue;
                 }
-                value += c;
+                b.text(c);
             } else if (quote === '"') {
-                value += escape(where);
+                if (!b.escape(at(), where)) b.text(escape(where));
             } else {
-                value += at() === '\\' || at() === "'" ? take() : '\\';
+                b.text(at() === '\\' || at() === "'" ? take() : '\\');
             }
         }
-        if (pieces.length === 0) return { kind: 'str', text: src.slice(from, i), value, pos: start };
-        if (value !== '') pieces.push({ kind: 'text', value });
-        return { kind: 'str', text: src.slice(from, i), value: '', pos: start, pieces };
+        const made = b.finish();
+        if (made.pieces === undefined) return { kind: 'str', text: src.slice(from, i), value: made.value, pos: start };
+        return { kind: 'str', text: src.slice(from, i), value: '', pos: start, pieces: made.pieces };
+    };
+
+    // Whether a statement may begin after the last token (step 16d): at the
+    // start, after a `;` that is not in a `for`'s brackets, and after a
+    // block's braces, either one, but not the closing one of a block that
+    // stands in an expression (`do { } while`, `map { } LIST`: T674).
+    const statementMayBegin = (): boolean => {
+        const last = tokens.at(-1);
+        if (heredoc !== undefined) return false;
+        // A `;` with a round bracket open nearest is a `for`'s, and no
+        // statement begins after it (T674).
+        if (last?.kind === ';') {
+            const open: string[] = [];
+            for (const t of tokens) {
+                if (t.kind === '(' || t.kind === '{' || t.kind === '[') open.push(t.kind);
+                else if (t.kind === ')' || t.kind === '}' || t.kind === ']') open.pop();
+            }
+            return open.at(-1) !== '(';
+        }
+        return last === undefined
+            || ((last.kind === '}' || last.kind === '{') && last.subscript !== true && last.anon !== true && last.deref !== true && last.sub !== true && last.inline !== true);
     };
 
     // Whether the last token ends a value, so that an operator comes next.
@@ -594,11 +759,37 @@ export const lex = (src: string): Token[] => {
             return target?.kind === 'var' || target?.kind === ']' || (target?.kind === '}' && (target.subscript === true || target.deref === true))
                 || (target?.kind === 'op' && target.text === '->$*');
         }
-        return last?.kind === 'int' || last?.kind === 'num' || last?.kind === 'str' || last?.kind === 'qw' || last?.kind === ')' || last?.kind === 'var'
+        // (A handle after `print` is followed by its list, step 21b.)
+        if (last?.kind === 'var' && last.handle === true) return false;
+        return last?.kind === 'int' || last?.kind === 'num' || last?.kind === 'str' || last?.kind === 'qw' || last?.kind === 'match' || last?.kind === ')' || last?.kind === 'var' || last?.kind === 'readline'
             || last?.kind === ']' || last?.kind === 'array' || last?.kind === 'lastindex' || last?.kind === 'hash'
-            || (last?.kind === '}' && (last.subscript === true || last.anon === true || last.deref === true))
+            || (last?.kind === '}' && (last.subscript === true || last.anon === true || last.deref === true || last.sub === true))
             || (last?.kind === 'op' && WHOLE.has(last.text))
-            || (last?.kind === 'word' && NAMES.get(last.text)?.kind === 'constant');
+            || (last?.kind === 'word' && (NAMES.get(last.text)?.kind === 'constant' || NAMES.get(last.text)?.kind === 'cursub' || NAMES.get(last.text)?.kind === 'curclass' || NAMES.get(last.text)?.kind === 'term' || NAMES.get(last.text)?.kind === 'errno'))
+            // A class's name after `isa` (step 17a): an operator comes
+            // next.
+            || (last?.kind === 'word' && tokens.at(-2)?.kind === 'op' && tokens.at(-2)!.text === 'isa')
+            // A method's name after its arrow (step 17a): an operator comes
+            // next, as perl has it, `$p->m - 1`.
+            || (last?.kind === 'word' && isArrow(tokens.at(-2)));
+    };
+    const afterAttribute = (): boolean => {
+        const [a, b] = [tokens.at(-1), tokens.at(-2)];
+        return a?.kind === 'word' && ['param', 'reader', 'writer'].includes(a.text) && b?.kind === ':';
+    };
+    const bareUnary = (t: Token | undefined): boolean => {
+        const name = t?.kind === 'word' ? NAMES.get(t.text) : undefined;
+        return name?.kind === 'unary' && name.bare !== undefined;
+    };
+        const isArrow = (t: Token | undefined): boolean => t?.kind === 'op' && (t.text === '->' || t.text === '->&');
+    // Whether the word that begins here is a name and nothing else (step
+    // 17a): a method's, after its arrow or after `method`, or an
+    // attribute's argument, `:reader(x)`; there no word is an operator, a
+    // quote or a version.
+    const nameNext = (): boolean => {
+        const [a, b, c] = [tokens.at(-1), tokens.at(-2), tokens.at(-3)];
+        return isArrow(a) || (a?.kind === 'word' && a.text === 'method')
+            || (a?.kind === '(' && b?.kind === 'word' && ['param', 'reader', 'writer', 'isa'].includes(b.text) && c?.kind === ':');
     };
 
     // Whether a brace that is no hash's key opens a new hash: where a value
@@ -689,8 +880,7 @@ export const lex = (src: string): Token[] => {
     // a `qq`'s own, before which perl takes a backslash away before it
     // interpolates, so that `qq[$x\[0\]]` is an element (T278).
     const body = (end: number, interpolate: boolean, backslashed: string, indent: string, brackets = ''): { value: string; pieces?: Piece[] } => {
-        let value = '';
-        const pieces: Piece[] = [];
+        const b = casing(pos());
         let lineStart = true;
         const inside = (): void => {
             if (i > end) refuse('what stands in this string runs past its end: perl ends the string first, and does not compile the rest', pos());
@@ -708,23 +898,19 @@ export const lex = (src: string): Token[] => {
             const c = take(true);
             lineStart = c === '\n';
             if (interpolate && (c === '$' || c === '@')) {
-                if (value !== '') pieces.push({ kind: 'text', value });
-                value = '';
-                pieces.push(variable(c, where));
+                b.piece(variable(c, where));
                 inside();
             } else if (c === '\\' && interpolate) {
                 if (brackets.includes(at())) refuse(`a backslash before '${at()}' in a qq with that bracket: perl takes it away before it reads the variables, so that what follows can go on with one (T278); write the string with other brackets`, where);
-                value += escape(where);
+                if (!b.escape(at(), where)) b.text(escape(where));
                 inside();
             } else if (c === '\\' && i < end && backslashed.includes(at())) {
-                value += take(true);
+                b.text(take(true));
             } else {
-                value += c;
+                b.text(c);
             }
         }
-        if (pieces.length === 0) return { value };
-        if (value !== '') pieces.push({ kind: 'text', value });
-        return { value: '', pieces };
+        return b.finish();
     };
 
     // `q(...)`, `qq(...)` and `qw(...)`, with any of the four brackets
@@ -769,6 +955,38 @@ export const lex = (src: string): Token[] => {
         push(read.pieces === undefined
             ? { kind: 'str', text: src.slice(from, i), value: read.value, pos: start }
             : { kind: 'str', text: src.slice(from, i), value: '', pos: start, pieces: read.pieces });
+    };
+
+    // ---- step 19: a pattern (D227)
+
+    // `/.../` where a value may begin, or `m` and one of the four brackets
+    // hard against it; `withM`: the `m` is next. perl finds the end first,
+    // a backslash taking the character after it with it, and reads what is
+    // between after; so does this, and regex.ts reads it. The flags are
+    // the letters hard after it.
+    const pattern = (start: Pos, withM: boolean): void => {
+        const from = i;
+        if (withM) take();
+        const open = take();
+        const close = open === '/' ? '/' : BRACKETS[open]!;
+        let end = -1;
+        if (open === '/') {
+            for (let k = i; k < src.length; k++) {
+                if (src[k] === '\\') k += 1;
+                else if (src[k] === '/') { end = k; break; }
+            }
+            if (end < 0) refuse('a pattern that never ends: it begins here', start);
+        } else {
+            end = closing(i, open, close, start, `m${open}...${close}`);
+        }
+        const bodyPos = pos();
+        const bodyFrom = i;
+        while (i < end) take(true);
+        const body = src.slice(bodyFrom, end);
+        take();
+        const flagsPos = pos();
+        const flags = run(isWord);
+        push({ kind: 'match', text: src.slice(from, i), body, bodyPos, flags, flagsPos, pos: start });
     };
 
     // A heredoc waiting for the end of its line, and where the lexer goes
@@ -846,6 +1064,28 @@ export const lex = (src: string): Token[] => {
             heredoc = undefined;
             continue;
         }
+        // POD (step 16d, D255): a line that begins `=` and a letter (not `_`:
+        // perl does not compile `=_x`, T673), where a
+        // statement may begin, to a line that begins `=cut` and no more of a
+        // word, or the end of the file; a comment to the language. perl
+        // takes such a line for a syntax error anywhere else, and `=cut`
+        // alone begins POD too (T666). A `# line N` comment in it still
+        // moves the line a die names, to perl (T667).
+        if (c === '=' && start.col === 1 && /^[A-Za-z]$/.test(src[i + 1] ?? '')) {
+            if (!statementMayBegin()) refuse('a line that begins = and a word in the middle of a statement: perl takes it for POD only where a statement may begin, and does not compile it here', start);
+            let first = true;
+            while (i < src.length) {
+                const end = src.indexOf('\n', i) < 0 ? src.length : src.indexOf('\n', i);
+                const text = src.slice(i, end);
+                if (/^#[ \t]*line[ \t]+[0-9]/.test(text)) refuse("a line '# line' and a number in POD: perl takes it for a line directive even there, which changes the line and the file a die names: reword it", pos());
+                const cut = !first && /^=cut(?![A-Za-z0-9_])/.test(text);
+                first = false;
+                while (i < end) take(true);
+                if (i < src.length) take(true);
+                if (cut) break;
+            }
+            continue;
+        }
         if (isBlank(c)) {
             take();
         } else if (c === '#') {
@@ -868,9 +1108,32 @@ export const lex = (src: string): Token[] => {
             run(ch => ch !== '\n', true);
         } else if (c === '"' || c === "'") {
             push(string(start));
+        } else if (c === '/' && !afterValue() && !bareUnary(tokens.at(-1)) && !afterAttribute()) {
+            // Where a value may begin, a slash begins a pattern (T90). (Not
+            // after `rand` or `srand`, where the parser refuses whatever
+            // operator follows, D207; nor after a field's attribute, before
+            // `//=`: the merge of 19 with 17a and 22.)
+            pattern(start, false);
+        } else if (['s', 'tr', 'y'].includes(src.slice(i, wordEnd(i))) && !afterValue() && !nameNext() && !src.startsWith('=>', past(wordEnd(i), true))
+            && !(tokens.at(-1)?.kind === 'word' && NAMES.get(tokens.at(-1)!.text)?.kind === 'sub')
+            && (src[wordEnd(i)] === '/' || BRACKETS[src[wordEnd(i)] ?? ''] !== undefined || '!#%&*+,-.:;=?^|~"\''.includes(src[wordEnd(i)] ?? 'a'))) {
+            // Step 20's: perl reads a substitution or a transliteration here.
+            refuse(`${src.slice(i, wordEnd(i))}/// is not in the language yet (step 20)`, start);
+        } else if (c === 'm' && !afterValue() && !nameNext() && wordEnd(i) === i + 1 && !(tokens.at(-1)?.kind === 'word' && NAMES.get(tokens.at(-1)!.text)?.kind === 'sub')
+            && !src.startsWith('=>', past(i + 1, true))
+            && (src[i + 1] === '/' || BRACKETS[src[i + 1] ?? ''] !== undefined || '!#%&*+,-.:;=?^|~"\''.includes(src[i + 1] ?? 'a'))) {
+            if (src[i + 1] !== '/' && BRACKETS[src[i + 1]!] === undefined) {
+                refuse(`m${src[i + 1]}...: a pattern's delimiters are '/' and, after m, a bracket hard against it (D227, T541): m{...}`, start);
+            }
+            pattern(start, true);
+        } else if (c === 'm' && !afterValue() && !nameNext() && wordEnd(i) === i + 1 && !(tokens.at(-1)?.kind === 'word' && NAMES.get(tokens.at(-1)!.text)?.kind === 'sub')
+            && ' \t\n'.includes(src[i + 1] ?? 'a') && '/{([<'.includes(src[past(i + 1, true)] ?? 'a')) {
+            // perl skips the blanks and takes what comes for the pattern's
+            // delimiter (T571).
+            refuse("a blank between m and its pattern: perl takes it; write the delimiter hard against the m, m{...}, or /.../ (D227)", start);
         } else if (isDigit(c) || (c === '.' && isDigit(src[i + 1] ?? '') && !afterValue())) {
             push(number(start));
-        } else if (isWordStart(c) && !afterValue() && src.startsWith('=>', past(wordEnd(i), true))) {
+        } else if (isWordStart(c) && !afterValue() && !nameNext() && src.startsWith('=>', past(wordEnd(i), true))) {
             // A word before `=>` is a string, whatever the word (T214):
             // on one line. Across the end of a line perl makes a string
             // of every word but a `v` and digits, which is a version
@@ -883,9 +1146,10 @@ export const lex = (src: string): Token[] => {
             // The fat comma: a comma, the word before it a string already.
             take(); take();
             push({ kind: ',', text: '=>', pos: start });
-        } else if (c === '%' && !afterValue()) {
+        } else if (c === '%' && (!afterValue() || (tokens.at(-1)?.kind === 'word' && tokens.at(-1)!.text === 'undef' && (isWordStart(src[i + 1] ?? '') || src[i + 1] === '{' || src[i + 1] === '$')))) {
             // A hash, `%name` (step 12). After a value the same character
-            // is the modulus, as it is to perl.
+            // is the modulus, as it is to perl; but after `undef` perl
+            // takes a hash for undef's argument (step 16d, D252).
             take();
             // In a signature a `%` alone is a parameter with no name.
             if (signature > 0 && !isWordStart(at()) && at() !== '$' && at() !== '{') {
@@ -904,15 +1168,61 @@ export const lex = (src: string): Token[] => {
             if (at() === '{') refuse(`%${name}{...} is a slice of keys and values, and not in the language`, start);
             if (at() === '[') refuse(`%${name}[...] is a slice of indexes and values, and not in the language`, start);
             push({ kind: 'hash', text: '%' + name, name, pos: start });
-        } else if (isWordStart(c) && !afterValue() && ['q', 'qq', 'qw'].includes(src.slice(i, wordEnd(i)))
+        } else if (isWordStart(c) && !afterValue() && !nameNext() && ['q', 'qq', 'qw'].includes(src.slice(i, wordEnd(i)))
             && !(tokens.at(-1)?.kind === 'word' && NAMES.get(tokens.at(-1)!.text)?.kind === 'sub')) {
             // (`sub q(...)` names a sub, which the parser refuses: T28.)
             quoteLike(start);
+        } else if (c === '<' && src.startsWith('<<>>', i) && !afterValue()) {
+            refuse("<<>> reads the files named in @ARGV, or stdin, and is not in the language (D211): read stdin with <STDIN>", start);
         } else if (c === '<' && src[i + 1] === '<' && !afterValue()) {
             hereDoc(start);
+        } else if (c === '<' && !afterValue() && !bareUnary(tokens.at(-1))) {
+            // Where a value may begin, `<` begins a readline or a glob to
+            // perl (step 21a, D211): `<STDIN>` alone is in. (After `rand`
+            // or `srand` the parser refuses whatever operator follows,
+            // D207: the merge of 21 with 22.)
+            if (src.startsWith('<STDIN>', i)) {
+                for (let k = 0; k < '<STDIN>'.length; k++) take();
+                push({ kind: 'readline', text: '<STDIN>', pos: start });
+                continue;
+            }
+            const close = src.indexOf('>', i);
+            const inside = close < 0 ? '' : src.slice(i + 1, close);
+            if (inside === '') refuse("<> reads the files named in @ARGV, or stdin, and is not in the language (D211): read stdin with <STDIN>", start);
+            // `<$fh>` (step 21b, D281): one scalar variable. Anything
+            // more in the angle brackets is a glob to perl (T693).
+            if (/^\$[A-Za-z_][A-Za-z0-9_]*$/.test(inside)) {
+                for (let k = 0; k < inside.length + 2; k++) take();
+                if (inside.length - 1 > NAME_MAX_LENGTH) refuse(`a name of more than ${NAME_MAX_LENGTH} characters: perl refuses it as too long`, start);
+                push({ kind: 'readline', text: `<${inside}>`, name: inside.slice(1), pos: start });
+                continue;
+            }
+            if (inside.startsWith('$')) refuse(`<${inside}>: a line is read from a file handle in a scalar variable, <$fh>; anything more in the angle brackets is a glob to perl (D281, T693): take the handle into a my first`, start);
+            if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(inside)) refuse(`<${inside}>: a bareword file handle, which is not in the language (D211); stdin is read with <STDIN>`, start);
+            refuse("'<' where a value begins is a readline or a glob to perl: the readlines of the language are <STDIN> and <$fh>, a scalar variable hard against both angle brackets (D211, D281)", start);
         } else if (isWordStart(c)) {
             const operator = afterValue();
+            const name = nameNext();
             let text = run(isWord);
+            // `A::B`, a class's name, `main::f`, a sub of the program's
+            // called by its whole name, and `SUPER::m` (step 17a): one word.
+            while (src.startsWith('::', i) && isWordStart(src[i + 2] ?? '')) {
+                take();
+                take();
+                text += '::' + run(isWord);
+            }
+            // `__END__` and `__DATA__` (step 16d, D255) end the program,
+            // where a statement may begin; what follows is never read.
+            // (`<DATA>` is not in the language: D20.)
+            if (text === '__END__' || text === '__DATA__') {
+                if (!statementMayBegin()) refuse(`${text} in the middle of a statement: perl ends the program there, and does not compile what came before it`, start);
+                break;
+            }
+            if (text.includes('::') || name) {
+                if (text.length > NAME_MAX_LENGTH) refuse(`a name of more than ${NAME_MAX_LENGTH} characters: perl refuses it as too long`, start);
+                push({ kind: 'word', text, pos: start });
+                continue;
+            }
             // After a value, `x` is the repetition operator. perl takes
             // it hard against a number too, `"ab" x3`, and stops at `$s
             // x3`, where `x3` is a word to it (T57): here it is a word of
@@ -987,8 +1297,22 @@ export const lex = (src: string): Token[] => {
                 refuse("$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* or ${ $r }", start);
             }
             if (at() === '{') {
+                if (src[i + 1] === '!' && src[i + 2] === '}') refuse("${!}: perl's $! is written $! (D273)", start);
                 cast('$', start);
                 continue;
+            }
+            // `$!` (step 21b; D273): the system's words for why the last
+            // open failed. `$!{...}` and `$![...]` are elements of perl's
+            // own %! and @!.
+            if (at() === '!') {
+                take();
+                if (at() === '{' || at() === '[') refuse(`$!${at()} is an element of perl's own ${at() === '{' ? '%!' : '@!'}, which is not in the language (D273)`, start);
+                push({ kind: 'word', text: '$!', pos: start });
+                continue;
+            }
+            // A match's captures by perl's variables (step 19): not in.
+            if ((isDigit(at()) && at() !== '0') || at() === '&' || at() === '`' || at() === "'") {
+                refuse(`$${at()}, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)`, start);
             }
             if (!isWordStart(at())) refuse("after '$' comes a name: a letter or '_', then letters, digits and '_'", start);
             const name = run(isWord);
@@ -1015,20 +1339,55 @@ export const lex = (src: string): Token[] => {
             while (tokens[before]?.kind === '(') before -= 1;
             const lop = tokens[before];
             const lopKind = lop?.kind === 'word' ? NAMES.get(lop.text)?.kind : undefined;
-            if (lop !== undefined && (lopKind === 'statement' || lopKind === 'function') && isBlank(at())) {
+            // (And after `die`, `warn`, `join`, `reverse` and `sprintf`, which
+            // are list operators as much: `warn $x -1;` does not compile,
+            // `Missing comma after first argument to warn function`. Found
+            // by step 21b's review, T696.)
+            if (lop !== undefined && (lopKind === 'statement' || lopKind === 'function' || lopKind === 'listop') && isBlank(at())) {
                 let w = i;
                 while (w < src.length && (isBlank(src[w]!) || src[w] === '#')) {
                     w = src[w] === '#' ? Math.max(src.indexOf('\n', w), w + 1) : w + 1;
                 }
                 const a = src[w] ?? '';
                 const b = src[w + 1] ?? '';
+                const c = src[w + 2] ?? '';
                 const hard = b !== '' && !isBlank(b);
+                // (Step 22b, T478: `~` begins a value whatever follows it,
+                // and `<<` hard against anything but a blank or `=` is a
+                // heredoc to perl.)
                 const handle = ((a === '-' || a === '+') && hard && b !== '=')
+                    || a === '~'
+                    // (Right after `say`, `print` or `printf`, a heredoc is
+                    // what is written to the handle, below: the merge of 21
+                    // with 22.)
+                    || (a === '<' && b === '<' && c !== '' && !isBlank(c) && c !== '=' && !(lopKind === 'statement' && before === tokens.length - 1 && (c === '"' || c === "'" || c === '~' || isWordStart(c))))
                     || (a === '.' && isDigit(b))
                     || ((a === '*' || a === '%' || a === '<' || a === '&') && isWordStart(b))
                     || (a === '/' && hard && b !== '=' && b !== '/');
                 if (handle) {
-                    refuse(`${lop.text} $${name} ${a}${b}: perl takes $${name} for a file handle here; put a blank after the '${a}', or none before it`, start);
+                    const sign = a === '<' && b === '<' ? '<<' : a;
+                    refuse(`${lop.text} $${name} ${sign}${sign === '<<' ? c : b}: perl takes $${name} for a file handle here; put a blank after the '${sign}', or none before it`, start);
+                }
+                // And where what follows the blank can only begin a value,
+                // the variable is the handle written to (step 21b; D278,
+                // T684): a quote, a digit, `$` or `@`, `!` that is no
+                // `!=` or `!~`, a heredoc, a bracket (which the parser
+                // refuses), a word that is no operator. Right after `say`,
+                // `print` or `printf`, no bracket between.
+                const word = isWordStart(a) ? src.slice(w, wordEnd(w)) : '';
+                const begins = a === '"' || a === "'" || isDigit(a) || a === '$' || a === '@' || (word !== '' && !HANDLE_NOT.has(word));
+                if (lopKind === 'statement' && before === tokens.length - 2 && begins) {
+                    refuse(`${lop.text}($${name} ...): perl takes $${name} for a file handle here; a handle stands before the list with no bracket, ${lop.text} $${name} ...; (D278)`, start);
+                }
+                if (lopKind === 'statement' && before === tokens.length - 1) {
+                    if (a === '\\') refuse(`${lop.text} $${name} \\...: perl takes $${name} for a file handle here, and warns (T684); write ${lop.text} {$${name}} \\...`, start);
+                    const written = a === '"' || a === "'" || isDigit(a) || a === '$' || a === '@' || a === '(' || (a === '!' && b !== '=' && b !== '~')
+                        || (a === '<' && b === '<' && !isBlank(src[w + 2] ?? ' ') && src[w + 2] !== '=')
+                        || (word !== '' && !HANDLE_NOT.has(word));
+                    if (written) {
+                        push({ kind: 'var', text: '$' + name, name, pos: start, handle: true });
+                        continue;
+                    }
                 }
             }
             push({ kind: 'var', text: '$' + name, name, pos: start });
@@ -1052,8 +1411,16 @@ export const lex = (src: string): Token[] => {
         } else if (c === ';' || c === '(' || c === ')' || c === ',' || c === '?' || c === ':' || c === '{' || c === '}' || c === '[' || c === ']') {
             // `sub NAME (` opens a signature, and its own `)` closes it.
             const [word, name] = [tokens.at(-2), tokens.at(-1)];
-            if (c === '(' && (signature > 0 || (word?.kind === 'word' && NAMES.get(word.text)?.kind === 'sub' && name?.kind === 'word'))) signature += 1;
-            if (c === ')' && signature > 0) signature -= 1;
+            // And `sub (` of a sub with no name (step 14).
+            const anon = c === '(' && signature === 0 && name?.kind === 'word' && NAMES.get(name.text)?.kind === 'sub';
+            if (anon) anonSignature = true;
+            // (And `method NAME (`, step 17a.)
+            if (c === '(' && (signature > 0 || anon || (word?.kind === 'word' && (NAMES.get(word.text)?.kind === 'sub' || NAMES.get(word.text)?.kind === 'method') && name?.kind === 'word'))) signature += 1;
+            if (c === ')' && signature > 0) {
+                signature -= 1;
+                if (signature === 0 && anonSignature) anonClosed = tokens.length;
+                if (signature === 0) anonSignature = false;
+            }
             // A brace hard after a variable opens a hash's key, `$h{...}`.
             // (perl takes a blank between the two, and the parser refuses
             // it: nothing else a brace could be stands after a variable.)
@@ -1085,14 +1452,46 @@ export const lex = (src: string): Token[] => {
                 }
                 continue;
             }
+            // `print { EXPR } LIST` (step 21b; D278): what gives the file
+            // handle, right after the word. Its closing brace ends no
+            // value: the list follows.
+            if (c === '{' && name?.kind === 'word' && NAMES.get(name.text)?.kind === 'statement') {
+                braces.push('handle');
+                push({ kind: '{', text: take(), pos: start, handle: true });
+                continue;
+            }
             if (c === '{' && opensHash()) {
                 braces.push('anon');
                 push({ kind: '{', text: take(), pos: start, anon: true });
                 continue;
             }
-            if (c === '{') braces.push('block');
+            // The block of a sub with no name (step 14): after the word, or
+            // after its signature.
+            if (c === '{' && ((name?.kind === 'word' && NAMES.get(name.text)?.kind === 'sub') || (name?.kind === ')' && anonClosed === tokens.length - 1))) {
+                braces.push('sub');
+                push({ kind: '{', text: take(), pos: start, sub: true });
+                continue;
+            }
+            if (c === '{') {
+                braces.push('block');
+                const opener = name?.kind === '(' ? tokens.at(-2) : name;
+                const word = opener?.kind === 'word' ? NAMES.get(opener.text)?.kind : undefined;
+                inline.push(word === 'binder' || word === 'sort' || (opener?.kind === 'word' && opener.text === 'do'));
+            }
             if (c === '}') {
                 const opened = braces.pop();
+                if (opened === 'block' && inline.pop() === true) {
+                    push({ kind: '}', text: take(), pos: start, inline: true });
+                    continue;
+                }
+                if (opened === 'sub') {
+                    push({ kind: '}', text: take(), pos: start, sub: true });
+                    continue;
+                }
+                if (opened === 'handle') {
+                    push({ kind: '}', text: take(), pos: start, handle: true });
+                    continue;
+                }
                 if (opened === 'subscript' || opened === 'anon') {
                     push(opened === 'subscript' ? { kind: '}', text: take(), pos: start, subscript: true } : { kind: '}', text: take(), pos: start, anon: true });
                     continue;
@@ -1157,12 +1556,38 @@ export const lex = (src: string): Token[] => {
                     continue;
                 }
                 if (two === '%[' || two === '%{') refuse(`->${two}...: a slice of keys and values is cut (D108)`, start);
-                if (next === '(') refuse('->(...): a call through a reference is not in the language yet (step 14)', start);
-                if (isWordStart(next) || next === '$') refuse("'->' and a name: a method call, and classes are not in the language yet (step 17)", start);
-                if (next !== '[' && next !== '{') refuse("after '->' comes '[' or '{', hard against it: $r->[0], $r->{k}", start);
+                // A call through a reference (step 14): the parser reads its
+                // brackets. `->&*` is cut (D21, D165).
+                if (next === '(') {
+                    push({ kind: 'op', text: op, pos: start });
+                    continue;
+                }
+                if (src.startsWith('&*', i)) refuse("->&*: a call by '&' is cut (D21, D165): call through the reference with its brackets, $f->(...)", start);
+                // A method call (step 17a): the name is the parser's. And
+                // `->&NAME`, a call of a `my method` (T424).
+                if (next === '&' && isWordStart(src[i + 1] ?? '')) {
+                    take();
+                    push({ kind: 'op', text: '->&', pos: start });
+                    continue;
+                }
+                if (next === '&') refuse("'->&' and no name hard after it: a call of a my method is $self->&name(...)", start);
+                if (next === '$') refuse("'->' and a variable: a method chosen by what a variable holds is not in the language yet", start);
+                if (isWordStart(next)) {
+                    push({ kind: 'op', text: op, pos: start });
+                    continue;
+                }
+                if (next !== '[' && next !== '{') refuse("after '->' comes '[', '{', '(' or a method's name, hard against it: $r->[0], $r->{k}, $f->(...), $o->m", start);
                 push({ kind: 'op', text: op, pos: start });
                 continue;
             }
+            // `\&name` (step 14): `&` after a backslash, which the parser
+            // reads. Anywhere else before a value, `&` calls a sub as perl's
+            // old code does, which is cut (D21, D165).
+            if (op === '&' && last?.kind === 'op' && last.text === '\\' && between === '') {
+                push({ kind: 'op', text: op, pos: start });
+                continue;
+            }
+            if (op === '&' && !afterValue()) refuse("'&' before a sub's name or a reference: a call by '&' is cut (D21, D165); call a sub by its name with brackets, name(...), or through a reference, $f->(...)", start);
             // A backslash (step 13a): what it may take is the parser's.
             if (op === '\\') {
                 push({ kind: 'op', text: op, pos: start });
@@ -1172,6 +1597,8 @@ export const lex = (src: string): Token[] => {
             // that dies (D145), and the parser says where it may stand;
             // after a value it is perl's other range, and not in.
             const yada = NAMES.get(op)?.kind === 'yada' && !afterValue();
+            // perl's string bitwise operators, cut (T46, D204).
+            if (STRINGWISE.has(op)) refuse(`'${op}' is perl's string bitwise operator, which is cut (D204): the bit operators here are numeric`, start);
             if (!prefixOp(op) && !infixOp(op) && !stepOp(op) && !yada) refuse(`'${op}' is not in the language yet`, start);
             // `$x =- $y`: perl warns `Reversed -= operator` when a sign is
             // hard after a `=` and a blank follows the sign (T127).
@@ -1185,7 +1612,9 @@ export const lex = (src: string): Token[] => {
             // blank before the sign and none after (T94). On a line
             // below the name perl looks at how that line begins; here
             // the sign is on the name's own line.
-            if (prefixOp(op)?.sign && last?.kind === 'word' && NAMES.get(last.text)?.kind === 'unary'
+            // (`exit` takes its argument as one does, and perl warns of
+            // `exit - 1` and `exit-1` in the same words: step 21a, T517.)
+            if (prefixOp(op)?.sign && last?.kind === 'word' && (NAMES.get(last.text)?.kind === 'unary' || NAMES.get(last.text)?.kind === 'exit')
                 && (between === '' || [...between].some(ch => ch !== ' ' && ch !== '\t') || isBlank(at()))) {
                 refuse(`${last.text} ${op}: perl warns that this is ambiguous: write ${last.text}(${op}...)`, start);
             }

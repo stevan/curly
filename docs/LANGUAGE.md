@@ -35,17 +35,18 @@ left out, and it must be `v5.42` exactly. It appears once. The `v5.42`
 is followed by its semicolon or by a blank: a comment hard against it,
 `use v5.42#`, is refused, because perl then reads something else.
 
-Three more lines may follow it, in any order, each once, before
+Four more lines may follow it, in any order, each once, before
 anything else:
 
     use utf8;
     use open ':std', ':encoding(UTF-8)';
     no warnings 'recursion';
+    use experimental 'class';
 
 The first lets the program's text hold characters past ASCII, the
-second lets the program print them, and the third keeps perl quiet
-about a sub that calls itself a hundred deep; each is described where
-it matters, below. They are written exactly so (either kind of quote
+second lets the program print them, the third keeps perl quiet
+about a sub that calls itself a hundred deep, and the fourth lets it
+declare a class; each is described where it matters, below. They are written exactly so (either kind of quote
 will do), and no other `use` or `no` is in the language.
 
 ## The text of a program
@@ -89,6 +90,24 @@ Nor may a line start `# line` and a number (`#line 100 "other.pl"`,
 with any blanks or none after the `#`): perl reads that as a line
 directive, which changes the line and the file a `die` names. Indented,
 or with words between, it is a comment, as to perl.
+
+**POD** is a comment too: a line that begins `=` and a letter (`=head1`,
+`=pod`, `=begin`, `=cut` itself; not `=_x`, which perl does not
+compile) where a statement may begin, through
+to a line that begins `=cut` and no more of a word, or the end of the
+file. Anywhere else, in the middle of a statement, such a line is
+refused, as perl refuses it: and the middle of a statement is also
+after the block of a `do`, a `map`, a `grep` or a `sort`, and between
+the brackets of a `for (...; ...; ...)`. A `# line` comment is refused inside POD
+as outside it: perl reads it there too. And `__END__` or `__DATA__`,
+where a statement may begin, end the program: nothing after them is
+read. (`<DATA>`, which reads what follows `__DATA__`, is not in the
+language.)
+
+`__LINE__` is the number of the line it is written on, and `__FILE__`
+the program's path, as it was given to the compiler and to perl:
+
+    say "at ", __FILE__, " line ", __LINE__;
 
 ## Statements
 
@@ -369,8 +388,8 @@ isn't an escape (`\q`, `\8`); `\x` with fewer than two digits; an
 octal escape of one or two digits with an `8` or a `9` after it (write
 all three digits, `\001`); a number that isn't a character
 (`\x{D800}`, `\x{110000}`); `\c`, a character by its name
-(`\N{LATIN SMALL LETTER E}`), and the case escapes `\U \L \u \l \Q
-\E`.
+(`\N{LATIN SMALL LETTER E}`), and `\F`, the one case escape that is
+not in ("Case in a string" has the others).
 
 A string may run over several lines, and then it holds the newlines. A
 tab may be written as itself; any other control character is written
@@ -510,7 +529,30 @@ other: `"user@example.com"` is refused for want of an `@example`.
 
 Not in the language: an expression in a string (`"@{[ ... ]}"`,
 `"${\ ... }"`), which is code in it: work the value out first, into a
-`my`. Not yet: the case escapes, `\U` and its kin.
+`my`.
+
+### Case in a string
+
+In double quotes, `qq` and a heredoc that interpolates, **`\U` makes
+what follows upper case, `\L` lower case, and `\Q` puts a backslash
+before every character that is not a letter, a digit or `_`**, each up
+to a `\E` or the end of the string, variables included:
+
+    my $name = "wORLD";
+    say "Hello, \u\L$name\E!";     # Hello, World!
+    say "\Q1+1\E";                  # 1\+1
+
+**`\u` and `\l` make the first character after them upper or lower
+case**, of all that follows to the end of the string, as perl has it.
+One of `\U`, `\L` and `\Q` may not stand inside another (perl's rules
+for that are its own), `\u` and `\l` stand before a run or first in
+it, `\E` with nothing to end is refused (perl warns), and so is `\F`.
+First in a run, a `\u` or `\l` ends with the run: `"\U\u$x\Eabc"`
+leaves `abc` alone. But `\L\u` and `\U\l` are `\u\L` and `\l\U` to perl,
+as if written before the run, and go on past its `\E`. A `\E` hard
+after a `\u` or `\l` in a run is refused: perl's answer there is its
+own.
+`quotemeta` is the `\Q` of a value.
 
 ### Joining and repeating
 
@@ -593,8 +635,13 @@ it is exact as ever, and so is every Int a double can't hold exactly.
 ### length, uc, lc, ord, chr
 
 `length` is the number of characters. `uc` and `lc` change the case of
-the ASCII letters, and fault on a character past ASCII, until perl's
-own tables for the rest of Unicode are in. `ord` is the number of a
+every letter, by perl's own tables, which the language carries (made
+from perl 5.42 itself): `uc "straße"` is `STRASSE`, two characters for
+the `ß`, and `lc` of a capital I with a dot is two. `ucfirst` and
+`lcfirst` use the same tables. One thing faults: `uc` of a U+0345
+(the combining Greek small iota) with a combining mark after it,
+another U+0345 or any other: perl moves the capital iota it makes past
+the marks, and makes one of two. `ord` is the number of a
 string's first character (0 for the empty string), and `chr` is the
 character with a number.
 
@@ -650,6 +697,19 @@ to be an Int is a fault. So is a string with a point that is a hair
 below a whole number, `"1.99999999999999999"`, here and as a count or
 for `chr`: its nearest double is 2, and perl cuts it to 1 or to 2 by
 what was done with the string before.
+
+**`substr` of four arguments** replaces the piece three would take with
+the fourth, in a scalar variable:
+
+    my $s = "abcdef";
+    substr($s, 1, 2, "XYZ");      # $s is aXYZdef
+    substr($s, 0, 0, "<");        # <aXYZdef
+
+It is a statement of its own, on a variable and nothing else: perl's
+gives back the piece taken out too, which the language leaves to a
+`substr` of three before it. A piece outside the string is the fault
+`substr outside of string` (perl dies), and perl's `substr` on the left
+of `=` is not in the language: the four arguments say it.
 
 ### ucfirst, lcfirst and rindex
 
@@ -888,6 +948,14 @@ else it goes in brackets, `(undef) + 1`, because perl takes whatever
 follows a bare `undef` for something to make undefined: `undef * 2`
 is not a multiplication to perl, and `undef + 1` doesn't compile.
 
+That is what `undef` is at the head of a statement: **`undef $x;`
+makes `$x` undef**, `undef @a;` and `undef %h;` empty them, and
+`undef $a[0];`, `undef $h{k};`, `undef $r->[0];`, `undef $r->@*;` do
+the same through a reference. Each is the assignment it means, `$x =
+undef;` or `@a = ();`, and every rule of an assignment holds of it. It
+is a statement alone (perl's has a value too), and a slice is refused:
+perl's `undef @a[0, 1]` makes only the last element undef.
+
 ## Variables
 
 A variable holds one value. `my` declares it, and it must be declared
@@ -1034,6 +1102,21 @@ since perl warns that each is useless. And a statement is one of
 them, not two joined: `$x = 1 and $y = 2;` is refused (perl warns of
 it too): write it as an `if`.
 
+The one joining that is in is perl's idiom of a statement and what to
+do if it fails: **an expression, `or` or `and`, and then `die LIST`,
+`return`, `last` or `next`**:
+
+    my $f = $ops{$op} or die "no operator $op\n";
+    my $n = shift_of($x) or return "none";
+    $seen{$k}++ and next;
+
+It is `die ... unless ...;` written the other way round: the
+expression first, then the rest if its value is false (`or`) or true
+(`and`). A `my` on the left is declared for the statements after, and
+not for the `die`'s message, as in perl. Nothing may follow the `die`,
+`return`, `last` or `next` but the semicolon, and a list assignment
+may not stand on the left (perl would test how many values it had).
+
 ### say and a variable
 
 After `say` or `print`, perl takes a variable for a file handle when
@@ -1046,7 +1129,13 @@ slash hard against what follows, or a `*`, `%`, `<` or `&` hard
 against a name. `say $x - 1;` and `say $x-1;` are what they look
 like, to perl and here. perl makes the same guess about the first
 argument of `substr` and `index`, so `substr($x -1, 0)` is refused
-too; `substr($x - 1, 0)` is fine.
+too; `substr($x - 1, 0)` is fine. And about the first thing after
+`die`, `warn`, `join`, `reverse` and `sprintf`: `warn $x -1;` is no
+Perl, and is refused.
+
+Where the variable does hold a file handle, that is how one is written
+to: `print $out "text";` ("Files", below). The shapes above stay
+refused for a handle too; `print { $out } -1;` says them.
 
 ## Blocks, if and unless
 
@@ -1175,9 +1264,24 @@ it runs again and again, the test first each time:
 so `say "never" while 0;` prints nothing. The statement is `say`,
 `print`, an assignment or a `++` or `--`, as under `if`.
 
-perl's `do { ... } while (TEST);`, which runs its block before the
-first test, is not in the language. Write `while (1) { ...; last
-unless TEST; }`.
+**`do { ... } while TEST;`**, and `until`, runs its block first and
+then tests, again and again:
+
+    my $i = 5;
+    do {
+        say $i;
+        $i++;
+    } while ($i < 3);          # prints 5, once
+
+To perl this is no loop: it is a block under a modifier that perl tests
+afterwards. So **a `last` or `next` with no label in its block is
+refused** (perl's would leave the loop round it, or die), one with a
+label goes to that labelled loop, as in perl, and it takes no label of
+its own. A `my` in the block is new each time round and is not seen by
+the test; a `my` in the test is refused, and so is a `die` there (perl
+5.42 runs `do { } while (die ...)` for ever). `do { ... }` with
+anything after it but `while` or `until`, or as a value, is not in the
+language.
 
 ### What is new each time round
 
@@ -1414,6 +1518,18 @@ A call hands on how it was called: `return g();`, a last statement
 `and` and `or`, brackets and a unary plus all pass to `g` whether a
 value, a list or nothing was wanted of the sub they are in.
 
+**A call that wants nothing**, `f();` as a statement, is one perl
+works the sub's value out for nothing, and that is not always what it
+does for a list. A `sort` given back then is skipped: its list is
+worked out and its block never runs, as in perl; and a call given back,
+an item of a list too, is a call for nothing in turn. A range, `(LIST) x
+N` or `reverse` that a call for nothing may give back, through any of
+the places above or as an item of a list, is a fault as the sub begins
+to give it back: `f is called for nothing, and gives back a range,
+(LIST) x N or reverse, which perl works out for one value then` (perl
+makes the range a flip-flop, which may work out only its left end, and
+repeats or reverses one string).
+
 ### Variables in a sub
 
 A `my` in a sub is the sub's own, and new at every call: a sub that
@@ -1514,6 +1630,14 @@ another thing.
 where a list is wanted: `my @zeros = (0) x 10;`. Without the brackets,
 or where one value is wanted, `x` repeats a string, as before.
 
+In a branch of `? :`, or on the right of `&&`, `||` or `//` (and their
+words), a list may not be repeated by 1, nor by a count perl works out
+as it compiles (`(7) x 0x1`, `(7) x (2 - 1)`): perl 5.42 folds that
+away as it compiles and then loses its place there, printing garbage or
+running out of memory (D247). A count written as a number other than
+the integer 1, a variable, or a string is fine, and so is `(LIST) x 1`
+anywhere else.
+
 A call of a sub in a list is its value; a sub that returned nothing
 (`return;`) is no value there, so `(1, none(), 2)` is two values.
 
@@ -1551,7 +1675,12 @@ an empty array.
 
 ### How many
 
-`scalar(@a)` is how many values an array holds. And **wherever one
+`scalar(@a)` is how many values an array holds; `scalar @a` too, as
+perl's named unary operator, and `scalar %h`, `scalar keys %h` and
+`scalar $r->@*`. perl's `scalar` reads on through whatever binds
+tighter than it (`scalar @a + 1` is `scalar(@a + 1)` to perl), so an
+operator of that kind after the array is refused: write `scalar(@a) +
+1`. And **wherever one
 value is wanted, an array is that count**:
 
     my $n = @a;              # how many
@@ -1616,6 +1745,16 @@ With no LENGTH, everything from OFFSET on; a negative OFFSET counts
 from the end; a negative LENGTH leaves that many at the end. An
 OFFSET past the end or before the start is a fault.
 
+**`$#a = N;`** makes the array N + 1 long: shorter, losing what is
+past the end, or longer, the new elements undef. `$#a = -1;` empties
+it. N is cut toward zero as an index is; below -1 is a fault (perl
+empties the array in silence). Through a reference, `$#{ $r } = N;` and
+`$r->$#* = N;`, an undef `$r` is made an array first, as `push` makes
+it. It is a statement of its own, with `=` alone: perl's has a value,
+and takes `+=` and `++`, which are not in the language; nor may `or
+die` or its kin follow it. It changes the
+array as `splice` does: a loop over the array may not do it.
+
 ### Slices
 
 `@a[1, 2]` is a **slice**: the elements at those indexes, as a list,
@@ -1676,16 +1815,20 @@ The array is given back however the loop is left: at its end, by
 `last`, by a `last` or `next` to a loop outside it, by `return`.
 
 "Named anywhere" is meant: `(@a, @b)`, `@a[0, 1]`, `$a[0]`, `$#a` and
-`scalar(@a)` in the list all name `@a`. So `for my $i (0 .. $#a)`
-freezes `@a` too. To change an array as you go through it, take its
-count first, which names nothing:
+`scalar(@a)` in the list all name `@a`. **But a list that is one range
+and nothing else freezes nothing**: perl works its two ends out once,
+before the first time round, and nothing the block does can change the
+loop. So the commonest loop there is runs as perl runs it:
 
-    my $n = @a;
-    for my $i (0 .. $n - 1) {
-        $a[$i] *= 2;
+    for my $i (0 .. $#a) {
+        $a[$i] *= 2;          # fine: the range was fixed as it began
     }
 
-or build a new array from the old one.
+and so does `for my $i (1 .. @a) { push @a, ... }`, which goes round as
+many times as `@a` was long when it began. A range among other items,
+`(0 .. $#a, 9)`, or under `reverse`, is a list, and freezes what it
+names. (D259 is Stevan's to veto: if he does, take the count into a
+`my` first.)
 
 The same goes for a plain variable, where there is nothing to freeze:
 **a loop whose block can change a variable its list names is
@@ -1697,8 +1840,8 @@ included.
     }
 
 That is one rule for every place the variable can stand in the list,
-and it refuses `for my $i (1 .. $n) { $n-- }` too, where perl would
-have agreed; `my $end = $n;` before the loop says what is meant.
+but a list that is one range: `for my $i (1 .. $n) { $n-- }` goes
+round as many times as `$n` said when it began, as in perl.
 
 **An element or a slice past either end of its array, in the loop's
 list, is a fault**: perl would make the element, and the array
@@ -1867,9 +2010,12 @@ leaves 14 in `$n`, there and here.
 Like `map` and `grep`, `sort` works its list out once and copies it,
 freezes every array named in it while it runs, faults for an element
 or a slice past the end of its array there, and is refused when its
-block can change a variable its list names. It is written with no
-brackets of its own, and takes everything to the end of the list it
-stands in. Unlike them it is a list only: **where one value is
+block can change a variable its list names. It takes everything to
+the end of the list it stands in, or the list in brackets hard
+against the word, `sort(keys %h)`, which is the same thing; with a
+blank before the bracket it is refused, for perl warns of it, and
+what may come first in the brackets is what may come first after a
+bare `sort`. Unlike them it is a list only: **where one value is
 wanted, `sort` is refused** (perl gives undef there). After `return`
 it is a list like any other.
 
@@ -1997,6 +2143,13 @@ For "what a list may not do", below: `reverse` hands on the things
 it was given, so what its list names, it names; and `join` reads its
 separator last, so a later item may not change it.
 
+**`scalar reverse LIST`**, with brackets or without, is the other thing
+perl's `reverse` does: the list joined into one string, its characters
+in the other order. `scalar reverse "abc"` is `cba`. The `scalar` is
+needed: perl does it wherever one value is wanted, by where the
+`reverse` stands, and the language wants that said. A list with
+nothing in it is a fault, for perl reverses `$_` then.
+
 ### What a list may not do
 
 perl's lists are rows of the variables themselves, not of their
@@ -2015,6 +2168,7 @@ whole program, and refuses:
     say $a[0] + shift(@a);        # refused: shift changes @a
     my @b = ($x, bump());         # refused: bump changes $x
     push @a, $a[0], grow();       # refused, if grow changes @a
+    my $r = [$x, ($x = 5)];       # refused: [ ] and { } are lists too
 
 The message says to take the value into a `my` first, which says
 which value is meant:
@@ -2024,6 +2178,14 @@ which value is meant:
 
 `$a[0] + $a[1]`, `($x, $y) = ($y, $x)`, `@a = (@a, 1)` and `push @a,
 @a` change nothing they name after naming it, and are as they look.
+
+**`substr` of two or three arguments names its string** wherever a
+variable that is an item of a list is named, and among the arguments of
+a call: to perl it is the piece of the string itself there, read when
+the piece is read, so `two(substr($s, 0, 2), change())` is refused when
+`change` can change `$s`, and so is `for my $x (substr($s, 0, 2),
+change())`. (In a plain list perl's `substr` is a value; the language
+has one rule for it, and the refusal costs a `my`.)
 
 ## Hashes
 
@@ -2527,8 +2689,18 @@ container, as of `@a`. `\` before a dereference (a list of references
 to each element, to perl). A reference to an element, `\$a[0]`, `\$h{k}`, and
 `\` before a list or a slice. `{ LIST }` first after `say` or `print`,
 or first inside their brackets (perl takes it for a block): write
-`+{ ... }`. A block that begins with a word, a string or a number and
-a comma, which perl guesses to be a hash.
+`+{ ... }`; and so first in a hash's key, `$h{{ ... }->{k}}`, and
+first in the brackets, however many, hard after `sort`, `say`, `print`
+or `printf`, `sort(({ ... }->{k}), 1)`, where perl guesses: there a
+brace is a new hash only when `}` is next or a word, a whole number or
+a string and `=>` or a comma begin it, `$h{{ k => 1 }->{k}}`, and
+anything else perl does not compile. A block that begins with a word, a string or a
+number and a comma, which perl guesses to be a hash.
+
+**The items of `[ LIST ]` and `{ LIST }` are a list's**: a later item
+may not change what an earlier one names, `[$x, bump()]` being refused
+when `bump` changes `$x`, since perl copies the items when the
+container is made, after every one is worked out.
 
 **A later part of an expression or a list may not change what a
 reference reaches, when an earlier part reads through one**, as for an
@@ -2540,10 +2712,337 @@ chain also changes the variable it starts from, since a hop that is
 undef is made in it: `my @l = ($r, ($r->[0] = 1));` is refused. Take
 the value into a `my` first.
 
+**An index or a key in a chain may not change what holds the container
+it is an index of**: `$v->{f()}` is refused when `f`, or anything it
+calls, assigns `$v`; `$a[0][f()]` when it changes `@a`; and
+`$r->[0][f()]`, or a chain that starts from an element, when it stores
+through any reference. perl takes each container before it works out
+the index after it, and keeps no hold on it, so an index that lets go
+of it leaves perl reading undef from a container that is gone, or dying
+with `Modification of a read-only value attempted`, where the language
+would read or store what it took (D246). Work the index out first, into
+a `my`.
+
 In a string: code, `"@{[ ... ]}"`, `"${\ ... }"`; a dereference without
 braces, `"@$r"`, `"$$r[0]"`; anything but a scalar variable and its
 subscripts in the braces; a slice of a hash through a reference,
 `"$r->@{...}"` ("References in a string").
+
+## Subs with no name
+
+**`sub (PARAMETERS) { ... }`** and **`sub { ... }`**, where a value may
+begin, are a sub with no name: its value is a reference to the sub. Its
+body is a sub's, by the rules of a named one: a signature with its
+defaults, or none, and then it takes any arguments and sees none;
+`return`; the value of its last statement. It may stand anywhere a value
+may: in a sub, a block, a loop, another sub with no name, a list, a
+hash's value, a `return`.
+
+    my $add = sub ($x, $y) { $x + $y };
+    say $add->(1, 2);
+    my %dispatch = (inc => sub ($n) { $n + 1 }, dec => sub ($n) { $n - 1 });
+    say $dispatch{inc}(5);
+
+**A call through a reference** is `EXPR->(ARGUMENTS)`, by the rules of
+a call by name: a wrong number of arguments is a fault, after they have
+all been worked out; an array among them flattens; the call's context is
+handed on, so a sub that returns a list to a call for one value is the
+fault `an anonymous sub returned a list where one value is wanted`.
+**Its arguments are worked out first, and then what stands before the
+arrow**, as perl has it: `$fs[$i]->($i = 1)` calls `$fs[1]`. After a
+subscript, or after the brackets of another such call, the arrow may be
+left out: `$h{add}(1, 2)`, `$f->(1)(2)`, and `$f->()[0]` is an element
+of what the call gives. **Calling undef is the fault `undef where a
+reference is wanted`, and calling anything else that is not a sub's
+reference `not a reference to a sub`.**
+
+**`\&name`** is a reference to one of the program's named subs, the
+same value each time. **`__SUB__`**, in a sub with no name, is that
+sub's own reference, for a sub that calls itself:
+
+    my $fact = sub ($n) { return $n <= 1 ? 1 : $n * __SUB__->($n - 1) };
+
+**A sub's reference is a reference** ("A reference as a value"): true,
+defined, `==` and `!=` to another by identity, `ref` gives `CODE`, and a
+fault wherever else a number or a string is wanted. A sub with no name
+gives a new reference each time it is reached if it uses any variable
+from outside it, a file's variable too; otherwise it is one reference
+for the whole run, as perl has it.
+
+### Closures
+
+**A sub with no name may use every variable in scope where it is
+written, and uses the variable, not its value**: it reads it when it
+runs, and a store from it is a store to the variable.
+
+    my $n = 0;
+    my $count = sub { return ++$n };
+    $count->();
+    say $n;         # 1
+
+**A `my` reached again is a new variable**, so each sub made in a loop,
+or in a call of a sub, has its own:
+
+    sub counter() { my $c = 0; return sub { return $c++ } }
+    my @subs;
+    for my $i (1 .. 3) { push @subs, sub { $i * 10 } }    # 10, 20, 30
+
+and one made in a C-style `for` shares the loop's one variable, which is
+3 once the loop `for (my $i = 0; $i < 3; $i++)` has run. What a sub
+uses lives as long as the sub does; a sub that holds the variable that
+holds it is freed like any other cycle.
+
+**A sub that takes a loop's variable takes a copy of it, and every
+array and hash the loop froze stays frozen for good** from the moment
+the sub is made: a later store to one is the fault `an array was changed
+while a foreach is over it`. To perl the variable is the array's own
+element, and the sub would see the store. The loop's variable is still
+read-only, in every sub written in the loop. A loop whose list names a
+scalar variable anywhere, `for my $x ($p, $q)`, or `1 .. $n`, or
+`$r->@*`, or reads through a reference to a scalar, may not have its
+variable taken: a scalar has no freeze. `my $y = $x;` in the block, and
+the sub taking `$y`, says it, and freezes nothing.
+
+**`$_`, `$a` and `$b` are not seen inside a sub with no name**: to perl
+each is a global, read when the sub runs, not the value its `for`,
+`map`, `grep` or `sort` had. Take the value into a `my` first.
+
+### What a call through a reference may change
+
+The compiler cannot tell which sub a reference will hold, so **a call
+through a reference is, to every rule about what a call may change or
+give back, a call of any sub a reference can be to**: every sub with no
+name in the program, and every named sub with a `\&name` somewhere.
+`my @l = ($x, $f->());` is refused if any of them may store to `$x`, and
+the arguments of a call are built as one list (and a variable among
+them copied as it is met) if any of them may return a list.
+
+### What subs with no name may not do
+
+Not in the language: `&$f(...)`, `&{$f}(...)`, `&name`, `$f->&*`, perl's
+older ways of calling (call by name with brackets, or through an arrow);
+`$f(...)`, which is not perl's; `sort $f LIST` (a block says it); `last`
+and `next` out of a sub with no name, which leave the loop of whatever
+called it, to perl, with a warning; a prototype or an attribute; `@_`
+and `wantarray`; a named sub inside one. `\&name` before `->`, `(`, `[`
+or `{`, which perl takes for a call: `(\&name)->(...)` says it. `my $f =
+sub { $f->() };`, where the sub would use a `$f` not yet declared: `my
+$f; $f = sub { ... };`, or `__SUB__`. `__SUB__` outside a sub with no
+name. Not yet: `state` and `my sub`.
+
+## Classes
+
+**`class NAME { DECLARATIONS }`**, at the top level of the file, declares
+a class, and **`class NAME :isa(PARENT) { ... }`** one below a parent
+declared above it. A class may be used above its declaration: every class
+is made before the program's first statement runs. A program that
+declares a class says **`use experimental 'class';`** among its pragmas,
+as perl 5.42 needs.
+
+    use v5.42;
+    use experimental 'class';
+
+    class Point {
+        field $x :param :reader = 0;
+        field $y :param :reader = 0;
+        method plus($o) { Point->new(x => $x + $o->x, y => $y + $o->y) }
+        method show { "($x, $y)" }
+    }
+    say Point->new(x => 1)->plus(Point->new(y => 2))->show;    # (1, 2)
+
+A class's name is a word, or words joined by `::`, each beginning with a
+capital letter; not `Object`, `Role` or `Class`, which the language
+holds for itself; not one of perl's own names or a package perl has loaded
+by the end of the pragmas (`Carp`, `IO`, `UNIVERSAL` and the rest); not
+the name of a sub of the program's; and declared once.
+
+**A class's block holds declarations, and nothing else**: `field`,
+`method`, `my method` and `ADJUST`. To perl a class's block is code that
+runs where it stands, so a `my` in it is undef for a method called before
+then; here there is no `my`, no statement, no `sub` and no pragma in it.
+
+### Fields
+
+**`field $x`, `field @a` and `field %h`** declare the variables every
+object of the class has a copy of. A default, `field $n = 1;`, is worked
+out for each new object; an array's or a hash's is a list (an odd number
+of values for a hash is a fault). **A field is seen from its declaration
+on**, in the methods, `ADJUST` blocks and defaults below it in its own
+class, and in no other class: a subclass may declare a field of the same
+name, which is another. A default may read the fields above it; it may
+not name `$self`.
+
+**`:param`** makes a scalar field an argument of `new`, by its own name
+or by `:param(NAME)`. A default with `=` is used when the argument is not
+given, with `//=` also when it is undef, and with `||=` when it is false;
+a parameter with no default must be given. **`:reader`** makes a method
+that gives a copy of the field, of the field's name or `:reader(NAME)`;
+the reader of an array or a hash gives a list, so where one value is
+wanted it is the fault `P->a returned a list where one value is wanted`,
+where perl gives the count. **`:writer`** on a scalar field makes
+`set_x`, or `:writer(NAME)`, which stores its one argument and gives the
+object back. An attribute is written hard against its colon, its
+argument in brackets hard against it, and once.
+
+**A field is a container**: a loop over a field's array or hash freezes
+it, as over any array or hash, and a method that changes it from the loop
+is the fault `an array was changed while a foreach is over it`; `\@a`,
+`\%h` and `\$x` of a field are references to the object's own, and `\$x`
+of a scalar field is the same reference for the object's whole life.
+
+### Methods
+
+**`method NAME (SIGNATURE) { ... }`**, or `method NAME { ... }` with no
+signature, which takes any number of arguments and sees none, is a sub
+of the class: every rule of a sub holds, its count of arguments (the
+object not counted), `return`, the value of its last statement, a list
+or not. An empty method with no signature, `method m { }`, is the
+object to perl where a list is wanted, and so a fault there; for
+nothing and for one value it is as for a sub. **`$self`** is the object, and read-only; it may not be declared
+again, as a parameter, a `my` or a field, and no `my` or parameter may
+take a field's name. A method may be named for most of perl's own words
+(`method keys`, `method length`), but not `new`, `isa`, `can`, `DOES`,
+`VERSION`, `DESTROY`, `AUTOLOAD`, `import`, `unimport`, a special block
+(`BEGIN`, `END` and the rest), a function `use v5.42` brings in (`floor`,
+`trim`, `blessed` and the rest), a file handle, `_` or `SIG` (perl keeps
+those names in `main`, and the class never has the method), nor for a
+class: perl gives each of those a meaning of its own. A method's name is given once
+in its class, readers and writers counted.
+
+**`my method NAME ...`** is a method seen only in its class, called as
+**`$self->&NAME(...)`**, below its declaration, on `$self` alone, with no
+dispatch. It is not named for one of perl's words. **It is not seen in
+its own body**: perl 5.42 dies there, `Undefined subroutine`, so a
+method that calls itself is a `method`.
+
+**An empty method with no signature, `method hook { }`, has no list to
+give**: called for nothing it does nothing, and where one value is
+wanted it is undef, but where a list is wanted perl gives the object
+and the arguments back, and the language faults, `P->hook is an empty
+method with no signature, called where a list is wanted`. `method
+hook() { }` and `method hook { return }` give nothing.
+
+**`ADJUST { ... }`** runs as each object is made, after every field of
+it; it sees `$self` and the fields above it, and `return` leaves it.
+
+**A sub of the program's is called from a class by its whole name,
+`main::helper(...)`**: to perl a bare `helper(...)` in a class is the
+class's own `P::helper`, and dies; here it is refused.
+
+### Making an object
+
+**`NAME->new(NAME => VALUE, ...)`** makes an object of a class, and
+**`__CLASS__->new(...)`**, in a method, an `ADJUST` block or a default,
+one of the object's own class. `new` is called on a class's name and on
+nothing else. **Its arguments are looked at before anything is made**: an
+odd number of them, a name that is no parameter of the class or of a
+parent, a name given twice, and a parameter with no default not given,
+are each a fault, `P->new was given x twice` and its kin.
+
+**Construction is two passes, as perl has it**: every field of every
+class, the root's first and each class's in order, and only then every
+`ADJUST` block, the root's first. Each argument is copied at its field's
+turn, after the defaults above it have run, as perl copies it:
+
+    my $v = "old";
+    sub change() { $v = "new"; return 1 }
+    class Late { field $w = main::change(); field $got :param :reader; }
+    say Late->new(got => $v)->got;      # new
+
+**`__CLASS__`** alone is the name of the object's own class.
+
+### Class methods
+
+**`sub NAME (SIGNATURE) { ... }` in a class's block is a class method**,
+called on a class's name, **`P->NAME(...)`**, with that name handed to it
+first, as a string: its first parameter is the class it was called on.
+A subclass that has no class method of the name answers with its
+parent's, and the parent's is handed the subclass's name, so a
+constructor of one's own makes an object of whatever class it was
+called on:
+
+    class Shape {
+        field $name :param :reader;
+        sub named ($class, $name) { return $class->new(name => $name) }
+    }
+    class Square :isa(Shape) { }
+    say ref Square->named("sq");      # Square
+
+**On its first parameter a class method may call `new` and other class
+methods, `$class->new(...)` and `$class->kind`**, which reach the class
+the parameter names, found as the program runs; and in a method,
+**`__CLASS__->kind`** calls the class method of the object's own class.
+That parameter is read-only, and nothing else that holds a class's name
+can be called on: `my $c = $class; $c->new` is refused. A class method
+sees no field, no `$self` and no `__CLASS__`, as perl has it. It is called
+on a class and on nothing else: `$obj->kind` is refused (perl would hand
+it the object), and so is `P->m` of a method `m` (perl dies). So **a name
+is a method or a class method in the whole program, never both**. A class
+method is named as a method may be and also as a sub of the program may
+be: not for one of perl's words (`sub length` is refused, as perl warns
+of an ambiguous call wherever the class says `length`). A class that has
+no class method a call reaches is a fault, `the class has no class method
+NAME`, where perl dies.
+
+### Calling a method
+
+**`EXPR->NAME(ARGUMENTS)`**, or `EXPR->NAME` with none, calls the
+method its object's class has for the name, its own or its parent's.
+The object is worked out first, then the arguments, and **the object is
+read when the call is made**, as an argument that is a variable is:
+`$o->m(($o = P->new) ? 1 : 0)` calls the new object's method. A blank
+before the bracket is refused. **`$self->SUPER::NAME(...)`** calls the
+method of the parent of the class it is written in, whatever the object.
+Calling a method on undef is the fault `undef where an object is wanted`,
+on anything that is no object `not an object`, and on an object whose
+class has no such method `an object of P has no method m`.
+
+**A method call is, to every rule about what a call may change or give
+back, a call of every method of its name**, in any class: so `my @l = ($x,
+$o->m);` is refused if any method called `m` may store to `$x`, and a
+call's arguments are built as one list if any method of a name among them
+may return a list. **`NAME->new` is a call of every field's default and
+`ADJUST` block of the class and its parents**, and `__CLASS__->new` of
+every class below too: a `new` among the pieces of a row of dots is
+refused where an `ADJUST` may change what an earlier piece reads. A reader
+reads its field, and a writer stores to it.
+
+### Objects
+
+**An object is a reference**: true, defined, `==` and `!=` to another by
+identity; `ref` and `blessed` give its class's name and `reftype` gives
+`OBJECT` (`blessed` gives undef for anything else, `reftype` the kind of
+a reference, or undef); and wherever else a number or a string is wanted,
+printing and a hash's key among them, the fault `a reference where a
+string is wanted`, where perl uses its address. **`refaddr($r)`** gives
+that address as a whole number, for any reference, and undef for what is
+no reference: two references give one number exactly when `==` is true of
+them, so it serves as a key for a set of objects; the number is the
+machine's, and changes from run to run, as perl's does. **`EXPR isa NAME`** is
+true for an object of the class or a class below it, and false for
+anything else; NAME is a class of the program's. It binds as perl has
+it, more loosely than arithmetic and `.`, so brackets go round it before
+one of those, `($o isa A) + 1`, and beside `<`, `>`, `<=`, `>=`, `lt`,
+`gt`, `le` or `ge`, where perl compiles neither `$o isa A < 2` nor `2 <
+$o isa A`; `==`, `&&`, `? :` and what is looser follow it bare. `die`
+throws an object as itself, and a `catch` has it.
+
+    class Err { field $msg :param :reader; }
+    try { die Err->new(msg => "boom") } catch ($e) { say $e->msg if $e isa Err }
+
+### What classes may not do, and what is to come
+
+Not in the language: a class's block with anything but declarations;
+`$obj->new` and `ref($self)->new` (`__CLASS__->new` says it); a method
+called on the class's name, `P->m`, and a class method on an object; a
+method or a class named by what a value holds, `$o->$name`, and
+`$class->new` on any variable but a class method's first parameter;
+`$class->SUPER::m`; `P::m($obj)`; `$o->A::m`;
+`next::method`; `isa`, `can`, `DOES` and `VERSION` as methods (the `isa`
+operator says the first); `method m;` with no block; `\$self`; `bless`,
+`@ISA` and `package` as classes. Not yet: `class NAME;` with no block, a
+class's version, roles (step 17b), and objects of other representations
+(step 17c).
 
 ## die, try and catch
 
@@ -2586,8 +3085,9 @@ values of a `die`, or in a `warn`, which perl makes a string.
 It is never tested, and never the left operand of an operator:
 `if (die ...)`, `say "x" if die ...;` and `die("a") . "b"` are refused,
 since perl warns that none of them means what it looks like. Nor does
-a word operator join it to a statement: `$ok or die "...";` is
-refused, and `die "..." unless $ok;` says it.
+a word operator join it to a statement, but in the one shape that is
+a statement's: `$ok or die "...";`, as under "A statement that is an
+expression".
 
 **Where the line goes into the message, the statement is on one
 line.** perl's own idea of which line a statement is on is not always
@@ -2601,6 +3101,10 @@ no line, and may stand anywhere:
 
     die "the file ", $name,
         " is empty\n";       # fine: the last string ends in a newline
+
+The last argument may also be a concatenation whose last piece ends in
+a newline as written, or a `sprintf` whose format ends in one: perl
+adds no line to either. A `join` is not looked into.
 
 A `die` in a block, or in a sub, is in a statement of its own, and
 only that statement's lines count.
@@ -2660,9 +3164,535 @@ Its value is `true`.
     warn "skipping line $n\n" if $line eq "";
 
 `say STDERR LIST;` and `print STDERR LIST;` print to stderr as `say`
-and `print` print to stdout. `STDERR` is the one file handle, and its
-list is not in brackets of its own. What goes to stderr follows
-`say`'s rules for characters past ASCII: it needs `use open`.
+and `print` print to stdout, and `printf STDERR FORMAT, LIST;` prints
+what `sprintf` makes there. `STDOUT` may be written the same way, and
+is where `say` goes anyway. The list is not in brackets of its own, and
+the handle is not in brackets either: `printf STDOUT "%d\n", $n;`,
+never `printf(STDOUT ...)`. What goes to stderr follows `say`'s rules
+for characters past ASCII: it needs `use open`.
+
+Each stream is what perl writes to it. When both go to one pipe or one
+file, their order there is not perl's: a compiled program writes what
+it had for stdout before each thing it writes to stderr, so the two are
+in the order the program wrote them, and perl holds stdout back until
+its buffer fills or the program ends (to a terminal, until a line
+ends). The tests keep the two apart.
+
+## The outside
+
+A program reads its arguments, its environment and its stdin, and it
+may say what status it exits with; and it reads and writes files
+("Files", below).
+
+### Reading stdin
+
+**`<STDIN>`** reads stdin. Where one value is wanted it is the next
+line, its newline kept (the last line of the input may have none), or
+undef when no line is left, and undef every time after that:
+
+    my $name = <STDIN>;
+    chomp($name);
+    say "hello, $name";
+
+Where a list is wanted, it is every line that is left, read at once:
+on the right of a list assignment, among a call's arguments, in the
+list of a `for`, in a `map`'s block, after `say` and `print`, in
+brackets before `x`. That is the split an array has between its count
+and its elements, in the same places.
+
+    my @lines = <STDIN>;
+    say scalar(@lines), " lines";
+
+To read a line at a time, test the line in a `while`:
+
+    while (my $line = <STDIN>) {
+        chomp($line);
+        say length($line);
+    }
+
+There, and only there, the test is whether a line was read, not
+whether it is true, as perl has it: a last line `0` with no newline is
+read. A `<STDIN>` alone in a loop's test is refused (perl would store
+the line in its own `$_`), and so is a line read in the test of
+`until`, of a `for (;;)`, or of a loop modifier: write the `while`.
+Anywhere else a line is tested as any string is, so the test of `if
+(my $l = <STDIN>) { ... } else { ... }` is false for a line `0`.
+
+perl warns that a line assigned can be `"0"` where it is the left
+operand of `&&` or `||`, and an `if` or an `unless` with no `else` is
+that to perl; so those are refused, and `//` with them:
+
+    if (my $l = <STDIN>) { print $l }          # refused: no else
+    print "more" if $l = <STDIN>;              # refused
+    my $x = ($l = <STDIN>) || "nothing";       # refused
+
+Read the line in a statement of its own and test it with `defined`.
+With an `else` or an `elsif` after the block, in an `elsif`'s own test,
+as the test of `? :`, under `!`, and on the right of `&&` and `||`,
+perl says nothing and the line is tested as a string.
+
+A line read may not stand beside a test that is a constant, `1 &&
+<STDIN>`, `1 ? <STDIN> : 0`: perl folds the constant away as it
+compiles and reads the line as if it stood alone, which in a loop's
+test is the test above and on the right of an element is the other
+order.
+
+`chomp(my $line = <STDIN>);` reads and chomps in one statement, and
+`chomp($line = <STDIN>);` does it to a variable declared before. Like
+`chomp($line);` it has no value: a sub that ends in one gives nothing
+back, and it is not the value of a `map`'s block.
+
+A sub that gives `<STDIN>` back, `return <STDIN>;`, gives every line
+that is left to a call that wants a list, and is a fault for one that
+wants one value. Called for nothing, `lines();` as a statement, it
+reads one line, as perl does.
+
+**`eof(STDIN)`** is true when no line is left. It is written with its
+brackets and `STDIN` in them.
+
+A line is bytes. Without `use open ':std', ':encoding(UTF-8)';` each
+byte is one character, so `é` read is two characters; with it, the
+input is UTF-8, and what is not UTF-8, a surrogate, a noncharacter, or
+a character cut short by the end of the input, is the fault
+`malformed UTF-8 read`. A line read with its newline is a number where
+a number is wanted, as perl has it.
+
+Once a line has been read, the message a `die` or a `warn` makes for
+itself names the handle and how many lines it has given, as perl's
+does: `oops at prog.pl line 7, <STDIN> line 2.`
+
+An element may be assigned a line, `$lines[$n] = <STDIN>;`, but not
+when working out which element would read a line or call a sub: perl
+works the element out first and reads after, which is the other way
+round from every other assignment.
+
+`readline`, `<>`, `<<>>`, a bareword handle such as `<FH>`, and a glob
+such as `<*.txt>` are not in the language.
+
+### @ARGV
+
+**`@ARGV`** holds the program's arguments, each a string of its bytes,
+one character to a byte. It is an array like any other, and the
+program may change it: `my $first = shift @ARGV;`. A program does not
+declare it, and may not declare an `@ARGV` of its own.
+
+### %ENV
+
+**`%ENV`** holds the environment, each name and value a string of its
+bytes. It is read-only: a store, a `delete` or an assignment to it is
+the fault `%ENV is read-only`. Its keys are in the order the
+environment had them; sort them, as for any hash, before printing.
+
+    my $home = $ENV{HOME} // "nowhere";
+
+### exit
+
+**`exit;`** and **`exit EXPR;`** end the program there, with status 0
+or the low eight bits of the whole number given (`exit 256` is 0,
+`exit -1` is 255), after what it printed. It is a statement, with an
+`if` or `unless`:
+
+    exit 1 unless @ARGV;
+
+Its argument is a named unary operator's: `exit 1 + 1` exits 2, and an
+operator that binds more loosely after it is refused, `exit $x || 1`;
+write `exit($x || 1)`. A sign after it is the sign of its argument,
+`exit -1`; `exit - 1` and `exit-1` are refused, as after `length`:
+perl warns that they are ambiguous. A `try` does not catch an `exit`, and it leaves
+from anywhere, a sub or a `sort`'s block too.
+
+### Files
+
+A file is read and written through a **file handle**, which is a value:
+`open` puts one in a scalar variable.
+
+    open(my $in, '<', 'names.txt') or die "cannot open names.txt: $!\n";
+    while (my $line = <$in>) {
+        chomp($line);
+        say length($line);
+    }
+    close($in);
+
+**`open(my $fh, MODE, PATH)`** has brackets and three arguments, always.
+The first is `my $fh`, or a scalar variable declared before. MODE is one
+of three string literals: `'<'` reads a file that is there, `'>'` writes
+one, emptying it first, `'>>'` adds to its end, and both make a file that
+is not there. PATH is one value, a string, the file's name (an array or
+a line read there is refused: to perl it would be a list of names). `open` is worth 1, or
+undef when the system refuses, and the variable holds a handle either
+way. A variable that already holds a handle has that same handle opened
+again, so every copy of it sees the new file. The handle is made, or
+the variable looked at, before the name is worked out, as in perl: a
+name that reads the variable finds a handle there. A name that could
+change the variable, by an assignment, a sub it calls or a reference,
+is refused: perl would open a handle that nothing holds any more.
+
+The statement **`open(...) or die LIST;`** is the usual way to write it,
+and `open(...) || die LIST;` says the same. It is any statement joined
+to `die`, `return`, `last` or `next` by `or` or `and` (D260, D290):
+`open(my $fh, '<', $path) or return;` and `open(...) or next;` too;
+anything else after the `or` is refused, and an `if` says it: `if
+(open(my $fh, '<', $path)) { ... } else { ... }`, `die "..." unless
+open($fh, '<', $path);`. A `my` in `open` is the
+statement's own, or stands in the test of an `if`, an `unless` or a
+`while`; it does not stand under a modifier or inside another call.
+
+**`$!`** is why the last `open` failed, in the system's words (`No such
+file or directory`). It stands in a string, `"cannot open $path: $!"`,
+or alone on the right of an assignment to a scalar variable, `my $why =
+$!;`, and nowhere else: it is perl's own variable, which perl reads as
+late as it reads any variable, so `say $!, f();` says what `f` left in
+it. And it may be read only while the last `open` is one that failed: read after an `open`
+that worked, or before any, or after a read met the end of its input, it
+is the fault `$! where no open has just failed`, where perl gives
+whatever was left there. It is a string; the number of the error is not
+in the language.
+
+**`<$fh>`** reads the handle in the scalar variable, and is `<STDIN>` in
+every way: a line or undef where one value is wanted, every line that is
+left where a list is, `while (my $line = <$fh>)` tested for whether a line
+was read, and the same refusals. Only a scalar variable stands in the
+angle brackets: for a handle in a hash or an array, take it into a `my`
+first. **`eof($fh)`** is true when no line is left.
+
+**`print $fh LIST;`**, `say $fh LIST;` and `printf $fh FORMAT, LIST;`
+write to the handle: the variable, a blank, and the list, with no comma
+after the handle and no brackets round the list. **`print { EXPR } LIST;`**
+takes the handle from any one expression:
+
+    open(my $out, '>', 'report.txt') or die "cannot write report.txt: $!\n";
+    print $out "total ", $n, "\n";
+    printf $out "%5.1f%%\n", $share;
+    say { $log{out} } "done";
+    close($out) or die "cannot close report.txt: $!\n";
+
+The handle is worked out before the list, and the list may not change
+what gave it: an item that assigns the handle's variable, changes the
+array or hash it was an element of, or stores through a reference it
+was reached by, is refused, itself or in a sub it calls (perl would
+write to a handle that is no more, `print() on unopened filehandle`).
+Take the handle into a `my` of its own first. `print $fh;` and `print $fh,
+"x";` print the handle itself, to perl, and are faults here.
+
+**`close($fh)`** writes what is not yet written and closes the file;
+`close $fh;` is the same, as a statement. What a program writes reaches
+its file when the handle is closed, or when the program ends, however it
+ends; a handle that is dropped without `close` is closed for it, at some
+time before the file is next opened.
+
+**A handle is a reference** (`ref` gives `GLOB`): it is copied, stored
+in arrays and hashes, handed to subs and given back, captured by subs
+with no name, and thrown by `die`. It is true, defined, and `==` to
+another by identity; where a number or a string is wanted it is the
+fault a reference is, since perl would write its address.
+
+**Bytes and characters** are as stdin's and stdout's: without `use open
+':std', ':encoding(UTF-8)';` each byte read is one character, and a
+character past ASCII written is a fault; with it a file is UTF-8 both
+ways, and a malformed or cut sequence read is the fault `malformed UTF-8
+read`.
+
+What is stricter than perl, each a fault as the program runs:
+
+- **A file is not open twice when one of the two writes.** perl holds
+  back what is written until there is enough of it, so a second handle on
+  the file sees it late; here the second `open` is the fault `open of a
+  file the program has open, one of the two for writing`. Close the
+  first. A handle nothing in the program can reach any more (its `my`'s
+  block has ended, the array that held it was emptied, the closure that
+  had it dropped) is closed before that is asked, as perl closes it, so
+  `open(my $fh, '>>', 'log.txt')` in a loop's block, written to and not
+  closed, runs.
+- **Only plain files open**: a directory, a device or a pipe is the fault
+  `open of what is not a plain file`. A file's name holds no NUL and no
+  character past ASCII.
+- **A handle is used the way it was opened**: a read or `eof` of one that
+  is closed or was opened to write, a write to one that is closed or was
+  opened to read, and `close` of one that is not open are faults. perl
+  warns of most, and of a second `close` says nothing.
+- **A `die` or a `warn` with no newline at the end of its message, while
+  a file is being read.** perl adds the handle and its line to such a
+  message, `bad line at FILE line 9, <$in> line 3.`, for as long as the
+  handle that was read last lives, and when a handle stops living is
+  something only perl's counting of references knows. So once a line has
+  been read from a file's handle, a message with no newline is a fault
+  until that handle is closed, or another handle (stdin too) is read
+  that has no line to name. End the message in a newline, or close the
+  file first.
+
+**An uncaught `die` exits with perl's status**, which is not always 255:
+perl exits with the system's last error number when there is one, and an
+`open` sets it, to 2 when a file is not there, and to 25 when the `open`
+*worked* (perl asks whether the file is a terminal, and the answer no is
+an error number too). A read that meets the end of its input sets it back
+to 0. So `open(...) or die` of a file that is not there exits with 2, a
+`die` after reading a file to its end with 255, and a `die` after an
+`open` and no read to the end with 25, here as under perl.
+
+Not in the language: `open` with two arguments, a mode with a layer or a
+`+` in it, a bareword handle, pipes, `binmode`, `seek`, `tell`,
+`readline`, `$/`, `$.`. File tests, `unlink` and directories are to come.
+
+## Numbers and time
+
+### int, abs and the float functions
+
+`int`, `abs`, `sqrt`, `sin`, `cos`, `exp`, `log`, `hex` and `oct` are
+perl's named unary operators, written as `length` is: with brackets or
+without, and without them the argument is everything that binds more
+tightly, so `sqrt 4 * 9` is 6. Each needs its argument written: perl's
+`$_` is not in the language. A sign after the name with a blank before
+it is refused, as perl warns that `abs - 5` is ambiguous. `atan2(Y, X)`
+takes two, always in brackets.
+
+`int` cuts toward zero, and gives an Int wherever perl gives an integer:
+
+    say int(7.9);       # 7
+    say int(-7.9);      # -7
+    say int(1e17);      # 100000000000000000
+
+A float from 2^63 up to 2^64 is a fault: perl's answer is an unsigned
+integer, which the language does not have. A float of 2^64 or more, or
+of -2^63 or less, stays a float, as perl keeps it. `abs` of an Int is
+an Int (of -2^63 a fault, for the same reason), and of a float that is
+a whole number below 2^53 an Int too; of any other float, and of a
+string with a point and no exponent, it is a float:
+
+    say abs(-3);           # 3
+    say abs(-1e15);        # 1000000000000000
+    say abs(-2 ** 60);     # 1.15292150460685e+18
+
+`sqrt`, `sin`, `cos`, `exp`, `log` and `atan2` give a float, the C
+library's, which is perl's too. `sqrt` of a number below zero and `log`
+of zero or below are faults (perl dies); an answer too large is a
+float overflow. A negative zero given to `atan2`, and a string that is
+a zero with a minus given to any of the six, are faults: perl's answer
+there turns on what was done with the zero before.
+
+    say atan2(1, 1) * 4;   # 3.14159265358979
+    say exp(1);            # 2.71828182845905
+
+### hex and oct
+
+`hex` and `oct` read their argument as a string, as `.` makes one, and
+give an Int. `hex` takes an optional `0x` (or `x`, in either case) and
+hex digits; `oct` takes blanks first, then `0x` and hex digits, `0b`
+and binary ones, `0o` and octal ones, or octal digits alone. One `_`
+may stand before the first digit or between two. No digits at all is
+0. Anything else is a fault, where perl would warn or stop reading in
+silence (`oct("755 ")` is 493 to perl), and so is an answer past
+0xFFFFFFFF, which perl warns is not portable:
+
+    say hex("ff");         # 255
+    say oct("0b101");      # 5
+    say oct("755");        # 493
+
+### The bit operators
+
+`&`, `|`, `^`, `<<`, `>>`, and `~` before a value, with `&=`, `|=`,
+`^=`, `<<=` and `>>=`, work on numbers, as they do under `use v5.42`.
+Each operand is a whole number by the rule `substr` has for a
+position, cut toward zero, and is taken as its 64 bits, so `-1` is all
+ones. The answer is perl's, an unsigned integer, and from 2^63 up a
+fault, as the language has no unsigned integer:
+
+    say 12 & 10;       # 8
+    say -1 & 255;      # 255
+    say -8 >> 1;       # 9223372036854775804
+    say ~5;            # fault
+
+A shift by a negative count shifts the other way, and by 64 or more
+either way gives 0. An undef on the left of `|=` and `^=` is 0, as in
+perl; anywhere else it is the fault for undef. `&`, `|` and `^` bind
+more loosely than the comparisons, so `$x & $y == 3` is `$x & ($y ==
+3)`, and perl warns of it: a numeric comparison without brackets as an
+operand of one of the three is refused. Bracket the one that is meant. perl's string bitwise operators, `&.`, `|.`, `^.`
+and `~.`, are not in the language. After `say $x` and a blank, `~`,
+and `<<` hard against anything but a blank, are refused: perl takes
+`$x` for a file handle there.
+
+### rand, srand and time
+
+`rand` is perl's own generator, so a program that seeds it prints what
+perl prints, on every machine. `rand(N)` is a float from 0 up to N,
+`rand` and `rand()` up to 1, and `rand(0)` up to 1 too; `srand(N)`
+seeds it, and gives N, or `0 but true` for 0. A `rand` before any
+`srand` seeds itself, and `srand()` seeds with a seed of the runtime's
+choosing, and gives it.
+
+    srand(42);
+    say rand();             # 0.744525000061007
+    say int(rand(6)) + 1;   # a die
+
+`srand`'s argument is an Int of 0 or more, a whole float below 10^15,
+or a string of digits alone; anything else is a fault, as perl reads
+the argument as a string (`srand(-1)` is `srand(1)` to perl). `rand`
+and `srand` may be written with no argument where an expression ends,
+or before `==`, `!=`, `>`, `>=`, `|`, `^`, `>>`, `&&`, `||` and `?`;
+before anything else perl would take what follows for the argument,
+so write `rand()`. Both may stand alone as a statement.
+
+`time` is the seconds since 1970, an Int, and takes no argument (`time()`
+too). A program reads one more environment variable as it starts,
+`CURLY_TIME`, a whole number: when it is set, and not 0, `time` is it,
+always. The tests set it, so no test sees the real clock.
+`localtime`, `gmtime` and `sleep` are not in the language yet.
+
+## Patterns
+
+A pattern matches a string: `$s =~ /PATTERN/` asks whether it does,
+and `$s !~ /PATTERN/` whether it does not. The pattern is written in
+the program, and known when it compiles: it is compiled into a program
+for the runtime's matcher, which tries the ways of matching in perl's
+order, so that the match found, and what each group captures, is
+perl's.
+
+    say "found" if $line =~ /^\s*#/;
+    my ($key, $value) = $line =~ /^(\w+)\s*=\s*(.*)$/;
+    my @numbers = $text =~ /(\d+)/g;
+
+The left side is one value, made a string as `.` makes one: undef, a
+reference and a whole float from 10^15 are faults there, as they are
+for `.`. An array, a hash or a list on the left is refused (perl would
+match a count, or the last), and so is `!` before it without brackets
+(perl applies the `!` first). The right side is a pattern and nothing
+else.
+
+### Writing a pattern
+
+A pattern is written `/.../`, or `m` with one of the four brackets hard
+against it: `m{...}`, `m(...)`, `m[...]`, `m<...>`. Brackets of its
+kind nest inside it, and a backslash before one is the character. In
+`/.../` a slash in the pattern is `\/`. The flags are the letters hard
+after it.
+
+In a pattern:
+
+- a character is itself: a character past ASCII too, under `use utf8`;
+- `\n \t \r \f \e \a`, `\xHH`, `\x{...}`, `\o{...}` and `\N{U+...}`
+  are the characters they are in a double-quoted string, and a
+  backslash before any punctuation is that character: `\.`, `\/`,
+  `\$`, `\{`;
+- `.` is any character but a newline, and with `/s` any character;
+- `[...]` is one of the characters in it, `[^...]` one not in it: a
+  character, a range `a-z` by code point, or `\d \w \s \D \W \S`; a
+  `-` first or last is itself;
+- `\d` is a digit, `\w` a word character and `\s` a blank, each as
+  perl has it: Unicode's, for every string (`"٣" =~ /\d/`, `"é" =~
+  /\w/`, the no-break space is a blank); `\D \W \S` are the rest;
+- `^` is the start, `$` the end or before a newline that ends the
+  string; with `/m`, `^` is also after any newline but one that ends
+  the string, and `$` also before any newline. `\A` is the start,
+  `\z` the end, `\Z` the end or before a last newline, whatever the
+  flags; `\b` is between a word character and something else, `\B`
+  anywhere else;
+- `*`, `+`, `?`, `{n}`, `{n,}` and `{n,m}` repeat what comes before
+  them, as many times as will do, and with a `?` after them as few;
+- `(...)` is a group that captures, `(?:...)` one that does not, and
+  `|` is one side or the other, the left tried first;
+- `\1` to `\9` are what that group captured, and match nothing if it
+  took no part.
+
+The flags are `i` (letters either case: ASCII's, below), `m`, `s`, `x`
+(blanks, and `#` to the end of a line, are dropped between the pieces
+of the pattern; `\ ` and `\#` are themselves) and `g` (below).
+
+### What a match gives
+
+**Where one value is wanted** a match is `true` or `false`: in a test,
+in an operator, assigned to a scalar. `!~` is always that, the other
+way round.
+
+**Where a list is wanted** a match gives what it captured: each group's
+string, in order, undef for a group that took no part, or nothing at
+all if it does not match. With no group it gives `(1)`, or nothing.
+So a list assignment takes the pieces of a match:
+
+    my ($y, $m, $d) = $date =~ /^(\d+)-(\d+)-(\d+)$/;
+    say "no date" unless defined $y;
+
+**With `/g`**, where a list is wanted, it gives every match from the
+start of the string, left to right: each one's captures, or with no
+group what it matched. After a match of no length, the next is not one
+of no length in the same place.
+
+    for my $word ($line =~ /(\w+)/g) {
+        say $word;
+    }
+
+A sub that gives back a match gives what it gives where its caller
+wants it: `return $s =~ /(\d+)/;` is the digits to a list and `true`
+to a test. A match with two groups or more, or with `/g`, is a list
+by how it is written, and a sub that gives one back to a caller that
+wants one value is a fault, as for every list-shaped `return`.
+
+### What a pattern may not do
+
+- **`/i` is ASCII's.** A character past ASCII in a pattern under `/i`
+  is refused, and a match under `/i` of a string that holds one is the
+  fault `a match without regard to case of a string with a character
+  past ASCII`: perl folds those by Unicode's tables, one character to
+  two.
+- **A match takes time in proportion to the pattern and the string**,
+  whether it matches or not, when the pattern has no backreference:
+  the matcher remembers where it has been, and does not try twice what
+  failed once. `/x+y/` on a million `x` says no in a twentieth of a
+  second, and `/^(?:a|aa)*$/` on five thousand `a` and a `b` at once.
+  A string of megabytes is matched in megabytes of memory or less,
+  except by a loop of a group, `(?:a|b)*`, which holds some tens of
+  bytes for each time round until the match is over.
+- **A pattern with a backreference is tried every way there is**, as
+  perl tries it, and a match of one that takes more than ten million
+  steps of the matcher, and four more for each instruction of the
+  pattern at each byte of the string, is the fault `pattern match too
+  long`: `/^(c?)(?:a|aa)*\1c$/` on sixty `a` and a `b`, which perl
+  says no to at once because there is no `c`; `/(y?)x+\1z/` on twelve
+  thousand `x`. (So is a pattern with no backreference when what the
+  matcher would have to remember, a bit for each alternation and loop
+  of the pattern at each byte of the string, is more than 64 MB or
+  more than the program may hold.)
+- **No variable in a pattern**: a `$` stands last, or before `)` or
+  `|`, and `@` is written `\@`. **No `$1`**, `$&` and their kin: take
+  the captures from the list the match gives.
+- **No `/g` where one value is wanted**, and so no `while ($s =~
+  /x/g)`: perl goes on from where the last match left off, and `pos`
+  is not in the language. Take the matches as a list.
+- **A pattern alone** does not match `$_`: write `$_ =~ /.../`.
+- Refused because perl would warn of them, read them otherwise, or
+  decide by rules of its own: the empty pattern; a quantifier on what
+  can match the empty string; a group that captures inside a repeated
+  group, unless it is the repeated group itself with no group in it
+  (`(a|b)*` is in, `(?:(a)|b)*` is not); `{,n}`, blanks in a
+  quantifier's braces, a `{` or `}` that is no quantifier's, `{n}?`;
+  an escape perl does not know, `\0` and octal; a backreference to a
+  group not closed before it; `]` or `--` first in a class, `[` in
+  one, a range backwards or with a class at one end; other delimiters
+  than `/` and the brackets; `\x` and one hex digit (write `\x04`); a
+  count with a leading zero, `{02}`; a class that looks like a POSIX
+  class without its brackets, which is one with `:`, `=` or `.` twice,
+  or one of them and three letters in a row (write `\.`: `[\w.]` and
+  `[a-z.]` are in, `[aeiou.]` is `[aeiou\.]`); a negated class that
+  leaves no character, `[^\d\D]`; under `/x`, `$#` and `\N{U+...}`
+  before a blank in a class; a lazy quantifier and a character past
+  U+00FF in one pattern, where perl 5.42 has two answers; a count of a
+  string inside a group repeated at least twice, `(?:ab{2}){2}`, which
+  perl 5.42 answers wrongly (write `(?:abb){2}`; `(?:\d{2}:){2}` is
+  in).
+- **A match is bracketed** before `**`, and a `!~` match before another
+  `=~`: `($s =~ /a/) ** 2`. `**` binds tighter than `=~`, and to perl
+  `$s =~ /a/ ** 2` matches `$_`.
+- **A failing match that begins with a repeat is slow**: `/x+y/` on a
+  string of `x` with no `y` tries every start and every length, and
+  past about 2,250 characters that is the fault above, where perl
+  answers at once. Anchor it (`/^x+y/`), or look for the `y` first.
+  The limit is the same for a string of any length, so a match over
+  some megabytes meets it whatever the pattern: `/(\w+)/g` over four
+  megabytes of words is the fault.
+- Not in the language yet: lookaround, possessive quantifiers,
+  `(?i)` and the other `(?...)` forms but `(?:...)`, named captures,
+  POSIX classes, `\p{...}`, `\h \v \R \N \X \K \G`, `\g` and `\k`, and
+  the flags `a u l n p o xx`; and step 20's `s///`, `split`, `tr` and
+  `qr`.
 
 ## Memory
 
@@ -2675,9 +3705,10 @@ megabytes.
 A program that needs more memory than there is stops with the fault
 `out of memory`, at the statement that asked for it.
 
-Three environment variables change how the runtime goes about this.
+Four environment variables change how the runtime goes about this.
 They are for testing the runtime itself, and none of them changes
-what a program prints, short of `out of memory`:
+what a program prints, short of `out of memory` and `pattern match
+too long`:
 
 - `CURLY_HEAP_CAP=BYTES`: the program may hold no more than this
   much, and faults with `out of memory` if it would.
@@ -2685,6 +3716,8 @@ what a program prints, short of `out of memory`:
   made, and not when the runtime would have chosen to. Slower.
 - `CURLY_GC_POISON=1`: never use a freed string's memory again, so
   that a mistake in the runtime shows itself at once.
+- `CURLY_RE_PLAIN=1`: match a pattern by trying every way there is,
+  remembering nothing. Much slower, and the answer is the same.
 
 Each is a whole number written in digits, and 0 or nothing turns it
 off. Anything else stops the program before it starts, with a message
@@ -2693,7 +3726,7 @@ and exit status 2.
 ## When a program stops
 
 A program that reaches its end exits with status 0, having printed
-what it printed.
+what it printed, and one that says `exit` with the status it gives.
 
 A **fault** stops it early: whatever it had printed, then one line on
 stderr,

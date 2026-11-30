@@ -1,0 +1,2 @@
+fault: A->&hook is an empty method with no signature, called where a list is wanted: perl gives the object and the arguments back; write return in it at t/7005-fault-review-empty-my-method-list.pl line 6.
+exit: 1

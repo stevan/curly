@@ -1,0 +1,2 @@
+t/8106-w3-readline-slice-one.pl:6:14: a slice where one value is wanted: perl gives its last element; write the element, $a[...]
+exit: 1

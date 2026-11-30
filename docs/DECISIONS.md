@@ -21,7 +21,10 @@ to step 11a's; D95 was the builder's defaults there, which he
 confirmed. D96 and D97 are his, on the census; D98 to D101 his answers to
 step 12's, D103 his, on the file of differences, D105 his answer on subs with no signature, and D102 the builder's defaults on its review, which he
 confirmed. D104 was the builder's defaults from building step 12a,
-which he confirmed.
+which he confirmed. D180 to D185 are Stevan's, on the object system
+before step 17's proposal, 2026-11-27; D170 to D177 his answers to
+step 17's proposal, D178 the builder's defaults on its review, which
+he confirmed, and D179 and D187 his, the same day.
 What a decision leaves for a step to settle is listed under Open
 questions at the end of [`DESIGN.md`](DESIGN.md).
 
@@ -157,9 +160,14 @@ runtime then links, so a battery that wraps someone else's library
 is the same supply chain by another door and its proposal has to say
 so. **Left open**: which libraries ship (D22 said sockets and the
 system databases wait for someone to want them, and this leans the
-other way without naming one); the process library itself; and what
-a resource from outside is as a value, which step 21's file handle
-meets first. Rejected: a dynamic interface, `dlopen` and libffi, as
+other way without naming one); the process library itself, and the
+pipes it needs, which D270 refuses in `open` until asked for; and what
+a resource from outside is as a value. Step 21b answered that for a
+file (D271, D276: a reference of a kind of its own, closed when it is
+collected, a moment D276's rule keeps out of sight). A pipe is the
+case that answer does not cover: when a pipe is closed is what the
+process at its other end sees, as the end of its input, so a pipe
+cannot be closed whenever the collector gets to it. Rejected: a dynamic interface, `dlopen` and libffi, as
 FFI::Platypus and ctypes are (nothing holds a signature to the real
 function, so a wrong one is memory corrupted in silence, and it
 answers having no C compiler, which is not this compiler's trouble);
@@ -2357,3 +2365,1563 @@ is enough, and this is the one place it shows today. Rejected:
 keeping an errno of the runtime's own (a model of perl's every call
 that sets it); faulting at the underflow itself (a fault where
 nothing could show it).
+
+## Step 14: closures
+
+**D160 to D165. Step 14, closures: each question answered with its
+recommendation.** *(User, 2026-11-26, of step 13 and standing since:
+"do not ask me questions, I will only agree with your recommendations
+anyway." The recommendations are Fable 5.2's, 2026-11-27; each is his
+to overturn. `PLAN.md`, step 14, has the text, the evidence and what
+was rejected; `TRAPS.md`, T360 to T369, the programs.)*
+**D160. One step, closures and calls through a reference; `state`
+and `my sub` are not built.** No probe of the census uses `my sub`
+and three use `state`; each has rules of its own (`state` is one
+variable per closure value, and a `my sub` cannot call itself by
+name, T369). They stay Later, to be proposed when something wants
+them. Rejected: all four now.
+**D161. A captured scalar lives in a cell, a captured array or hash
+is held by its block, and a closure's value is its code and that
+row.** A `sub` gives a new value each time it is reached if it uses
+any variable declared outside it, the file's too, and inside an
+anonymous sub within it; otherwise one value for the whole run, which
+is what perl's `==` shows (T363). Rejected: copying values in (WRONG
+at once, T360); a fault on `==` between two sub references (perl's
+answer is fixed, so it is followed, D14).
+**D162. A closure over a `foreach` variable takes a copy, and what
+the loop froze stays frozen for good from the moment the closure is
+made** (T11, T361): to perl the variable is the element, so the sub
+would see a later store; with every store a fault, the copy cannot be
+told from it. `$_`, `$a` and `$b` are not seen inside an anonymous
+sub (T362). Rejected: refusing it (`my $y = $x;` first still works,
+and freezes nothing); perl's alias (an element would have to be a
+cell); freezing until the closure is collected (the moment would
+depend on the collector).
+**D163. A call through a reference is, to every walk, a call of any
+sub a reference can be to**: every anonymous sub, and every named sub
+that has a `\&name` somewhere. Its changes are the union of theirs,
+and it may give a list if any of them may (D18). Rejected: following
+the values (no types yet); refusing such a call inside an expression.
+**D164. Calling what is not a sub's reference is a fault**, by
+D107's two messages: `undef where a reference is wanted`, and `not a
+reference to a sub` (T366).
+**D165. Refused: `&$f(...)`, `&{$f}(...)` and `->&*` (D21); `sort $f
+LIST` (step 10's rule); `last` and `next` to a loop outside the
+anonymous sub** (perl leaves the caller's loop and warns, T365); a
+prototype or an attribute; `wantarray` and `@_` (D17, D18); a named
+sub in a block (T31).
+
+**D166. What is done about the review of step 14.** *(Builder's
+defaults, Fable 5.2, 2026-11-27, under the same standing
+instruction; `PLAN.md`, step 14, "What the review found"; T370 to
+T376.)* A call through a reference works out its arguments, then the
+whole of what stands before the arrow, then checks it is a sub's
+reference, then calls; in every walk what stands before the arrow is
+the last part of its call, and the value called is kept in a slot for
+the whole call (T370). The capture of a loop's variable is refused
+when the loop's list names any scalar variable anywhere, or reads
+through a reference to a scalar (T371). A captured loop variable is
+still read-only, in every sub written in the loop (T372). `\&name` is
+refused before `->`, `(`, `[` or `{` (T373). The arrow may be left
+out only after a subscript, or after the brackets of a call through a
+reference (T374). `__SUB__` is refused outside an anonymous sub, and
+in a `map`, `grep` or `sort` block inside one it is that sub. "Uses a
+variable from outside" counts the uses inside nested anonymous subs
+(T375). A parameter is a cell before its defaults run when a
+default's closure uses it. `my $f = sub { $f->() };` is refused with
+a message that says `my $f; $f = sub { ... };` or `__SUB__` (T376).
+The fault for a list where one value is wanted names an anonymous
+sub as `an anonymous sub`. Rejected: working out the sub before its
+arguments (WRONG, T370).
+
+## Step 17: classes, roles and the object system
+
+*D180 to D186 were numbered D160 to D166 when written, in commits of
+2026-11-27. Step 14 took D160 to D166 first and holds D167 to D169,
+so at the merge they moved past D170 to D179, which keep their
+numbers; they stand first here, in the order they were made.*
+
+**D180. An object may be one of several representations, a scalar, an
+array, a hash and so on, with a protocol for its construction that a
+class can hook into at each part: `stevan/p5-UNIVERSAL-Object`'s,
+adapted, not copied.** *(User, 2026-11-27: "a feature I want to
+support in Curly. Again, it is a perl specific implementation, which
+I do not want to copy, but I do want to adapt the functionality in
+provides." Of `stevan/p5-MOP` the same day: "very Perl specific, but
+most of the API is usable for Curly (with some adaptations and naming
+adjustments).")* perl 5.42's `class` has neither: an object is of
+the reftype `OBJECT`, and nothing between `new` and `ADJUST` makes
+the instance (`PLAN.md`, step 17; claims `17-reftype` to `17-new`).
+So it is an exception to D2 (D5) with no referee yet; the sub-step
+that builds it proposes one. Rejected: the module's mechanism
+(`bless`, `%HAS`, a hash with locked keys), which D19 cut.
+
+**D181. Roles are refereed by a perl with Stevan's roles: the branch
+`slittle/roles-v3-pr` of `stevan/perl5`, which implements the roles
+algebra, made a patch that `patchperl` applies to perl 5.42.0, so
+that it is rebuilt as the oracle is.** *(User, 2026-11-27: "it should
+be sufficient to mock this up. A patch could be extracted and
+patchperl used, to make it easy to rebuild.")* It answers what D5
+left to the step: roles still have no perl 5.42 to agree with, and
+this perl stands in for one, asked only of a program with a role in
+it; every other program is perl 5.42's alone (D10). Found the same
+day: the branch is blead's (5.43.10), and its commits do not apply to
+5.42.0 as they are, sixteen hunks of source to port by hand and the
+generated files to make again; whether to port it or build the branch
+as it is was open, and D186 ported it. Rejected, by being overtaken: the
+algebra's own tests as the model, which step 17's note had asked;
+with a perl that has roles, programs are run.
+
+**D182. The runtime holds the core of the object system,
+bootstrapped: `class Object`, `role Role` and `class Class`, where
+`Class` does `Role`, `Role` and `Class` are subclasses of `Object`,
+and `Object` is an instance of `Class`. Every class and role a
+program declares is an instance of `Class` or of `Role`, created
+internally.** *(User, 2026-11-27: "This should be sufficient to call
+classes & roles done from a users perspective.")* It is the structure
+of `stevan/p5-MOP`, where `MOP::Class` does `MOP::Role` and both are
+`UNIVERSAL::Object`s, with the piece that module leaves implicit,
+taking a package's stash to be its class's instance, made explicit.
+It brings forward that much of step 28 and no more: "we do not need
+to build the full MOP functionality to make classes and roles work."
+Rejected: the whole metaobject protocol at step 17, which roles and
+classes do not need.
+
+**D183. The metaobject protocol is an API that shows a program the
+instances D182 makes; `stevan/p5-MOP`'s API is its starting point,
+adapted to what makes sense where.** *(User, 2026-11-27, as "my
+thoughts about it for now": "It's also possible the MOP could go in
+an entirely different direction as well.")* A class may be looked at
+while the program runs, and not changed while it runs. Wrapping or
+replacing a method is never done while the program runs: if at all,
+it is a feature of compiling. Making a new class while the program
+runs is wanted only if it costs a declared class nothing, and is
+doubtful even then: not decided. The protocol stays step 28's.
+Rejected: changing a class while the program runs; wrapping or
+replacing a method while it runs ("always a bad idea").
+
+**D184. `DEMOLISH` is left out for now**, to be taken up when
+something needs it. *(User, 2026-11-27.)* D19 cut `DESTROY`, and the
+collector (D26) frees an object at no moment a program can see, so
+nothing in step 17 asks for it. Rejected: taking it with the rest of
+`p5-UNIVERSAL-Object`'s protocol.
+
+**D185. Step 17 is split into sub-steps**, the cut made by its
+proposal. *(User, 2026-11-27: "We can still split up 17, I think that
+makes sense.")* A first cut is in `PLAN.md`, step 17: classes as perl
+5.42 has them on the bootstrapped core, roles, and representations.
+Rejected: one step, whose size, "large", was written before roles,
+the core and representations were in it.
+
+**D186. The roles perl is Stevan's branch ported to perl 5.42.0**:
+a patch in the repository, `tools/perl-roles/roles-5.42.0.patch`,
+applied to 5.42.0's source by `patch -p1` or by `patchperl` through a
+plugin beside it. *(User, 2026-11-27: "port it", picking the
+recommendation of D181's open question.)* Every construct of a role
+program that is not a role is then refereed by 5.42.0's code, but for
+what blead's class layer brings with the roles (`PLAN.md`, step 17,
+"The port, as built"). **Plain perl 5.42.0 stays the oracle for every
+program with no role in it** (D10): the roles perl carries blead's
+rework of classes, and is not 5.42 for a class (`17-method-count`).
+Rejected: building the branch as it is, which is blead's (5.43.10) and
+would referee everything else in a role program by a perl that is not
+5.42.
+
+**D170 to D177. Step 17's proposal: each question answered with its
+recommendation.** *(User, 2026-11-27: "take all the recommendations",
+of Q1 to Q8 in `PLAN.md`, step 17, "The proposal", which has the
+text, the evidence, T400 to T421, and what was rejected.)*
+**D170. Three sub-steps, and the core from the first** (Q1): 17a
+classes as perl 5.42 has them, on the core of D182 built from the
+start, its three names held back from programs; 17b roles, by the
+roles perl; 17c representations and the construction protocol.
+Rejected: plain records for classes at 17a and the core at 17b.
+**D171. A class's block holds declarations only** (Q2, T408, T411):
+`field`, `method`, `my method`, `ADJUST`. No `my`, no statement, no
+`sub`, no `use`. Rejected: `my` in the block with perl's meaning
+(undef until the block's place in the file is reached); `sub` in a
+class, which perl calls as a method with the class's name or an
+object first.
+**D172. A method call reaches every method of its name** (Q3, T406):
+the program is one file until step 18, so every class is known as it
+compiles. A call is list-shaped if any method of its name is, and
+D18's fault is raised at run time by the method reached; every walk
+over names (D18, D57, D69, D76, D77, D109, T230's rule) takes all of
+them; a name no class has is refused. Rejected: refusing a call whose
+methods disagree in shape; types to narrow the set (step 25).
+**D173. `new` on a class's name alone, and `__CLASS__->new` in a
+method** (Q4, T411). Rejected: `$obj->new` as perl has it, a class
+named by what a value holds.
+**D174. The surface of 17a** (Q5): `:writer` in; `class NAME;` with
+no block, `class NAME VERSION` and `:isa(NAME VERSION)` out until a
+step wants them.
+**D175. `$self` is read-only, and a field is a container** (Q6, T412,
+T413): a loop over it freezes it (D17), `\` reaches it (D110), and
+D109 knows it. Rejected: `$self` as perl's assignable variable.
+**D176. An object is a reference by D112** (Q7, T414): true, `==` and
+`!=` by identity, `ref` and `blessed` its class's name, `reftype`
+`OBJECT`, a fault wherever a number or a string is wanted. Rejected:
+a string for an object (perl's is its address).
+**D177. `Object`, `Role` and `Class` are held back** (Q8, T415):
+refused as a class's name and after `isa` until the metaobject
+protocol (step 28) shows them. Rejected: letting a program see them,
+where `$o isa Object` would be true here and false under perl.
+
+**D178. What is done about the review of step 17.** *(Default: the
+builder's, 2026-11-27, on the review's seventeen findings, T422 to
+T437; confirmed by Stevan the same day: "I accept the builders'
+defaults". `PLAN.md`, step 17, "What the review found", has each.)* **A class is a package**: a bare call of the
+program's sub in a class is refused, and `main::NAME(ARGS)` taken in,
+which is what perl needs there (T422); no method, reader, writer or
+`my method` of a name `use v5.42` imports, of a special block's, of a
+class's, or `N` of `C` beside a class `C::N` (T423, T425); every part
+of a class's name begins with a capital letter and is none of the
+packages perl holds by the end of the preamble (T426). **`my method`
+and `->&`**: not of a perl word, `->&` after its `my method` and of
+nothing else, on `$self` alone, no `my method` beside a method of its
+name (T424). **The orders**: `new` is handed places, its keys read at
+the call and each value copied at its field's turn (T427); the walks
+see `new` as every default and `ADJUST` of the class and its parents,
+and of every class below for `__CLASS__->new`, a reader as a read and
+a writer as a store (T428); the invocant is the first argument in
+every shape (T429). **Names in a class**: a field is seen from its
+declaration on; `$self` is no parameter, `my` or field, and no `my`
+or parameter takes a field's name (T430); `SUPER::` is the parent of
+the class written in, resolved as the program compiles, on `$self`
+alone, never `SUPER::new` (T431); a scalar field is a cell from
+construction, `\$self` refused, `ref \$o` is `REF` (T432); in a role,
+no `SUPER::` and T422's rule (T433). **The rest**: attributes
+written hard against their brackets, once each (T434); the
+constructor's faults before any of it runs (T435); a field's
+declaration a statement to D150 (T436); the core gives a program's
+classes no method to dispatch to (finding 16). Rejected: keeping
+"a method is a sub to every rule of step 8" as the whole account of a
+call in a class, which the review showed is WRONG eight ways.
+
+**D179. What of perl's `class` we do not want.** *(User, 2026-11-27:
+"The class system as it is in perl is kind of broken. So I'd like to
+be stricter than it and not repeat bad or poorly designed features",
+and of the list below, worked out from T400 to T437: "record that
+too".)* Each is something perl 5.42 does that Curly will not repeat:
+it refuses or faults instead, which D2 always allows. Where the
+answers so far already do, the entry says so. **The two items that
+were left open are answered by D187** (Stevan, the same day): a
+parameter given twice is a fault, and the construction order stays
+perl's for 17a.
+- **A lax constructor.** An odd count of arguments only warned (T402):
+  a fault, already. A parameter given twice, the last silently winning
+  (T403): **not wanted: a fault, by D187**. Unknown
+  parameters reported only after every `ADJUST`, in hash order
+  (T404, T435): a fault before anything runs, already (D178). `new`
+  on an object as well as a class (T411): refused, already (D173).
+- **A construction order that surprises.** Every field of every class
+  before any `ADJUST` (T400), and each argument copied only at its
+  field's turn, after the defaults above it have run (T427): **kept
+  as perl has it for 17a, by D187**, and taken up again at 17c with
+  the construction protocol (D180). Being stricter here would mean
+  refusing whatever would let a program see the order.
+- **The package showing through.** A bare `helper()` in a method being
+  `P::helper` (T422), a method named `floor` or `END` silently being
+  none (T423), a method of a class's name hiding the class (T425), a
+  class named `v65` or `UNIVERSAL` (T426): refused, already (D178).
+- **Two kinds of callable.** A `sub` in a class, callable as a method
+  with the class's name or an object first (T411): refused, already
+  (D171).
+- **Mistakes that are only warnings, or allowed.** A method redefined
+  (T409), `$self` assigned or declared again (T413, T430), a field
+  hidden by a `my` or a parameter (T430), `method m;` in a class
+  (T419): refused, already (D175, D178).
+- **A class's block that is ordinary code** (T408), running where it
+  stands so that a `my` in it is undef until then: declarations only,
+  already (D171).
+- **`UNIVERSAL`'s methods on every object** (T416), and a class's own
+  `isa` or `can` over them: refused, already.
+Rejected: perl's `class` as the whole of the design, with Curly
+refusing only where it must.
+
+**D187. A `:param` given twice to `new` is a fault; the construction
+order stays perl's two passes for 17a.** *(User, 2026-11-27, answering
+D179's two open items.)* (a) `P->new(x => 1, x => 2)` is a fault that
+names the parameter, found with the odd count, the unknown name
+and the missing one, before any of the construction runs (T403, T435;
+D178 already put the other three there). (b) Construction is perl's
+two passes, every field of every class from the root down and then
+every `ADJUST` from the root down, each argument copied at its field's
+turn (T400, T427, as D178 answers it); it is taken up again at 17c,
+with the construction protocol (D180). Rejected: the last one given
+winning, as perl has it, in silence (D179: a lax constructor); for
+now, a walk that refuses whatever would let a program see the order
+of construction, which would refuse most `ADJUST`s that print and
+every default that reads a variable a default above it changes, and
+is better decided beside the protocol that may change the order.
+
+**D245. A sub called for nothing: a `sort` it gives back is skipped,
+and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
+*(The builder's recommendation, under Stevan's standing instruction of
+2026-11-27; his to overturn. Found by the differential fuzzer,
+`briefs/fuzz/`, T600 and T601.)* perl works a sub's value out in the
+context of its call, and for a call that wants nothing (`f();`) that is
+no context at all, which several operators read as one value: a range
+is the flip-flop (it works out its left end, compares a constant end
+with `$.` and warns, and may never work out its right end), `(LIST) x
+N` repeats one value, `reverse` joins and reverses a string (and warns
+of an undef), and `sort` returns at once, its list worked out and its
+block never run. The language worked each out as for a list: a block
+that prints, or a range whose left end is a call, printed what perl
+does not, and the others were silent where perl warns. **What is done**:
+where a call hands its context on in what a sub gives back (behind a
+unary plus, to each item of a list, to both branches of `? :`, to the
+right of `|| && //`), a sort, with or without a block, is replaced in
+a call for nothing by the list it was given, which is what perl does,
+and a call there is a call for nothing in turn (an item of a list too:
+`return (g(), 1);` calls `g` for nothing, to perl);
+and a range, a `(LIST) x N` or a `reverse` there is the fault `f is
+called for nothing, and gives back a range, (LIST) x N or reverse,
+which perl works out for one value then`, raised as the `return` or
+the last statement begins, before any of it is worked out, whichever
+branch would have been taken. Rejected: perl's flip-flop, string
+`reverse` and scalar repeat for a call for nothing (three operators'
+meanings for one rare shape; D2 lets the language fault instead);
+refusing the sub (whether a call wants nothing is known only as it
+runs: a call through a reference, a `return g()`); faulting every
+list-shaped value given to a call for nothing (`return @list;` called
+as a statement is common, and perl does nothing with it); faulting on
+the sort too (agreeing is the generated list without the sort).
+
+**D246. An index or key of a chain may not change what holds the
+container before it.** *(The builder's recommendation, under Stevan's
+standing instruction of 2026-11-27; his to overturn. Found by the
+differential fuzzer, `briefs/fuzz/`, T602.)* perl works a chain out
+left to right: the variable, then each container, then the index or
+key after it, holding no count on the container while it does. An
+index that assigns the variable the chain starts from (`$v->[f()]`
+with `f` storing to `$v`, or `$v->[($v = [7, 8]) ? 0 : 1]`), that
+assigns the array or hash whose element it starts from, or that stores
+through a reference to what holds a container past the first, can free
+the container perl has taken: perl then reads undef from it, with a
+warning, or dies (`Modification of a read-only value attempted`, `Not
+a HASH reference`), or stores into it and loses the store, where the
+language, whose collector keeps what it took, read or stored the old
+container, or vivified the new one. Refused, by the checker, for every
+chain, read or stored, in `exists` and `delete` and a list assignment
+too: the index of hop k may not change the variable or the array or
+hash the chain starts from, nor, from an element or past the first
+hop, what references reach (D109). Rejected: agreeing with perl (the
+container freed, a read undef and a store a death, depends on whether
+anything else holds it, which perl counts and the language does not);
+faulting as it runs (the language would have to count what holds a
+container); refusing only where the container is certainly freed
+(when another reference holds it perl agrees with the language, but
+whether one does is known only as the program runs). Stricter than
+perl where something else holds the container, and where an index
+stores through some reference that does not reach it.
+
+**D247. In a branch of `? :` or after a logical operator, a list may
+not be repeated by 1, nor by a count perl folds as it compiles.** *(The
+builder's recommendation, under Stevan's standing instruction of
+2026-11-27; his to overturn. Found by the differential fuzzer,
+`briefs/fuzz/`, T603.)* perl 5.42 compiles `(LIST) x 1`, the integer
+1 written or folded (`0x1`, `2 - 1`, `!0`, `length("a")`), to the list
+alone, and where the repeat is what a `? :` or an `&&`, `||`, `//`,
+`and`, `or` may jump to or past, the jump lands on the wrong op:
+`my @l = ($v ? (7) x 1 : 0); say scalar(@l), " @l";` prints `70 `, `for my $x ($v ? (7) x 1 : 0)` runs out of memory. A bug of
+perl's, like T194's crash; the language printed the sane list. Refused,
+by the checker, in those places, through brackets and the items of a
+list: the count must be a number written out other than the integer 1
+(`1.0`, `"1"` and `2` are fine to perl), or anything with a variable in
+it. Rejected: agreeing with perl (garbage); refusing `(LIST) x 1`
+everywhere (perl is right outside those places, and model tests write
+it); a constant folder to tell which counts perl folds to 1 (the
+refusal is cheaper, and a count that folds is rare).
+
+## Step 16d, and what the census's reading asked for
+
+*D250 to D262 are the builder's recommendations (Fable 5.2, 2026-11-27,
+in the worktree `step-16d`), taken under Stevan's standing instruction
+of that day ("I pre-approve all your recommendations"), each his to
+overturn; `PLAN.md`, step 16, "What the census's reading asked for" and
+"16d". No second agent could be spawned in that session, so each part's
+adversarial review was a separate pass of the builder's, with
+generators held to perl (`docs/briefs/step16d-review/`). D259 overturns
+a note of D81's and is marked for Stevan to veto.*
+
+**D250. `scalar` without brackets takes an array or a hash, and nothing
+binds to it after.** `scalar @a`, `scalar %h`, `scalar keys %h`,
+`scalar values %h`, `scalar $r->@*`, `scalar @{ $r }` are what they are
+with brackets. perl's `scalar` is a named unary operator over any
+expression, reading on through what binds tighter (`scalar @a + 1` is
+`scalar(@a + 1)`): every such reading gives the same number, but an
+operator that binds tighter after the array is refused all the same, as
+after `keys` (T220). Rejected: taking perl's grouping (the same answers,
+one more thing to read); `scalar` of a scalar (no meaning but itself).
+
+**D251. `$#a = N;` is a statement that makes the array N + 1 long**,
+through a reference too (`$#{ $r } = N;`, `$r->$#* = N;`, making an
+undef as `push` does), with `=` alone; N a whole number by an index's
+rule, a fault below -1 (T660: perl empties the array in silence); to
+every walk a builtin that changes the array, as `splice` is.
+Rejected: its value and `+=`/`++` (perl has both; nothing needs them);
+perl's silence below -1.
+*Amended by the independent review (2026-11-28; the reviewer's default,
+Stevan's to overturn): `or die` and its kin (D260) may not follow it.
+It had been taken there with a value of its own making, and perl warns
+`Found = in conditional` where N is a constant (T676). Rejected: its
+value there (perl's is N, and the rule is "a statement alone").*
+
+**D252. `undef EXPR;` is a statement, read as the assignment it is**:
+`$x = undef;`, or `@a = ();` and `%h = ();` for a whole container,
+through references too, so that every rule of an assignment holds.
+Refused: a slice (T661: perl makes only its last element undef), and
+`undef` with a target where a value is wanted. Rejected: a value (perl
+gives undef; one more meaning for one word).
+
+**D253. `do BLOCK while TEST;` and `until` are in: the block, then the
+test; no loop to perl, so no `last` or `next` with no label in it, and
+no label on it.** Amends D58, which left it out for want of `do BLOCK`:
+the form has no value, so D18 has nothing to say of it. A `my` in its
+test, and a `die` there (T663: perl 5.42 runs `do { } while (die ...)`
+for ever), are refused. Rejected: D58's "for now"; a loop form whose
+`last` leaves it (perl's leaves the loop round it, T64).
+
+**D254. `substr` of four arguments is a statement on a scalar variable;
+lvalue `substr` is cut.** The piece is three arguments' piece exactly,
+outside the string a fault; the variable is assigned the new string.
+Refused: its value (perl's is the piece taken out), any first argument
+but a scalar variable. Cut: `substr(...) = ...` and `\substr(...)`
+(D17: places do not flow), which the four-argument form says.
+
+**D255. POD, `__END__`, `__DATA__`, `__FILE__` and `__LINE__` are in.**
+POD where a statement may begin, from a line `=` and a letter to a line
+`=cut` and no more of a word (T666: `=cut` alone begins it), refused
+elsewhere, and a `# line N` in it refused as D147 refuses one outside
+(T667: perl honours it there). `__END__` and `__DATA__` end the program
+where a statement may begin (`<DATA>` stays out, D20). `__LINE__` is
+the token's own line (T665), `__FILE__` the path compiled, refused if it
+is not printable ASCII. Rejected: POD anywhere a line begins (perl
+refuses it mid-statement).
+*Amended by the independent review (2026-11-28; the reviewer's default):
+"where a statement may begin" is not after the closing brace of a block
+that stands in an expression (`do { }`, `map { }`, `grep { }`, `sort
+{ }`), nor after a `;` between a `for`'s brackets (T674), and POD begins
+with `=` and a letter of ASCII, not `_` (T673): perl compiles none of
+those, and the compiler took them all for POD.*
+
+**D256. The case escapes `\U \L \Q \E \u \l` are in, a plain subset of
+perl's rules, and `quotemeta` with them.** `\U`, `\L`, `\Q` begin a run
+to `\E` or the string's end, none inside another; `\u` and `\l` cover
+the rest of the string, as perl's do, and may stand first in a run.
+Refused: a run in a run (perl's replace one another or nest), `\u` or
+`\l` after a run's start, `\E` with nothing open (perl warns), `\F`.
+Rejected: perl's whole rules (a stack with replacement and swaps, met
+by nobody); `\F` as `lc` (wrong for `ß`).
+*Amended by the independent review (2026-11-28; the reviewer's default):
+a `\u` or `\l` first in a run is in the run and ends with it, as perl
+has it, but for `\L\u` and `\U\l`, the two perl swaps, which go on past
+the run's `\E` as D256 said of them all (T677: `"\U\u$e\Eabc"` with
+`$e` empty is `abc`, and the compiler printed `Abc`). Refused: `\E`
+hard after a `\u` or `\l` in a run (`"\U\u\Eabc"` is `ABC` to perl, an
+answer of its own), and a second `\u` or `\l` first in a run. Rejected:
+refusing every `\u` or `\l` in a run (`"\L\u$name\E"` is the idiom).*
+
+**D257. `uc`, `lc`, `ucfirst`, `lcfirst` and `quotemeta` past ASCII are
+perl's own tables**, generated from perl 5.42 by
+`briefs/step16d-cases.py` into `runtime/cases16d.c`, a string mapped a
+character at a time, which perl was asked too; but `uc` of two U+0345
+together is a fault (T664: perl makes one U+0399). Rejected: Unicode's
+tables from another source (another version, another answer somewhere);
+keeping the fault (the commonest thing a program in another language
+asks of a string).
+*Amended by the independent review (2026-11-28; the reviewer's default):
+the fault is for a U+0345 before any combining mark, not only before
+another U+0345 (T675: perl's `uc` moves the U+0399 it makes past every
+mark that follows, `uc "\x{345}\x{301}"` being U+0301 U+0399, and the
+compiler printed them the other way round). The marks are perl's own
+(2,501 characters, its `\p{M}`), asked of perl 5.42 by the tables'
+generator and kept in `runtime/cases16d.c`. Rejected: perl's rule
+ported, which the table now allows (the agreement with perl the working
+rules prefer; D257 had chosen the fault for the one case it knew, and
+this keeps its choice: Stevan's to turn round).*
+
+**D258. `scalar reverse LIST` is in; `reverse` where one value is
+wanted by context alone stays refused.** The list joined, its
+characters reversed; a list with nothing in it a fault (T672: perl
+reverses `$_`). Rejected: reverse by context (T23: the same word, two
+functions, chosen by where it stands).
+
+**D259. A loop over one range freezes nothing its ends name, D77 does
+not guard it, and a sub with no name may take its variable** (T668,
+T669, T172). *Overturns D81's note that `for my $i (0 .. $#a)` freezes
+`@a`, and its "rejected for now: an exception for a range's ends",
+and widens D166; Stevan's to veto.* perl works a range's ends out once,
+before the loop, and the generated code counts between two C integers
+it worked out then: no store in the block can be seen by the loop. The
+freeze stays for every other list: a range with other items, under
+`reverse`, the lists of `map`, `grep` and `sort`, and an array walked
+itself. The loop's variable stays read-only. Rejected: leaving the
+commonest loop in Perl a fault (85 of the census's 178 LOUD probes, and
+an insertion sort of the examples); the exception for `map`, `grep` and
+`sort` (their lists are built and frozen whole; nothing asked for it).
+
+**D260. `EXPR or die LIST;` and `EXPR or return ...;`, `or last`, `or
+next`, and `and` likewise, are statements: `STATEMENT unless EXPR;` (or
+`if`), written the other way round.** Amends D56 and D146. Only those
+four after the word, nothing after them; a `my` on the left is declared
+for what follows, unseen by the statement after the word, as in perl;
+`Found = in conditional` is D53's refusal already. Refused: a list
+assignment on the left (T670: perl tests its count), a modifier after.
+Rejected: any statement after the word (`$x = 1 and $y = 2;` is two
+statements, D56); D146's "step 21 may want it" (the idiom is in every
+program, files or not).
+
+**D261. A message "written to end in a newline" (D150) is also a
+concatenation whose last piece is one, and a `sprintf` whose literal
+format ends in a newline.** perl adds no line to either. Not a `join`
+(its last item decides, unseen), not a format whose newline is not its
+last character, not `x`. Amends D150.
+
+**D262. `sort(LIST)` and `sort({ ... } LIST)` with the bracket hard
+against the word are in; every refusal of a bare `sort` holds inside
+the brackets.** Amends D89. perl is silent for it, and reads the
+brackets as the bare form's list (T671: a word first is still a sub to
+compare by). Refused: a blank before the bracket (perl warns, T190), a
+subscript after it. `map(...)` and `grep(...)` stay refused (D85).
+Rejected: brackets for `map` and `grep` too (their expression form is
+the one D85 cut).
+
+## Step 22: numbers and time
+
+**D200 to D207. Step 22, numbers and time: each question answered with
+its recommendation.** *(User, 2026-11-27: "I pre-approve all your
+recommendations, so do not ask me for confirmation and just keep
+building." The recommendations are Fable 5.2's, 2026-11-27, made in a
+worktree of their own beside step 17a; each is his to overturn.
+`PLAN.md`, step 22, has the text and what was rejected; `TRAPS.md`,
+T470 to T488, the programs; `briefs/claims22.py` holds each to perl.)*
+**D200. Three sub-steps, and a fourth left.** 22a the numeric
+builtins (`int`, `abs`, `sqrt`, `sin`, `cos`, `exp`, `log`, `atan2`,
+`hex`, `oct`), 22b the bit operators (`& | ^ ~ << >>` and `&= |= ^=
+<<= >>=`), 22c `rand`, `srand` and `time`. Left as 22d: `localtime`,
+`gmtime` (a list and a string of the date, and for `localtime` the
+machine's time zone, which the oracle and the program would have to
+share), `sleep` (which would have to move the virtual clock), `times`,
+`use integer` (another meaning for every arithmetic operator), and
+`ceil` and `floor` from `builtin`. Rejected: the dates now.
+**D201. `int` and `abs` give an Int where perl gives an integer, a Num
+where it gives a float, and a fault where perl's integer is unsigned.**
+`int`: an Int is itself; a Num strictly between -2^63 and 2^63 the Int
+it cuts to; from 2^63 below 2^64 a fault; otherwise the Num (perl's own
+test, `value > IV_MIN - 0.5`, keeps -2^63 a float, T470). `abs`: an
+Int's magnitude, a fault for -2^63; an integral Num's (whole, below
+2^53) the Int; any other Num, and any string with a point and no
+exponent (T487), the Num. Rejected: a Num always (`int(1e17)` would
+print `1e+17`: WRONG); an Int always (WRONG at -2^63 and past 2^64).
+**D202. `sqrt`, `sin`, `cos`, `exp`, `log` and `atan2` give a Num, the
+C library's, as perl's is.** `sqrt` of a number below zero and `log`
+of zero or below are faults (perl dies, T481); an infinity is D37's;
+a result that underflowed or set `errno` is noted for D151 (T472),
+each underflow whether or not the library said so. **A negative zero
+given to `atan2`, either side, is a fault** (T79, T484), and so is a
+string that is a zero with a minus given to any of the six (perl reads
+it as -0 or 0 by its past, T484). Rejected: agreeing with perl's fresh
+`"-0"`; faulting every Num negative zero in all six (no safer: its sign
+shows only in `atan2` and `sprintf`, which fault).
+**D203. `hex` and `oct` take exactly what perl takes in silence, and
+nothing more.** The argument made a string as `.` makes one; `hex`, an
+optional `0x`, `0X`, `x` or `X`, then hex digits with one `_` before
+the first or between two; `oct`, blanks first, then `0x`/`x` with hex
+digits, `0b`/`b` with binary ones, `0o`/`o` or nothing with octal
+ones; no digits at all is 0. What perl warns of, what it stops at in
+silence (`oct("755 ")` is 493, `oct("7z")` 7, `oct("-10")` 0), and an
+answer past 0xFFFFFFFF (`non-portable`, as D38 for a literal) are
+faults. Held to perl over 204,205 strings (`briefs/step22-hexoct.py`).
+Rejected: perl's silent stops (a rule that is perl's toke.c again, for
+programs that rarely mean it).
+**D204. The bit operators are numeric, on 64 bits, and perl's unsigned
+answer is a fault from 2^63.** Each operand a whole number by
+`substr`'s rule (cut toward zero, an Int, T103's fault: T475 shows
+perl's two answers), taken as its 64 bits; `~5`, `-1 | 0`, `1 << 63`
+fault, as perl prints an unsigned integer the language does not have
+(T474). A shift count by the same rule; negative shifts the other way,
+64 or more gives 0 (T476). An undef on the left of `|=` and `^=` is 0,
+as perl has it in silence; elsewhere D48's fault (T477). `&.`, `|.`,
+`^.`, `~.` and their assigning forms, perl's string bitwise operators,
+are cut (T46), and refused by name. Rejected: signed answers modulo 2^64
+(`~5` as `-6`: WRONG); `use integer`; a fault for a fractional operand
+(perl cuts it with one answer).
+**D205. `rand` and `srand` are perl's drand48, ported.** `rand(N)` is
+N times the next value, N by D40, 0 or none meaning 1; a `rand` before
+any `srand` seeds itself. `srand(N)` takes an Int of 0 or more, a whole
+Num from 0 below 10^15, or a string of digits alone, and seeds with its
+low 32 bits; its value is N, or the string `0 but true` for 0;
+`srand()` seeds with a seed of the runtime's choice (D14), its value.
+Anything else in `srand` is a fault, since perl reads the argument as a
+string (`srand(-1)` is `srand(1)`, T479). Rejected: the C library's
+`drand48` (the same numbers, but not perl's by construction); perl's
+reading of the string (`grok_number` again, for nothing a program
+means).
+**D206. `time` is the C library's clock, or a virtual one: the knob
+`CURLY_TIME`.** A whole number of seconds, read as the collector's
+knobs are (D63), 0 or unset for the machine's clock; set, `time` is it,
+always. `t/knobs.sh` sets it to 1800000000 for every test, so real time
+is never used in one. Rejected: a clock that moves at each read (`time
+- time` would not be 0, which it is to perl in any test); no knob.
+**D207. The grammar.** The nine are named unary operators (D41);
+`atan2` a function in brackets; `rand` and `srand` named unary
+operators whose argument may be left out where an expression ends or
+before an operator that cannot begin a value (T488), refused before
+any other (T485); `time` a term, after which an operator comes, and
+`time()` with nothing in the brackets; `rand(...)` and `srand(...)`
+may stand alone as statements, `time;` and `int(3);` may not (T483).
+D53's folding covers the new builtins and operators but not `rand`,
+`srand`, `time` (T482). The file-handle guess (T111) takes `~` and
+`<<` hard against anything but a blank or `=` after `say $x` (T478).
+Rejected: `rand` only in brackets (`int rand 6` and `rand @a` are what
+Perl programmers write); `atan2` without brackets.
+**D208. What the review of step 22 found, answered.** *(The builder's
+recommendations, Fable 5.2, 2026-11-27, under the same standing
+instruction; `briefs/step22-review/FINDINGS.md`, by a reader who did
+not write the proposal, a separate Claude Code process given it and
+perl.)* (1) A numeric comparison (`== != < > <= >= <=>`) without
+brackets as either operand of `&`, `|` or `^` is refused (T489): perl
+warns of a precedence problem unless it has folded the comparison
+away, and the refusal takes the constants too (T486), one rule being
+simpler than perl's fold; the assigning forms do not warn, and stay
+in. (2) `abs` of a string with a point is the Num (T487, found
+building it too): so `atan2(0, -abs("0.0"))` faults where perl prints
+pi, and a whole one from 10^15 faults at D36. (3) The evidence for
+D203 is `briefs/step22-hexoct.py`; "blanks" are D40's six, and a
+trailing `_` is a fault in every base. (4) `srand`'s value is the Int
+its argument is (`srand("042")` gives 42). (5) `~` of any number not
+below zero faults, and so does the idiom `$flags & ~$mask`: recorded
+in `DIFFERENCES.md`, not taken in (an and-not would be a second
+operator for one spelling). (6) `&.5`, `~.5` are perl's string
+operators by the longest token, refused by name. (7) errno is cleared
+before each call and read after it, and every subnormal or vanished
+answer is noted whatever errno says, for macOS's library, which sets
+none. (8) A shift by -2^63 has its test. (9) `atan2(` joins `substr(`
+and `index(` in the file-handle guess, as a function of the table.
+Rejected: perl's fold, modelled, for (1).
+
+## Step 21: files and the outside
+
+**D210 to D221. Step 21a, the outside but files: each question
+answered with its recommendation.** *(User, 2026-11-27: "I pre-approve
+all your recommendations, so do not ask me for confirmation and just
+keep building." The recommendations are Fable 5.2's, 2026-11-27; each
+is his to overturn. `PLAN.md`, step 21, has the text and what was
+rejected; `TRAPS.md`, T500 to T515, the programs; `briefs/claims21.py`,
+the claims.)*
+**D210. Step 21 is three sub-steps**: 21a stdin, `@ARGV`, `%ENV`,
+`exit`, STDOUT, `printf` to a handle and one environment for the
+checks; 21b `open`, `close`, handles as values, `<$fh>`, `print
+{$fh}`, `$!`, a clean directory per run; 21c file tests and
+directories. Each is proposed in full, reviewed and built before the
+next. Rejected: one step.
+**D211. `<STDIN>` is the one readline of 21a**: a line, or undef at
+the end, where one value is wanted, and every line that is left where
+a list is, wherever an array is its count or its elements; each byte a
+character without `use open`, UTF-8 with it, and every sequence perl's
+`:encoding(UTF-8)` warns of a fault, `malformed UTF-8 read`, a
+character cut short at the end too, which perl drops in silence
+(T502). `readline`, `<>`, `<<>>`, `<FH>`, `<$fh>` and globs are
+refused. Rejected: `readline(STDIN)` beside it; decoding without `use
+open`.
+**D212. `while (... = <STDIN>) { }` is tested with `defined`, as perl
+tests it; a readline, or `=` of one, as the whole test of `until`, a
+C-style `for` or a loop modifier is refused, and `while (<STDIN>)`
+(perl's global `$_`)** (T501, T511). Elsewhere a line is tested for
+truth. Rejected: following perl into the other shapes.
+**D213. An element assigned a readline is refused when working out
+which element could read a line or call a sub**: perl reads the line
+into the element after working it out, against D80 (T508-order).
+Rejected: generating that assignment in perl's order; refusing every
+element there.
+**D214. `eof(STDIN)`, brackets always**; `eof()` and `eof` alone are
+refused (T509).
+**D215. `@ARGV` is an ordinary array, filled as the program starts**,
+each argument a string of its bytes; `my @ARGV` is refused (T503,
+T505).
+**D216. `%ENV` is a hash filled as the program starts, and read-only**:
+a store, a `delete`, an assignment, through a reference too, is the
+fault `%ENV is read-only`; `my %ENV` is refused (T504, T505). Its keys
+are in the environment's order (D27). Rejected: a writable `%ENV`
+that makes strings of what is stored, as perl's does.
+**D217. `exit` is a statement**: `exit;`, `exit EXPR;`, `exit(EXPR);`,
+with an `if` or `unless`; its argument a named unary operator's, an
+operator after it refused; the status the low eight bits of a whole
+number; stdout and stderr flushed; no `try` catches it (T506, T507).
+Rejected: a fault outside 0 to 255.
+**D218. STDOUT is a handle beside STDERR after `say`, `print` and
+`printf`, and `printf` to either formats** (T500: the compiler took
+`printf STDERR` since the merge of 15b and 16b, and printed the
+format as text). A handle in brackets, `printf(STDOUT ...)`, is
+refused.
+**D219. `chomp(my $x = EXPR);` and `chomp($x = EXPR);`**: the variable
+is assigned what `chomp` makes of the value (T512).
+**D220. One environment for perl and the program in every check**:
+`PATH`, the collector's knobs and the test's `# env:` (perl has its
+seed beside them, T514); `t/oracle/Warned.pm` marks `exit`, so a
+`dies` test that ends by `exit 255` fails; a claim may give perl
+stdin, arguments and an environment. Closes the step-21 items of
+`TRAPS.md`, "The checks themselves", but the clean directory per run,
+which is 21b's. Rejected: the machine's whole environment for the
+program.
+**D221. `finally` and `defer` stay refused** (D144 stands): nothing in
+21a needs cleanup, and 21b's handles are closed when collected or at
+the end. Rejected: taking them now (perl warns of `finally`; `defer`
+needs `use feature`, which D16 cuts).
+
+**D222 and D223. The adversarial review of step 21a: the reviewer's
+defaults.** *(Fable 5.2, 2026-11-28, a reader who did not build 21a,
+under the user's standing instruction of 2026-11-27; each is his to
+overturn. `briefs/step21-review/README.md` has the findings, `TRAPS.md`
+T517 to T522 the programs.)*
+**D222. A line assigned is tested for truth only where perl says
+nothing, and a line read stands beside no constant test.** Two
+refusals. (1) `TARGET = <STDIN>` as the left operand of `&&`, `||`,
+`and` or `or`, or as the whole test of an `if` or `unless` that has no
+`else` and no `elsif`, block or modifier: perl warns `Value of <HANDLE>
+construct can be "0"; test with defined()` (T518). It stays in as the
+test of an `if` with an `else`, of an `elsif`, of `? :`, under `!`, and
+on the right of `&&` and `||`, where perl is silent; D212's `while` is
+untouched. `//` is refused with `&&` and `||`, where perl is silent:
+no pass tells the three apart, and nobody is known to write it.
+(2) `<STDIN>`, or `=` of one, as the operand that is left when perl
+folds a constant test away, `1 && ...`, `0 || ...`, `1 ? ... : ...`:
+perl then reads it as if it stood alone, the element before the line
+(T519, against D213's check) and a loop's test with `defined` (T520,
+against D212's). "Constant" is D53's `folds`, which says yes to a
+little more than perl folds. Rejected: following perl's folding and
+giving its answers (a folder of the compiler's own, to be held to
+perl's, for programs nobody writes); a fault as the program runs for
+(1) (the shapes are known as it compiles). T521 and T522 change no
+rule: the first agrees with perl, the second is D130 kept.
+**D223. `PATH` is `/usr/bin:/bin` for perl and the program in every
+check**, not the machine's (D220 gave both the machine's): a test that
+prints `$ENV{PATH}` passed on the machine that wrote its `.expected`
+and would fail on the next. Neither perl nor the program is found by
+it. Rejected: no `PATH` at all (a program that asks whether it is set
+is a fair test).
+
+**D270 to D283. Step 21b, files and handles: each question answered
+with its recommendation.** *(Fable 5.2, 2026-11-28, under the user's
+standing instruction of 2026-11-27, "I pre-approve all your
+recommendations"; each is his to overturn. `PLAN.md`, step 21, "21b,
+the proposal", has the text and what was rejected; `TRAPS.md`, T680 to
+T699, the programs; `briefs/claims21.py`, `STEP21B`, the claims.)*
+**D270. 21b is text files through lexical handles**: `open` with three
+arguments, `close`, `<$fh>`, `eof($fh)`, `print`, `say` and `printf` to
+a handle, and `$!`. Refused for good or until asked for: `open` with
+two arguments, a mode with a layer or a `+`, a mode that is not a
+literal, pipes, `binmode`, `seek`, `tell`, `readline`, `local $/`,
+`$.`. 21c keeps file tests, `unlink`, `rename` and directories.
+Rejected: all of it in one step.
+**D271. A file handle is a reference**, of a fifth kind beside an
+array's, a hash's, a scalar's and a sub's: true, defined, `==` and `!=`
+by identity, D112's fault wherever a number or a string is wanted
+(perl writes `GLOB(0x...)`), `ref` gives `GLOB`, a `die` throws one as
+itself. `open`'s first argument is `my $x` or a scalar variable: undef
+there is given a new handle, a handle is opened again in place, as
+perl opens the same glob again (T685), anything else is the fault `not
+a file handle`. A failed `open` leaves a handle too (T686). Rejected: a
+kind apart with faults of its own (every operator would name it);
+refusing `open` of a variable that holds a handle (perl's answer is one
+line of the runtime).
+**D272. The language keeps perl's errno.** Three things change it: an
+`open` that works sets it to what asking whether the file is a
+terminal leaves (ENOTTY, 25: the runtime asks too, with `isatty`); an
+`open` that fails sets it to the system's reason; a readline that
+meets the end of its input, a file's or stdin's, for the first time
+sets it to 0 (`eof()` does not, and the end once met is not looked for
+again). An uncaught `die` exits with it when it is not 0, as perl does
+(T680, T681). D151 stands beside it: after a number underflowed an
+uncaught `die` is still a fault. The claim this rests on, that nothing
+else in the language moves perl's errno, is held by
+`briefs/step21b-review/errno.py` over every golden test perl runs to
+its end, and every step that adds something that could (step 22's
+`sqrt`, `log`, `exp`; 21c's file tests) must rerun it. Rejected: a
+fault for every uncaught `die` after an `open` (D151's way: it takes
+away the message of `open(...) or die "...: $!"`).
+**D273. `$!` is a string, and is read only while the last `open`
+failed**: the system's words for the reason, as perl gives them
+(`strerror`). Read when no `open` has been tried, or when the last one
+worked, or after a read met the end of its input, it is the fault `$!
+where no open has just failed` (perl gives the empty string, or
+`Inappropriate ioctl for device`, by its past). Where a number is
+wanted it is a string that is no number, D40's fault (perl gives the
+number of the error, which differs between systems). In double quotes
+`$!` is a piece; before `[`, `{` or an arrow and one of them it is
+refused (perl reads `@!` or `%!`, T689). Refused: `$! = ...`, `${!}`,
+`%!`, `@!`. Rejected: only in the `die` of `open(...) or die`; perl's
+text whatever the past.
+**D274. `open(...) or die LIST;` and `open(...) || die LIST;` are
+statements, and so after `close(...)`**: the one place a statement is
+joined to another (against D56, D146), because it is how Perl opens a
+file. `open` is a value like any builtin's, `1` or undef, and stands
+where one may (`die ... unless open(...)`, the test of an `if`); as a
+statement alone it is done for what it does. A `my` in its first
+argument is the statement's own, or an `if`'s, `unless`'s or `while`'s
+test's. Rejected: `open(...) or return`, `or warn`, `or next` (an `if`
+says them).
+**D275. Only plain files.** `open` of a directory (which perl opens,
+and then reads nothing from, T688), a device or a pipe is the fault
+`open of what is not a plain file`; a NUL in a name (perl warns) and a
+character past ASCII in one (perl's bytes for it depend on the
+string's past) are faults; undef for a name is D48's (perl opens a
+file with no name). Rejected: `/dev/null` and the like (a program that
+wants no output prints none).
+**D276. No file is open twice when one of the two is for writing**:
+the `open` that would make it so is the fault `open of a file the
+program has open, one of the two for writing`, by the file itself (its
+device and number), after a collection has closed every handle nothing
+holds. perl holds back what is written (8192 bytes) and frees a handle
+the moment its last reference goes (T692); with this rule nothing a
+program reads can tell when a write reached its file, so the runtime
+buffers as it likes and a handle dropped without `close` is closed
+when it is collected, or as the program ends, whichever way it ends.
+Rejected: perl's buffer and its moment of freeing, copied (the second
+needs a count of references).
+**D277. What perl warns of, or answers in silence, for a handle used
+the wrong way is a fault**: a read or `eof` of one that is not open or
+is open for writing, a write to one that is not open or is open for
+reading (perl warns of all but `eof` of a closed one, which is true in
+silence); `close` of one that is not open (perl: false, errno 9, in
+silence); a write the system refuses. Rejected: perl's silent answers
+(each is a mistake in the program, and the second needs errno 9).
+**D278. `print $fh LIST`, and `print { EXPR } LIST`**, and so `say`
+and `printf`. A scalar variable first after the word is a handle when
+a blank follows it and then what begins a value: a quote, a digit, `$`
+or `@`, a word that is no operator, `!` not before `=` or `~`, a
+heredoc, `(`; the last is then refused as it is after `STDERR` (the
+list has no brackets of its own), and so is `\` (perl warns). T111's
+refusals stand (`print $fh -1`). In the braces one expression. The
+handle is worked out, and looked at, before the list (T683). Rejected: the braces only (D21's
+wariness: the plain form is what is written).
+**D279. A `die` or a `warn` whose message does not end in a newline,
+while the handle read last is a file's, still open, that has given a
+line, is a fault.** perl adds `, <$fh> line N` to the message while
+that handle lives (T682), and when a handle dies is perl's count of
+references. Exact where it can be: stdin's is named as before (T516);
+a handle that was closed is not named; `eof($fh)` makes `$fh` the
+handle read last, as in perl. Rejected: always naming an open handle
+(WRONG once perl has freed it); refusing every such `die` in a program
+that reads a file.
+**D280. A file's bytes and characters are stdin's and stdout's**
+(D39, D211): without `use open ':std', ':encoding(UTF-8)'` each byte
+read is a character and a character past ASCII written is a fault;
+with it both ways are UTF-8 and every malformation is a fault.
+Rejected: `'<:encoding(UTF-8)'` in the mode (one way to say it).
+**D281. `<$fh>` is `<STDIN>` with another handle**: one scalar
+variable in the angle brackets, and D211 to D213 and D222 hold of it
+word for word, a list where a list is wanted too. `eof($fh)` has
+brackets, as `eof(STDIN)` has. Rejected: `<$h{fh}>` (a glob to perl),
+`readline($fh)` (a second spelling).
+**D282. Every run of a test is in a directory of its own**, perl's
+and the program's: empty but for the files the test's `# file:
+NAME=BYTES` headers name (as `# stdin:` writes bytes), made before the
+run and removed after it, the test's own source at the path it has in
+the repository so that every message names it as before. And with at
+most 256 files open at once, whatever the machine allows. Rejected: a
+directory a test names (two runs of perl, eight seeds each, would
+share it).
+**D283. `close $fh;` without brackets is in, as a statement on one
+scalar variable**, with `or die` or a modifier after it; `close(EXPR)`
+takes one value. Rejected: `close` with no argument (the handle
+selected last, to perl).
+
+**D284 to D286. The review of step 21b: the builder's defaults.** *(Fable
+5.2, 2026-11-28, under the user's standing instruction of 2026-11-27;
+each is his to overturn. `PLAN.md`, step 21, "What the review found
+(21b)"; `TRAPS.md`, T694 to T696.)*
+**D284. `$!` stands in a string, or alone on the right of `=` to a
+scalar variable, and nowhere else.** `$!` is perl's own variable, and
+perl reads a variable when the operator it is an operand of runs (D14):
+`say $!, f();` and `$! . f()` say what `f` left there, `$h{f()} = $!`
+too, and a sum that underflows between changes it as well (T695). A
+value of the language is made where it stands; so `$!` is refused
+wherever the two could differ, which is everywhere but a string
+(`"$!"`, made where it stands, T196) and `my $why = $!;`. D273's rule
+for when it may be read stands. Rejected: a slot of its own that the
+runtime keeps, read late as a variable is (every operator would have to
+know the value that says "no open has just failed"); refusing only
+when something after it in the statement could move errno (which
+something is, is a list as long as the language).
+**D285. `open`'s third argument is one value by how it is written.**
+To perl it is a list (T694): an array there is its elements, each an
+argument, and a line read reads every line. So an array, a hash, a
+list, a slice, a range, a line read, `map`, `grep`, `sort`, `reverse`,
+`keys`, `values`, and a `? :` or `||` with such an arm, are refused
+there; a call that gives a list is D18's fault as the program runs.
+Rejected: perl's list (one name is the file's, two are a death: nothing
+is gained by an array of one).
+**D286. T111's refusal holds after `die`, `warn`, `join`, `reverse`
+and `sprintf` too.** perl guesses that a scalar variable first after a
+list operator is a file handle when a blank and then what could begin a
+value follow it, after every list operator (T696): `warn $x -1;` and
+`join $x -1, ...` do not compile. Steps 10a, 15 and 16b took them, and
+ran them as a subtraction. Refused, with T111's message, brackets
+between or not. Rejected: nothing; they are no Perl.
+
+**D287. The independent review of step 21b: perl has a handle in its
+hand before the rest of its statement is worked out, and counts no
+reference for it.** *(Fable 5.2, 2026-11-28, a reader who did not build
+21b, under the user's standing instruction of 2026-11-27; his to
+overturn. `briefs/step21b-review/INDEPENDENT.md`; `TRAPS.md`, T697 to
+T699.)* Two statements take a handle first and work something out
+after: `print`, `say` and `printf` to a handle, whose list comes after
+(T683), and `open`, whose name does. perl's stack counts no references,
+so what is worked out after may free the handle perl is holding: a
+print's list that assigns the handle's variable, deletes its key or
+drops the reference it was reached through leaves `print() on unopened
+filehandle` and an empty file (T697); an `open` whose name assigns its
+variable dies, or opens another variable's handle (T698). And `open`
+has made its handle, or looked at what its variable holds, before the
+name is worked out: the name sees a handle there (T699). So:
+(1) **`open` makes or takes its handle first, then works its name
+out**, as perl does; what the variable holds that is no handle is the
+fault it was, before the name. (2) **`open`'s name may not change the
+variable the file is opened in**, by an assignment, through a sub it
+calls or through a reference: refused, for `open(my $fh, ...)` too,
+whose `my` a sub written below it can assign. (3) **No item of the list
+of a `print`, `say` or `printf` to a handle may change what gives the
+handle**: the variable, the array or hash of an element, the head of a
+chain and what references reach, as D76 names them; refused. A handle
+that a call gives (`print { out() } ...`) is held by the call's value,
+and is in. Rejected: counting, for these two statements only, whether
+another reference to the handle lives (a collector does not know, D276
+and D279 are the same wall); a fault as the program runs when the
+variable no longer holds the handle that was taken (it catches the
+assignment, and not a key deleted or a reference dropped while a copy
+is held elsewhere, where perl is right and the fault would be noise);
+letting a list that only opens the handle again through (perl writes to
+the new file, and so would the language: it is refused because an
+`open` is an assignment to its variable for every walk there is, and no
+program was found that wants it).
+
+## The merge of step 21 into main
+
+**D290. At the merge of step 21 (2026-11-28), D274 is D260's.** *(The
+merger's default, under Stevan's standing instruction of 2026-11-27;
+his to overturn.)* Step 21b made `open(...) or die LIST;` the one
+statement that is two joined (D274), beside a main that had since taken
+`EXPR or die LIST;`, `or return`, `or last`, `or next` and `and` for
+every statement (D260). One rule is kept, D260's: after `open(...)` or
+`close(...)` as a statement, what may follow is what may follow any
+statement, so `open(...) or return;` and `open(...) or next;` are in
+(perl runs each as written; `docs/briefs/merge-21/`), and anything else
+after the word is refused with D274's message, which names both. The
+`my` of `open(my $fh, ...)` is the statement's own, as D260 has a `my`
+on its left. And `do { } while ($x = <$fh>);` is tested with
+`defined`, as perl tests it, as `while ($x = <$fh>)` is (D212): main's
+`do { } while` (D253) had not met a line. Rejected: two rules for one
+shape; D274's refusal of `or return` and `or next`, which D260 had
+already overturned for every other statement.
+
+## Step 19: regexes, matching
+
+D225 to D237 are the builder's recommendations on step 19's proposal
+(`PLAN.md`, step 19), recorded under Stevan's standing instruction of
+2026-11-27 ("I pre-approve all your recommendations, so do not ask me
+for confirmation and just keep building"), each his to overturn.
+
+**D225. Step 19 is cut in three: 19a the matcher and a match as a
+test, 19b captures where a list is wanted, 19c `/g` where a list is
+wanted.** *(Builder's recommendation, 2026-11-27.)* Each is green and
+committed. Rejected: one step, too large to review at once; step 20's
+`s///`, `split`, `tr` and `qr` with it.
+
+**D226. The subset**: characters, the escapes that are characters,
+`.`, classes, `\d \w \s \D \W \S` with exactly perl's characters (its
+own tables, Unicode's for every string under `use v5.42`, T545, T67),
+`^ $ \A \z \Z \b \B`, `* + ? {n} {n,} {n,m}` greedy and lazy, `(...)`,
+`(?:...)`, `|`, `\1` to `\9`, and the flags `i m s x g`.
+*(Builder's recommendation, 2026-11-27.)* Rejected for now:
+lookaround, possessive quantifiers, `(?flags)`, `(?#...)`, named
+captures, POSIX classes, `\p{...}`, `\h \v \R \N \X \K \G`, `\g`,
+`\k`, the flags `a u l n p o xx e r c`: each a refusal that names it.
+
+**D227. A pattern's delimiters are `/` and, after `m`, one of the four
+brackets hard against it.** *(Builder's recommendation, 2026-11-27.)*
+A backslash before a bracket's own closing bracket is refused. The
+empty pattern is refused (T66). Rejected: every delimiter perl takes,
+since an escaped delimiter that is a metacharacter becomes the
+metacharacter (T541).
+
+**D228. A match's captures reach the program only as the list it
+gives where a list is wanted; `$1` and its kin are not in.**
+*(Builder's recommendation, 2026-11-27; DESIGN's open item 11.)* `$1`
+to `$9`, `$&`, `` $` ``, `$'`, `@-`, `@+` and `%+` are refused.
+Rejected: `$1` as perl has it (T554: it outlives its block and a
+failed match keeps the last one's); `$1` only in the block of an `if`
+whose test is the match (machinery a later step can add without
+changing anything here); `%+` (with named captures, step 20).
+
+**D229. A pattern has no variable in it.** *(Builder's
+recommendation, 2026-11-27.)* A `$` that is not last in the pattern or
+before `)` or `|` is refused (T550), and so is any `@`, a `$` or `@`
+in a class, and the case escapes `\Q \E \U \L \u \l`. Rejected:
+`\Q$x\E` as literal text (it comes with `qr`, step 20).
+
+**D230. `/i` is ASCII's.** *(Builder's recommendation, 2026-11-27.)*
+A character past ASCII in a pattern under `/i` is refused, and a
+match under `/i` of a string that holds one is the fault `a match
+without regard to case of a string with a character past ASCII`, as
+`uc` and `lc` past ASCII are faults. Rejected: perl's folding, by
+Unicode's tables, one character to two (T546).
+
+**D231. What the matcher never has to decide as perl does**: a
+quantifier on what can match the empty string is refused (T552), and
+a capturing group inside a repeated group is refused unless it is the
+repeated thing itself and holds no other group. *(Builder's
+recommendation, 2026-11-27.)* perl forgets a group's value when a
+later time round a loop takes another branch (T540). Rejected:
+copying perl's `CURLYX` and `WHILEM` rules.
+
+**D232. The step limit**: a match operation that runs more than
+10,000,000 instructions of the matcher is the fault `pattern match
+too long`, `/g`'s whole list counted as one. *(Builder's
+recommendation, 2026-11-27.)* perl's shortcuts finish some patterns
+at once that a plain backtracking machine cannot (T555), so the
+language is loud where perl is not. Rejected: perl's shortcuts (a
+super-linear cache, the longest fixed substring); no limit.
+
+**D233. `/g` only where a list is wanted, and not with `!~`.**
+*(Builder's recommendation, 2026-11-27.)* `pos` and `\G` stay cut, so
+a list `/g` always starts at the beginning (T543).
+
+**D234. What stands left of `=~` and `!~`**: one value; an array, a
+hash or a list is refused, and so is an unbracketed `!` before it
+(T547), and a pattern anywhere but on the right of one: a pattern
+alone, matching `$_`, is written `$_ =~ /.../` (D85). *(Builder's
+recommendation, 2026-11-27.)*
+
+**D235. What a match is worth** (T548): where one value is wanted a
+boolean (D47), `!~` its opposite and always one value; where a list
+is wanted, `(1)` or `()` with no group, the captures (undef for a
+group that took no part) or `()` with groups, and under `/g` every
+match's. A match with two groups or more, or `/g`, is list-shaped
+(D18). *(Builder's recommendation, 2026-11-27.)*
+
+**D236. A pattern's limits**: a count is at most 32766, and blanks
+in a quantifier's braces, `{,n}`, and a `{` or `}` that is no
+quantifier's are refused (T542). A pattern's program is at most
+100,000 instructions. *(Builder's recommendation, 2026-11-27.)*
+
+**D237. `/x`**: blanks (space, tab, newline) and `#` comments are
+dropped between the pieces of a pattern, outside a class; `\ ` and
+`\#` are themselves; a blank between a quantifier and what it repeats
+is allowed, as perl has it. The characters past ASCII that perl's `/x`
+also drops (U+0085, U+200E, U+200F, U+2028, U+2029) are refused in
+any pattern. *(Builder's recommendation, 2026-11-27.)*
+
+**D238. What the review of step 19 and its build changed.**
+*(Builder's recommendation, 2026-11-27, under the same standing
+instruction.)* The review was the builder's own pass, no fresh agent
+being available to spawn: a generator of random patterns and subjects
+held to perl (`briefs/step19-review/patterns.py`). It found two shapes
+where perl warns or dies and the compiler took the pattern: `{n}?`
+(T556) and `--` first in a class (T557), each refused now. The build
+found two places where the proposal refused what perl reads plainly:
+a `$` before a blank or a `#` under `/x` is an anchor (T558), and a
+backslash before a bracket of the delimiter's kind is the character
+itself (T559), so D227's refusal of it is dropped. Rejected: perl's
+range from `-` (one more rule to say for one shape nobody writes).
+
+**D239. What the independent review of step 19 changed.** *(The
+reviewer's defaults, 2026-11-28: a reader who did not write the step,
+`briefs/step19-review/README.md`. Each is Stevan's to overturn.)* Two
+programs printed what perl does not, and both are refused, since
+agreeing would mean copying something of perl's nobody wants: `**`
+after the pattern of `=~` or `!~`, which binds tighter and makes the
+right side a pattern matched against `$_` (T561); and `\N{U+...}`
+before a blank or `#` in a class under `/x`, where perl skips the
+blank (T567). Six shapes that perl warns of or dies at, and the
+compiler took, are refused: a `!~` match unbracketed on the left of a
+match (T560); `\x` and one hex digit, wherever it stands (T562; perl
+is silent only at the pattern's end); `$#` under `/x`, which D238 had
+taken for an anchor before a comment (T563); a count with a leading
+zero (T564); a class that looks to perl like a POSIX class without
+its brackets (T565); a negated class that leaves no character (T566).
+The rule for T565 is wider than perl's guess, which is by likeness to
+the names of its classes: a class with `:`, `=` or `.` twice, or with
+one of them and three letters in a row, each unescaped, is refused,
+so `[aeiou.]` is refused where perl is silent, and `[aeiou\.]`,
+`[\w.]`, `[a-zA-Z.]` and `[.,:]` are in. Rejected: perl's own guess
+(it is a page of regcomp.c and moves between versions); refusing every
+`:`, `=` and `.` in a class (`[\w.]` is everywhere). **And one place where
+perl has two answers by a string's past** (T569, found by the
+generator once in 300,000 matches): after a lazy quantifier before a
+character past U+00FF perl 5.42 runs the next quantifier lazily too,
+when it keeps the subject as bytes, and not for an equal string kept
+as UTF-8. A string here has no past (D36, D40), so a pattern with a
+lazy quantifier and a character past U+00FF written in it is refused:
+blunter than the bug, which needs the one hard before the other, and
+simple to say. Rejected: copying either of perl's answers.
+`briefs/step19-review/pasts.py` asks perl of every pattern the
+compiler takes, as bytes and upgraded, and finds nothing else. **And
+one place where perl 5.42 is simply wrong** (T570): for a count of
+one string, `a{2}`, inside a group repeated at least twice, after
+something of any length, its optimiser looks for a string the match
+need not hold, and `"b&aaaa" =~ /b+&(?:a{2}){2}/` is false. perl is
+the referee (D2), so the pattern is refused, whatever stands before
+it: `(?:aa){2}` says it, and `(?:\d{2}:){2}` is in, a count of a
+class being right in perl. Rejected: matching it rightly (it would
+print what perl does not); copying the optimiser. A later perl may
+mend it, and the refusal can go then. **Left
+to Stevan, with nothing changed**: the step limit (D232) is met by plain
+patterns, since a match that fails and begins with a repeat is
+quadratic in this matcher: `/x+y/` faults on a run of about 2,250
+`x`, `/\s+$/` on a few thousand blanks not at the end (T568); and
+since the limit does not grow with the string it bounds the string:
+`/(\w+)/g` faults on 4.5 MB of words and `/needle/` on twelve million
+characters. The ways out, none taken: try each start only where the pattern's first
+character can stand; a limit that grows with the string; perl's own
+shortcuts.
+
+**D240. The matcher remembers where it has been.** *(Builder's
+recommendation under Stevan's standing instruction of 2026-11-27, his
+to overturn; 2026-11-28, the answer to D239's note and T568.)* The
+compiler puts a `MARK` wherever more than one way leads in a pattern's
+program: after the last of a row of alternatives, at the top of a
+loop, after the optional part of a count. The machine keeps a bit for
+each mark at each byte of the subject, sets it on coming there, and
+fails at once on coming there again: the first time ended in failure,
+or the machine would not be back, and with no backreference in the
+pattern the rest of the program cannot tell how it was come to. It is
+the same machine trying in the same order, so the match it finds and
+its captures are the ones it found before; what it gains is that every
+instruction runs at most once at each byte, and a match takes time in
+proportion to the pattern times the string. **Nothing is remembered
+for a pattern with a backreference** (T572: a capture differs by the
+way taken). **Between the matches of a `/g`** what was tried at the
+byte the last match ended at is forgotten, and the rest kept (T573).
+The memory is `marks x (bytes + 1)` bits, made when a mark is first
+come to: at once when it is at most 4 KB, otherwise after 1,024 steps
+of the match, never past 64 MB, and not when the cap has no room
+(D243); without it the machine tries every way as before, the answer
+the same. **`CURLY_RE_PLAIN=1`**, a fourth environment variable a
+compiled program reads, is for the tests alone: the matcher with none
+of D240 to D242, to hold the matcher with them to
+(`briefs/step19-limit/onoff.py`). Rejected: a matcher that does not
+backtrack, Pike's or a DFA (a second engine beside the first, which
+backreferences still need, and perl's priorities and captures to be
+argued for it and tested against the first for ever); perl's own
+facts about a pattern, a string every match must hold and a least
+length (the analysis has to be exactly right for every construct, it
+mends `/x+y/` and not `/\s+$/` or `/(?:a|aa)*$/`, and it is where perl
+5.42 itself is wrong, T570); remembering at every instruction (eight
+times the memory for the same bound); a memory made before the match
+begins (a megabyte asked for by a match of five steps over a long
+string); a fault when there is no room to remember (a match that is
+short would fault for a memory it never needed).
+
+**D241. A greedy repeat of one character is a run.** *(Builder's
+recommendation, 2026-11-28, as D240.)* `X*`, and the `X*` of `X+` and
+`X{n,}`, greedy, X a character, `.` or a class, is one instruction,
+`RUN`: it takes as many as there are and pushes one frame, the first
+and the last place it may give back, and a failure after it gives back
+one character and tries the rest again. It was a `SPLIT`, X and a
+`JMP`, a frame of sixteen bytes a character: `/^a*$/` on ten megabytes
+held 160 MB of stack. The order of trying is the same, the most
+first. A run has a mark (D240), set at every place it passes; coming
+to one that is set, it ends a character short, since what follows
+failed from there on. Rejected: the same for a lazy repeat (its stack
+does not grow) and for a repeat of a group (a frame or two a time
+round stays: `/(?:a|b)*c/` is 24 bytes a character, and is the row of
+the measurements to dislike); making a class of `a|b` as perl does (an
+analysis, and T570 is what an analysis can do).
+
+**D242. Two skips of starts.** *(Builder's recommendation, 2026-11-28,
+as D240.)* A program that begins with `^` not under `/m`, or `\A`, is
+tried at the string's start and at no other; one that begins with a
+character, not under `/i`, only where that character's first byte
+stands. Each is one comparison of the program's first instruction, no
+analysis, and each skips only a start whose first step would fail.
+With D240 they change no bound: `/needle/` on ten megabytes takes
+0.03 s with the skip and 0.2 s without. Rejected: a set of first
+characters for a class, an alternation or an optional first piece; a
+string the match must hold; a least length; an anchored end (D240 has
+why).
+
+**D243. The matcher's memory is counted against the cap.** *(Builder's
+recommendation, 2026-11-28; the review's second note.)* The stack,
+the captures, the matches of a `/g` and what is remembered are
+malloc'd as before and counted against `CURLY_HEAP_CAP` while they are
+held (D65), after a collection if the cap is met; a stack that cannot
+grow is the fault `out of memory`, and a memory there is no room for
+is gone without (D240). Before, a match could hold 160 MB that the
+cap never saw. Rejected: a limit of its own on the stack (the cap is
+the one limit on what a program holds).
+
+**D244. The step limit grows with the string and the pattern.**
+*(Builder's recommendation, 2026-11-28; amends D232.)* A match
+operation may run 10,000,000 steps and 4 more for each word of the
+pattern's program at each byte of the subject; past that it is the
+fault `pattern match too long`, `/g`'s whole list counted as one. A
+constant was a limit on the string: `/needle/` faulted on twelve
+million characters. With D240 a pattern with no backreference cannot
+reach the limit, taking at most one step for each word at each byte in
+each search; so **what faults is what is still more than linear**: a
+pattern with a backreference that tries many ways (`/(y?)x+\1z/` on
+12,000 `x`), and a pattern with more marks, on a longer string, than
+64 MB or the cap can remember, when it fails after a repeat. A fault
+there may come after minutes, the limit being in proportion to the
+work a match that ends well may need. Rejected: no limit (a match
+with a backreference can take for ever); a limit by the clock (D12: a
+program's faults are the same on every machine).
+
+## The merge of step 19 into main
+
+**D291. At the merge of step 19 (2026-11-28), D245's fault holds for a
+match under `/g` given back to a call for nothing.** *(The merger's
+default, under Stevan's standing instruction of 2026-11-27; his to
+overturn. T721.)* A call that wants nothing hands no context on, and
+perl works a match under `/g` out there for one value: it matches once
+and leaves `pos` where the match ended, so the next match of that
+string starts there (`sub f() { return $s =~ /a/g } f(); my @l = $s
+=~ /a/g;` finds 2 of `aaa`'s 3). Step 19 cut `pos` (D233) and refused a
+`/g` match where one value is wanted, but never met main's D245, whose
+code built a call for nothing's value as a list; the merged tree found
+3. What is done: where D245's fault is raised for a range, `(LIST) x N`
+or `reverse` given back to a call for nothing, it is raised for a match
+under `/g` too, before any of it is worked out, with a message of its
+own (`voidGlobal`, shapes.ts; 6905). Rejected: perl's `pos`, kept for
+this one shape (D233 cut it); refusing every sub that gives back a `/g`
+match (whether a call wants nothing is known only as it runs).
+
+**D300. What is done about the independent review of step 17a: three
+refusals of names.** *(The reviewer's default, under Stevan's standing
+instruction of 2026-11-27; his to overturn. `briefs/step17a-review/`;
+T730, T732, T734.)* (a) `$self->&NAME` in the my method NAME itself, a
+sub with no name written there too, is refused: perl 5.42 does not see
+a `my method` in its own body (a `my sub` it does), and dies `Undefined
+subroutine` when the call is made, where the build called it. A method
+that calls itself is a `method`. (b) A method, a reader or a writer is
+not named `_` or `SIG`: perl keeps both names in `main` whatever the
+package, as it does the file handles' names, which D178 refused
+already, so the class never has the method and the call dies. (c) A sub
+with `::` in its name, `sub A::f`, is refused (D19): the compiler wrote
+C that did not compile. Rejected: for (a), agreeing with perl by a
+fault when the call is made, which would be a fault no program could
+want; calling it, as a `my sub` would be, which is what perl may come
+to do and does not do now.
+
+**D301. An empty method with no signature, called where a list is
+wanted, is a fault.** *(The reviewer's default; his to overturn. T731.)*
+`method hook { }` gives perl 5.42 the object back where a list is
+wanted, and the object and every argument when it is handed some;
+where one value is wanted it gives undef, and called for nothing it
+does nothing. It is what an empty method leaves of what it was handed,
+and no program means it: with a signature, `method hook() { }`, or
+with `return`, the method gives nothing, as an empty sub does. The
+build gave nothing. **What is done**: the fault `P->hook is an empty
+method with no signature, called where a list is wanted: perl gives
+the object and the arguments back; write return in it`, raised by the
+method, at its own line; for nothing and for one value it runs, as
+perl has it, so a hook a subclass fills in stays what it is. Rejected:
+giving the object and the arguments back, as perl does (to copy a
+defect a later perl may mend); refusing every empty method with no
+signature as the program compiles (the hook called for nothing is
+what such a method is for).
+
+**D302. D76 holds for the items of `[ LIST ]` and `{ LIST }`.** *(The
+reviewer's default; his to overturn. T733; a WRONG since step 13a.)*
+perl puts the items of a new array or hash on its stack as it does a
+list's, the variables themselves, and copies them when the container
+is made, after every item is worked out: `[$x, ($x = 'y')]` holds `y`.
+Step 13a's walk never looked at them, and the build copied each where
+it stood. **What is done**: `checkOrder` runs over the items of an
+`anon` as over a list's, scalars named, so a later item that can
+change what an earlier one names is refused, through a sub, a method
+(D172), `new` (D178) and a reference (D163) too. Rejected: reading
+the items late (the container would have to keep places, and D76
+refuses the same shape in a list).
+
+**D303. `substr` of two or three arguments names its string wherever a
+scalar variable is named, and among a call's arguments.** *(The
+reviewer's default; his to overturn. T735; a WRONG since step 8.)*
+Where perl may assign to a value or hand it on, `substr` is not the
+piece's text but the piece of the string itself, read when it is
+read: among the arguments of a sub, a method, `new` (at its field's
+turn) and a call through a reference, through `? :`, `&&` and `||`
+there; in the list of a `for`, a `map` or a `grep`, and in what `grep`
+hands on; among the arguments of `sprintf` and `printf` (which may
+assign to an argument, `%n`). So `two(substr($v, 0, 2), ch())` prints
+what `ch` left in `$v`. The language reads `substr` where it stands,
+and has no piece of a string to hand on. **What is done**: for D76's
+walk `substr` names what its first argument names wherever a scalar
+variable would be named (a list's items), and among a call's arguments
+whether or not they are built as a list; a later part that can change
+the string, or a default that runs before the argument is read, is
+refused. That is stricter than perl in a plain list, `join`, `print`,
+`push`, `[ ]`, `sort` and `reverse`, where perl's `substr` is a value:
+one rule, and the cost is a `my`. Rejected: a table of which lists are
+places to perl (it is perl's implementation, by operator, and would
+have to be kept); a piece of a string as a kind of place (machinery,
+for a program nobody writes on purpose).
+
+**D304. A brace first in a hash's key, or first in the brackets hard
+after `sort`, `say`, `print` or `printf`, is a new hash only where
+perl's guess makes it one.** *(The
+reviewer's default; his to overturn. T736; taken, and not Perl, since
+step 13a.)* D113 has a brace where a value may begin as a new hash.
+perl does not: first in a hash's key, `$h{{ ... }}`, and first in the
+brackets, however many, that stand hard after a list operator it reads
+for a block or a file handle (`sort((`, `say((`), it guesses, and
+takes a hash only when a word or a string and a comma begin it; `$h{{
+$x => 1 }->{k}}` is a syntax error. D113 refused `say {` and `say({`
+already. **What is done**: a brace in either place is a new hash
+only where perl's guess says so and the language can tell: `}` next,
+or a word, a whole number or a string and then `=>` on its line, or a
+comma if the word does not begin with a small letter; anything else is
+refused, and `+{ ... }` says it. (Step 13a's own tests have `say(({a =>
+7})->{a})`, which stays.) Rejected: refusing every brace there (it
+refuses what perl compiles, and the model's tests had it); taking
+perl's guess for a block there, which nothing in the language could
+then be.
+
+## The second fuzzer
+
+*(At the merge of the second fuzzer with the independent review of 17a, 2026-11-29: D320 and D321 below are the fuzzer's records of the two findings that review made the same day, T733 and T731. The code is D302's and D301's, one rule each, and the fuzzer's tests 7400 to 7405 hold it with those decisions' messages.)*
+
+
+*D320 on are the builder's defaults (2026-11-28, in the worktree
+`fuzz2`), from what the extended differential fuzzer found
+(`briefs/fuzz/`), under Stevan's standing instruction of 2026-11-27;
+each his to overturn.*
+
+**D320. A later item of `[ ]` or `{ }` may not change what an earlier
+item names, as for a list (D76).** *(The builder's default; T780.)*
+perl builds an anonymous array or hash from the items as they stand
+when the last is worked out: a variable among them, or what stands for
+the variable itself (an assignment, `//=`, `++$x`), is read then, so
+`my $r = [($x //= 1), ($x = 5)];` holds `5 5`, and `[$y, f()]` with
+`f` assigning `$y` holds what `f` left. D76's walk was run for a list
+in brackets and not for the items of `[ ]` and `{ }`, which the parser
+keeps without one, and the compiler copied each item as it came: `3 5`.
+Found by the first run of the fuzzer on main, seed 3000017, as a WRONG
+(`.8401` where perl printed `.101`). What is done: `checkOrder` is run
+over an `anon`'s items as over a list's (checker.ts), so the program is
+refused with D76's message, naming `this array` or `this hash`
+(7400 to 7402; 7403 what stays in). Rejected: reading late as perl
+does (the walk already refuses the same shapes in a list, and the
+answer is one only perl's aliasing explains).
+
+**D321. An empty method with no signature is a fault where a list is
+wanted.** *(The builder's default; T781.)* perl compiles `method m { }`
+with the unpacking of `$self` as its one statement, and gives that
+back: the object, where a list is wanted (`say "each ", $o->m;` prints
+`each A=OBJECT(0x...)`), and undef where one value is. With a
+signature, `method m() { }`, and for a sub, the value is the empty
+list, as the language has it (D79). The language gave the empty list:
+found by the fuzzer, seed 4001046, a WRONG. What is done: such a
+method's body faults where a list is wanted, `A->m has an empty block
+and no signature, which perl gives back as the object where a list is
+wanted`, at the method's line (codegen.ts, `genSub`); for nothing and
+for one value it is as perl has it (7404; 7405 what stays in).
+Rejected: agreeing with perl (an object out of a body with nothing in
+it, a quirk of how perl unpacks `$self`, which D179 does not want
+repeated); refusing the empty method (a stub a subclass overrides is
+common, and called for nothing it is right).
+
+
+**D322. The review of 2026-11-29: its defects are fixed by the rules
+already decided, and the list-shaped refusals are Stevan's.** *(Stevan's,
+2026-11-29, on `docs/briefs/review-2026-11-29.md`: refuse W1 to W3 now and
+revisit agreeing with perl later; the documents are cleaned up; the
+structural refactors (S3 to S9) are deferred.)* A call's argument or a
+list slice's one index that is a match or a readline is list-shaped to
+the code generator and was not to the checker, so a later argument could
+change an earlier scalar that perl reads late (`f($x, ($x = 5), "ab" =~
+/(a)(b)/)` prints `5 5 a b` under perl and `1 5 a b` here; `(5,6,7)["2 0"
+=~ /(\d)/g]` is 5 under perl and 7 here). What is done: the checker uses
+the code generator's list shape, so D76's rule refuses the later change
+and D57's kin refuse the slice (T-numbers in the commits that do it).
+Rejected for now: reading the scalar late as perl does (the code
+generator would take the places of a list built from a match, a larger
+change, and the project prefers it, so it is the follow-up); no fault
+for it at run time (a refusal is what D76 already gives). The runtime's
+out-of-bounds read in `rindex` and the signed overflow in `$#a =` are
+bugs of the implementation, fixed to what perl does, and decide nothing.
+
+
+**D323. Class methods: a `sub` in a class's block, called on a class.**
+*(Stevan, 2026-11-29: "Add class methods, then finish the port", after
+the grey-static ports found D171 their largest cost: 9 class methods in
+the streams, 14 in the numeric classes. The shape below is the
+recommendation he asked to be built, his to overturn.)* Amends D171 (a
+class's block holds `sub` too) and D173 (`new` on one more invocant).
+What perl does, run under 5.42 (claims17.py, `D323-...`; TRAPS T785 to
+T790, the review's): a `sub` in a
+class is a sub of the class's package; `T->of(3)` calls it with `"T"`
+first, `M->of` with `"M"` where `M :isa(T)` and only `T` has it, and the
+class's name is a string (`ref` gives the empty string); `$class->new`
+makes an object of the class it names; `__CLASS__->of` in a method
+passes the object's class; `$obj->of` passes the object;
+`T->m` of a method `m` dies `Cannot invoke method "m" on a non-instance`; a field
+in such a sub, and `__CLASS__`, do not compile; a bare `of(...)` in the
+class is a call of the sub with no class first; a `sub` and a `method`
+of one name are one sub, redefined with a warning.
+What is decided:
+- **Where it stands.** `sub NAME SIGNATURE BLOCK`, or with no signature
+  (D105), in a class's block. Its body sees no field, no `$self` and no
+  `__CLASS__` (perl does not compile them), and the rules of a named
+  sub's body otherwise, D178's among them (a bare call in a class is
+  refused).
+- **How it is called**, and nothing else: `NAME->m(...)`, NAME a class
+  of the program, the sub found along `:isa` as the program compiles,
+  NAME given first; `__CLASS__->m(...)` in a method, an `ADJUST` or a
+  field's default, the object's class's name given first;
+  `$c->m(...)`, where `$c` is the first parameter of the class method
+  being run (the declaration itself, in a sub with no name inside the
+  class method too, not another variable of its name), its value given
+  first. NAME is the class's name as declared (`main::T->m` is refused).
+  The last two are found as the program runs: the class method that the
+  class the name names answers to, its own or a parent's, among the
+  classes at or below the one written in; the walks (D69, D76, D77,
+  D172) take every such class method, a parent's too (T789). A class
+  that answers to none is a fault, where perl dies "Can't locate object
+  method".
+- **`$c->new(...)`**, `$c` again the first parameter of the class
+  method being run: the constructor of the class it names (D173's other
+  forms stand: no other value names a class). The walks see it as
+  `__CLASS__->new`: the defaults and `ADJUST`s of every class at or below
+  the one written in (T790).
+- **That parameter is read-only**, as `$self` is (D175): it always
+  holds the name of a class of the program, which is what lets the two
+  calls above be found. A class method whose first parameter is not a
+  scalar (`@a`, `%h`) or has no name, or that has no signature, has no
+  such variable; the count of its arguments includes the class's name,
+  as perl's does.
+- **Its name** takes a method's checks (D178: not a class's name, nor
+  `N` of `C` beside `C::N`, T785; not one of perl's own method names,
+  T786) and a top-level sub's (no word of perl's, D21, T28: perl warns of
+  an ambiguous call, T787); a `my method`, a method and a class method of
+  one name in a class are redefinitions (T409, T788).
+- **A name is a method or a class method, in the whole program, never
+  both** (refused): perl makes the two one sub in a class, and across
+  classes D172 makes `$x->m` reach every method of its name, and the
+  language cannot tell at `$x->m` an object from a class's name.
+  So `$obj->of` is refused (perl passes the object), and `NAME->m` and
+  `$c->m` of a method are refused (perl dies).
+- **Refused besides**: `$c->SUPER::m` (later, if wanted); `NAME::m(...)`
+  (T411 stands); `\&m` and a bare `m(...)` in the class (D178).
+- **A sub with an empty body and no signature** gives what a sub gives,
+  the empty list or undef: D321's fault is a method's alone.
+*The review* (2026-11-29, before the build, given this text and perl)
+found six programs that would have differed (T785 to T790): four
+names a class method could take, and the classes the walks see for
+`$c->m`, `__CLASS__->m` and `$c->new`. The text above is amended for
+each, and the build refuses or agrees with perl on all six.
+Rejected: a class method as a sub of the program with the class's name
+given by hand, `stream_of(...)` (the bend the ports used, which changes
+the API every caller sees); `$c` as any value that holds a class's
+name, `my $d = $c; $d->new` (D173's reason stands: a class named by
+what a value holds as the program runs, and the language would have to
+know every string); `state` with it (D160 stands: Comparator's
+singletons wait on it); calling a class method on an object, as perl
+does (two meanings for one arrow, which the language cannot tell apart
+before types).
+
+
+**D324. `refaddr` is built: the address of what a reference is to.**
+*(Stevan, 2026-11-30: "fix the refaddr gap", found by the port of
+grey-static's concurrency, whose Executor tells its executors apart by
+it.)* `SURFACE.md` had it In since step 17, "imported by `use v5.42`;
+its number is unspecified", with no decision and no entry in the table
+of builtins, so every program that used it was refused. What perl does,
+run under 5.42 (claims17.py, `D324-...`): undef for undef and for any
+value that is no reference; for a reference of any kind (an array, a
+hash, a scalar, a sub, an object, a file handle) a positive whole number,
+the same for two references to one thing and different for two things
+alive at once; a named unary operator, as `reftype` is (`refaddr $r ==
+refaddr $s` compares the two). What is decided: the same, the number
+being where the runtime keeps the thing. The collector moves nothing, and
+`==` of two references compares that same pointer, so `refaddr` agrees
+with `==` by construction. The number differs from perl's and from run
+to run, as perl's does, so no test prints it (as no test shows a hash's
+order, D10, D14). Rejected: a number counted from 1 as each thing is first
+asked for, which would print the same in every run but needs a table of
+what was asked, and would still not be perl's number; leaving it out and
+taking the row back to Later (the census and grey-static use it, for
+identity and as a key).
+
+**D325. Benchmarks: `make bench` holds each program of `bench/` to
+perl 5.42 and times both, outside `make test`.** *(Stevan: accepted as
+proposed, 2026-11-30. Committed first as D323, and renumbered on
+merging main, whose D323 is class methods.)* Each program is a `.pl` file that takes its size
+from `@ARGV`, with `# bench: micro` or `macro` and `# sizes: A B C` in
+its first lines, and work linear in its size or nearly so.
+`tools/bench.py` compiles each with the driver as a user gets it (the
+program at `-O0`, the runtime at `-O1`), runs it and perl at each size
+with none of the collector's knobs (D63) set, and reports CPU time
+(user and system, the best of three), the ratio, peak memory, the
+compile time apart from the run, and how each one's time grows with
+the size, as an exponent. **Every timed run is also a test**: its
+output and exit status are held to perl's, taken live at the same size,
+and a run that differs counts for nothing and fails the run (D7: no
+expected output comes from the compiler, and none is written down).
+**A warning, not a failure**: curly's exponent more than 0.25 above
+perl's, which is a cost that grows faster than perl's and a bug on any
+machine; and a run past the timeout. Memory is measured by a launcher of
+its own (`tools/bench-run.c`), since on Linux a child of Python never
+reports less than Python's own peak. Rejected: benchmarks in `make test`
+(the tests use a virtual clock and never real time, and a shared
+machine's times move by tens of percent); a check that fails on a ratio
+(it is the machine's, not the program's); committed results (stale on
+arrival; they go to `build/bench/results.json` with the machine, the
+compilers and the commit); `.expected` files for the programs (perl is
+run anyway); counting instructions under cachegrind (steady, but about
+fifty times slower: later, if the noise is a problem); timing the
+program's C at `-O1` (not what a user gets). The first run found `.=`
+copying its string every time, so that its time grows as the square of
+the string's length or worse (T791).
+
+**D326. A long result of `.=` is made in a buffer with room after it,
+and the next `.=` to it writes there.** *(Stevan asked for the fix,
+2026-11-30; the design is the builder's, his to overturn. Committed
+first as D324, and renumbered on merging main, whose D324 is `refaddr`.)* T791: `.=`
+copied its whole string every time, so a loop of appends took time in
+the square of the string's length (80,000 appends, 3.1 seconds, against
+perl's hundredth; a million, hours). Now a result of 64 bytes or more is
+a header over a buffer of twice its length; a `.=` to a string that ends
+where its buffer's bytes end, with room enough, writes the new bytes
+there and makes a header of the longer length over the same bytes, and
+any other copies into a new buffer. A string is still never changed
+(D24): the older value keeps its own length, the bytes below it are
+never written again, and a second `.=` to the older one copies, since it
+would write over the newer one's. No program can tell, but by its time.
+What it costs: a string's bytes are no longer followed by a NUL, so the
+numeric read copies its text before `strtod` (which read on into a
+longer string's digits: `"0" x 70 . "1.5"`, then `.= "7"`, read the
+first as `1.57` and faulted); the collector marks a buffer through each
+header of it; and memory is about twice perl's for a string built this
+way. Measured (`make bench`): `bench/append.pl` from past its timeout at
+a million appends to 0.23 seconds (perl's 0.06), its growth with the
+size 1.06 against perl's 0.94. Rejected: a rope (every reader of a
+string would walk pieces); changing the string in place when nothing
+else holds it (there is no count of who holds a string, D26); the
+buffer for every `.` (a short concatenation would pay for room it never
+uses, and `$s = $s . $t` is rarer than `.=`); a buffer under 64 bytes
+(a copy that small costs what a header does).
+
+**D327. `shift` moves the start of an array and not its values, and
+`unshift` uses the room that leaves, as perl's arrays do.** *(Stevan,
+2026-11-30, on the report of `docs/briefs/perl-core/`, item T1; the
+design is perl's `av_shift` and `av_unshift`, reimplemented, not ported.
+Committed first as D325, and renumbered on merging main.)*
+T792: `shift` moved every value behind the first down one place, so a
+queue drained with it took time in the square of its length (100,000
+values, 1.65 seconds against perl's hundredth; a million, minutes).
+`bench/array.pl` did not show it, since its queue stays under fifty; the
+report found it by reading `rt_shift`. Now an array has a count of the
+unused values before its first (`front`, perl's `AvARRAY - AvALLOC`):
+`shift` moves the start along by one, and the room comes back when the
+array is empty or must grow. `unshift` writes into that room, and when
+there is not enough makes as much again as the array holds, as perl's
+`av_unshift` does, so that a loop of unshifts moves the values a few times
+in all. No program can tell, but by its time and its memory (an array
+built by `unshift` holds up to twice its values' room, as perl's does).
+`bench/queue.pl` drains a queue from full and would have shown it. Rejected:
+a ring buffer (every index would wrap, and the C that reads `items` would
+change everywhere).

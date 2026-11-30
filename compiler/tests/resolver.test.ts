@@ -212,3 +212,32 @@ test('a map in a statement: its slots, its $_, and the wall its block is', () =>
     refused('say $_;', '$_ outside the block of a for, a map or a grep: it is the value they give their block, and is seen there alone (D17)', 1, 5);
     refused('sub f() { return $_; } for (1) { f(); }', '$_ outside the block of a for, a map or a grep: it is the value they give their block, and is seen there alone (D17)', 1, 18);
 });
+
+// Step 17a: a field is seen from its declaration on, by its class alone;
+// a method call reaches every method of its name.
+test('fields, $self and the targets of a method call (D172, D178)', () => {
+    const program = parse(lex("class A { field $x = 1; method m { $x } } class B :isa(A) { field $y; method m { $y } method n { $self->SUPER::m } } my $o = B->new; $o->m;"));
+    const names = resolve(program);
+    assert.deepEqual(names.classes.map(c => [c.name, c.parent, c.base, c.total]), [['A', -1, 0, 1], ['B', 0, 1, 2]]);
+    const call = program.body.at(-1)!;
+    assert.ok(call.kind === 'do' && call.expr.kind === 'methcall');
+    assert.equal(names.targetsOf.get(call.expr)!.length, 2);
+    refused('class A { method m { $x } field $x; }', '$x is not declared: my $x', 1, 22);
+    refused('class A { field $x; } class B :isa(A) { method m { $x } }', '$x is not declared: my $x', 1, 52);
+    refused('class P { field $x; method m($x) { 1 } }', '$x declared in a class with a field $x: perl hides the field behind it, in silence (D178, T430); choose another name', 1, 30);
+});
+
+test('class methods (D323): where they are called, and what they see', () => {
+    const head = "use v5.42;\nuse experimental 'class';\n";
+    refused(`${head}class P { method m { 1 } }\nP->m;`, 'P->m: m is a method, called on an object; perl dies "Cannot invoke method "m" on a non-instance" (T411, D323)', 4, 4);
+    refused(`${head}class P { sub of ($c) { 1 } }\nP->new->of;`, "->of: of is a class method, called on a class's name, NAME->of(...), on __CLASS__ in a method, or on a class method's first parameter (D323); perl would hand it whatever stands before the arrow", 4, 9);
+    refused(`${head}class P { sub of ($c) { 1 } }\nP->nope;`, `P->nope: no class of the program has a class method called nope, and perl dies "Can't locate object method" (D323)`, 4, 4);
+    refused(`${head}class P { field $n = 1; sub of ($c) { $n } }`, 'the field $n in a class method: it is called on a class, and has no object; perl does not compile it, "Field $n is not accessible outside a method" (D323)', 3, 39);
+    refused(`${head}class P { sub of ($c) { $self } }`, '$self in a class method: it is called on a class, and has no object; perl does not compile it (D323)', 3, 25);
+    refused(`${head}class P { sub of ($c) { __CLASS__ } }`, "__CLASS__ in a class method: perl does not compile it there; its first parameter is the class's name (D323)", 3, 25);
+    refused(`${head}class P { sub of ($c) { my $d = $c; $d->new } }`, "$d->new: new is called on a class's name (D173): NAME->new(...), __CLASS__->new(...) in a method, or $c->new(...) on a class method's first parameter (D323)", 3, 37);
+    refused(`${head}class P { sub size ($c) { 1 } }\nclass Q { method size { 2 } }`, 'sub size: a class method with the name of a method of the program\'s (D323): perl makes the two one sub in a class, and the language cannot tell at $x->size an object from a class\'s name', 3, 15);
+    refused(`${head}class P { sub length ($c) { 1 } }`, "sub length: a class method named for a word of perl's, which perl warns is an ambiguous call wherever the class uses the word (D21, T28, D323)", 3, 15);
+    refused(`${head}class P { sub of ($c) { 1 } sub go ($c) { of() } }`, 'of(...) in a class: perl calls the class method P::of as a sub, with no class first (D178, D323); call it on the class, P->of(...)', 3, 43);
+    refused(`${head}class P { sub w ($c) { $c->SUPER::w } }`, "->SUPER::w on a class method's first parameter: not in the language (D323)", 3, 28);
+});

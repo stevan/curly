@@ -679,11 +679,36 @@ Each row is in `briefs/claims.py`.
 |---|---|---|---|---|
 | T351 | `my $r = [1]; say("a" x $r);` and `my @l = (1 .. $r);` in a fault test; against `my $x = "" x 5000000000;` and `my @l = (5000000000 .. 1);` | perl takes a reference's address for the count: on Linux about 94 trillion, and perl dies at once; on a Mac a few billion, and perl builds and prints gigabytes, which the oracle stops at 16 MB. An empty string repeated and a range that runs down are nothing, whatever the count (`0`, `0`) | 13a | No test asks perl for work the size of an address (D46, T131's kin): 1872 repeats an empty string and 1874 runs its range down. Every fault test that gives perl a reference for a number was read as if the address were 5,000,000,000: the rest cost perl nothing |
 
+## Found proposing step 14
+
+T11 is this step's from before. Each row is in `briefs/claims.py`
+(`briefs/claims14.py`).
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T360 | `for my $i (1..3) { push @s, sub { $i } }`; the same with a C-style `for (my $i = 0; ...)`; `my $j = $i;` in the block and `sub { $j++ }`; `sub counter() { my $n = 0; return sub { ++$n } }` called twice; `my $f = sub { $x }; $x = 2;` | `1,2,3`; `3,3,3`; each closure its own `$j`; `121`; `2`: a closure has the variable, not its value, one per `my` reached | 14 | Agree (D161): a captured scalar is a cell, new each time its `my` is reached, and the closure holds the cell |
+| T361 | A closure over `for my $x (@a)`, then `$a[0] = 9`; over `values %h`, then `$h{a} = 9`; over `keys %h`, then `delete $h{a}`; over `($p, $q)`, then `$p = 9`; over `@a`, then `push` and `shift` | `9`; `9`; `a`; `9`; `13`: to perl the variable is the element, and the closure sees a later store, not through `keys` | 14 | D162: the closure takes a copy, and what the loop froze stays frozen for good, so every such store is a fault; a list that names a scalar variable is refused (D166) |
+| T362 | `my @s = map { sub { $_ } } @a; say defined $s[0]->() ? "def" : "undef";` | `undef`: `$_` is a global, read when the sub runs | 14 | `$_`, `$a` and `$b` are not seen inside an anonymous sub (D162) |
+| T363 | `sub { 1 }` made twice in a loop, `==`; `sub { $i }` the same; `sub { $g }` with `$g` the file's, from a sub called twice; `sub { 1 }` from it | `same`; `diff`; `diff`; `same` | 14 | Agree (D161): new each time if it uses an outside variable, the file's too; otherwise one value |
+| T364 | `my $c = $f->();` with `return (1,2,3)`; `$total + $step->()` where the sub adds to `$total`; `@l = ($x, $bump->())` where the sub sets `$x` | `3` (`33` with the list); `106`; `9 0` | 14 | D18's fault for the first; the second agrees (D14, `$total` read when `+` runs); the third refused (D76, which needs D163 to see it) |
+| T365 | `my $f = sub { last }; for my $i (1..3) { say $i; $f->() } say "done";` | `1`, `done`, and `Exiting subroutine via last` | 14 | Refused (D165): `last` and `next` do not leave an anonymous sub |
+| T366 | `my $f = sub () { 42 }; $f->(1);`; `my $f; $f->();`; `$f = [1]`; `$f = 5` | Each dies: `Too many arguments`, `Can't use an undefined value as a subroutine reference`, `Not a CODE reference`, `Can't use string ("5") as a subroutine ref` | 14 | Faults (D164): the count, `undef where a reference is wanted`, `not a reference to a sub` |
+| T367 | `$d{add}->(1,2)`, `$fs[0]()`, `$d{add}(3,4)`; `$add->(1)->(2)`, `$add->(1)(2)`; `sub { 3 }->()` | `377`, `33`, `3`: the arrow may be left out after a subscript or a call through a reference | 14 | Agree |
+| T368 | `\&named`, `ref` of it, `==` to another `\&named`; `__SUB__->($n - 1)` in an anonymous sub | `2CODEsame`, `120` | 14 | Agree: one value per named sub; `__SUB__` the anonymous sub's own value |
+| T369 | `my sub fact($n) { ... fact($n - 1) }`; `state $n = 0` in a closure made twice | dies, `Undefined subroutine &main::fact`; `121`, one `state` per closure value | 14 | Not built (D160): refused, Later |
+
 ## Found by the review of step 14
 
 | | Program | perl prints | Step | Way out |
 |---|---|---|---|---|
 | T257 | `sub f($n) { my @x = (1) x $n } say f(3) ? "true" : "false";`; and a sub that ends in `my ($p, $q) = (7, 8)`, `@a = (5, 6)`, `($g, $h) = (1, 2, 3)`, `my %x = (a => 1)`, `@h{"p", "q"} = (1, 2)`, `@a[0, 1] = (8, 9)`, `@a = ()`, its value wanted | `true`; the count of the right side, 3, 2, 2, 3, 2, 2, 2, 0: the compiler gave undef, and printed `false` (WRONG since step 9) | 13a | Fault: such an ending has no value, as D78 says (`f has no value`), where the value is used |
+| T370 | `fn()->(arg());`; `$fs[$i]->($i = 1)`; `mk()->($x + 0), mk()->($x)` with `mk` setting `$x` | `arg`, `fn`, `called`; `one`; `15`: perl works out its arguments first, then the sub to call, and the arguments that are variables are read when the sub copies them | 14 | Agree (D166): the arguments, then what stands before the arrow, then the call; that is the last part of the call in every walk |
+| T371 | `for my $x ($c ? $p : $q) { push @s, sub { $x } } $p = 9;`; an inner loop over `grep { 1 } $x` | `9`; `9`: the loop's variable is a scalar of the list through more than its name | 14 | Refused (D166): the capture, when the loop's list names any scalar variable, or reads through a reference to a scalar |
+| T372 | `for my $x (@a) { push @s, sub { $x = 5 } } $s[0]->(); say "@a";` | `5 2`: a store through the closure lands in the array | 14 | Refused: a captured loop variable is read-only in every sub written in the loop (D166) |
+| T373 | `my $r = \&nm->(); say ref($r);` | `SCALAR`: `\(&nm->())` | 14 | Refused (D166): `\&name` before `->`, `(`, `[` or `{`; `(\&name)->(...)` says it |
+| T374 | `say mk2()();` | does not compile: `syntax error` | 14 | Refused: the arrow is left out only after a subscript, or after the brackets of a call through a reference |
+| T375 | `push @s, sub { sub { $g } }` twice, `==` | `diff`: the inner sub's use of `$g` counts for the outer | 14 | Agree (D166) |
+| T376 | `my $f = sub { $f->() };` | does not compile: `Global symbol "$f"` | 14 | Refused, with `my $f; $f = sub { ... };` or `__SUB__` in the message (D55, D166) |
 
 ## Found proposing step 15
 
@@ -769,6 +794,392 @@ A reader who did not write the proposal, given it and perl
 | T283 | `sprintf("%*s|%.*f", -4, "a", -2, 1.25)`; `sprintf("%*d", 4294967297, 1)`; `sprintf("%*d", 2**62, 1)` | `a   |1.250000`; a string of 4294967297; `Integer overflow in format string` | 16 | Agree within 2^31 - 1, fault outside (D131) |
 | T284 | `my @a = (<<A,⏎"x");⏎body⏎A` | Does not compile: `"x");` is in the body | 16 | The same: the body is the lines after the heredoc's own line, and the rest is refused |
 
+## Found proposing step 17
+
+Run 2026-11-27 under perl 5.42.0 with `use experimental 'class'`, and
+T420 and T421 under the roles perl (D181, D186): about 150 programs.
+Each row is in `briefs/claims17.py`. Numbered from T400, so that step
+14, proposed beside this one, keeps the numbers after T354.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T400 | `class A { field $a = do { say "A.field" }; ADJUST { say "A.adjust" } } class B :isa(A) { ...the same for B... } B->new;` | `A.field B.field A.adjust B.adjust`: every field of every class, the parent's first, and only then every `ADJUST`, the parent's first | 17a | Agree: construction is two passes, not one class after another |
+| T401 | A field's default that names `$self`, or an `ADJUST` before the field it reads | Compile errors: `Global symbol "$self"`, `Global symbol "$y"`; a default may read the fields above it | 17a | Refuse, as perl does |
+| T402 | `P->new("x")`; `P->new({ x => 2 })` | `Odd number of arguments passed to "P" constructor`, a warning, and the object is made with `x` undef; the hash reference dies with its address in the message | 17a | Fault: an odd count of arguments to `new` (D15) |
+| T403 | `P->new(x => 1, x => 2)->x` | `2`, in silence | 17a | Agree: the last one given |
+| T404 | `P->new(x => 1, y => 2)`; `P->new` with a required `:param` missing | `Unrecognised parameters for "P" constructor: y`, `Required parameter 'x' is missing for "P" constructor`: dies, which a `try` catches, and the unknown ones are listed in hash order | 17a | Fault (D19): neither is caught, and the message is the language's |
+| T405 | `my $o = P->new(n => 1); say $o->m(($o = P->new(n => 2)) ? "x" : "y");` | `2:x`: a variable invocant is read when the call is made, after the arguments; `inv()->m(arg())` runs `inv` first | 17a | Agree (D14): the invocant is an operand like any other |
+| T406 | `class A { method v { return (1, 2, 3) } } class B { method v { return 7 } }`, `my $s = $o->v` for each | `3`, `7`: which method runs is known as the program runs, and so is whether it gives a list | 17a | D18 by the method's name, over every class (Q3) |
+| T407 | `sub P() { "sub" } class P { method m { 3 } } say P->new->m;` | `Can't locate object method "new" via package "sub"`: the sub is called, and its value is the class | 17a | Refuse a sub and a class of one name |
+| T408 | `say Q->new->inc; class Q { my $c = 10; method inc { ++$c } }` | `1`, where `11` after the class: a class's block runs where it stands, and a `my` in it is undef until then; an `ADJUST` or a field's default that reads one sees undef | 17a | Refuse anything but a declaration in a class's block (Q2) |
+| T409 | `method m` twice; `method x` beside `field $x :reader`; `method new`; `class P` twice; `package P` after `class P` | The first three warn `Method m redefined` (and `new` is gone); the fourth dies; the fifth adds to the class in silence | 17a | Refuse each |
+| T410 | `class B :isa(A) { } class A { }` | `Can't locate A.pm`: a parent not declared above is a module to load | 17a | Refuse (D20) |
+| T411 | `P->m` for a `method m`; `sub make($class, $v) { $class->new(...) }` in a class, called as `P->make(3)` and on an object; `P::m($obj)`; a field in a `sub` | `Cannot invoke method "m" on a non-instance`; the `sub` runs with the class name or the object, and `new` takes either; the method runs as a function, and dies for another class's object; `Field $x is not accessible outside a method` | 17a | A `sub` in a class is refused at 17a, and a method called by its full name (Q2) |
+| T412 | `for my $v (@a) { push @a, 9 if $v == 1; ... }` in a method, `@a` a field | `1 2 3 9`: the loop sees what was pushed | 17a | Fault (D17): a field is a container, frozen while a loop is over it |
+| T413 | `method m { $self = 1; ... }` | Runs: `$self` is a variable | 17a | Refuse: `$self` is read-only, as a loop's variable is |
+| T414 | `"$p"`, `$p + 0`, `%h = ($p => 1)`; `die E->new` uncaught | `P=OBJECT(0x...)`, the address as a number, the address as a key; the address on stderr | 17a | Fault (D112), as for every reference; caught, the object is itself (D142) |
+| T415 | `P->new isa Object`; `class Object { }`, `class Class { }`, `class Role { }` | `0`; all three declared: they are names like any other to perl | 17a | Refuse the three names in a program (D182 holds them) |
+| T416 | `$p->isa("P")`, `$p->can("isa")`, `$p->DOES("P")`; `method isa` of a class's own; `method DESTROY` | `1`, a code reference, `1`: every object has `UNIVERSAL`'s methods; the class's own `isa` wins; `DESTROY` runs as the object goes | 17a | Refuse a call of `isa`, `can`, `DOES` or `VERSION` as a method, and a method of those names or `DESTROY`, `AUTOLOAD`, `import`, `unimport`, `new` (D19) |
+| T417 | `$self->next::method()` | `Can't locate object method "method" via package "next"` | 17a | Refuse; `SUPER::` says it |
+| T418 | `field @a :reader`, then `my $n = $p->a;` | `3`: a reader of an array or a hash is its count where one value is wanted | 17a | D18: a reader of an array or a hash is list-shaped, and faults there |
+| T419 | `method m;` in a class of perl 5.42's, then `$p->m` | Accepted in silence; the call dies `Undefined subroutine &P::m` | 17a, 17b | Refuse at 17a; in a role at 17b it is a required method |
+| T420 | `role R { field ...; ADJUST { say "R.adjust" } } class C :does(R) { field ...; ADJUST { say "C.adjust" } }` (the roles perl) | `R.field C.field C.adjust R.adjust`: a role's fields before the class's, and its `ADJUST` after | 17b | Agree, by the roles perl |
+| T421 | `role R { sub helper { "h" } method m { helper() } }` (the roles perl) | `m` works, and `C->can("helper")` is false: a `sub` of a role's is not composed | 17b | Refuse a `sub` in a role, as in a class (Q2) |
+
+## Found by the review of step 17
+
+A reader who did not write the proposal, given it and perl
+(`briefs/step17-review/FINDINGS.md`, whose number each row gives).
+Every program is kept there and is a row of `briefs/claims17.py`
+(`R17-...`). D178 answers each.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T422 | `sub helper($n) { "h$n" } class P { method m { helper(1) } }`; in a field's default too; `sub v` beside `method v`, `v()` in a method (1) | `Undefined subroutine &P::helper`: a class is a package, and a call by name is the package's; `Cannot invoke method "v" on a non-instance`; `main::helper(1)` works | 17a | Refuse a bare call of a program's sub in a class; take `main::NAME(...)` in (D178) |
+| T423 | `method floor`, `method ceil` and the eleven other names `use v5.42` imports; `method END`, `BEGIN`, `INIT`, `CHECK`, `UNITCHECK` (2) | `Prototype mismatch`, `Subroutine floor redefined`, and the method is never installed; the special names are blocks | 17a | Refuse both lists as a method's name (D178) |
+| T424 | `my method say { ... }`, then `say "x"` below it; `$self->&b()` above `my method b`; `->&b` of a public `b` in a subclass (3) | The builtin is the lexical method from its declaration on; `Undefined subroutine &P::b` above it; `->&` calls without dispatch: `P.b` | 17a | Refuse a `my method` of a perl word, `->&` before its `my method` or of anything else or on anything but `$self`, and a `my method` beside a method of one name (D178) |
+| T425 | `class Q { ... } class P { method Q { ... } method mk { Q->new->m } }`; `method B` in `A` beside `class A::B` (4) | `Cannot invoke method "Q" on a non-instance`: a method of the class's name hides the class, by the order they are written | 17a | Refuse a method, reader, writer or `my method` named as a class is, and a method `N` of `C` beside a class `C::N` (D178) |
+| T426 | `class v65 { ... }` after `class A`; `class Carp`, `class UNIVERSAL`, `class main`, `class length` (5) | `A`: `v65` is the string `A`; `Carp` dies, `UNIVERSAL` gives every object its methods, `main`'s methods are the program's subs, `length` does not compile | 17a | Every part of a class's name begins with a capital letter, and is no package perl has loaded by the end of the preamble nor one of perl's own names (D178) |
+| T427 | `my $v = "old"; class P { field $a = ($v = "new"); field $x :param :reader; } say P->new(x => $v)->x;` (6) | `new`: `new`'s keys are read at the call, each value at its field's turn, after the defaults above it, the parent's too | 17a | Agree: `new` is handed places and copies each at its field's turn; D76 counts the defaults above a `:param` as a later part (D178) |
+| T428 | `my $log = "a"; class P { ADJUST { $log .= "b" } method v { "c" } } say $log . "-" . P->new->v;`; a writer in a row of dots (7) | `ab-c`; `b-Pb`: `new` runs the defaults and `ADJUST`s, a writer stores | 17a | The walks see `new` as a call of every default and `ADJUST` of the class and its parents (of every class below, for `__CLASS__->new`), a reader as a read and a writer as a store (D178) |
+| T429 | `$a[0]->m(($a[0] = P->new(n => 2)) ? "x" : "y")`; a chain, `$h{k}`, `$$r` (8) | `2:x`: the invocant in every shape is read at the call | 17a | The invocant is the call's first argument, for D14 and every walk (D178) |
+| T430 | `my $x = "file"; class P { method m { $x } field $x = "field"; method n { $x } }`; `method m($self)`, `my $self`, `field $self` (9) | `file field`: a field is seen from its declaration on; `$self` may be declared over in silence | 17a | Agree on the order; refuse `$self` as a parameter, a `my` or a field, and a `my` or a parameter of a field's name (D178) |
+| T431 | `class C :isa(B) { }`, `B`'s method calling `$self->SUPER::k()`, on a `C` (10) | `A`: `SUPER` is the parent of the class the method is written in, not of the object's | 17a | Agree, resolved as the program compiles; only on `$self`; no `SUPER::new`, no other `->NAME::NAME` (D178) |
+| T432 | `method r { \$x }` of a scalar field, twice; `\$self`; `ref \$o` (11) | The same reference each time; `$self` itself; `REF` | 17a | A scalar field is a cell from construction; refuse `\$self`; agree on `REF` (D178) |
+| T433 | In a role, `$self->SUPER::m()` and `helper()` (the roles perl) (12) | `... via package "R"`, `Undefined subroutine &R::helper` | 17b | Refuse `SUPER::` in a role, and T422's rule there (D178) |
+| T434 | `:param (y)`, `:param( y)`, `:param(  )`, `:reader :reader(q)`, `: param` (13) | A syntax error; `y`; the empty name; two readers; `:param` | 17a | Refuse a blank before or in an attribute's brackets, empty brackets, an attribute twice (D178) |
+| T435 | A missing `:param` below a default that prints; an unknown name with `ADJUST`s (14) | perl dies at the field's turn, and after every `ADJUST`: what ran first has printed | 17a | Fault before anything of the construction runs (D178) |
+| T436 | `field $y :param` on one line, `= die "no y";` on the next (15) | `no y at ... line 4.`, the field's first line | 17a | A field's declaration is a statement to D150 (D178) |
+| T437 | `grep { $self->drop } @a`, `drop` shifting the field `@a` (17) | perl dies of a segmentation fault | 17a | No test asks perl for it (T194's kin) |
+
+## Found building step 17a
+
+Each row is in `briefs/claims17.py`.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T440 | `no warnings 'recursion'; class N { field $d :param; field $kid = $d < 100000 ? N->new(d => $d + 1) : undef; } N->new(d => 0);` | Nothing: perl 5.42 dies of a segmentation fault somewhere past 10,000 deep on an 8 MB stack (10,000 finishes, `17a-nested-10000`), as T194's `grep` does | 17a | The language faults first, `recursion too deep` (D68), at about 2,000 deep; the fault test of nested construction goes to 4,000, which perl finishes |
+| T441 | `say $o isa A - 1;`, and `$o isa A < 2`, `2 ge $o isa A` (17) | perl compiles none: `Bareword "A" not allowed` for what binds tighter than `isa`, which takes the name; a syntax error for a comparison of the row below on either side (T52). The build read each from the left and printed `0` | 17a | Refuse an operator of those rows after `isa NAME`, and an unbracketed `isa` on the right of such a comparison (4219 to 4221). Found finishing the step, after the build's commit |
+
+### Found by the independent review of step 17a
+
+A reader who did not build the step, with a differential driver of its
+own (`briefs/step17a-review/`, README there): 18,548 programs
+beside perl. Each row is in `briefs/claims17.py`; D300 to D304 answer
+them, the reviewer's defaults. T733, T735 and T736 are not classes' at
+all: they were found from inside a method, and had stood since steps 13a,
+8 and 13a.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T730 | `class D { my method down($n) { $n == 0 ? 0 : 1 + $self->&down($n - 1) } method go($n) { $self->&down($n) } } say D->new->go(2);`, and the call in a sub with no name written in the my method | `Undefined subroutine &D::down called`: perl 5.42 does not see a `my method` in its own body, where a `my sub` is seen in its; `go(0)` runs, since the call is looked up when it is made. The build ran it, and printed `2` | 17a | Refuse `->&NAME` in the my method NAME itself, as above its declaration (D300) |
+| T731 | `class A { method hook { } } my @l = $o->hook;`, and `$o->hook(1, 2)`, and `my method hook { }` | `1` value, the object; `3`, the object and both arguments: an empty method with no signature leaves what it was handed where a list is wanted. Where one value is wanted it is undef, and `method hook() { }`, `method hook(@r) { }` and `method hook { return }` give nothing, as `sub hook { }` does. The build gave nothing | 17a | Fault, where a list is wanted: `A->hook is an empty method with no signature, called where a list is wanted` (D301); called for nothing or for one value it runs |
+| T732 | `class A { method _ { 1 } } say A->new->_;`, `method SIG`, `:reader(_)`, `:writer(_)`; `my method _` | `Can't locate object method "_" via package "A"` when the call is made: perl keeps `_` and `SIG` in `main` whatever the package, as it does `STDIN` and `ENV` (`main->can('_')` is true); `my method _` it does not compile. The build called the method | 17a | Refuse the two names for a method, a reader and a writer (D300) |
+| T733 | `my $x = 'x'; my $r = [$x, ($x = 'y')]; say $r->[0];`; `[$x, bump()]`, `{ p => $x, q => bump() }`, `[@a, bump()]`, `[$x, $self->bump]` | `y`; `x!`: the items of `[ ]` and `{ }` are the variables themselves until the container is made, after every item is worked out, as a list's are. The build copied each where it stood, and printed `x` | 13a | D76 holds for the items of `[ ]` and `{ }` as for a list's: refused (D302) |
+| T734 | `class A { } sub A::f() { return 1 } say 'ok';` | `ok`: a sub of another package. The compiler wrote C that did not compile, and stopped as if it had failed itself | 8 | Refuse a sub with `::` in its name (D300) |
+| T735 | `my $v = 'old'; sub ch() { $v = 'new'; 1 } sub two($p, $q) { "$p$q" } say two(substr($v, 0, 2), ch());`; through a method, `new` (read at its field's turn), a reference, `? :`, `\|\|`; `for my $x (substr($v, 0, 2), ch())`, `map` and `grep` the same, and `grep` handing it on; `sprintf('%s%s', substr($v, 0, 2), ch())`, `printf` | `ne1`: `substr` of two or three arguments is a place to perl wherever it may be assigned to, the piece of the string itself, read when the piece is. In a plain list, `join`, `print`, `push`, `[ ]`, `sort` and `reverse` it is a value, `ol`. The build read it where it stood everywhere | 8, 9b, 10b, 16b | Refuse: `substr` names its string for D76 wherever a scalar variable is named, and among a call's arguments (D303); stricter than perl in a plain list |
+| T736 | `say $h{{ $x => 1 }->{k}};`; `sort(({ $x => 1 }->{k}), 'b')`, `say(({ $x => 1 }->{k}))`, `print((`, however many brackets | A syntax error, `near "{{ "`, `near "sort(({ "`: perl guesses between a block and a new hash for a brace first in a hash's key, and first in the brackets hard after `sort`, `say`, `print` and `printf`, and takes a hash only when a word or a string and a comma begin it (`$h{{ k => 1 }->{k}}` runs). The build took a hash every time | 13a | Refuse a brace there unless perl's guess makes it a hash: `}` next, or a word, a whole number or a string and `=>` or a comma; `+{ ... }` says it (D304) |
+
+## Found by the fuzzer
+
+A differential fuzzer across the features (`briefs/fuzz/`, README
+there): generated programs, each compiled, run and held to perl. Each
+row is a program in `briefs/claimsfuzz.py`; D245 to D247 answer them.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T600 | `sub a() { say "a"; 0 } sub b() { say "b"; 3 } sub f() { return (a() .. b()); } f(); say "end";`; `my $n = 2; sub f() { return (0 .. $n); } f();`; `return (LIST) x 2`, `return reverse(@a)` with an undef in `@a`, each in a call for nothing | `a` `end`: in a call for nothing the range is a flip-flop, which works out its left end and stops at a false one; `Use of uninitialized value $. in range (or flip)` for a constant end; `in repeat (x)` and an undef in `reverse`, which work on one value. The language printed `a` `b` `end`, and was silent | fuzz | A fault as the sub gives it back (D245; 5701 to 5703) |
+| T601 | `sub f() { return sort { say "cmp"; $a <=> $b } (2, 1); } f(); say "end";`, and the sort as a last statement, in a branch of `? :`, on the right of `\|\|`, as an item of a list, behind a unary plus, in a sub with no name; `return (g(), 1)` with `g` giving that sort | `end`: a sort in a call for nothing returns at once, its list worked out and its block never run. The language printed `cmp` `end` | fuzz | Agree: the list, not the sort (D245; 5700) |
+| T602 | `my $v; sub f() { $v = undef; return "k" } $v->{f()} = 5;`; `my $v = [1, 2]; sub f() { $v = [7, 8]; return 0 } say $v->[f()];`; `say $v->[($v = [7, 8]) ? 0 : 1];`; `$a[0][f()]` with `f` assigning `@a`; `$r->[0][f()]` with `f` storing `$r->[0]` | `Modification of a read-only value attempted`; an empty line and `Use of uninitialized value in say`: perl takes the container, the index frees it, and perl reads or stores what is gone. The language printed `undef` (it had made the hash and stored in it), `1` (the old array, which it kept) | fuzz | Refused (D246; 5720 to 5731, 5704 what stays in) |
+| T603 | `my $v = 1; my @l = ($v ? (7) x 1 : 0); say scalar(@l), " @l";`; `$v && (7) x 1`; `$z \|\| (7, 8) x 1`; `(7) x 0x1`, `(7) x (2 - 1)`; `for my $x ($v ? (7) x 1 : 0)` | `70 ` (garbage), and out of memory for the loop: perl 5.42 folds the repeat by 1 away and a jump past it lands on the wrong op. The language printed `1 7` | fuzz | Refused (D247; 5732 to 5739, 5705 what stays in) |
+| T780 | `my $x = 3; my $r = [($x //= 1), ($x = 5)]; say "@{$r}";`; `my $r = {a => $x, b => ($x = 5)}; say $r->{a};`; `my $s = [$y, f()];` with `f` assigning `$y` | `5 5`, `5`, `7`: `[ ]` and `{ }` copy their items when the last is worked out, so a variable among them is read late, as in a list. The language printed `3 5`, `3`, `2`: D76's walk was not run over their items. Found by the second fuzzer's first run, seed 3000017 | fuzz, D76 | Refused (D320; 7400 to 7402, 7403 what stays in) |
+| T781 | `class A { method add { } } my $o = A->new; say("each ", $o->add);`, and `my @l = $o->add;` | `each A=OBJECT(0x...)`, and a list of the object: perl's method with no signature unpacks `$self` as its first statement, which an empty body gives back. Where one value is wanted, undef. The language printed `each `. Found by the fuzzer, seed 4001046 | fuzz, 17a | A fault where a list is wanted (D321; 7404, 7405 what stays in) |
+
+## Found proposing step 16d, and what the census's reading asked for
+
+Found writing `PLAN.md`, step 16, "What the census's reading asked for"
+and "16d" (2026-11-27, in the worktree `step-16d`). Each row is in
+`briefs/claims16d.py`, which `briefs/claims.py` reads, but T663's hang,
+which no claim can run.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T660 | `my @a = (1, 2, 3); $#a = -2; say scalar @a;` | `0`, in silence: anything below -1 empties the array | 16 census | A fault below -1 (D251) |
+| T661 | `my @a = (1, 2, 3); undef @a[0, 1]; say "@a";` | `1  3`, and a warning: only the slice's last element is made undef | 16 census | `undef` of a slice refused (D252) |
+| T662 | `L: do { last L } while ($i < 5);` | Compiles, and dies as it runs: `Label not found for "last L"` | 16 census | No label on `do { } while` (D253, D61) |
+| T663 | `do { $i++ } while (die "x\n");` | Runs for ever, and never the block; `until (die ...)` dies once | 16 census | A `die` in the test of `do { } while` refused (D253) |
+| T664 | `uc "\x{345}\x{345}"`; `uc "\x{345}x\x{345}"` | One U+0399 for the two together; two apart | 16d | A fault for two together; the rest by the table (D257) |
+| T665 | `say "a",\n __LINE__;` | `a2`: the token's own line, where a `die` names the statement's | 16d | `__LINE__` is its token's line (D255) |
+| T666 | `say 1;\n=cut\nsay 2;\n=cut\nsay 3;` | `1`, `3`: `=cut` alone begins POD | 16d | As perl (D255) |
+| T667 | `=pod`, `# line 200 "x"`, `=cut`, then `die "here";` | `here at x line 202.`: a line directive in POD counts | 16d | Refused in POD as outside it (D255, D147) |
+| T668 | `for my $i (0 .. $#a) { push @a, 9; shift @a; @a = (); }` and kin | The loop runs as often as the array was long as it began: a range's ends are worked out once | 16 census | A loop over one range freezes nothing its ends name (D259) |
+| T669 | `my $n = 3; for my $i (1 .. $n) { push @s, sub { $i } } $n = 9;` | `1,2,3`: each sub its own number, never `$n` | 16 census | D166's refusal does not hold for a lone range (D259) |
+| T670 | `my ($p) = (0) or die "e\n"; say "here";` | `here`: the list assignment's count is tested | 16 census | `or die` after a list assignment refused (D260) |
+| T671 | `sort(l("cab"))`, `sort(l ("cab"))` | `abc`, then `cab`: with a blank, `l` is a sub to compare by | 16 census | A word first in `sort(...)` refused as after a bare `sort` (D262) |
+| T672 | `for ("abc") { my @e; say scalar reverse(@e) }` | `cba`: `scalar reverse` of an empty list reverses `$_` | 16d | A fault for an empty list (D258) |
+
+### Found by the independent review of step 16d
+
+Found by a second reader with a differential driver of its own
+(2026-11-28, `briefs/step16d-review/README.md`, "The independent
+review"; the driver and its cases are `briefs/step16d-review/reader/`).
+Each was a program the compiler took and perl answered otherwise. Each
+row is in `briefs/claims16d.py`.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T673 | `say 1;`, then a line `=_x`, `say 2;`, `=cut`, `say 3;` | Does not compile: `syntax error ... near "="`. POD begins with `=` and a letter, and `_` is none | 16d | `=` and a letter of ASCII alone begins POD (D255) |
+| T674 | `do { $i++ }`, then `=pod`, `=cut`, then `until ($i);`; the same after the block of a `map`, `grep` or `sort`, and after a `;` in a `for`'s brackets | Does not compile: after such a block perl looks for an operator or a list, and in a `for`'s brackets for an expression, never for a statement | 16d | No statement may begin there: POD and `__END__` refused (D255) |
+| T675 | `uc("\x{345}\x{301}")`; `uc("\x{345}\x{301}\x{345}")`; `uc("a\x{345}\x{300}")` | U+0301 U+0399; U+0301 U+0399, one iota for the two; `A`, U+0300, U+0399: `uc` moves a U+0345 past every mark after it (2,501 characters, perl's `\p{M}`) | 16d | A fault for a U+0345 before a mark (D257, amended) |
+| T676 | `my @a = (1, 2); $#a = 0 or die "e\n";`; `$#a = -1 and die "e\n";` | Warns `Found = in conditional, should be ==` and dies; the second dies, -1 being true, where the compiler had it false | 16 census | `or` and `and` after `$#a = N` refused (D251, D260) |
+| T677 | `my $e = ""; say "\U\u$e\Eabc"; say "\L\l$e\EABC"; say "\U\u\Eabc";` | `abc`, `ABC`, `ABC`: a `\u` or `\l` first in a run ends with the run, but for `\L\u` and `\U\l`, which perl swaps; and one with nothing after it before `\E` is perl's own answer | 16d | In the run and ending with it, but those two; `\E` hard after it refused (D256, amended) |
+
+## Found proposing and building step 22
+
+Each is a row of `briefs/claims22.py`, by its number; T487 and T488
+were found building it, T489 by its review (`briefs/step22-review/`).
+D200 to D208 answer them.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T470 | `say int(1e17); say int(9.3e18); say int(-9223372036854775808.0); say int(1.8446744073709552e19);` | `100000000000000000`, `9300000000000000000`, `-9.22337203685478e+18`, `1.84467440737096e+19`: an integer when the cut fits one (an unsigned one from 2^63), and perl's test below zero is `> IV_MIN - 0.5`, which is -2^63 again | 22 | D201: the Int between -2^63 and 2^63, both left out; a fault from 2^63 to 2^64; the Num otherwise |
+| T471 | `say abs(-1e15); say abs(-2**60); say abs(-9223372036854775807-1);` | `1000000000000000`, `1.15292150460685e+18`, `9223372036854775808`: an integer for a whole Num below 2^53 only, and an unsigned one for -2^63 | 22 | D201: the Int for an integral Num; a fault for -2^63 |
+| T472 | `my $a = -745.2; my $x = exp($a); die "x\n";` | exits 34: `exp` set ERANGE. A folded `exp(-745.2)` exits 255, and so does an `atan2` whose answer is subnormal | 22 | D202, D151: every underflow is noted, and an uncaught `die` after one faults |
+| T473 | `say hex("_ff"), hex(""), oct("755 "), oct("7z"), oct("-10");` and `hex(" ff")`, `hex("ff_")`, `oct("789")` | `255`, `0`, `493`, `7`, `0` in silence; the last three warn `Illegal ... digit` and give `0`, `255`, `7` | 22 | D203: what perl takes in silence and whole; its silent stops and its warnings faults |
+| T474 | `say ~5; say -1 & 255; say -1 >> 1; say 1 << 63;` | `18446744073709551610`, `255`, `9223372036854775807`, `9223372036854775808`: perl's unsigned 64 bits | 22 | D204: the answer below 2^63, a fault from there |
+| T475 | `my $s = "0.99999999999999995"; say $s \| 0;` and the same after `$s + 0.5` | `0`, then `1`; but `int` and `abs` of the string are 1 whatever came before | 22 | D204: `substr`'s rule for operands, T103's fault |
+| T476 | `say 1 << 64; say 1 << -1; say 8 >> -1;` | `0`, `0`, `16`, in silence | 22 | D204: agree, by hand (C leaves both undefined) |
+| T477 | `my $x; $x \|= 5;` and `$x ^= 3`; `$x &= 5`, `$x <<= 1` | silent for the first two; `Use of uninitialized value` for the rest | 22 | D204: undef is 0 on the left of `\|=` and `^=`, D48's fault elsewhere |
+| T478 | `say $x ~5;`, `say $x ~ 5;`, `say $x <<1;`, `say $x <<(1);` | each takes `$x` for a file handle, and dies or does not compile; `say $x &3` and `say $x << 1` are the operators | 22 | D207: T111's guess takes `~`, and `<<` hard against anything but a blank or `=` |
+| T479 | `say srand(-1), srand(1.9), srand(" 42 "), srand("+5"), srand(true), srand(0), srand(4294967296);` and `srand(1e-5)` | `1`, `1`, `42`, `5`, `1`, `0 but true`, `4294967296`, and `Integer overflow in srand` for `1e-5`: perl reads the argument as a string; the seed is 32 bits | 22 | D205: an Int of 0 or more, a whole Num below 10^15, digits alone; the rest faults |
+| T480 | `srand(42); say rand(); say rand(10); srand(3); say join " ", map { int rand 6 } 1 .. 10;` | `0.744525000061007`, `3.42701478718908`, `4 5 1 1 3 2 1 1 3 3`: perl's drand48, the same on every machine | 22 | D205: ported |
+| T481 | `say sqrt(-1);`, `say log(0);`, `say log(-$z)` with `$z` = 0.0 | `Can't take sqrt of -1`, `Can't take log of 0`, `Can't take log of -0`: dies, not warnings | 22 | D202: faults |
+| T482 | `if ($x = int(3.5))`, `if ($x = 1 \| 2)`, `if ($x = hex("ff"))`; and `rand(1)`, `time`, `srand(5)` there | `Found = in conditional` for the first three, which perl folds; silence for the rest | 22 | D207: D53 for the first, not for the second |
+| T483 | `time;`, `int(3);`; `rand(10); srand(4); rand; srand;` | `Useless use` for the first two, silence for the rest | 22 | D207 |
+| T484 | `say atan2(0, "-0");` and the same after `$s + 0`; `say atan2(0, -$x)` with `$x` = 0.0, and after `$x + 1` | `3.14159265358979`, then `0`; the same for the Num (T79) | 22 | D202: a fault, for a negative zero to `atan2` and a minus-zero string to any of the six |
+| T485 | `say abs - 5;`, `rand + 1`; `rand * 2` | `Use of "abs" without parentheses is ambiguous`; `rand * 2` is `rand(*2)`, a glob | 22 | D207: refused |
+| T486 | `say 6 & 3 == 3; say 6 \| 3 < 3;` | `0`, `6`, in silence: `&` and `\|` bind looser than the comparisons, and perl folds the comparison away before it would warn (T489) | 22 | D208: refused, as T489 is |
+| T487 | `say abs("-1000000000000000.0"); say abs("-1e15");` | `1e+15`, then `1000000000000000`: a string with a point and no exponent is a float to `abs`, whatever was done with it before, and one with an exponent an integer | 22 | D201: such a string's `abs` is the Num, and printing it is D36's fault |
+| T489 | `my $y = 3; say 6 & $y == 3; say $y == 3 & 6;` | `0`, `0`, and `Possible precedence problem on bitwise & operator` for each; not for `eq` and its kin, nor for `&=` (the review's finding 1) | 22 | D208: a numeric comparison without brackets as an operand of `&`, `\|` or `^` refused, constants too |
+| T488 | `my $x = rand == 2;` and `!=`, `>`, `>=`, `\|`, `^`, `>>`, `&&`, `\|\|`, `? :`; and `rand < 1`, `rand << 1`, `rand & 1` | the first are operators, in silence; then `Unterminated <> operator`, `Use of bare <<`, and a call of `&1` | 22 | D207: `rand` and `srand` bare before the first list, refused before any other |
+
+## Found proposing step 21
+
+Each a row of `briefs/claims21.py`, which may give perl its stdin,
+arguments and environment. D210 to D221 answer them.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T500 | `printf STDERR "%d-%s\n", 5, "a";` | `5-a` on stderr; the compiler took it since the merge of 15b and 16b and wrote `%d-%s` and the values after it: a WRONG | 21a | `printf` to a handle formats (D218); 4713 |
+| T501 | `while (my $l = <STDIN>)`, `while ($l = <STDIN>)`, with brackets or `+`, an element on the left, `for (;$l = <STDIN>;)`, `... while $l = <STDIN>`, a last line `0` | `[0]` read: perl tests these with `defined`; not `until ($l = <STDIN>)`, `if (my $l = <STDIN>)`, `$go && ($l = <STDIN>)` | 21a | `defined` in the block `while`, the other loop shapes refused (D212); 4700, 4716, 4800 to 4808 |
+| T502 | A line `\xC3\xA9` without `use open`; with it `\xE9`, a surrogate, past U+10FFFF, an overlong form, U+FFFF, U+FDD0; `\xC3` at the end of the input | `2` and `195`; with `use open` a warning for each; the cut character dropped in silence (`a\xC3` reads `a`, `\xC3` alone undef) | 21a | Bytes as characters; under `use open` every one a fault (D211); 4707, 4708, 4740 to 4749 |
+| T503 | `@ARGV` and `%ENV` holding `é` | `2`: bytes, `use open` or not | 21a | Bytes as characters (D215, D216) |
+| T504 | `$ENV{Z} = [1]; say ref $ENV{Z};` | the empty string: a store to `%ENV` is made a string | 21a | `%ENV` read-only (D216); 4750 to 4755, 4762 |
+| T505 | `my @ARGV = (5);`, `my %ENV;` | taken in silence, the arguments and the environment hidden | 21a | Refused (D215, D216); 4838 to 4840 |
+| T506 | `exit 256`, `exit -1`, `exit 2**40 + 5`, `exit 1.9`, `exit 1 + 1`, `exit 2 < 3`, `exit 0 \|\| 3` | `0`, `255`, `5`, `1`, `2`; `2` and `0` with a warning: exit is a named unary operator | 21a | The low eight bits; an operator after the argument refused (D217); 4720 to 4733, 4831 to 4834 |
+| T507 | `try { exit 4 } catch ($e) { say "caught" }`; `exit` in a sub in a `map` | exits 4, nothing caught; exits | 21a | No `try` sees it (D217); 4727, 4728, 4733 |
+| T508 | `f(<STDIN>)`, `my ($p, $q) = <STDIN>`, `(<STDIN>) x 2`, `map { <STDIN> } ...`, and **`$h{<STDIN>} = <STDIN>`** | every line that is left where a list is; and the key read first, where `$h{k()} = v()` calls `v` first (D80): perl reads the line into the element it has worked out | 21a | A readline is a list where an array is one (D211); the element refused when working it out reads or calls (D213); 4701 to 4706, 4809 to 4813 |
+| T509 | `eof()`, `eof` | `eof()` is the files of `@ARGV`, or stdin; `eof` the handle read last | 21a | `eof(STDIN)` only (D214); 4709, 4826 to 4830 |
+| T510 | `say $0;` | the path perl was given, which is not the compiled program's | 21a | Refused (D211); 4841 |
+| T511 | `while (<STDIN>) { print "[$_]" }` | stores each line in perl's global `$_` | 21a | Refused (D212); 4800, 4801, 4806 |
+| T512 | `chomp(my $l = <STDIN>);` | the line less its newline; at the end of the input `Use of uninitialized value $l in chomp` | 21a | In (D219); 4714, 4760 |
+| T513 | `readline(STDIN)`, `<*.x>`, `<>`, `<FH>` | a line; a glob; the files of `@ARGV` or stdin; refused under `use v5.42` | 21a | Refused but `<STDIN>` (D211); 4814 to 4820 |
+| T514 | `say exists $ENV{PERL_HASH_SEED} ? 1 : 0;` under the oracle | `1`: the oracle's perl has its seed in `%ENV` | 21a | One environment for both, the seed aside (D220) |
+| T515 | `use open`, `while (my $l = <STDIN>) { print length($l), $l }`, `é` and `☺` | each line's characters | 21a | 4708 |
+
+## Found by the review of step 21
+
+The builder's own pass (no second agent could be started in the session
+that built 21a): `briefs/step21-review/contexts.py`, 74 places a
+readline stands, with and without `use open`, each under seven inputs,
+held to perl. Its first run, `first-run.txt`: 860 the same, 90 faults,
+70 refusals, and one WRONG under both `use open`s.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T516 | `my $l = <STDIN>; try { die $l } catch ($e) { print "caught $e" }` with stdin `0` | `caught 0 at FILE line 2, <STDIN> line 1.`: once a line has been read, a message of `die` or `warn` names the handle and how many lines it has given (not after `eof` alone, nor a read that found nothing) | 21a | Agree: the runtime counts the lines read and the message says so (D211); 4717, 4718 |
+
+And then by a reader who did not write it (2026-11-28;
+`briefs/step21-review/README.md`, with its programs): 3,829 runs of
+about 2,400 programs beside perl, each given the same stdin, arguments and
+environment, stdout, stderr and the exit status compared apart. Six ways
+to be WRONG, T517 to T522; D222 and D223 are the reviewer's defaults on
+them.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T517 | `exit - 1;`, `exit-1;`, `exit + 1;` | exits 255, 255, 1, and warns `Use of "exit" without parentheses is ambiguous` (`exit -1;` and `exit +1;` are silent): T94 again, `exit`'s argument being a named unary operator's. The compiler said nothing | 21a | Refused, by T94's rule (D217); 4851 to 4853 |
+| T518 | `if (my $l = <STDIN>) { ... }` with no `else`; `unless ($l = <STDIN>) { ... }`; `... if $l = <STDIN>;`; `($l = <STDIN>) && 1`, `\|\| "f"`, in a `while`'s test and a `sort`'s block too | runs, and warns `Value of <HANDLE> construct can be "0"; test with defined()`: a line assigned as the left operand of `&&` or `\|\|`, which an `if` or `unless` with nothing after its block is. Silent for an `if` with an `else` or an `elsif`, in an `elsif`'s own test, as the test of `? :`, under `!`, on the right of `&&`, and before `//`. The compiler said nothing | 21a | Refused where perl warns, and before `//` (D222); 4854 to 4864; where perl is silent, 4892 |
+| T519 | `my %h; $h{<STDIN>} = 1 ? <STDIN> : 2;` with stdin `a`, `b` | the key `a` and the value `b`: perl folds the constant test away as it compiles, and what is left is T508-order's assignment, the element first. `1 && <STDIN>`, `0 \|\| <STDIN>`, `2 > 1 ? ...`, `length("a") ? ...` the same. The compiler read the value first: key `b`, value `a` | 21a | A line read beside a constant test is refused (D222); 4865 to 4867, 4872 |
+| T520 | `my $l; while (1 && ($l = <STDIN>)) { print "[$l]" }` with stdin `a`, `0`; `while (1 ? <STDIN> : 0)`; the same in `for (;;)` and under the `while` modifier | `[a\n][0]`: the constant folded away, the test is T501's and is tested with `defined`, so the last line `0` is read (and a bare `<STDIN>` left is stored in `$_`). The compiler tested for truth and stopped before the `0` | 21a | Refused, T519's rule (D222); 4868 to 4871 |
+| T521 | `sub f() { return <STDIN> } f(); print <STDIN>;` with three lines | the last two: a call for nothing hands "nothing wanted" on to the `return`, and a readline there reads one line. Through a last statement, `(<STDIN>, 1)` (one), `(<STDIN>, <STDIN>)` (two), `(<STDIN>) x 2` (one), `? :`, `\|\|`, and a call handed on; `(<STDIN>)[0]`, `sort <STDIN>` and `[<STDIN>]` read all. The compiler read every line | 21a | Agree: an item of a given list reads one line when the sub was called for nothing, and a call among them is called for nothing (D211); 4890 |
+| T522 | `sub f() { chomp(my $x = <STDIN>) } say f();`; `map { chomp(my $x = $_) } LIST` | `1`, what `chomp` took. The compiler gave the line: D219's assignment was the statement, and so the sub's value | 21a | No value, as `chomp($x);` is none (D130, D219): a fault when it is used, and refused as the value of a block; 4873, 4874, 4880, 4881, 4891 |
+
+## Found proposing step 21b
+
+Files and handles. Each is a row or several of `briefs/claims21.py`
+(`STEP21B`); D270 to D283 are what was done.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T680 | `open(my $fh, "<", "in.txt"); die "x\n";`; `open(my $fh, "<", "nope.txt") or die "cannot: $!";` | exits 25: an `open` that works leaves errno at ENOTTY (perl asks whether the file is a terminal), and an uncaught `die` exits with errno. The second exits 2, with `cannot: No such file or directory at ...` | 21b | The language keeps perl's errno (D272); the model's `dies` through each |
+| T681 | `my $l = <$fh>;` at the end of the file, then `die "x\n";`; `eof($fh)` there instead | exits 255: a readline that meets the end of its input sets errno to 0, for one value and for a list, stdin's too; `eof()` does not, and after either the end is not looked for again | 21b | Kept so (D272) |
+| T682 | `my $l = <$fh>; warn "w";`, then `close($fh); warn "w";`, and `{ open(my $in, ...); my $l = <$in>; } warn "w";` | `w at FILE line 2, <$fh> line 1.`; after the `close`, and after the block that held the handle, no handle is named. `eof($fh)` makes `$fh` the handle read last; a read of stdin that finds nothing names none | 21b | A fault while a file's handle that has given a line is open; exact for stdin and for a closed handle (D279) |
+| T683 | `print $fh f();` where `f` stores another handle in `$fh`; `print { print "block "; $a } g();` | to the first handle; `block` before `g` runs: the handle is worked out before the list | 21b | The handle first, copied (D278) |
+| T684 | `print $o (1+2)*3;`, `print $o ("a") x 2;`, `print $o -1;`, `print $o !1;`; `print $x - 1;`, `print $x if $y;`, `print $x x 2;`; `print $o, "a";`; `print $o"a";`, `print $o \@a;` | `9`, `aa`, `-1` and nothing, to the file: after a handle the brackets are no argument list. The second three print `$x`. The comma prints `GLOB(0x...)a`. The last two warn `... found where operator expected` | 21b | perl's guess, narrowed: `(` and `\` after a handle refused, T111's refusals kept (D278) |
+| T685 | `open(my $fh, "<", "in.txt"); my $g = $fh; my $l = <$fh>; open($fh, "<", "n.txt"); print scalar(<$g>); warn "w";` | the first line of `n.txt`, and `w at FILE line 2, <$fh> line 2.`: `open` of a variable that holds a handle opens that handle again, a copy sees it, and the count of lines goes on. Of a variable holding `5`, or `[1]`, it dies | 21b | Opened again in place; anything else a fault (D271) |
+| T686 | `my $r = open(my $fh, "<", "nope"); say defined $fh ? "def" : "undef", " ", ref($fh);` | `def GLOB`: a failed `open` leaves a handle | 21b | So here (D271) |
+| T687 | `close($fh); close($fh);`, `eof($fh)` of a closed handle; `<$fh>` and `print $fh` of one; `print` to a handle opened with `<`, `<$o>` of one opened with `>` | `1`, then the empty string and errno 9, in silence; `eof` true in silence; `readline() on closed filehandle $fh`, `print() on closed filehandle $fh`, `Filehandle $fh opened only for input`, `... only for output` | 21b | Each a fault (D277) |
+| T688 | `open(my $fh, "<", undef)`; `open(my $f, "<", "in.txt\0x")`; `open(my $d, "<", ".")` and `<$d>` | `1`: a file with no name; a warning, `Invalid \0 character in pathname`, and false; `1`, and the read gives undef with `$!` `Is a directory` | 21b | Faults: D48's, a NUL in a name, what is not a plain file (D275) |
+| T689 | `"e2: $!.\n"`, `"$!::x"`, `"$!->"`; `"$!{ENOENT}"`, `"$![0]"`, `"$!->[0]"`; `say "[$!]"` before any `open` and after one that worked | the words, then the text after them; an element of `%!`, of `@!` (a warning), a death; `[]` and `[Inappropriate ioctl for device]` | 21b | A string while the last `open` failed, else a fault; a subscript after it in a string refused (D273) |
+| T690 | `open(my $a, "in.txt")`, `"<in.txt"`, `"<:raw"`, `"+<"`, `"< "`, a mode in a variable, `open my $g, "<", "in.txt" or die;` | each opens the file, in silence; a bareword handle does not compile under `use v5.42` | 21b | Three literals for the mode, three arguments, brackets (D270) |
+| T691 | A file `caf\xC3\xA9`; `print $o chr(233);`; `print $o chr(9786);`; with `use open`, the same, and `x\xE9y`, `a\xC3` | 6 characters and one byte written, then `Wide character in print`; with `use open` 5 characters, UTF-8 written, `does not map to Unicode`, and the cut character dropped in silence | 21b | As stdin and stdout (D280) |
+| T692 | `print $o "abc\n"; open(my $in, "<", "o.txt"); my $l = <$in>;`; `print $p "x" x 8191; say -s "p.txt"; print $p "y"; say -s "p.txt";`; a sub that opens, prints and returns, and the file read after it | undef: not in the file yet; `0` and `8192`; the dropped handle's text is there, perl having closed it as the sub returned | 21b | No file open twice when one writes (D276) |
+| T693 | `while (my $l = <$fh>)` with a last line `0`; `if (my $l = <$fh>) { }`; `<$h{fh}>` | `[0]` read; `Value of <HANDLE> construct can be "0"`; a glob, of the handle's address | 21b | `<STDIN>`'s rules (D281) |
+
+## Found by the review of step 21b
+
+The builder's own pass, after the build (no second agent could be
+started in the session): `briefs/step21b-review/hunt.py`, programs by
+rule and by chance, each run by perl and by the compiler in a directory
+of its own, stdout, stderr and the exit status compared; and two found
+by reading perl's own account of `open` and of `$!` against the build,
+and one, in steps before this one, by reading perl's own lexer for what
+it takes for a handle. D284 to D286 are what was done.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T694 | `my @n = ("in.txt"); open(my $fh, "<", @n);`; `open(my $fh, "<", <STDIN>)`; with two names in `@n` | opens `in.txt`: what follows `open`'s mode is a list, to perl, an array there its elements and a line read every line; of two names it dies, `More than one argument to open`. The compiler took the array for its count, and tried to open a file called `1`: a WRONG | 21b | A name that is a list by how it is written is refused (D285); 6592 to 6596 |
+| T696 | `warn $x -1;`, `die $x -1;`, `join $x -1, "a", "b"`, `reverse($x -1, 2)`, `sprintf($x -1)` | none compiles: `Missing comma after first argument to warn function`. perl's guess that a variable first after a list operator is a file handle (T111, T125) is made after every list operator. The compiler took each, since steps 10a and 15, and warned `4`, joined with `4`: programs that are no Perl | 21b (10a, 15, 16b) | Refused, by T111's rule (D286); 6605 to 6608 |
+| T697 | `sub drop { $w = undef; return "s" } print $w drop(), "t";`, where `$w` holds the handle's one reference; `say { $h{fh} } forget(), "t";` where `forget` deletes the key; `printf $w "%s%s", $f->(), "t";` where the closure assigns `$w` | nothing is written, and stderr has `print() on unopened filehandle at FILE line N.` (`say()`, `printf()`): perl has the handle in its hand before the list is worked out (T683) and counts no reference for it, so a list that drops the last one frees the handle, and the file with it. With a copy of the handle elsewhere perl writes `st`. The compiler kept the handle and wrote `st` to the file: a WRONG (the file, and stderr) | 21b | Refused: no item of the list may change what gives the handle, a variable, an element's container or what references reach, itself or through a sub it calls (D287); 6609 to 6614, and 6632 for what stays in |
+| T698 | `my $fh; sub pick { $fh = $o; return "nonl.txt" } open($fh, "<", pick()); print scalar(<$fh>);`; `open(my $fh, "<", name())` where `name`, written below, assigns `$fh`; `open($fh, "<", ($fh = undef) // "in.txt")` | perl dies as the `open` runs, `Can't use an undefined value as filehandle reference`, or (when the name left `$fh` undef and another copy lives) opens the copy's handle and leaves `$fh` undef: it makes the handle, or takes the one the variable holds, before the name is worked out, and then opens what it took. The compiler worked the name out first and opened what the variable held after it: it read `x` from `nonl.txt` through `$o`'s handle, where perl died: a WRONG | 21b | The handle first, as perl has it; and a name that can change the variable, itself or through a sub or a reference, is refused, for a `my` too (D287); 6615 to 6618 |
+| T699 | `my $fh; sub pick { return defined($fh) ? "in.txt" : "nonl.txt" } open($fh, "<", pick());`; `open($g, "<", $g ? "in.txt" : "nonl.txt")`; `open(my $late, "<", below())` with `below` reading `$late`; `my $fh = 5; open($fh, "<", name());` where `name` prints | `in.txt` is opened each time: the variable holds its handle by the time the name is worked out, defined, true, `ref` `GLOB`. And a variable that holds a number stops perl, `Can't use string ("5") as a symbol ref`, before `name` is called. The compiler worked the name out first: it opened `nonl.txt`, a WRONG, and printed what `name` prints before its fault | 21b | The handle is made, or the variable looked at, before the name is worked out (D287); 6630 (`same`), 6631 (the fault before the name) |
+| T695 | `say $!, g();`, `$! . g()`, `my @l = ($!, g());`, `$h{g()} = $!;`, where `g` opens something that fails another way; `say $!, $s + 0;` where the sum underflows | what `g` left in `$!`, `Is a directory`, and `Numerical result out of range`: `$!` is a variable of perl's own, read when the operator it is an operand of runs (D14). In a string it is made where it stands, and `my $e = $!;` reads it there. The compiler made the string where `$!` stood: a WRONG | 21b | `$!` stands in a string, or alone on the right of `=` to a scalar variable, and nowhere else (D284); 6597 to 6603 |
+| T700 | `for my $i (1 .. 3) { open(my $fh, '>>', 'log.txt') or die "no\n"; print $fh "$i\n"; }`; the same with `>`, a handle opened in a bare block, an `if` or a `try` and then the file opened again, a handle passed to a sub that prints, held by a closure that is dropped, in an array emptied, a hash's key deleted, a `foreach`'s or a `map`'s list | runs: perl closes the handle as its block ends, and `log.txt` holds `1`, `2`, `3`. The compiler faulted at the second `open` (D276): the `print` left the handle in a temporary slot, and a block's `my` in its slot, which no later statement wrote, so the collection D276 runs first still reached it. Loud, not WRONG | 21b | A frame in a call or an `open` says which slots it uses, and a collection empties the others (the variables past those in scope, the temporaries past those made); a `map`'s, a `grep`'s or a `sort`'s list and variable are let go as it ends; 6633 to 6645 (`same`), 6646 to 6650 (the faults that stay: a handle still held, by a variable, an array, a return, a caller, an argument) |
+
+## Found merging step 21 into main
+
+Found by the golden suite on the merged tree (2026-11-28); perl's
+output is in `t/6904-merge21-void-call-gives-a-line.expected`.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T720 | `sub plain() { return <STDIN> } plain(); my $l = <STDIN>; print $l;`, and `return (@a, <STDIN>)`, a branch of `? :`, the right of `\|\|` or `//` given back to a call for nothing | `2`: a call for nothing hands "nothing wanted" on to the readline, which reads one line (T521). Step 21a built that (`given`); main's D245 had since given a call for nothing code of its own (`genVoid`), which built what is given back as a list, and on the merged tree the call read every line left: a WRONG of the merge alone, in neither branch | 21, D245 | `genVoid` builds what it reaches as an item given back (`given`), as `return` does; a sort's list stays a list, as perl works it out whole (6904; 4890) |
+
+## Found proposing step 19
+
+Run 2026-11-27 under perl 5.42.0; each row is in `briefs/claims19.py`.
+Numbered from T540.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T540 | `"ab" =~ /(?:(a)\|b)*/` in a list; `"aba" =~ /^(?:(a)\|(b))+$/` | `(undef)`; `("a", "b")`: perl forgets a group's value when a later time round takes another branch, and keeps it otherwise | 19 | Refuse a capturing group inside a repeated group (D231) |
+| T541 | `"ab" =~ m\|a\\\|b\|` | `1`: an escaped delimiter that is a metacharacter is the metacharacter | 19 | Only `/` and the brackets (D227) |
+| T542 | `"aa" =~ /a{ 2 }/`, `"aaa" =~ /^a{,3}$/`, `/a{/` | `1`, `1`, and a warning: blanks in braces, `{,n}`, a brace passed through | 19 | Refuse (D236) |
+| T543 | `my $s = "aXbX"; my $t = $s =~ /X/g; $t = $s =~ /X/g; my @l = ($s =~ /X/g);` | `@l` empty: a list `/g` starts at `pos` | 19 | Refuse `/g` where one value is wanted (D233) |
+| T544 | `"aab" =~ /a*/g`; `"ab" =~ /x*\|a/g` | `("aa", "", "")`; `("", "a", "", "")`: after a match of no length the next may not be of no length where it ended | 19 | Agree |
+| T545 | `"\xe9" =~ /\w/`; `"\xa0"`, `"\x0b"`, `"\x85"`, `"\x{2028}"` `=~ /\s/`; `"\x{200b}" =~ /\s/` | all match but the last | 19 | Agree, with perl's own tables |
+| T546 | `"\x{212A}" =~ /k/i`, `"\x{17F}" =~ /s/i`, `"\xdf" =~ /ss/i`, `"\x{FB01}" =~ /fi/i` | all match | 19 | Fault: `/i` on a string past ASCII (D230) |
+| T547 | `!$x =~ /a/`; `@a =~ /1/` | warnings: a precedence problem; the match acts on `scalar(@a)` | 19 | Refuse (D234) |
+| T548 | `("a" =~ /b/)`, `("a" !~ /a/)`, `("ab" =~ /(a)(x)?/)` in a list | `()`, `("")`, `("a", undef)` | 19 | Agree (D235) |
+| T549 | `"a\n" =~ /\n^/m`; `"a\n\n" =~ /a$/`; `"a\n" =~ /$/g` | no; no; two matches | 19 | Agree |
+| T550 | `"a" =~ /a$\|b/`; `my $n = 5; "5" =~ /^$n$/` | `1`; `1`: `$` before `\|` or `)` is an anchor, before a name a variable | 19 | Refuse a `$` anywhere else (D229) |
+| T551 | `/(a)\2/`; `"b" =~ /(a)?\1b/` | dies as it compiles; no match | 19 | Refuse the first; agree |
+| T552 | `"" =~ /(?:\b)*/` | `1`, and a warning: matches null string many times | 19 | Refuse a quantifier on what can be empty (D231) |
+| T553 | `"b" =~ /(a*)?b/` in a list | `("")` | 19 | Refuse (D231): `a*` can be empty |
+| T554 | `if ("a" =~ /(a)/) { } "b" =~ /(x)/; say $1;` | `a`: `$1` outlives its block and a failed match | 19 | `$1` is not in (D228) |
+| T555 | `("a" x 60) . "b" =~ /^(?:a\|aa)*$/` | `0`, at once | 19 | Fault past the step limit (D232) |
+
+## Found by the review of step 19
+
+The builder's own pass, a generator of random patterns held to perl
+(`briefs/step19-review/patterns.py`; no fresh agent could be spawned
+for this step), and the build. Each row is in `briefs/claims19.py`. T560 to
+T568 are the independent review's, a reader who did not write the step
+(2026-11-28; `briefs/step19-review/README.md`, `differential.py`).
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T556 | `"aa" =~ /a{2}?/` | `1`, and a warning: a useless greediness modifier | 19 | Refuse `{n}?` (D238) |
+| T557 | `"-" =~ /^[--0]$/`; `/[--\n]/` | `1`: `--` first in a class is a range from `-`; the second dies, a range backwards | 19 | Refuse `--` first in a class (D238) |
+| T558 | `"a" =~ /a$ x?/x`, `"a" =~ /a$ #c\n/x` | `1`, `1`: under `/x` a `$` before a blank or a comment is an anchor | 19 | Agree (D238) |
+| T559 | `"a)" =~ m(a\))`, `"aa" =~ m{a\{2\}}` | `1`, `0`: a backslash before a bracket of the delimiter's kind is kept, the character itself | 19 | Agree (D238); the proposal had refused it |
+| T560 | `$s !~ /a/ =~ /1/` | an empty line, and a warning: Possible precedence problem between ! and pattern match; `!~` is `!` of a match, so it is T547 again | 19 | Refuse a `!~` match unbracketed on the left of `=~` or `!~` (D239) |
+| T561 | `for ("a") { say "1" =~ /a/ ** 2; }` | `1`, in silence: `**` binds tighter than `=~`, so the right side is `/a/ ** 2`, `$_` matched and raised, and that number is the pattern. **The compiler printed `0`.** | 19 | Refuse `**` after the pattern of `=~` or `!~` (D239) |
+| T562 | `"\x04-" =~ /\x4-/`, `/[\x4]/` | `1`, and a warning: Non-hex character '-' terminates \x early, for anything after one hex digit but the pattern's end | 19 | Refuse `\x` and one hex digit (D239); the build had refused it before a letter or a digit only |
+| T563 | `"ab" =~ /b$#c` and a newline, `/x` | dies: `$#c` is the last index of an array `@c`; with nothing after the `#`, `$# is no longer supported as of Perl 5.30`. T558 had `$` before a comment for an anchor: it is one before a blank, and before `#` it is `$#` | 19 | Refuse `$#` under `/x` (D239) |
+| T564 | `"aa" =~ /a{02}/`, `/a{1,03}/` | dies: Invalid quantifier in {,} | 19 | Refuse a count with a leading zero (D239) |
+| T565 | `/[:alpha:]/`, `/[.a.]/`, `/[=a=]/`, `/[:word]/`, `/[.,ord]/` | each matches as the class of those characters, and warns: POSIX syntax [: :] belongs inside character classes; perl guesses at near misses too (`[:alph:]`, `[xdigit:]`, a stray character before the name), and `[:a:]`, `[http:]` and `[\:alpha\:]` are silent | 19 | Refuse a class with `:`, `=` or `.` twice, or one of them and three letters in a row, unescaped: wider than every shape perl was seen to warn of: 2,361 of 344,164 classes, none missed (`briefs/step19-review/posix-classes.pl`; D239) |
+| T566 | `/[^\d\D]*/`, `/[^\S\D]{2}/`, `/[^ \x{0}-\x{10FFFF}\S]{0,0}/` | warns: matches null string many times, or Quantifier unexpected on zero-length expression: a class of no character is of no length to perl | 19 | Refuse a negated class that leaves no character (D239) |
+| T567 | `" " =~ /[\N{U+41} ]/x`; `/[\N{U+41}#]/x` | `0`: after `\N{U+...}` under `/x` perl skips blanks and a comment, in a class too, where it skips them nowhere else (`/[ \N{U+41}]/x` and `/[\x{41} ]/x` are `1`); the second dies, Unmatched [. **The compiler printed `1`.** | 19 | Refuse `\N{U+...}` before a blank or `#` in a class under `/x` (D239) |
+| T568 | `("x" x 2260) =~ /x+y/`; `(" " x 5000) . "x" =~ /\s+$/`; `("a" x 28) =~ /(a+)+b/` | `0` at once, each: perl looks for the `y` first, or gives up early | 19 | The fault past the step limit (D232), where it was not expected: a failing match that begins with a repeat is quadratic here, and faults on a run of about 2,250 characters; and the limit is the same for every string, so it is a limit on a string's length too: `/needle/` faults on twelve million characters with no needle before the end, `/(\w+)/g` on 4.5 MB of words, `/^a*$/` on four million `a`. Not WRONG; for Stevan (D239's note). **Answered since** (D240 to D244): the matcher remembers where it has been, and each of these is perl's answer, in time that grows with the string |
+| T569 | `my @l = "ab" =~ /x??\x{100}\|.+/g;` | `a b`: after a lazy quantifier before a character past U+00FF, which a string perl keeps as bytes cannot hold, perl 5.42 leaves its "lazy" mark set, and the next quantifier it runs is lazy too. For an equal string kept as UTF-8 (`utf8::upgrade`, or `substr` of a wider one) it prints `ab`: **two answers by the string's past. The compiler printed `ab`.** Also `\w+?[\x{100}]`, `x{2,3}?\x{212a}`, `(x)??`, `x??y\x{100}`; not `x?\x{100}`, `x??\x{ff}`, `(?:xy)??\x{100}` | 19 | Refuse a pattern with a lazy quantifier and a character past U+00FF written in it (D239); `briefs/step19-review/pasts.py` asks perl of every taken pattern, as bytes and upgraded |
+| T570 | `"b&aaaa" =~ /b+&(?:a{2}){2}/`; `"bxaaaay" =~ /b+x(?:a{2}){2}y/`; `"bxaa" =~ /.+x{1}(?:a{1}){2}/` | `0`, each, **and each pattern matches its string: a bug of perl 5.42's.** Its optimiser works out a string every match must hold, and for a count of one string inside a group repeated at least twice it works it out wrongly (`use re "debug"`: `floating "b&aa" at 2..`, `floating "bxaay"`), when something of any length stands before. `(?:aa){2}`, `(?:a{2})+`, `(?:.{2}){2}` and `b&(?:a{2}){2}` are right. **The compiler printed `1`.** Found by the generator once in 700,000 matches; `briefs/step19-review/counts.py` then found 714 such patterns in 20,000 of the family | 19 | Refuse a count `{n}` of one string inside a group repeated at least twice (D239): every one of the 714 |
+
+T571 to T574 came with the answer to T568 (2026-11-28; D240 to D244,
+`docs/PLAN.md`, "The step limit, a proposal"): the first from the
+review's notes, the rest what a matcher that remembers where it has
+been must not get wrong, and what perl itself is slow at.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T571 | `"aaa" =~ /(a+ ?)/x`; `/(a{1,2} +)/x`; `/(a+ *)/x`; `"a" =~ m /a/` | `a`; `aa`; dies, Nested quantifiers; `1`. Under `/x` perl reads a `?` or a `+` past blanks into the quantifier before it, lazy and possessive; and it takes blanks, and the end of a line, between `m` and its delimiter | 19 | Refused as before, with messages that say so (they had said perl does not compile the first, and had taken the `m` for a string on the right) |
+| T572 | `"abcab" =~ /^(a\|ab)(?:b\|x)?c\1$/`; `"abcab" =~ /^(a\|ab)b*c\1$/` | `1`, `1`: with the group `a` the `c` is come to at the third character and the match fails at the end; with `ab` it is come to there again, and matches. The same place of the pattern at the same place of the string, and two answers, by what a group holds | 19 | Nothing is remembered for a pattern with a backreference (D240) |
+| T573 | `"baa" =~ /a*/g`; `"aab" =~ /a*/g` | `\|aa\|`, three matches, and `aa\|\|`: the match after one begins where it ended, and goes again through places of the pattern the last match went through there | 19 | What was tried at the byte a match ended at is forgotten before the next (D240) |
+| T574 | `(("hay " x 700000) . "needle" . (" hay" x 10)) =~ /((?: hay)+)$/`; `(("a" x 60) . "b") =~ /^(b?)(?:a\|aa)*\1$/` | **neither within a minute** (the first was stopped after 110 seconds): perl tries the group from each of 700,000 starts and each runs on to the needle; and with a backreference perl remembers nothing either. (The matcher answers the first in a tenth of a second, a capture of 40 characters, and faults at the second.) | 19 | No test asks perl for either (T131's kin): a test of a long match is one perl is quick at, by a string it looks for first or a failure at the first character |
+
+## Found merging step 19 into main
+
+Found by the interaction programs of the merge (2026-11-28,
+`briefs/merge-19/`); perl's output is pasted from a run.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T721 | `my $s = 'aaa'; sub f() { return $s =~ /a/g } f(); my @l = $s =~ /a/g; say scalar(@l);`, and the match in a list given back, a branch of `? :`, a sub with no name, a method, a call for nothing inside another sub | `2`: a call for nothing hands no context on, and a match under `/g` there matches once, as for one value, and leaves `pos` where it ended, so the next match of the string starts there. Step 19 cut `pos` (D233) and refused a `/g` match where one value is wanted, but a sub's value given back to a call for nothing was built as a list by main's D245 code, which step 19 never met: the merged tree printed `3`, a WRONG | 19, D245 | D245's fault holds for a match under `/g` given back to a call for nothing, raised as the `return` begins (`voidGlobal`, shapes.ts; 6905) |
+
+## Found by the review of 2026-11-29
+
+Found by reading the checker's and the code generator's `listy` side by
+side (`briefs/review-2026-11-29.md`, W1 to W3); each row is a program in
+`briefs/claimsfuzz.py`, perl's output pasted from a run. D322 answers
+them.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T782 | `sub f($p, $q, @r) { return "$p $q @r" } my $x = 1; say f($x, ($x = 5), "ab" =~ /(a)(b)/);`; the same with `g()` assigning `$x` for `($x = 5)`, through a method call, through a reference to a sub, and with `<STDIN>` for the match | `5 5 a b` (`7 0 a b`; `5 5 a` for the line `a`): a match or a readline among the arguments is a list, so the code generator built them all as one copied list, reading `$x` at its turn, after the change, as perl does; but the checker's own `listy` did not count a match or a readline, so D76's walk took the arguments as places and let the later change by. The language printed `1 5 a b` | 8, 19, 21a | Refused by D76's walk (D322: one `listy`, in `shapes.ts`; 8100 to 8104) |
+| T783 | `my $v = (5,6,7)["2 0" =~ /(\d)/g]; say $v;` | `5`: the one index is a list, `(2, 0)`, so the slice is `(7, 5)` and gives its last element where one value is wanted. The language printed `7`: the checker's `listy` did not see the match, so the slice was not refused there | 9a, 19 | Refused, a slice where one value is wanted (D322; 8105) |
+| T784 | `my $v = (5,6)[<STDIN>]; say "[$v]";` with the lines `1` and `0` | `[5]`: the readline is every line left, the same way. The language printed `[6]` | 9a, 21a | Refused, as T783 (D322; 8106) |
+
+## Found by the review of D323
+
+The adversarial review of D323, class methods, before they were built
+(2026-11-29; the programs and perl's outputs are its, each run under
+5.42). Each WRONG was a reading of D323 as first written; the decision
+as amended, and the build, answer every one, and `t/8502` to `t/8509`
+and the resolver's unit tests hold them.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T785 | `class A { sub B { return "Z" } method go { return B->name } } class B { sub name($c) { return "class B, given $c" } } class Z { sub name($c) { return "class Z, given $c" } } say A->new->go;`; and `class C { sub N { return "Z" } }` beside `class C::N`, `C::N->name` at the top level | `class Z, given Z` both times: perl calls the sub `B` (or `C::N`) and takes what it gives for the class. The language would have printed `class B, given B` | D323 | Refused: a class method named as a class is, or `N` of `C` beside `C::N`, as a method is (D178, T425) |
+| T786 | `class T { sub DESTROY { print "gone\n" } } { my $o = T->new; } say "end";`; `sub isa { 1 }` with `$t isa U`; `sub END`; `sub new($c) { "custom" }` | `gone` then `end`; `isa` for an object of another class; `x` then `end`; `Subroutine new redefined` and an empty `ref`: each name is perl's own. The language would have printed `end`, `not`, `x`, `[T]` | D323 | Refused: a class method's name takes a method's checks, METHOD_RESERVED, `__`, `_` and `SIG` (D178, T409, T416, T423, T732) |
+| T787 | `class T { sub length($c, $s) { return 99 } method go($s) { return length($s) } } say T->new->go("abc");` (and `ref`, `lc`, `join`, `sprintf`, `int`, `push` and others) | `Ambiguous call resolved as CORE::length(), qualify as such or use &` on stderr, then `3`: a sub of the class's package named for a builtin makes perl warn wherever the class uses the builtin; a method of the name does not | D323 | Refused: a class method takes a top-level sub's rule, no word of perl's (D21, T28) |
+| T788 | `class T { my method of { return "lexical" } sub of($c) { return "class sub given $c" } method go { return $self->&of } } say T->of;` | `Method of redefined`, then dies `Can't locate object method "of" via package "T"`; the other order prints `class sub given T` and `lexical` | D323 | Refused in either order: a `my method`, a method and a class method of one name in a class are redefinitions (T409) |
+| T789 | `my $x = "a"; class P { sub other($c) { $x = "b"; return "P" } } class T :isa(P) { sub of($c) { return $c->other } } class U :isa(T) { sub other($c) { return "U" } } say $x . "-" . T->of();`; the same through `__CLASS__->kind` | `b-P`: `$c->other` on `T` reaches the parent's, which changes `$x`, and perl reads `$x` late. Read as D323 first had it ("the class written in and the classes below it"), the walks would not see `P::other`, and the language would have printed `a-P` | D323, D69 | The calls reach, and the walks see, the class method each class at or below the one written in answers to, its own or a parent's: refused by D69 |
+| T790 | `my $x = "a"; class T { sub make($c) { return $c->new } } class U :isa(T) { ADJUST { $x = "b" } } say $x . "-" . ref(U->make);`; and `my @l = ($x, U->make);` with `make` giving `ref($c->new)` | `b-U`, and `b U`: the subclass's `ADJUST` runs. A walk that saw only the class written in would have printed `a-U` and `a U` | D323, D69, D76 | `$c->new` is seen as `__CLASS__->new` is, every class below's defaults and `ADJUST`s: refused by D69 and D76 |
+
+## Found by the benchmarks
+
+Found by the first run of `make bench` (D325) and by the report on perl's
+core it led to, and not WRONGs: the output is perl's, only too late.
+Each row is a program in `briefs/claimsfuzz.py`, perl's output pasted
+from a run. (Committed first as T785 and T786, and renumbered on merging
+main, which has its own.)
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T791 | `my $s = ""; $s .= "x$_," for 1 .. 1_000_000; say length $s;` | `7888896`, in 0.06 seconds: perl grows the string where it is. The language copied the whole string at every `.=` (a string is immutable, D24) and collected about as often, so that 10,000 appends took 0.02 seconds, 20,000 took 0.08, 40,000 took 0.5 and 80,000 took 3.1, and a million would take hours. `bench/append.pl` stopped at its timeout | 3 | Agree in time: an append into room after the string, which no program can see (D326; 8301) |
+| T792 | `my @q = (1 .. 1_000_000); my $s = 0; while (@q) { $s += shift @q } say $s;` | `500000500000`, in 0.05 seconds: perl moves where the array starts. The language moved every value behind the first at each `shift`, so that 100,000 took 1.65 seconds and a million minutes. Found by reading the runtime for the report of `briefs/perl-core/`, not by `make bench`, whose queue stayed short | 9 | Agree in time: the start moved, and the room it leaves used by `unshift` (D327; 8302, `bench/queue.pl`) |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only
@@ -838,7 +1249,9 @@ A reader who did not write the proposal, given it and perl
     not the program's own `warn` marked (`t/oracle/Warned.pm`, which
     overrides `warn` to tell the two apart), and `t/checks/dies-perl-warns`
     goes red if the mark is not looked for. One that exits 255 without
-    a `die` would need `exit`, which is step 21's.
+    a `die` would need `exit`, which is step 21's. **Closed at step 21a** (D220):
+    `Warned.pm` marks `exit`, and `t/checks/dies-exits` goes red if the
+    mark is not looked for.
   - A test that writes a file leaves it for the next of perl's nine
     runs (one to compile, eight seeds), so the check fails it the
     first time, blaming the seed, and passes it ever after. Step 21:
@@ -847,6 +1260,12 @@ A reader who did not write the proposal, given it and perl
     for stdin; the compiled program gets the whole environment and a
     file. `%ENV`, `-t`, `localtime` and `time` show the difference.
     Steps 21 and 22: one environment for both, and `TZ` pinned.
+    **Closed at step 21a for the environment** (D220): perl and the
+    program are given `PATH`, the knobs and the test's `# env:`, perl
+    its seed beside them; `t/checks/same-env-machine` and
+    `same-env-knob` go red if either sees more. stdin is a pipe for
+    perl and a file for the program still (`-t` is not in the
+    language); `TZ` is step 22's.
   - `-CSDA` is not `perl FILE` for a character past ASCII: closed at
     step 3 (D39).
   - A `new` test is not checked at all. The first two are step 12a's,

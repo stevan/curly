@@ -1,2 +1,2 @@
-t/1581-hash-each.pl:5:22: expected a value, found 'each'
+t/1581-hash-each.pl:5:22: 'each' is not in the language (D101)
 exit: 1

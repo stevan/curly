@@ -81,6 +81,12 @@ REASONS = [
     (r"^'::' hard after", 'design', 'D19'),
     (r"^'(eval|redo|goto|continue|BEGIN|END|require|wantarray|caller)' is not in the language$", 'design', 'D13'),
     (r"^expected a value, found '(eval|caller|wantarray)'$", 'design', 'D13'),
+    # D322: the parser names the cut word and its decision. The census keeps
+    # the numbers it filed these under.
+    (r"^'(eval|wantarray)' is not in the language \(D(20|18)\)$", 'design', 'D13'),
+    (r"^'each' is not in the language \(D101\)$", 'design', 'D17'),
+    (r"^'bless' is not in the language \(D19\)$", 'design', 'D19'),
+    (r"^(say|print) with no argument: perl prints \$_", 'design', 'D85'),
     (r"^'use (feature|strict|warnings)' is not in the language$", 'design', 'D16'),
     (r"^'(use|no) \w+' goes at the top", 'design', 'D16'),
     # (Step 13a: what references reach is D109's name in D76's walk, and
@@ -104,7 +110,7 @@ REASONS = [
     (r"^else after unless", 'design', 'D54'),
     (r"^a sub may not be called", 'design', 'D21'),
     (r"^(print|say) is a statement, and has no value", 'design', 'D21'),
-    (r"^sort takes no brackets of its own", 'design', 'D87'),
+    (r"^sort, a blank and a bracket|^'\[' after sort\(\.\.\.\)", 'design', 'D262'),
     (r"here: a my begins a statement", 'design', 'D56'),
     (r"again in one scope", 'design', 'D56'),
     (r"^in a string an index is a whole number or a scalar variable", 'design', 'D91'),
@@ -115,7 +121,7 @@ REASONS = [
     (r"perl takes .* for a file handle", 'design', 'D21'),
     (r"^a line that starts '#!'", 'design', 'D33'),
     (r"only has a value, and nothing is done with it", 'design', 'D15'),
-    (r"^'(chop|srand|local|tie|format|write|each)' is not in the language$", 'design', 'D17'),
+    (r"^'(chop|local|tie|format|write|each)' is not in the language$", 'design', 'D17'),
     (r"^in a string a key is a word or a scalar variable", 'design', 'D99'),
     (r"a slice of a hash, to perl, which is not in a string", 'design', 'D99'),
     (r"^a hash was changed while a foreach is over it", 'design', 'D17'),
@@ -147,24 +153,91 @@ REASONS = [
     (r"\(D114; perl reads on after braces", 'design', 'D114'),
     (r"^'\{' hard after .* in a string: perl reads on, and does not compile it", 'design', 'D92'),
     (r"^'->.' hard after .* in a string: a dereference of what that gives, to perl, which is no reference", 'design', 'D92'),
+    # ---- step 17a's (D171, D173, D174, D177, D178, D187); its own rows,
+    # `(step 17)` and `class`, `method` and `field` not in the language,
+    # went with it
+    (r"\(D171", 'design', 'D171'),
+    (r"\(D173\)", 'design', 'D173'),
+    (r"\(D174\)", 'later', '18'),
+    (r"\(D177", 'design', 'D177'),
+    (r"\(D178", 'design', 'D178'),
+    (r"\(T411\)|\(T416\)|\(T417\)|\(T419\)", 'design', 'D19'),
+    (r"^class needs use experimental 'class'", 'design', 'D16'),
+    (r"^an attribute is written hard against its colon|\(T434\)", 'design', 'D178'),
     # ---- later, by the step (step 13c's and 13d's rows went with them)
-    (r"\(step 14\)", 'later', '14'),
-    (r"\(step 17\)", 'later', '17'),
-    (r"^a sub with no name, as a value", 'later', '14'),
-    (r"^'&' is not in the language yet", 'later', '14'),
+    # Step 14's (D21, D55, D162, D165, D166); its own rows, `(step 14)`,
+    # a sub with no name as a value and `&`, went with it, and `&` after a
+    # value is the bitwise operator, step 22's.
+    (r"^'&' before a sub's name or a reference: a call by '&' is cut", 'design', 'D21'),
+    (r"^->&\*: a call by '&' is cut", 'design', 'D21'),
+    (r"out of a sub with no name: perl leaves the loop", 'design', 'D165'),
+    (r"in a sub with no name: to perl it is the global", 'design', 'D162'),
+    (r"^a sub with no name takes \$\w+, the variable of a loop whose list names", 'design', 'D166'),
+    (r"^a bracket after (a call by name|brackets): perl does not compile", 'design', 'D166'),
+    (r"after \\&\w+: perl calls \w+ and takes a reference", 'design', 'D166'),
+    (r"^__SUB__ outside a sub with no name", 'design', 'D166'),
+    (r"is not declared yet: a my is seen from the statement after it", 'design', 'D55'),
+    (r"is not perl's: a call through a reference is", 'design', 'D165'),
+    (r"^a blank before the bracket of a call through a reference", 'design', 'D104'),
+    (r"^'\{' hard after a call through a reference", 'design', 'D104'),
+    (r"^after sub comes its signature or its block, found .*: a prototype or an attribute", 'design', 'D165'),
     # (Step 15's rows went with it: `die`, `warn`, `try`, `catch`.)
     (r"^expected a value, found '(sprintf|qw|q|qq|ucfirst|lcfirst|rindex|join|reverse|sprintf|chomp)'$", 'later', '16'),
-    # (Step 16's own build: these three are numbers, step 22, as SURFACE.md has them.)
-    (r"^expected a value, found '(abs|int|sqrt)'$", 'later', '22'),
     (r"^'(printf|chomp|qw|q|qq)' is not in the language$", 'later', '16'),
-    # A heredoc is in from step 16a; `<<` after a value is the left shift.
-    (r"^'<<' is not in the language yet", 'later', '22'),
-    (r"^'(class|method|field|bless)' is not in the language$", 'later', '17'),
-    (r"^expected a value, found 'bless'$", 'later', '17'),
-    (r"^'use \w+' is not in the language$", 'later', '18'),
-    (r"^'=~' is not in the language yet", 'later', '19'),
-    (r"^'(s|m|tr|y|split)' is not in the language$", 'later', '19'),
-    (r"^expected a value, found '(split|m|s|tr)'$", 'later', '19'),
+    # (`bless` is cut by D19: `class` and `new` say it.)
+    (r"^'bless' is not in the language$", 'design', 'D19'),
+    (r"^expected a value, found 'bless'$", 'design', 'D19'),
+    # (Since step 17a the message has the module's whole name, `use Scalar::Util`.)
+    (r"^'use [\w:]+' is not in the language$", 'later', '18'),
+    (r"^'use integer' is not in the language$", 'later', '22'),
+    # Step 22's (D204, D207, D208); 22d is later (D200).
+    (r"^expected a value, found '(localtime|gmtime)'$", 'later', '22'),
+    (r"^'(sleep|times)' is not in the language$", 'later', '22'),
+    (r"is perl's string bitwise operator, which is cut \(D204\)", 'design', 'D204'),
+    (r"as an operand of '[&|^]': perl warns of a precedence problem", 'design', 'D208'),
+    (r"^s?rand before '", 'design', 'D207'),
+    (r"^'(finally|defer)' is not in the language|^finally: perl 5.42 warns", 'design', 'D221'),
+    # Step 21a's (D211 to D218).
+    (r"^a <(STDIN|\$\w+)> alone in a loop's test|^a line read in the test of", 'design', 'D212'),
+    (r"^a line read into an element whose", 'design', 'D213'),
+    (r"^<<?>>? reads the files named in @ARGV|a bareword file handle, which is not in the language|^'<' where a value begins is a readline or a glob|^STDIN is read by <STDIN>|^expected a value, found 'readline'$", 'design', 'D211'),
+    (r"^eof\(\) is the files named in @ARGV|^eof is written with brackets|^eof\(\w+\): eof takes STDIN", 'design', 'D214'),
+    # Step 21b's (D270 to D283); its own rows, `21`, are 21c's: file tests,
+    # `unlink` and its kin, directories.
+    (r"^open (without brackets|with two arguments|with more than three arguments)|^open\(\w+, \.\.\.\): a bareword file handle|^open's second argument is one of the literals", 'design', 'D270'),
+    (r"^open's first argument is my \$fh|after open's first argument|^after 'my' in open", 'design', 'D271'),
+    (r"^\$\{!\}|^\$!. is an element of perl's own|hard after \$! in a string", 'design', 'D273'),
+    (r"after (open|close)\(\.\.\.\): what may follow it as a statement", 'design', 'D274'),
+    (r"^(print|say|printf) to a file handle|^(print|say|printf) \{|^a brace first after (print|say|printf)|^',' after the file handle", 'design', 'D278'),
+    (r"anything more in the angle brackets is a glob to perl|^eof takes one file handle", 'design', 'D281'),
+    (r"after close \$\w+: without brackets|^close\(\) with no file handle", 'design', 'D283'),
+    (r"^'(binmode|seek|tell|fileno|truncate|flock|select|read|sysopen|sysread|syswrite|sysseek|getc|pipe|fcntl|ioctl|utime|chmod|chown|umask|link|symlink|readlink)' is not in the language$", 'design', 'D270'),
+    (r"^expected a value, found '(binmode|seek|tell|fileno|select|read|getc|sysopen)'$", 'design', 'D270'),
+    (r"^'(unlink|rename|mkdir|rmdir|opendir|readdir|closedir|rewinddir|chdir|stat|lstat|glob)' is not in the language$", 'later', '21'),
+    (r"^expected a value, found '(unlink|rename|mkdir|rmdir|opendir|readdir|closedir|stat|lstat|glob)'$", 'later', '21'),
+    (r"^my @ARGV: perl takes it", 'design', 'D215'),
+    (r"^my %ENV: perl takes it", 'design', 'D216'),
+    (r"^exit is a statement, not a value|after exit's argument", 'design', 'D217'),
+    (r"stands right after say, print or printf", 'design', 'D218'),
+    # (Step 19 took `=~`, `!~` and m// in: these are step 20's.)
+    (r"^'(s|tr|y|split)' is not in the language$", 'later', '20'),
+    (r"^expected a value, found '(split|s|tr|y)'$", 'later', '20'),
+    (r"^(s|tr|y)/// is not in the language yet \(step 20\)", 'later', '20'),
+    (r"^expected a value, found 'qr'$", 'later', '20'),
+    (r"^expected a value, found 'pos'$", 'design', 'D233'),
+    (r"is not in the language yet \(D226\)$|is not in the language: of its forms, \(\?:\.\.\.\) is \(D226\)|in a pattern is not in the language yet \(D226\)|is not in the language yet: write \\1 to \\9 \(D226\)|\\N\{NAME\}, in a pattern are not in the language|the flag /\w.* is not in the language \(D226\)", 'later', '19'),
+    (r"a variable a match sets, is not in the language", 'design', 'D228'),
+    # (Code in a pattern runs code made as the program runs: D20.)
+    (r"^code in a pattern is cut$", 'design', 'D20'),
+    (r"perl may take it for (a variable|an array) \(D229|anything else is matched as a pattern made as the program runs|the case escapes, and \\Q", 'design', 'D229'),
+    (r"a pattern's delimiters are '/' and", 'design', 'D227'),
+    (r"^the empty pattern: perl matches the last pattern", 'design', 'D227'),
+    (r"^a pattern alone matches \$_", 'design', 'D234'),
+    (r"on the left of '[=!]~': perl matches one value|before the left side of '[=!]~': perl warns", 'design', 'D234'),
+    (r"\(D231, T55[23]\)|\(D231, T540\)", 'design', 'D231'),
+    (r"under /i: perl folds it", 'design', 'D230'),
+    (r"a match under /g where one value is wanted|/g with '!~'", 'design', 'D233'),
+    (r"\(D236, T542\)|in a pattern \(D236\)", 'design', 'D236'),
     (r"^expected a value, found '(time|localtime|gmtime|rand)'$", 'later', '22'),
     (r"^expected a value, found '(STDOUT|STDIN|open)'$", 'later', '21'),
     (r"^'(finally|defer)' is not in the language|^finally: perl 5.42 warns", 'later', '21'),
@@ -173,14 +246,94 @@ REASONS = [
     (r"^a die (on the left|that is tested)", 'design', 'D146'),
     (r"^'(or|and) die' after a statement", 'design', 'D146'),
     (r"^a (die|warn) in (a statement, a test|the test of a while)", 'design', 'D150'),
+    # ---- the open refusals, read (2026-11-27; docs/briefs/census-open/).
+    # Each was refused with no step and no decision named; each row says
+    # which decision refuses it, or which step will take it. Where the
+    # message is one the compiler gives for more than one thing (`after
+    # '$' comes a name`), a row also asks the text at the place: the line
+    # before it, and from it on (`before`, `after`).
+    (r"^(shift|pop) names an array, found '(;|\}|\)|//|,)'", 'design', 'D17'),
+    (r"^@_ is not declared", 'design', 'D17'),
+    (r"^after '\$' comes a name", 'design', 'D20', None, r"^\$@"),
+    (r"^after '[$@%]' comes a name|^expected '[;)]', found ':'$", 'design', 'D19', None, r"^[$@%]::|^::|^:"),
+    (r'^after \'\$\' comes a name', 'design', 'D22', None, r'^\$[,"/\\]'),
+    (r"^after '\$' comes a name", 'later', '21', None, r"^\$[|0$]|^\$\^[OX]"),
+    (r"^after '\$' comes a name", 'later', '19', None, r"^\$\d"),
+    (r"^after '\$' comes a name", 'design', 'D21', None, r"^\$\)"),
+    (r"^after '@' comes a name", 'design', 'D22', None, r"^@[<>|]"),
+    (r"^after '%' comes a name", 'later', '22'),
+    (r"^the left side of '[^']+' is a variable, an element", 'design', 'D56'),
+    (r"^expected ';', found '(\+\+|--)'$|^'\+\+' is for a variable", 'design', 'D56'),
+    (r"^'(or|and)' after a statement joins it|^'=-' with a blank after it|^my under a modifier", 'design', 'D56'),
+    (r"^scalar names an array, found '(\(|my)'|^expected '\)', found '='$", 'design', 'D78'),
+    (r"^an array among the targets takes every value that is left|^a comma after an assignment's right side|^splice needs brackets", 'design', 'D80'),
+    (r"^a target of a list assignment is a variable", 'design', 'D100'),
+    (r"is a slice of (keys|indexes) and values|with one key: perl warns", 'design', 'D104'),
+    (r"^(map|grep) takes no brackets of its own|first after sort: perl takes a (word|scalar) there", 'design', 'D87'),
+    (r"^'no warnings' is written", 'design', 'D16'),
+    (r"^'(INIT|CHECK|UNITCHECK)' is not in the language$", 'design', 'D20'),
+    (r"^expected a value, found '<'$", 'design', 'D20', None, r"^<DATA>"),
+    (r"^(length|lc|uc|ucfirst|lcfirst|ord|chr|defined) needs an argument$", 'design', 'D85'),
+    (r"^expected a value, found '(;|\}|for|\])'$", 'design', 'D85', r"(\bprint|\buc|\blength)\s*$"),
+    (r"^map's block ends in an expression|^last out of the block of a map|^'\{' first in map's block", 'design', 'D85'),
+    (r"a minus hard against one letter is a file test|after print \(\.\.\.\): perl takes the brackets|^printf is a statement, and has no value", 'design', 'D21'),
+    (r"^expected a value, found 'prototype'$", 'design', 'D21'),
+    (r"^a sub stands at the top level", 'design', 'D72'),
+    (r"^after sub \S+ comes its signature", 'design', 'D165'),
+    (r"^a list after return is in brackets", 'design', 'D18'),
+    (r"^a label is on a loop", 'design', 'D61'),
+    (r"^expected a value, found '\*'$", 'design', 'D4'),
+    (r"^expected a value, found v\d", 'design', 'D38'),
+    (r"^'(lock|select)' is not in the language$", 'design', 'D22'),
+    (r"^undef before '\.\.'", 'design', 'D15'),
+    (r"^(%ENV|@ARGV) is not declared|^'open' is not in the language$|^expected a value, found '(glob|<)'$", 'later', '21'),
+    (r"^'(\^|\^\.|\|)' is not in the language yet", 'later', '19', r"(s/|qr/|split\s*\(?\s*/|=~)"),
+    (r"^'(\^|\||&|~|<<|>>)=?' is not in the language yet", 'later', '22'),
+    (r"^expected a value, found '(hex|log|oct|exp)'$", 'later', '22'),
+    # Step 16d, and what the census's reading asked for (D250 to D262).
+    (r"^scalar without brackets takes an array or a hash|^scalar @a before", 'design', 'D250'),
+    (r"^\$#\S+ = N is a statement of its own|: the last index is set with =", 'design', 'D251'),
+    (r"^undef takes a scalar variable, an element, an array or a hash here|^undef \.\.\. is a statement of its own", 'design', 'D252'),
+    (r"with no label in do \{ \} (while|until)|^(my|die) in the test of do \{ \}|^a second modifier after do \{ \}", 'design', 'D253'),
+    (r"^substr of \d+ arguments (is a statement of its own|changes its first)", 'design', 'D254'),
+    (r"^a line that begins = and a word in the middle|^a line '# line' and a number in POD|^__(END|DATA)__ in the middle|^__FILE__ of a path", 'design', 'D255'),
+    (r"^\\F, the fold case|^\\E with no|that has not ended: perl's rules|^\\[ul] inside a run of", 'design', 'D256'),
+    (r"' after an assignment of a list: perl tests the count|a statement joined by (or|and) ends there here", 'design', 'D260'),
+    (r"^expected a value, found '(pack|unpack)'$", 'later', 'bytes'),
+    (r"^'`' is not in the language yet|^expected a value, found 'qx'$", 'later', 'library'),
+    (r"^'state' is not in the language$", 'later', 'D160'),
+    # And the new corpus's (t/census/import_more.py): perl's pods and the rest.
+    (r"^a backslash in qw\(", 'design', 'D121'),
+    (r"^a heredoc's terminator is a word|^a blank after '<<': a heredoc's terminator", 'design', 'D123'),
+    (r"^'utf8' is not in the language; a call of a sub", 'design', 'D19'),
+    (r"^reverse of nothing", 'design', 'D85'),
+    (r"^'@' in a double-quoted string begins an array, and no name is hard against it", 'design', 'D92'),
+    (r"in a string: perl warns that it is ambiguous", 'design', 'D15'),
+    (r"runs into '.*': perl reads a version only before a blank", 'design', 'D38'),
+    (r"^after '\$' comes a name", 'later', '21', None, r"^\$(\?|\^V)"),
+    (r"^after '\$' comes a name", 'later', '19', None, r"^\$\^N"),
+    (r"^\\N\{\.\.\.\} is not an escape", 'design', 'D43'),
 ]
-REASONS = [(re.compile(pattern), kind, ref) for pattern, kind, ref in REASONS]
+REASONS = [(re.compile(row[0]), row[1], row[2],
+            re.compile(row[3]) if len(row) > 3 and row[3] else None,
+            re.compile(row[4]) if len(row) > 4 and row[4] else None) for row in REASONS]
 
-def reason(message):
-    for pattern, kind, ref in REASONS:
-        if pattern.search(message):
-            return f'{kind} {ref}'
+def reason(message, before='', after=''):
+    """A refusal's reason, by its message and, for a row that asks, the
+    text of its line before the place and from it on."""
+    for pattern, kind, ref, b, a in REASONS:
+        if pattern.search(message) and (b is None or b.search(before)) and (a is None or a.search(after)):
+            return 'open' if kind == 'open' else f'{kind} {ref}'
     return 'open'
+
+def place(path, at):
+    """The line a refusal names, cut at its place: (before, after)."""
+    try:
+        line, col = map(int, at.split(':')[:2])
+        text = open(path, encoding='utf-8', errors='replace').read().split('\n')[line - 1]
+    except (ValueError, IndexError, OSError):
+        return '', ''
+    return text[:col - 1], text[col - 1:]
 
 # ---- the judge
 
@@ -204,10 +357,16 @@ def judge(perl, ours):
         if out.startswith(mine):
             return 'LOUD', re.sub(rb' at \S+ line (\d+)\.\n$', rb' at line \1', said[7:]).decode('utf-8', 'replace')
         return 'WRONG', f'it faults after printing what perl does not: {clip(mine)!r}, where perl prints {clip(out)!r}'
+    # The same in all three, whatever the status: an `exit`, or an uncaught
+    # `die` that exits with perl's errno (step 21b, D272).
+    if (code, mine, said) == (status, out, err) and not said.startswith((b'internal: ', b'fault: ')):
+        return 'SAME', ''
     # An uncaught `die`, or a `warn` (step 15; D148): perl's status and
     # stdout, and perl's stderr too, which may hold more, a warning of
     # perl's own: WARNS.
-    if (code == 255 or (code == 0 and said)) and not said.startswith((b'internal: ', b'fault: ')):
+    # (An uncaught `die` exits with perl's errno when that is not 0: step
+    # 21b, D272. A fault's status is 1, and its message says so.)
+    if (code == 255 or (said and (code == 0 or code == status))) and not said.startswith((b'internal: ', b'fault: ')):
         if status != code:
             return 'WRONG', f'it exits {code}, and perl {status}: {clip(said)!r}'
         if mine != out:
@@ -240,13 +399,15 @@ def probe(name, knobs):
     try:
         if built.returncode == 1:
             where, _, message = built.stderr.strip().partition(': ')
-            return refusal(where.split(':', 1)[1], message)
+            return refusal(where.split(':', 1)[1], message, path)
         if built.returncode != 0:
             return {'verdict': 'WRONG', 'why': f'the compiler breaks: {clip(built.stderr)!r}'}
         try:
             perl = [triple(checks.run_perl([], path, {}, seed, checks.PERL_LIMIT)) for seed in checks.SEEDS]
             env = dict(knobs, PATH=os.environ.get('PATH', ''))
-            ours = triple(checks.run_capped([exe], env, b'', OURS_LIMIT))
+            # (In a directory of the run's own, as perl is: step 21b, D282.)
+            with checks.run_dir(path, {}) as d:
+                ours = triple(checks.run_capped([os.path.abspath(exe)], env, b'', OURS_LIMIT, cwd=d))
         except checks.Runaway as e:
             return {'verdict': 'UNJUDGED', 'why': str(e)}
         verdict, why = judge(perl, ours)
@@ -256,8 +417,9 @@ def probe(name, knobs):
             if os.path.exists(f):
                 os.unlink(f)
 
-def refusal(at, message):
-    return {'verdict': 'REFUSED', 'reason': reason(message), 'at': at, 'why': message}
+def refusal(at, message, path=None):
+    before, after = place(path, at) if path else ('', '')
+    return {'verdict': 'REFUSED', 'reason': reason(message, before, after), 'at': at, 'why': message}
 
 def names(root):
     return sorted(os.path.relpath(os.path.join(d, f), root) for d, _, files in os.walk(root) for f in files if f.endswith('.pl'))
@@ -272,7 +434,7 @@ def census(only=None):
         j = json.loads(line)
         name = os.path.relpath(j['path'], RUN)
         if 'refused' in j:
-            found[name] = refusal(j['at'], j['refused'])
+            found[name] = refusal(j['at'], j['refused'], j['path'])
         else:
             compile_.append(name)
     assert len(found) + len(compile_) == len(wanted), 'the front lost a probe'
@@ -410,6 +572,12 @@ def self_test():
         ('WRONG', [(34, b'1\n', b'x\n')] * 8, (255, b'1\n', b'x\n')),
         ('WRONG', [(255, b'1\n2\n', b'x\n')] * 8, (255, b'1\n', b'x\n')),
         ('WARNS', [(255, b'', b'Use of uninitialized value in die at t/x.pl line 3.\nx\n')] * 8, (255, b'', b'x\n')),
+        # Step 21b: an uncaught die exits with perl's errno (D272), and an
+        # exit with what it is given.
+        ('SAME', [(2, b'1\n', b'no: x\n')] * 8, (2, b'1\n', b'no: x\n')),
+        ('SAME', [(3, b'1\n', b'')] * 8, (3, b'1\n', b'')),
+        ('WRONG', [(2, b'1\n', b'no: x\n')] * 8, (25, b'1\n', b'no: x\n')),
+        ('WRONG', [(25, b'1\n', b'x\n')] * 8, (255, b'1\n', b'x\n')),
         ('UNJUDGED', clean[:7] + [(0, b'2\n1\n', b'')], ok),
         ('UNJUDGED', clean[:7] + [None], ok),
         ('UNJUDGED', clean[:7] + [(0, b'2\n1\n', b'')], (0, b'9\n', b'')),
@@ -423,7 +591,10 @@ def self_test():
         ('@_ is not in the language: a sub has a signature (D17)', 'design D17'),
         ('in a string a key is a word or a scalar variable, hard against its braces (D99): take the key into a my first', 'design D99'),
         ("a comma in the block of a map, a grep or a sort: put the list in brackets, map { ($_ => 1) } ...", 'design D102'),
-        ("'=~' is not in the language yet", 'later 19'),
+        ("s/// is not in the language yet (step 20)", 'later 20'),
+        ("lookaround is not in the language yet (D226)", 'later 19'),
+        ("$1, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)", 'design D228'),
+        ("a '$' in a pattern that is not at its end, or before ')' or '|': perl may take it for a variable (D229, T550); write \\$ for the character", 'design D229'),
         ("@$ before a name is cut (D108): an array through a reference is written $r->@* or @{ $r }", 'design D108'),
         ("this can change a scalar that a reference reaches, which the list of the loop it is in names: perl's loop walks the variable itself; take the value into a my before the loop", 'design D109'),
         ("a word alone in @{ ... } is the name of a variable, to perl (@{true} is @true): D114 refuses it; name a variable, @{ $r }", 'design D114'),
@@ -437,6 +608,17 @@ def self_test():
     ):
         if reason(message) != want:
             failed.append(f'reason of {message!r}: {reason(message)}, not {want}')
+    # A row that asks the text at the place (the open refusals, read).
+    placed = (
+        ("after '$' comes a name: a letter or '_', then letters, digits and '_'", 'my $e = ', '$@;', 'design D20'),
+        ("after '$' comes a name: a letter or '_', then letters, digits and '_'", '', '$, = "-";', 'design D22'),
+        ("after '$' comes a name: a letter or '_', then letters, digits and '_'", 'print ', '$1 ', 'later 19'),
+        ("after '$' comes a name: a letter or '_', then letters, digits and '_'", 'print ', '$% ', 'open'),
+        ("the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets", '($x = 1) ', '= 2;', 'design D56'),
+    )
+    for message, before, after, want in placed:
+        if reason(message, before, after) != want:
+            failed.append(f'reason of {message!r} at {after!r}: {reason(message, before, after)}, not {want}')
     same, refused = {'verdict': 'SAME'}, {'verdict': 'REFUSED', 'reason': 'open', 'at': '1:1', 'why': 'x'}
     def file(probes):
         counts = collections.Counter(p['verdict'] for p in probes.values())
@@ -458,7 +640,7 @@ def self_test():
     for what, bad, want in checks_:
         if len(bad) != want:
             failed.append(f'check, {what}: {len(bad)} problems, not {want}: {bad}')
-    total = len(cases) + 6 + len(checks_)
+    total = len(cases) + 6 + len(placed) + len(checks_)
     return failed, total
 
 def main(argv):

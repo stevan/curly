@@ -14,7 +14,13 @@ export type Name =
     // One of perl's named unary operators (D41): one argument, in brackets
     // or without, and without them it takes everything that binds tighter
     // than the row of perlop's table that is theirs.
-    | { kind: 'unary'; rt: string }
+    | { kind: 'unary'; rt: string; bare?: string; effect?: true; volatile?: true }
+    // Step 22 (D207): `bare` is the runtime function for the operator with
+    // no argument, which `rand` and `srand` may be written with where an
+    // expression ends; `effect`: it may stand alone as a statement, perl
+    // being silent of it there; `volatile`: perl does not fold it (D53).
+    // `time` is a term: no argument, and an operator after it.
+    | { kind: 'term'; rt: string }
     // A word that is a value (D47, D48). `c` is the C for it. `bare`: perl
     // takes what follows the word for its argument whenever it can, so
     // only what can't be one may follow it (`undef`, T105).
@@ -41,7 +47,9 @@ export type Name =
     // array and a list, with brackets or without; `pop` and `shift` the
     // array, in brackets unless it ends the expression (T152); `splice`
     // and `scalar` always have brackets.
-    | { kind: 'arrayop'; shape: 'push' | 'pop' | 'splice' | 'scalar'; rt: string }
+    // And `resize`, `$#a = N;` (step 16d, D251), which no word spells: a
+    // statement of its own, its one argument the new last index.
+    | { kind: 'arrayop'; shape: 'push' | 'pop' | 'splice' | 'scalar' | 'resize'; rt: string }
     // The builtins that take a list and name no array (step 10a): `join`,
     // a separator and a list, and `reverse`, a list; with brackets or
     // without.
@@ -59,17 +67,44 @@ export type Name =
     // A builtin whose arguments are in brackets, always (D41): `min` to
     // `min + rt.length - 1` of them, each count with a runtime function
     // of its own.
-    | { kind: 'function'; min: number; rt: readonly string[] }
+    // With `changes`, the count of arguments at which the first is a
+    // variable the call changes, as a statement of its own: `substr` of
+    // four (step 16d, D254), whose last runtime function makes the new
+    // string.
+    // `opens`: an `open` (step 21b), which may close what nothing holds
+    // first, and so has the code say which of its slots are in use (T700).
+    | { kind: 'function'; min: number; rt: readonly string[]; changes?: number; opens?: true }
     // Step 15 (D143, D145, 15b): `try BLOCK catch ($e) BLOCK`; `...`, a
     // statement alone that dies; and `STDERR`, the one file handle, after
     // `say` or `print`, whose `err` is the runtime function then.
     | { kind: 'try' }
     | { kind: 'catch' }
     | { kind: 'yada' }
-    | { kind: 'handle'; say: string; print: string }
+    | { kind: 'handle'; say: string; print: string; printf: string }
+    // Step 21a (D211, D214, D217, D218): `STDIN`, read by `<STDIN>` and
+    // asked of by `eof(STDIN)`, and nowhere else; `eof`; `exit`, a
+    // statement whose argument is a named unary operator's. STDOUT is a
+    // `handle` beside STDERR.
+    | { kind: 'stdin' }
+    | { kind: 'eof'; rt: string }
+    // Step 21b (D270 to D283): `open`, whose three arguments the parser
+    // reads; `$!`, a value with no arguments.
+    | { kind: 'open' }
+    | { kind: 'errno'; rt: string }
+    | { kind: 'exit'; rt: string }
     // `chomp` and `chop` (step 16c, D130): a statement on one scalar
     // variable, built as the variable assigned what `rt` makes of it.
-    | { kind: 'changer'; rt: string };
+    | { kind: 'changer'; rt: string }
+    // `__SUB__` (step 14): in a sub with no name, its own reference.
+    | { kind: 'cursub' }
+    // Step 17a (D19, D170 to D178): `class NAME { ... }`, and the words of
+    // a class's block, `field`, `method` and `ADJUST`; `__CLASS__`, in a
+    // method, an `ADJUST` or a field's default, the object's own class.
+    | { kind: 'class' }
+    | { kind: 'field' }
+    | { kind: 'method' }
+    | { kind: 'adjust' }
+    | { kind: 'curclass' };
 
 export const NAMES: ReadonlyMap<string, Name> = new Map<string, Name>([
     ['use', { kind: 'use' }],
@@ -84,14 +119,35 @@ export const NAMES: ReadonlyMap<string, Name> = new Map<string, Name>([
     ['lc', { kind: 'unary', rt: 'rt_lc' }],
     ['ucfirst', { kind: 'unary', rt: 'rt_ucfirst' }],
     ['lcfirst', { kind: 'unary', rt: 'rt_lcfirst' }],
+    // What `\Q` is in a string (step 16d, D256).
+    ['quotemeta', { kind: 'unary', rt: 'rt_quotemeta' }],
     ['ord', { kind: 'unary', rt: 'rt_ord' }],
     ['chr', { kind: 'unary', rt: 'rt_chr' }],
     ['defined', { kind: 'unary', rt: 'rt_defined' }],
     // `ref` (step 13a; D112): ARRAY, HASH, or the empty string.
     ['ref', { kind: 'unary', rt: 'rt_ref' }],
+    // Step 22a (D201 to D203): perl's named unary operators of numbers.
+    ['int', { kind: 'unary', rt: 'rt_num_int' }],
+    ['abs', { kind: 'unary', rt: 'rt_num_abs' }],
+    ['sqrt', { kind: 'unary', rt: 'rt_num_sqrt' }],
+    ['sin', { kind: 'unary', rt: 'rt_num_sin' }],
+    ['cos', { kind: 'unary', rt: 'rt_num_cos' }],
+    ['exp', { kind: 'unary', rt: 'rt_num_exp' }],
+    ['log', { kind: 'unary', rt: 'rt_num_log' }],
+    ['hex', { kind: 'unary', rt: 'rt_hex' }],
+    ['oct', { kind: 'unary', rt: 'rt_oct' }],
+    ['atan2', { kind: 'function', min: 2, rt: ['rt_atan2'] }],
+    // Step 22c (D205 to D207).
+    ['rand', { kind: 'unary', rt: 'rt_rand', bare: 'rt_rand0', effect: true, volatile: true }],
+    ['srand', { kind: 'unary', rt: 'rt_srand', bare: 'rt_srand0', effect: true, volatile: true }],
+    ['time', { kind: 'term', rt: 'rt_time' }],
     ['true', { kind: 'constant', c: 'rt_bool(1)' }],
     ['false', { kind: 'constant', c: 'rt_bool(0)' }],
     ['undef', { kind: 'constant', c: 'rt_undef()', bare: true }],
+    // `__LINE__` and `__FILE__` (step 16d, D255): the parser makes each the
+    // literal it is, the token's own line and the program's path.
+    ['__LINE__', { kind: 'constant', c: '' }],
+    ['__FILE__', { kind: 'constant', c: '' }],
     ['my', { kind: 'my' }],
     ['if', { kind: 'if' }],
     ['unless', { kind: 'if', unless: true }],
@@ -112,17 +168,21 @@ export const NAMES: ReadonlyMap<string, Name> = new Map<string, Name>([
     ['shift', { kind: 'arrayop', shape: 'pop', rt: 'rt_shift' }],
     ['splice', { kind: 'arrayop', shape: 'splice', rt: 'rt_splice' }],
     ['scalar', { kind: 'arrayop', shape: 'scalar', rt: 'rt_count' }],
+    ['$#=', { kind: 'arrayop', shape: 'resize', rt: 'rt_last_index_store' }],
     ['join', { kind: 'listop', rt: 'rt_join' }],
     ['sprintf', { kind: 'listop', rt: 'rt_sprintf' }],
     ['map', { kind: 'binder' }],
     ['grep', { kind: 'binder' }],
     ['sort', { kind: 'sort' }],
     ['reverse', { kind: 'listop', rt: 'rt_list_add_reversed' }],
+    // `scalar reverse LIST` (step 16d, D258), which no one word spells: the
+    // list joined, and its characters reversed.
+    ['scalar reverse', { kind: 'listop', rt: 'rt_reverse_string' }],
     ['keys', { kind: 'hashop', shape: 'hash' }],
     ['values', { kind: 'hashop', shape: 'hash' }],
     ['exists', { kind: 'hashop', shape: 'elem' }],
     ['delete', { kind: 'hashop', shape: 'elem' }],
-    ['substr', { kind: 'function', min: 2, rt: ['rt_substr2', 'rt_substr3'] }],
+    ['substr', { kind: 'function', min: 2, rt: ['rt_substr2', 'rt_substr3', 'rt_substr4'], changes: 4 }],
     // Step 15: `die` and `warn` are list operators, with brackets or
     // without (D142, D146).
     ['die', { kind: 'listop', rt: 'rt_die' }],
@@ -130,11 +190,65 @@ export const NAMES: ReadonlyMap<string, Name> = new Map<string, Name>([
     ['try', { kind: 'try' }],
     ['catch', { kind: 'catch' }],
     ['...', { kind: 'yada' }],
-    ['STDERR', { kind: 'handle', say: 'rt_say_err_list', print: 'rt_print_err_list' }],
+    ['STDERR', { kind: 'handle', say: 'rt_say_err_list', print: 'rt_print_err_list', printf: 'rt_printf_err' }],
+    ['STDOUT', { kind: 'handle', say: 'rt_say_list', print: 'rt_print_list', printf: 'rt_printf' }],
+    ['STDIN', { kind: 'stdin' }],
+    ['eof', { kind: 'eof', rt: 'rt_eof_stdin' }],
+    // Step 21b. `open(TARGET, MODE, PATH)` is built as the builtin named
+    // for its mode, of the target assigned its handle (`open handle`: a
+    // new one, or the one the variable holds) and then of the path, the
+    // order perl works them out in (T698, D287); no
+    // program can write a name with a blank in it. `eof handle` is `eof`
+    // of a handle that is not STDIN.
+    ['open', { kind: 'open' }],
+    ['open <', { kind: 'function', min: 2, rt: ['rt_open_read'], opens: true }],
+    ['open >', { kind: 'function', min: 2, rt: ['rt_open_write'], opens: true }],
+    ['open >>', { kind: 'function', min: 2, rt: ['rt_open_append'], opens: true }],
+    ['open handle', { kind: 'function', min: 0, rt: ['rt_handle_new', 'rt_handle'] }],
+    ['close', { kind: 'function', min: 1, rt: ['rt_close'] }],
+    ['eof handle', { kind: 'function', min: 1, rt: ['rt_eof_fh'] }],
+    ['print handle', { kind: 'function', min: 1, rt: ['rt_handle_out'] }],
+    ['$!', { kind: 'errno', rt: 'rt_errstr' }],
+    ['exit', { kind: 'exit', rt: 'rt_exit' }],
     ['index', { kind: 'function', min: 2, rt: ['rt_index2', 'rt_index3'] }],
     ['rindex', { kind: 'function', min: 2, rt: ['rt_rindex2', 'rt_rindex3'] }],
     ['chomp', { kind: 'changer', rt: 'rt_chomp' }],
     ['chop', { kind: 'changer', rt: 'rt_chop' }],
+    ['__SUB__', { kind: 'cursub' }],
+    // Step 17a: `blessed` and `reftype`, which `use v5.42` brings in from
+    // `builtin`, are named unary operators to perl as `ref` is (D176).
+    ['blessed', { kind: 'unary', rt: 'rt_blessed' }],
+    ['reftype', { kind: 'unary', rt: 'rt_reftype' }],
+    // D324: `refaddr`, a named unary operator as perl has it.
+    ['refaddr', { kind: 'unary', rt: 'rt_refaddr' }],
+    ['class', { kind: 'class' }],
+    ['field', { kind: 'field' }],
+    ['method', { kind: 'method' }],
+    ['ADJUST', { kind: 'adjust' }],
+    ['__CLASS__', { kind: 'curclass' }],
+]);
+
+// perl's string bitwise operators (`use v5.42` brings the feature that
+// makes them), cut by D204 (T46).
+export const STRINGWISE: ReadonlySet<string> = new Set(['&.', '|.', '^.', '~.', '&.=', '|.=', '^.=']);
+
+// Step 22 (D207): a builtin perl works out as the program runs, never as
+// it compiles (D53); and one that may be a statement alone.
+export const isVolatile = (word: string): boolean => {
+    const name = NAMES.get(word);
+    return name?.kind === 'term' || (name?.kind === 'unary' && name.volatile === true);
+};
+export const isEffect = (word: string): boolean => {
+    const name = NAMES.get(word);
+    return name?.kind === 'unary' && name.effect === true;
+};
+
+// The words of perl that the language cut, and the decision that cut each
+// (SURFACE.md's rows): where one stands where a value should, the refusal
+// names the word and the decision, not only what was found (D322).
+export const CUT_WORDS: ReadonlyMap<string, string> = new Map([
+    ['bless', 'D19'], ['our', 'D19'], ['local', 'D17'], ['each', 'D101'],
+    ['wantarray', 'D18'], ['eval', 'D20'],
 ]);
 
 // Every word perl 5.42 gives a meaning to: its own keyword table, whole
@@ -215,7 +329,40 @@ export const PRAGMAS: ReadonlyMap<string, Pragma> = new Map<string, Pragma>([
     ['no warnings', { args: ['recursion'] }],
     // perl's standard streams as UTF-8 (D39).
     ['open', { args: [':std', ':encoding(UTF-8)'], rt: 'rt_use_open' }],
+    // perl 5.42 compiles `class` only under it (step 17a): `use v5.42`
+    // alone does not bring the feature in.
+    ['experimental', { args: ['class'] }],
 ]);
+
+// Step 17a. The names no method, reader, writer or `my method` may have
+// (D19, D178): what `UNIVERSAL` gives every object and what perl calls by
+// itself (T409, T416); the special blocks, which a method of their name is
+// (T423); the thirteen functions `use v5.42` brings in, which perl will
+// not install a method over (T423); and its file handles. Run under perl
+// 5.42.0, 2026-11-27: of the 299 words of the table above as a method's
+// name, these 25 and no others failed to be a method, declared and called
+// with brackets and without (and the first list works, but means more).
+export const METHOD_RESERVED: ReadonlySet<string> = new Set([
+    'new', 'isa', 'can', 'DOES', 'VERSION', 'DESTROY', 'AUTOLOAD', 'import', 'unimport', 'CLONE', 'CLONE_SKIP', 'ADJUST',
+    'BEGIN', 'CHECK', 'END', 'INIT', 'UNITCHECK',
+    'true', 'false', 'weaken', 'unweaken', 'is_weak', 'blessed', 'refaddr', 'reftype', 'ceil', 'floor', 'is_tainted', 'trim', 'indexed',
+    'STDIN', 'STDOUT', 'STDERR', 'ARGV', 'ARGVOUT', 'ENV', 'INC', 'DATA',
+]);
+
+// The packages perl holds by the end of a program's preamble, every pragma
+// of D16's said (step 17a, T426): a class whose name begins with one of
+// these is that package, or one inside it, to perl. Run under perl 5.42.0,
+// 2026-11-27, walking %main:: after the preamble; those that begin with a
+// capital, the rest being refused by the capital a class's name begins
+// with.
+export const HELD_PACKAGES: ReadonlySet<string> = new Set([
+    'CORE', 'Carp', 'DB', 'DynaLoader', 'Encode', 'Exporter', 'ExtUtils', 'Fcntl', 'IO', 'Internals', 'Log', 'PerlIO',
+    'Regexp', 'Storable', 'Tie', 'UNIVERSAL', 'XSLoader', 'SUPER',
+]);
+
+// The three classes the runtime holds (D182), which no program may name
+// until the metaobject protocol shows them (D177).
+export const CORE_CLASSES: ReadonlySet<string> = new Set(['Object', 'Role', 'Class']);
 
 // The largest Unicode scalar value, and the surrogates, which aren't any
 // (D42).
@@ -277,19 +424,23 @@ export const PRECEDENCE: readonly Level[] = [
     { assoc: 'left', infix: ops('->') },
     { assoc: 'nonassoc', other: ['++', '--'] },
     { assoc: 'right', infix: [{ op: '**', in: true, rt: 'rt_pow' }] },
-    { assoc: 'right', prefix: [{ op: '!', in: true, rt: 'rt_not', bang: true, tests: true }, ...ops('~', '~.', '\\'), { op: '+', in: true, sign: true }, { op: '-', in: true, rt: 'rt_neg', sign: true }] },
-    { assoc: 'left', infix: ops('=~', '!~') },
+    { assoc: 'right', prefix: [{ op: '!', in: true, rt: 'rt_not', bang: true, tests: true }, live('~', 'rt_bit_not'), ...ops('~.', '\\'), { op: '+', in: true, sign: true }, { op: '-', in: true, rt: 'rt_neg', sign: true }] },
+    // A pattern match (step 19): the right side is a pattern and nothing
+    // else, which the parser reads.
+    { assoc: 'left', infix: [{ op: '=~', in: true }, { op: '!~', in: true }] },
     { assoc: 'left', infix: [{ op: '*', in: true, rt: 'rt_mul' }, { op: '/', in: true, rt: 'rt_div' }, { op: '%', in: true, rt: 'rt_mod' }, { op: 'x', in: true, rt: 'rt_repeat', list: true }] },
     { assoc: 'left', infix: [{ op: '+', in: true, rt: 'rt_add' }, { op: '-', in: true, rt: 'rt_sub' }, { op: '.', in: true, rt: 'rt_concat', concat: true }] },
-    { assoc: 'left', infix: ops('<<', '>>') },
+    // Step 22b (D204): the bit operators, numeric under `use v5.42`.
+    { assoc: 'left', infix: [live('<<', 'rt_shl'), live('>>', 'rt_shr')] },
     { assoc: 'nonassoc', what: NAMED_UNARY },
-    { assoc: 'nonassoc', infix: ops('isa') },
+    // `EXPR isa NAME` (step 17a), NAME a class of the program's.
+    { assoc: 'nonassoc', infix: [{ op: 'isa', in: true }] },
     { assoc: 'chained', infix: [live('<', 'rt_num_lt'), live('>', 'rt_num_gt'), live('<=', 'rt_num_le'), live('>=', 'rt_num_ge'),
         live('lt', 'rt_str_lt'), live('gt', 'rt_str_gt'), live('le', 'rt_str_le'), live('ge', 'rt_str_ge')] },
     { assoc: 'chain/na', infix: [live('==', 'rt_num_eq'), live('!=', 'rt_num_ne'), live('eq', 'rt_str_eq'), live('ne', 'rt_str_ne'),
         live('<=>', 'rt_num_cmp'), live('cmp', 'rt_str_cmp'), ...ops('~~')] },
-    { assoc: 'left', infix: ops('&', '&.') },
-    { assoc: 'left', infix: ops('|', '|.', '^', '^.') },
+    { assoc: 'left', infix: [live('&', 'rt_bit_and'), ...ops('&.')] },
+    { assoc: 'left', infix: [live('|', 'rt_bit_or'), ...ops('|.'), live('^', 'rt_bit_xor'), ...ops('^.')] },
     { assoc: 'left', infix: [lazy('&&', 'rt_is_true')] },
     { assoc: 'left', infix: [lazy('||', 'rt_is_false'), ...ops('^^'), lazy('//', 'rt_is_undef')] },
     // A range, in a list (D80): whole numbers from one end to the other.
@@ -302,7 +453,8 @@ export const PRECEDENCE: readonly Level[] = [
         put('-=', 'rt_sub_from'), put('/=', 'rt_div'), { ...put('.=', 'rt_concat_to'), concat: true }, put('%=', 'rt_mod'), put('x=', 'rt_repeat'),
         { op: '&&=', in: true, assign: true, when: 'rt_is_true' }, { op: '||=', in: true, assign: true, when: 'rt_is_false' },
         { op: '//=', in: true, assign: true, when: 'rt_is_undef' },
-        ...ops('&=', '&.=', '<<=', '|=', '|.=', '>>=', '^=', '^.=', '^^=')], what: 'and goto last next redo dump' },
+        put('&=', 'rt_bit_and'), put('<<=', 'rt_shl'), put('|=', 'rt_bit_or_to'), put('>>=', 'rt_shr'), put('^=', 'rt_bit_xor_to'),
+        ...ops('&.=', '|.=', '^.=', '^^=')], what: 'and goto last next redo dump' },
     { assoc: 'left', infix: ops(',', '=>') },
     { assoc: 'nonassoc', what: 'list operators (rightward)' },
     { assoc: 'right', prefix: [{ ...live('not', 'rt_not'), tests: true }] },

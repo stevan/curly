@@ -28,6 +28,8 @@ language the referee is perl wherever the step's tests are of kind
 `same` (D10), so the line usually reads `Referee: perl`. A step that
 is an exception to D2 names its own.
 
+**Where the built steps are** (D322, 2026-11-29): the proposal, review and "as built" text of every built step is in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under its original heading. A reference elsewhere to "`PLAN.md`, step N" or to a section of it, for a built step, means that file. This file keeps a stub for each built step and the full text of what is open. The one-line index of headings is `INDEX.md` (`make index`).
+
 ## Proposed layout
 
 The workbench's, with these differences. `CLAUDE.md` has the layout
@@ -52,6181 +54,82 @@ There is no `t/referee/` until a step needs one: perl is the referee.
 Each step says what it adds, what it decides, what tests it adds, and
 what it leaves out on purpose.
 
-### 0. Scaffold: `say 42;` (done)
+### 0. Scaffold: `say 42;`
 
-Referee: perl. Size: medium; large for `t/checks.py oracle`, which is
-new and which everything after leans on.
+Built. The scaffold: the driver, a lexer, parser and code generator for `say 42;`, a C runtime, the golden-test runner and the oracle check. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
-Decisions: D3, D10, D12, D13, D16, D23 (the range of a literal), D25,
-D28, D29, D30, D31, D32, all made. Traps: T24.
+### 1. Integer arithmetic
 
-**Done, 2026-11-24**, by Fable 5.2, as written below, and with these
-differences and findings:
+Built. Integer arithmetic: Ints, `+ - *`, the faults on overflow, and the models that hold the compiler to perl. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
-- **perl 5.42 agrees with every statement these documents make about
-  perl.** `docs/briefs/claims.py` holds each as a program (184 of
-  them, the traps included) and reruns them; under 5.38.2 the same
-  programs differ only where `TRAPS.md` had said they would. Three
-  rows were corrected: T71 (5.42 prints `x's`), and T45 and T67, whose
-  `use utf8;` has to be on a line of its own (T73).
-- **Four traps were found**, T72 to T75. T72 was a WRONG in this
-  step's own language (a line that starts `#!`), so it is refused, by
-  a default: **D33, for Stevan to confirm.** T73 is step 3's and T74
-  step 15's. T75 (`use v5.42#c`) is a program perl doesn't compile,
-  and is refused.
-- **Two adversarial reviews**, each by a reader who hadn't written
-  the thing and had perl, as the working rules ask of a large step.
-  One was given the definition of this step's language: it found T75
-  and the half of T72 that a `# line 1` comment opens, both of which
-  the compiler as first committed got wrong while every test passed.
-  The other was given the oracle check and asked to get a wrong test
-  past it, and did, sixteen ways. The worst: `PERL_HASH_SEED=1` to `8`
-  are nearly one seed to perl, so the eight runs D10 asks for were
-  catching far less than eight would. The check now uses seeds of the
-  full width; what else was cheap is closed, and the rest is listed in
-  `TRAPS.md`, "The checks themselves", by the step that owns it.
-- **Golden tests 006 to 009** beside the six planned: a `#!` first
-  line, a character past ASCII, a `#!` line after `# line 1`, and a
-  comment hard against the version.
-- **The fixtures in `t/checks/`** are forty, not six, and every rule
-  of the check was broken on purpose to see a fixture go red.
-- **A `fault` test must compile under perl in silence**, where D10
-  says only that perl compiles it: a warning as perl compiles is a
-  refusal (D15), so such a program is no fault test.
-- **`# limit: seconds`** is a header the plan didn't have: the fixture
-  that never ends under perl would otherwise cost every `make test`
-  ten seconds.
-- **The generated C doesn't set the context's line**: nothing can
-  fault, so nothing could test it. Step 1 does, with its first fault.
-- **The table of names holds `use` and `say`**, not yet every name
-  perl knows (D21): that list is step 8's, where a sub could take one.
-- **Kept from the workbench**, beyond what was listed: `exp/` (its
-  experiments, which `MODELS.md` cites), `tools/decisions/` (`make
-  decisions` works on this log), and `docs/briefs/`.
+### 2. Num, division, `**`, numeric literals
 
-- **Start from the workbench template**: this branch holds only these
-  documents, so bring `main`'s tree (af8e3a3) in under them (`git
-  checkout origin/main -- .`, then restore these documents where the
-  two collide: `CLAUDE.md`, `README.md`, `docs/DESIGN.md`,
-  `DECISIONS.md`, `PLAN.md`, `LANGUAGE.md`, `BACKGROUND.md`; merge
-  `t/README.md` as it says; keep the workbench's `PROCESS.md`,
-  `MODELS.md` and `REPORT.md`), rename `lang` and `langc` to `curly`
-  and `curlyc`, and remove the calculator: `reader.ts`,
-  `sexp.ts`, its `codegen.ts`, `t/0*.lang`, `t/models/*.py`,
-  `t/referee/`, the calculator's decisions and plan. Keep `t/run.sh`,
-  `t/checks.py`, the `Makefile`, the driver and `runtime/` as
-  shapes to rewrite.
-- **The toolchain.** Node 22.18 or later; `cc`, and clang for `make
-  golden-clang` and `make sanitize`; **perl 5.42** as `CURLY_PERL`
-  (default `perl`). The cloud machine's perl is 5.38.2, so 5.42 has
-  to be installed there: from cpan.org's source, which the machine
-  can reach, by the environment's setup script (`CLAUDE.md`'s
-  Toolchain has it). **Then rerun every "perl prints" in these
-  documents and every row of `TRAPS.md` under 5.42**, before anything
-  is built: they were run under 5.38.2. A row that differs is
-  reported to Stevan, with both outputs, and corrected in the
-  document that holds it. `TRAPS.md`, "The checks themselves", lists
-  where the two versions are known to differ; look there first, and
-  at whether a program's own `sub trim` or `sub ceil` is still called
-  under `use v5.42` (it must be refused either way: D21).
-  `make doctor` prints each tool's version and fails on a perl that
-  isn't 5.42 with 64-bit integers and doubles (`perl -V:ivsize
-  -V:nvsize`, 8 and 8).
-- **The language at step 0.** A program is `use v5.42;` and then any
-  number of `say N;`, where `N` is a decimal integer literal from 0 to
-  9223372036854775807, written without a leading zero (`010` is 8 in
-  perl, and `08` doesn't compile: T24). `#` starts a comment. That is
-  all.
-- **The lexer**: the whole file, a line and column (in code points) on
-  each token; white space, comments, decimal integers, words, `;`,
-  the version literal. A byte that isn't ASCII is a refusal for now
-  (D16; step 3 brings `use utf8`).
-- **The parser, the tree, the checker, the code generator**: each a
-  file, each as small as the language. The generated C is one
-  statement per `say` (D31).
-- **The runtime**: the two-word value (D25), `rt_say`, the context
-  that everything takes (D28), the fault path (D13): flush stdout,
-  `fault: MESSAGE at FILE line N.` on stderr, exit 1. Nothing can
-  fault yet; the path is built and unit-tested from C.
-- **`t/run.sh`**: the workbench's, for `.pl`, and for the kinds: a
-  `refused` test must fail to compile, and its `.expected` is the
-  compiler's stderr and `exit: 1`.
-- **`t/checks.py oracle`** (D10): for each test, by kind, as D10
-  says. For `same`: `$CURLY_PERL -c FILE` with nothing on stderr, then
-  `PERL_HASH_SEED=1` to `8`, `$CURLY_PERL -CSDA FILE`, each with empty
-  stderr, the eight stdouts and statuses equal, and equal to the
-  `.expected`. For `fault`: perl compiles the file, and the compiled
-  binary's stdout alone is the start of perl's, with a time limit on
-  perl. perl and the compiler are given the same path, from the
-  repository's root. Then **make each check fail on purpose once** and
-  keep those as the check's own tests, in `t/checks/`. The step-0
-  language can't fault or warn, so these fixtures are not compiled
-  programs: each is a Perl file (all of Perl is allowed in them) and
-  a file standing for what a binary printed. One has a wrong byte in
-  its `.expected`; one warns under perl; one prints a line perl
-  doesn't before its fault; one perl can't compile; one never ends
-  under perl; one prints unsorted keys.
-- **Headers** (`# kind:` and the rest) are comments anywhere before
-  the first statement, before `use v5.42;` too, since test 002 has no
-  such line.
-- **Golden tests**: 000 `say 42;`. 001 several lines: `say 0;`, the
-  largest Int, a comment between. Both `same`. 002, `refused`: a file
-  without `use v5.42;`. 003, `refused`: `say 9223372036854775808;`
-  (perl prints it, as an unsigned; the language has none, D23). 004,
-  `refused`: `say 010;`. 005, `refused`: `say 08;`.
-- **Unit tests**: token positions; each refusal's message and position.
-- **Documents**: `LANGUAGE.md` begun; `CLAUDE.md`'s Status, Toolchain
-  and Commands; this heading marked done.
-- Leave out: negative numbers (a unary minus, step 1), any other
-  statement, any other literal, strings.
+Built. Num, division, `**` and numeric literals: D35's rule for which operations are done on whole numbers and which on doubles. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
-### 1. Integer arithmetic (done)
+### 3. Strings
 
-Referee: perl. Size: large for the model, medium for the build once
-the model and its tests are red.
+Built. Strings: Unicode scalar values, `.` and `x`, string and numeric comparison, `substr`, `index` and the string-as-number rules (D40). The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
-Decisions: D23 (the Int half), D13, D15 and D21 (the refusals below).
-Traps: T25, T27.
+### 4. Booleans, undef, comparison, logic
 
-**Done, 2026-11-24**, by Fable 5.2, as written below, and with these
-differences and findings:
+Built. Booleans, undef, comparison and logic: the boolean kind (D47), D48's undef faults, `&& || //`, `? :` and the word operators. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
-- **The model and perl agree on every line**: `t/models/arith.py`
-  writes 10,592 lines over 58 edge values, and perl 5.42 prints the
-  model's answer for each. It was committed red, before any code.
-- **A test an operator** (010 to 014), not one test: gcc at `-O1` took
-  36 seconds over the 10,592 statements as one C function. For the
-  same reason the driver now compiles the runtime at `-O1` and the
-  program's own C at `-O0`: the suite takes about six seconds.
-- **Twelve fault tests** (015 to 026), at the edges of each operator,
-  not one for each kind: a pair that should fault and doesn't is a
-  WRONG that only a fault test can show.
-- **T76 was found** probing the step's grammar: `say (1 +` with its
-  bracket closing on a later line makes perl warn, so `say`, one
-  blank and a bracket must end on its line. `say(...)` needn't.
-- **D34, a default: a fault names the line its statement starts on**,
-  as perl's own messages do. For Stevan to confirm.
-- **The table of names has perlop's whole table** (25 rows, from
-  5.42's own `perlop.pod`), and the lexer takes the longest operator
-  in it: `--`, `**`, `<=>` and the rest are refused as the operators
-  they are to perl, by name.
-- **A very long or deep expression** (some thousands of terms, or of
-  brackets) stops the compiler with a message and exit 2: its passes
-  walk the tree by recursion. perl takes them. A limit to lift when
-  a program meets it.
-- **The oracle's `fault` half met real tests** and was failed on
-  purpose: with overflow wrapping in silence, ten tests fail it.
-- **An adversarial review of the step's language** found nothing: no
-  program the definition accepts that perl treats otherwise, over
-  about 1.2 million statements and half a million programs, many of
-  them every string of up to seven fragments after `say`. The
-  reviewer wrote its own model of the definition to do it, and **the
-  compiler was then run against that model**, a second implementation
-  nobody here wrote: the same 20,304 programs accepted of 1,271,555,
-  the same output, the same faults (`docs/briefs/step1-review/`).
-  What the review did note: perl prints an Int on some lines where
-  the language faults (`say 0 * (9223372036854775807 + 1);` prints
-  0), which D12 allows; and perl takes expressions a million terms
-  long or brackets deep, where the compiler stops at some thousands.
+### 5. Lexical scalars, assignment, blocks, `if`
 
-- `say EXPR;` and `say(EXPR);`, where an expression is an integer,
-  `( )`, unary `-`, and binary `+`, `-`, `*`, `%`, with `perlop`'s
-  precedence and associativity. The precedence parser arrives here,
-  with the whole of `perlop`'s table in `names.ts` though only these
-  rows are live.
-- **`say (1 + 2) * 3;` is refused** (T25): perl takes the brackets as
-  `say`'s whole argument list and prints 3, with a warning. `say`,
-  then brackets, then an operator is a refusal; `say((1 + 2) * 3);`
-  and `say 3 * (1 + 2);` are fine, and so is `say +(1 + 2) * 3;`,
-  which is 9: unary `+` is in from this step, as perl's own way of
-  saying the bracket isn't an argument list. `--` and `++` are tokens, and
-  refused (T27): `say --5;` doesn't compile in perl, and `say - -5;`
-  is 5.
-- **Faults**: a result outside Int is `integer overflow`; `% 0` is
-  `modulus by zero`. Each is where perl would print something else (a
-  float, an unsigned) or die.
-- **The oracle's seeds** are eight of 64 hex digits (step 0 found
-  that 1 to 8 are nearly one seed). Nothing in this step has a hash,
-  so nothing here depends on them.
-- `%` takes the sign of its right operand: `-7 % 3` is 2 and `7 % -3`
-  is -2 (run under perl; C's `%` is the other rule, so the runtime
-  can't just use it).
-- **`t/models/arith.py` first**, red before any code: the four
-  operators over the values that find the edges (0, 1, -1, 2^31,
-  2^32, 2^53 and its neighbours, 2^63 - 1 and -2^63 built by
-  subtraction, and what multiplies to just inside and just outside).
-  (`docs/briefs/arith-review.py` is the script a review used to check
-  this against perl: a starting point for the values, not the model.)
-  From Python's integers and the definition it writes one `same` test
-  of every pair whose result is an Int, a line each, every line
-  written `say(EXPR);` (T25: an expression that starts with a bracket
-  would otherwise be read as `say`'s arguments), and one `fault` test
-  for each kind of fault. A review ran this model's shape against
-  perl: 6,286 lines, all agreeing. Then `t/checks.py oracle` holds perl to
-  the same answers: two derivations, and neither is the compiler's.
-  Where the model and perl disagree, stop and report; that is a
-  finding about D23, not a test to fix.
-- **By hand**: precedence and associativity (`2 - 3 - 4`, `2 + 3 * 4`,
-  `-2 * -3`, `2 * (3 + 4)`), a fault after output (the lines before it
-  are printed, D12), `refused` tests for a missing operand, an
-  unbalanced bracket, `say (1 + 2) * 3;` and `say --5;`.
-- **The tree** (`compiler/src/ast.ts`) gets its shape here, since
-  this is the first step with expressions. Start from the vocabulary
-  of Crayon's `lib/Crayon/AST.pm` (`BACKGROUND.md`), with a position
-  on every node, a flag for brackets that were written (T25, and list
-  against scalar assignment later, need it), and none of its
-  conflations: `return` is not loop control, a slice is not a
-  subscript, a call through a reference is not a method call.
-- **A fault's line**: the generated C stores each statement's line in
-  the context (`cx->line`) before the statement, which step 0 left at
-  0 since nothing could fault. The first `fault` test is also the
-  first real use of the oracle check's `fault` half, which has only
-  met fixtures: break it on purpose once (`t/checks/README.md`).
-- **Runtime**: `rt_add`, `rt_sub`, `rt_mul`, `rt_mod`, `rt_neg`, each
-  checking its operands' tags (nothing but an Int can reach them yet;
-  the check is there for step 2) and overflowing by the compilers'
-  builtins. The workbench's lesson applies as written: never a
-  variable and the call that sets it in one argument list. `make
-  golden-clang` and `make sanitize` before calling it done.
-- Leave out: `/` and `**` (they give Nums, step 2), `++`, bit
-  operators, hex and other literals, the smallest Int as a literal
-  (`-9223372036854775808` is a minus applied to a refused literal;
-  write `-9223372036854775807 - 1`).
+Built. Lexical scalars, assignment, blocks and `if`: the resolver, `my`, the assigning operators and `++`/`--`. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
-### 2. Num, division, `**`, numeric literals (done)
+### 6. Loops
 
-Referee: perl. Size: large.
+Built. Loops: `while`, `until`, `for (;;)`, labels, `last` and `next`. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
-**Built 2026-11-24**, by Fable 5.2, as agreed below, and with these
-differences and findings:
+### 7. The collector
 
-- **The model and perl agree on every line**: `t/models/num.py` writes
-  040 to 047, about 14,600 lines over the edges, and perl 5.42 prints
-  the model's answer for each; 048 to 074 fault once each. Committed
-  red, before any code.
-- **A line with `**` is in a test only if no last bit can change what
-  it prints** (the answer one double up and one down prints the same),
-  so that another machine's `pow` can't fail a test here.
-- **The runtime was broken 22 ways on purpose, and three got through
-  the first time**: a power of two as an Int where it must be a Num,
-  the `**` test off by one at 65 bits, and a negated zero losing its
-  sign. Each was a hole in the tests, not the runtime. The model has
-  the missing edges now (a base of every number of bits, with the
-  power on each side of 64; `1024 ** 5`), and
-  `runtime/tests/zero.c` tests the sign of a zero from C, since no
-  program can see it until `atan2` comes (T79). All 22 are caught.
-- **Test 039 is retired**: it refused `**`.
-- **The driver links `-lm`.**
-- Not done here, and noted where it will be needed: a negative zero
-  given to `atan2` or `%g` (T79; steps 16 and 22).
-- **The adversarial review of the definition** (about 3.7 million
-  statements against a model of its own) found one program the
-  compiler accepted and perl refuses: a decimal literal of more than
-  250 characters, which perl stops at with `Number too long` (T91).
-  Refused now; test 093. And it **refuted the claim this step rested
-  on**, that a number's past shows in two places only: an Int of 2^53
-  or more that a double holds exactly, once used as a float, adds to
-  a whole Num as a float (T92). Nothing built is wrong by it, there
-  being no variables; step 3's proposal carries the amendment to D35
-  (its Q7), and `--` on a Num is step 5's to settle (T93).
+Built. The collector: a mark over every slot of every frame and a sweep of the heap's list, with its three knobs and the cap. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
-**Proposed 2026-11-24, and agreed the same day: Stevan took the
-recommendation on each of the five questions below, which are now D35
-(the rule, Q2), D36 (Q1), D37 (Q3) and D38 (Q4); Q5's names stand as
-proposed.** The text is kept as it was proposed, questions and all,
-since it is the reasoning. Everything here about perl was run under
-5.42.0, and the scripts are kept:
-[`briefs/step2-perl-numbers.py`](briefs/step2-perl-numbers.py) (every
-operator over every pair of 147 edge values, 129,801 operations),
-[`briefs/step2-history.pl`](briefs/step2-history.pl) (where a number's
-past shows), [`briefs/step2-literals.py`](briefs/step2-literals.py)
-(reading and printing a float), and `briefs/claims.py`.
+### 8. Subs
 
-Decisions it settles: D23 in full. Traps: T35 to T37, T40, T62, and
-T77 to T82, found writing this.
+Built. Subs: named subs with signatures, calls, `return`, context, and the limit on depth. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
-#### The picture
+### 9. Arrays and lists
 
-A number is an **Int** (64 bits, signed, exact) or a **Num** (a
-double). That much is D23. What this step has to say is which of the
-two each operation gives, and D23 has already answered: whichever
-perl gives. So the work was finding perl's rule. It is in perl's
-source, and it is one question asked of each operand:
+Built. Arrays and lists: `my @a`, elements, `$#a`, list assignment, `push` to `splice`, `foreach`, and the freeze. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
-```
- Int ............................ integral      42, -7, 2**63 - 1
- Num, whole, below 2^53 ......... integral      3.0, 1e3, 1e15, 6 / 2
- Num, anything else ............. not           1.5, 0.1, 1e16, 2**62
-```
+### 10. List operators, `$_`, list returns
 
-**perl works on whole numbers, exactly, when both operands are
-integral, and on doubles otherwise.** A float that happens to be whole
-is quietly treated as an integer, up to the point (2^53) where a
-double stops being able to hold every integer. That is why `1e15 + 1`
-is `1000000000000001` and `1e16 + 1` is `1e+16`, and it is the whole
-of what looked arbitrary in D23.
+Built. List operators, `$_` and list returns: `return LIST`, `join`, `reverse`, `for`/`map`/`grep` with `$_`, and `sort` with perl's merge ported. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
-Following it has a price, which D23 named and this step measures. A
-value in perl carries a mark of having been used as an integer, and
-[`step2-history.pl`](briefs/step2-history.pl) tried 17 earlier uses
-and 31 later looks on 41 values to find where the mark shows. **Two
-places, and no others**: a whole Num from 10^15 to 2^53 - 1 prints as
-`1e+15` before and `1000000000000000` after; and the negation of a
-Num zero is a negative zero before and a plain zero after, which only
-`atan2`, `sprintf("%g")` and a negative power can see (T79; steps 16
-and 22). The language's values carry no mark, so it faults in the
-first place (Q1) and will in the second when those builtins come.
+### 11a. Interpolation
 
-#### The rule
+Built. Interpolation: variables, elements and array slices in double-quoted strings. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
-| Operator | Both operands integral | Otherwise |
-|---|---|---|
-| `+` `-` | Exact. An Int, or `integer overflow` | The doubles, added: a Num |
-| `*` | Exact, and an Int if it fits. If not: two Ints overflow, and so does an answer from 2^63 to 2^64 - 1 (perl's unsigned integers, Q2); past that the doubles are multiplied, a Num | The doubles, multiplied: a Num |
-| `/` | The doubles, divided: a Num, so `6 / 2` is the Num 3. One exception: an Int past 2^53 that the right operand divides exactly gives the exact Int | The doubles, divided: a Num |
-| `**` | For a whole power, 0 or more: a base of 0, 1, -1 or plus or minus a power of two gives a Num, exact; any other base gives the exact Int when (bits in the base) times (the power) is at most 64; otherwise as on the right | C's `pow`: a Num |
-| `%` | As step 1 | Each operand is cut to its whole part, which must be an Int, and then as step 1: `10 % 3.7` is 1 |
-| unary `-` | An Int: negated, or `integer overflow` for -2^63. A Num: its sign changed | |
+### 11b. The census
 
-`/` and `%` by zero fault, as perl dies. A Num is always finite: a
-result that isn't faults (Q3). Precedence is perlop's: `**` binds
-tighter than unary minus and groups from the right, so `-2 ** 2` is
--4, `2 ** 3 ** 2` is 512, and `2 ** -1` is 0.5.
-
-`briefs/step2-perl-numbers.py` has this rule written out from these
-words (`language`), beside a model of perl's own code (`model`), and
-runs both against perl: the model of perl agrees with perl on all
-129,801 operations, and wherever the rule gives a value, perl gives
-the same value of the same kind. Step 1's programs mean what they
-meant: two Ints are always integral.
-
-What perl prints, and what the language does (each line was run):
-
-| Program | perl prints | The language |
-|---|---|---|
-| `say 7 / 2; say 6 / 2;` | `3.5`, `3` | the same |
-| `say 0.1 + 0.2; say 1 / 3;` | `0.3`, `0.333333333333333` | the same |
-| `say 1e3 + 1; say 1e15 + 1; say 1e16 + 1;` | `1001`, `1000000000000001`, `1e+16` | the same |
-| `say 10 ** 15; say 2 ** 10; say 2 ** 0.5; say 3 ** 40;` | `1000000000000000`, `1024`, `1.4142135623731`, `1.21576654590569e+19` | the same |
-| `say 18014398509481984 / 2; say 9223372036854775807 / 2;` | `9007199254740992`, `4.61168601842739e+18` | the same |
-| `say 1e10 * 1e10; say 5e9 * 5e9;` | `1e+20`, `2.5e+19` | the same |
-| `say 5_000_000_000 * 5_000_000_000;` | `2.5e+19` | `integer overflow`, as D23 has it: two Ints |
-| `say 1e10 * 1e9;` | `10000000000000000000` | `integer overflow`: perl's answer is an unsigned integer (Q2) |
-| `say 9223372036854775807 + 1.0;` | `9223372036854775808` | `integer overflow`, the same way |
-| `say 1e15; say 2 ** 50; say 4000000000000000 / 2;` | `1e+15`, `1.12589990684262e+15`, `2e+15` | a fault at `say`: each is a whole Num in the window (Q1). `say 1e15 + 0;` prints `1000000000000000` in both |
-| `say 1e16; say 2 ** 62;` | `1e+16`, `4.61168601842739e+18` | the same: past 2^53 perl never takes a Num for an integer |
-| `say 9**9**9; say 1e308 * 10;` | `Inf`, `Inf` | `float overflow` (Q3) |
-| `say (-8) ** 0.5`, bracketed | `NaN` | `not a number` (Q3) |
-| `say 1 / 0; say 1.5 / 0.0; say 0 / 0;` | dies, each | `division by zero` |
-| `say 10 ** 4611686018427387904;` | `0`, and `9 **` the same is `1` | `float overflow`: perl's test for "fits in 64 bits" wraps (T77) |
-
-#### The questions
-
-**Q1. Where a whole Num faults when it is made a string.** D23 says
-"10^15 or more". The measurement says the past shows only from 10^15
-to 2^53 - 1: at 2^53 and beyond perl never treats a Num as an
-integer, so `say 1e16` and `say 2 ** 62` print one way always.
-(a) **Recommended: fault from 10^15 up to, not including, 2^53**
-(9007199254740992). It agrees with perl on everything D23's line
-would have faulted needlessly. (b) As D23 has it, 10^15 or more:
-one bound to remember instead of two, and `say 1e16` faults.
-Either way `+ 0` is the way through, in perl and here: it makes the
-Int. The message needs your ear; proposed: `fault: a whole float this
-size prints two ways in perl (add 0 to print the integer)`.
-
-**Q2. Overflow with a Num in it.** D23 settled two Ints: overflow
-faults. With a Num among integral operands, perl's exact answer can
-still leave the Ints, and then: from 2^63 to 2^64 - 1 perl keeps an
-exact unsigned integer, which the language doesn't have, so that has
-to fault; beyond, perl multiplies the doubles and gives a Num.
-(a) **Recommended: as the table has it.** `1e10 * 1e10` is `1e+20`,
-as a float program expects, and `1e10 * 1e9` faults, which is odd
-but narrow and loud. For `+` and `-` the table is simpler than perl
-(any answer outside the Ints faults): the case needs an Int within
-2^53 of either end. (b) Fault whenever whole-number arithmetic
-leaves the Ints, Num or not. One sentence instead of three, and
-`1e10 * 1e10` and `1.5e10 * 1e10` fault, since both are whole.
-
-**Q3. Infinity and NaN.** perl has both as values, prints `Inf`,
-`-Inf` and `NaN`, and gets them silently from `9**9**9`, `1e308 *
-10`, `0 ** -1`, `(-8) ** 0.5`, and the literal `1e400`.
-(a) Values, as perl. Then every later step owes perl's answers for
-them: `NaN <=> 1` is undef, `-7 % (9**9**9)` is `Inf`, the strings
-`"inf"`, `"nan"` and `"Infinity"` are numbers, and a negative zero
-shows through `0 ** -1` (T79).
-(b) Infinity a value, NaN a fault. Keeps `my $min = 9**9**9;`, the
-idiom for "larger than anything". Needs `0 ** -1` to fault as a
-division by zero, and `%` to refuse an infinity.
-(c) **Recommended: both fault. A Num is finite.** `float overflow`
-for a result too large, `not a number` for one with no real answer,
-and a float literal too large for a double is refused. It is what
-the Ints already do at their ends, it removes a family of perl's
-oddest answers from every later step, and it costs the `9**9**9`
-idiom, loudly. (perl 5.40 has `inf` and `nan` builtins of its own;
-both are still experimental and warn, so neither is a way round.)
-
-**Q4. Which literals.** In, as perl has them: `1.5`, `.5`, `1e3`,
-`1.5e-3`, `1E3`; hex, binary and octal as `0x1F`, `0b101`, `0o17`,
-in either case, up to 32 bits (past that perl warns `non-portable`,
-so D15 refuses); `_` between two digits (`1_000`, `0xff_ff`; perl
-warns of any other: T82). Two cuts proposed:
-- **Octal by a leading zero, `017`: cut.** It is the trap T24 was
-  written about (`010` is 8), `0o17` says it plainly, and a leading
-  zero then stays the refusal it is today. `SURFACE.md` has it In.
-- **`1.`, a point with nothing after it: cut.** `.5` stays. Nobody
-  writes `1.` on purpose, and from step 3 a dot after a number is
-  concatenation (`say 1.5 .5;` prints `1.55`: T78).
-Also refused, with nothing to choose: a hex float (`0x1p3`: Later
-in `SURFACE.md`); a number hard against a dot or another number
-(T62, T78); a digits-only literal past 2^63 - 1, which perl turns
-into an unsigned integer and then a float in silence (T81): write
-`1e19`.
-
-**Q5. The faults' names.** `integer overflow` (also for the
-unsigned band of Q2), `division by zero`, `modulus by zero` (step
-1's), `float overflow`, `not a number`, `modulus of a number outside
-the integers` (for `1e20 % 7`: perl has an answer, by another
-route), and Q1's. Say if any should read otherwise.
-
-#### How a Num prints
-
-As perl prints it, which is C's `%.15g`: `0.1 + 0.2` is `0.3`, `1e21`
-is `1e+21`, `1 / 3` is `0.333333333333333`, `3.0` is `3`. A zero
-prints `0` whatever its sign. perl reads a decimal literal to the
-correctly rounded double, as C, Python and JavaScript do
-(`briefs/step2-literals.py`: 60,029 literals, no difference in the
-reading or the printing), so the compiler reads it with JavaScript's
-own and writes the double's bits into the C.
-
-#### The build, once the questions are answered
-
-- **`t/models/num.py` first, red before any code**: the rule above
-  from Python's integers and floats (and C's `pow`, through
-  `ctypes`), over the edges, a test an operator as `arith.py` does,
-  and a fault test for each kind of fault at each edge. The oracle
-  holds perl to the same answers. `briefs/step2-perl-numbers.py` is
-  its starting point and is not it.
-- **An adversarial review of this proposal** before the build, as the
-  rules ask; and the compiler held to the reviewer's model, as step 1
-  was.
-- **Lexer**: the numeric literals, each a token with its text; the
-  refusals of Q4. **Tree**: a `num` node beside `int`. **Names**: `/`
-  and `**` live, in the rows they already have. **Checker**: a
-  literal's range. **Code generator**: a Num literal as its 64 bits.
-  **Runtime**: the Num tag; `rt_div` and `rt_pow`; each of step 1's
-  operators asking the one question; `rt_say` for a Num; the faults.
-- **By hand**: precedence and grouping of `**`; every literal form;
-  each refusal; the lines of the table above as tests.
-- **One risk to watch on the Mac**: `**` with a fractional operand is
-  the C library's `pow`, and two libraries can differ in the last
-  bit. perl and the compiled program use the same one on the same
-  machine, but the `.expected` files are written on this one. `+ - *
-  /` are exact by IEEE and can't differ.
-- Leave out: comparison (step 4), strings as numbers (step 3),
-  `int`, `sqrt`, `abs` and the bit operators (step 22), `++`.
-
-### 3. Strings (done)
-
-Referee: perl. Size: large.
-
-**Built 2026-11-24**, by Fable 5.2, as agreed below, and with these
-differences and findings:
-
-- **The model first, and perl agreed with it almost everywhere.**
-  `t/models/str.py` writes 100 to 116 (about 15,000 lines: every
-  operator over strings and numbers at the edges of D40, every way of
-  writing a number in a string, `substr` and `index` over every
-  position, the rest) and 62 programs that fault once each. perl 5.42
-  printed the model's answer for every line but one family, below.
-  The compiler passed all of them the first time it ran.
-- **`substr` has a second way to be outside its string** (T96): a
-  piece that starts and ends before the beginning. perl warns, so it
-  faults; the proposal had only the start past the end. The model
-  found it, 90 lines of 995.
-- **Five more refusals and faults than the proposal had, each because
-  perl warns or answers with garbage**, found by the model's tests
-  and by writing the hand tests: a sign after a named unary operator
-  that perl calls ambiguous, `length - 5` (T94); `\x` with one hex
-  digit, and an octal escape cut short by an 8 or a 9 (T95); a count
-  or a character's number below zero before it is cut, `"a" x -0.5`
-  (T98); a whole number wanted that isn't an Int once cut, where
-  perl's `substr("abc", 0, 1e30)` is `ab` (T97). And one refusal of
-  taste: a backslash before a tab or the end of a line. D41 to D44
-  carry them.
-- **One thing the proposal's table had and the first rule didn't**: a
-  string of the digits of -2^63 is that Int. The evidence script holds
-  under every past without the special case that had faulted it.
-- **`-CSDA` is gone from the oracle** (D39), and three fixtures in
-  `t/checks/` go red if it comes back: it was put back on purpose to
-  see them fail.
-- **The lexer keeps its own count of where it is**: after a value a
-  dot is an operator and `x` is one. D29 has the parser tell the
-  lexer; the token before says the same, until `/` can begin a
-  pattern.
-- **Strings are on the heap and never freed** while the program runs:
-  a list of blocks on the context, released at the end and at a
-  fault, so the sanitizers find nothing left. Step 7 brings the
-  collector.
-- **Test 092 changed sides**: `say 1.5 .5;` was refused and is now
-  perl's `1.55`.
-- **The runtime was broken 70 ways on purpose** (kept:
-  `briefs/step3-mutations.py`). Eight got through. Six were holes in
-  the tests, each closed by a fault test (180 to 186): a fault that
-  never happens is invisible to a test of what prints, so every fault
-  needs a test of its own at its edge. Two changed nothing a program
-  can see, and one of those was a condition that could never be
-  false, since removed.
-- **The adversarial review of the definition** was run beside the
-  build, by a reader with only the proposal's words and perl, who
-  wrote a model of its own: 2.9 million statements with literal
-  operands (no disagreement in arithmetic at all: where the rule
-  doesn't fault, its answer is perl's), 1.2 million random statements
-  over the whole grammar, and 82 million cases of one value used two
-  ways. Twelve findings. Eight the build had met already (T94 to
-  T98). Four it had not, and each is fixed, with a test: `say ("(");`,
-  where perl counts the bracket in the string and warns (T100);
-  `say(("a") x 3)`, a list to perl (T101, refused until step 9); a
-  string like `"1.99999999999999999"` where a whole number is wanted,
-  which perl cuts to 1 or to 2 by its past (T103: **the claim that a
-  value's past shows nowhere the rule doesn't fault was refuted again,
-  in this one place, and holds on the 82 million cases with it
-  closed**); and a sign on the line below a named unary operator.
-- **One finding was a question, T102, and is D46 now.** perl works a
-  constant `x` out as it compiles, so a count too large for memory
-  stops perl before the program starts, having printed nothing, where
-  the language prints what came before and faults. That isn't the
-  beginning of what perl prints (D12). Stevan's answer (2026-11-25):
-  a perl that runs out of memory as it compiles is outside the
-  promise. The other option was a constant folder in the compiler.
-- **The compiler was held to the reviewer's model and to perl**
-  (`briefs/step3-review/compiler.py`): 106,000 random statements over
-  the whole grammar, half of them with newlines and comments for
-  blanks. The model prints for 55,002 of them; the compiler prints
-  what perl prints for 54,969 and refuses 33, each for one of two
-  rules where it is stricter than the model (brackets round the left
-  of `x` in `say`'s argument; a sign on the line below a named unary
-  operator). Of the statements the model faults on or refuses, 1,800
-  were tried one to a program. Nothing WRONG.
-- `make test` takes about two minutes now, most of it perl run eight
-  times over each test by the oracle. No test asks perl for a long
-  string: the first draft of two did (2 GB, as perl compiled them,
-  eight times each), and the machine killed processes for it.
-- An identifier past ASCII (SURFACE had it at this step) waits for
-  step 5, where names begin.
-
-**Proposed 2026-11-24, and agreed the same day: Stevan took the
-recommendation on each of the seven questions below, which are now
-D39 (Q1), D40 (Q2), D41 (Q3), D42 (Q4), D43 (Q5), D44 (Q6) and D45
-(Q7, which amends step 2's D35).** The text is kept as it was
-proposed, since it is the reasoning. Everything here
-about perl was run under 5.42.0:
-[`briefs/step3-strings-as-numbers.py`](briefs/step3-strings-as-numbers.py)
-(strings and numbers under every past perl can give them: 41,594
-operations) and `briefs/claims.py`. Traps: T34, T38, T45, T47, T57,
-T69, T73, T78, and T83 to T93, found writing this and by the review
-of step 2.
-
-#### The picture
-
-A third kind of value, the **Str**: a sequence of Unicode characters,
-immutable (D24). This step brings the literals, `.` and `x`, seven
-builtins, `print`, and the two crossings between strings and numbers.
-
-```
-   "12" + 1        a Str where a number is wanted  --->  Int or Num     (Q2)
-   "n = " . 0.3    a number where a string is wanted --->  Str          (settled: what say prints)
-```
-
-A number as a string is settled: what `say` prints (D36's fault
-included). **A string as a number is the hard half**, and D23 saw
-only part of it. perl decides what a string is worth the first time
-it is used as a number, and keeps the answer in the value; and it
-decides differently for a first use that wants an integer and one
-that wants a float. So one string can have two numeric values:
-
-```
-my $s = "3.0";                            my $s = "3.0";
-                                          my $t = $s > 0.5;
-say $s + 9007199254740990;                say $s + 9007199254740990;
-# 9.00719925474099e+15                    # 9007199254740993
-```
-
-`step3-strings-as-numbers.py` asks perl for every answer it can give
-(each operand fresh, after a float use, after an integer use): for
-9,596 of 41,594 operations there is more than one. A value in the
-language has no past, so the rule has to give perl's answer where
-every past agrees and fault where they differ (Q2). The review of
-step 2 found the same thing in plain numbers, where step 2's own
-search had missed it (Q7).
-
-#### The language at step 3
-
-- **Literals.** `'...'` with `\\` and `\'`. `"..."` with the escapes
-  of Q5, and no interpolation: an unescaped `$` or `@` is refused
-  until step 16 (T34). A string may run over lines.
-- **`.`** joins two values as strings, at the level of `+` and `-`.
-  **`x`** repeats a string, at the level of `*`: `"ab" x 3`.
-- **Builtins**: `length`, `uc`, `lc`, `ord`, `chr`, `substr` (reading,
-  two or three arguments), `index` (two or three). Q3.
-- **`print`**, as `say` without the newline: one argument, a statement.
-- **`use utf8;`** for a source with characters past ASCII, on a line
-  before the first of them (T73); **`use open`**, Q1.
-- A Str where a number is wanted, and a number where a string is.
-
-Left for later steps, and refused until then: interpolation, `q`,
-`qq`, heredocs, `sprintf`, `join`, `reverse`, `ucfirst`, `lcfirst`,
-`rindex`, four-argument `substr` (16); `eq` and the comparisons (4);
-lists, so `say "a", "b";` (9, 10); case mapping past ASCII (T45).
-
-#### The questions
-
-**Q1. Text past ASCII on standard output.** D24 says the streams are
-UTF-8, and the oracle runs perl with `-CSDA` to make perl agree. But
-the file alone doesn't say so: plain `perl FILE` prints `é` as the
-one byte E9, and `☺` as UTF-8 with a `Wide character` warning.
-(a) As it is: nothing in the file, and D2 carries a footnote, "with
-perl's streams as UTF-8".
-(b) **Recommended: the file says it, and only when it needs to.**
-`use open ':std', ':encoding(UTF-8)';` joins the closed list of
-pragmas (D16), after `use v5.42;` and beside `use utf8;`. With it,
-plain perl prints UTF-8, and so does the language. Without it,
-printing a character past ASCII is a fault, since perl would print
-something else (one byte) or warn. A program that prints only ASCII
-needs nothing. The oracle then runs plain `perl FILE`, with no
-switches, which is D2 as written; D10's `-CSDA` goes. It is also what
-your own style guide asks for.
-(c) Require the line in every program: no fault to explain, and
-three lines of preamble on `say 42;`.
-
-**Q2. Which strings are numbers, and what of the two answers.** In
-silence perl takes: digits; digits with a point; an exponent; a sign;
-blanks before and after (so `"12\n"`, a line just read, is 12). It
-warns on anything else (`""`, `"abc"`, `"12abc"`, `"0x10"`,
-`"1_000"`), so those fault (D15). It also takes `"Inf"`, `"NaN"` and
-`"0 but true"` in silence: D37 makes the first two faults, and I
-propose the third is one too. Then, by how the string is written:
-
-| The string | perl, by the string's past | Proposed |
-|---|---|---|
-| Digits: `"12"`, `" -12 "`, `"012"` (which is 12) | always the integer | The Int; a fault past the Ints |
-| An exponent, whole, below 2^53: `"1e3"`, `"1.5e1"` | always the integer | The Int |
-| An exponent, whole, 2^53 or more: `"1e16"` | the integer, or the float: `"1e16" + 1` is `10000000000000001` or `1e+16` | A fault (D23 has this) |
-| A point or exponent, not whole: `"1.5"`, `".5"`, `"1e-3"` | always the float | The Num |
-| A point, no exponent, whole, below 2^53: `"3.0"`, `"5."`, `"0.0"` | the float, or the integer once it has been used as a float | See below |
-| A point, whole, 2^53 or more: `"10000000000000000.0"` | always the float | The Num |
-
-The fifth row is the new one. `"3.0" + 1` is 4 either way, and the
-two answers differ only when something is too large for a double to
-hold exactly, as in the example above.
-(a) **Recommended: such a string is the Num, arithmetic with it is
-float arithmetic (perl's answer for a string with no past), and it
-faults when whole-number arithmetic would have given another answer**:
-when the other operand, or the exact answer, is 2^53 or more. So
-`"3.0" + 1` is 4, `"10.00" * 3` is 30, and the example above faults.
-The model has this rule and never gives a value perl doesn't, under
-any past, on the 41,594 operations.
-(b) A string with a point or an exponent that is whole is not a
-number at all: `"3.0" + 1` faults. One sentence, and a price list
-read from a file stops at `"10.00"`.
-
-A minus sign before a string has the same trouble, and one more:
-perl negates `"+0"` as text, into the string `-0`. Proposed: the
-string must be a number, the answer is a Num, and a whole number of
-2^53 or more, or a string that starts with `+`, is a fault. T47's
-`-"foo"` (which perl makes `-foo`) is a fault as not a number.
-
-**Q3. The builtins, and how they are called.** `length`, `uc`, `lc`,
-`ord` and `chr` take one argument, and are written as perl's named
-unary operators are, with brackets or without: `length $s` in time,
-`length "abc"` now. Without brackets the argument runs over
-arithmetic and `.` and stops before a comparison, which is perl's
-rule and has a trap in it that falls out loudly: `length "abc" + 1`
-is `length("abc" + 1)`, a fault. `substr` and `index` take two or
-three arguments, and **I propose brackets are required on them**:
-perl allows `substr $s, 0, 1`, and it is the list-operator parsing
-D21 is wary of, for a spelling nobody uses. (`ord` and `chr` aren't
-in the outline; D24 needs some way to make a character and to look
-at one.) What they do at the edges is perl's, enumerated by the
-model: `substr("abcdef", -9, 3)` is empty in silence, and
-`substr("abcdef", 7)` warns, so that one faults (`substr outside of
-string`). `uc` and `lc` fault on a character past ASCII until a step
-brings perl's tables (T45).
-
-**Q4. Which characters a string may hold.** perl's strings hold any
-number as a "character": surrogates, numbers past U+10FFFF, anything
-below 2^63. It builds them in silence and warns when one is printed.
-(a) **Recommended: a character is a Unicode scalar value** (0 to
-U+10FFFF, less the surrogates). `chr` of anything else is a fault,
-and such an escape in a literal is refused. The 66 noncharacters
-(U+FFFE and its kin) are characters, and printing one is a fault,
-because perl warns there (D15).
-(b) As perl: anything in a string, and the fault only at printing.
-
-**Q5. Escapes in double quotes.** In, as perl has them: `\n \t \r \f
-\b \a \e \0`; `\\ \" \$ \@`; `\x41`, `\x{263A}`; octal `\101`
-and `\o{101}`; `\N{U+263A}`. A backslash before any other
-punctuation mark is that mark (perl says nothing). Refused: a
-backslash before any other letter or digit (`\q`, `\8`: perl warns);
-`\x` with no digits after it, and `\x{}` (perl gives a NUL, in
-silence: T86); `\c`; `\N{name}`, which needs the names of every
-character; and `\U \L \u \l \Q \E \F`, which belong with
-interpolation (step 16).
-
-**Q6. Small cuts, and the faults' names.**
-- `x` is a word on its own: `"ab" x 3`. `"ab"x3` and `"ab" x3` work
-  in perl and are refused (T57). Its count is cut to a whole number;
-  a negative one is a fault (perl warns), as is a string that isn't a
-  number.
-- A dot after a blank is concatenation, as in perl: `1 .5` is `15`
-  (T90). Hard against a number it stays refused (D38).
-- New faults: `not a numeric string`; `two answers in perl` for Q2's
-  cases (the wording to be settled with the code); `substr outside of
-  string`; `negative repeat count`; `not a character` (Q4); `a
-  character past ASCII printed without use open` (Q1); `uc` and `lc`
-  past ASCII.
-
-**Q7. A hole in D35, found by the review of step 2.** D35 says two
-integral operands are added, subtracted and multiplied as whole
-numbers. perl has a shortcut in front of that rule: when both
-operands carry a float, it works in floats; and an Int that has been
-used as a float carries one from then on, if a double holds it
-exactly.
-
-```
-my $x = 10000000000000000;                my $x = 10000000000000000;
-                                          my $t = $x / 3;
-say $x + 1.0;                             say $x + 1.0;
-# 10000000000000001                       # 1e+16
-```
-
-Without variables nothing has a past, so nothing built is wrong: `say
-10000000000000000 + 1.0;` prints `10000000000000001` in perl and
-here. From step 5 it would be. The two answers always differ in what
-they print, so the only sound rule is a fault.
-(a) **Recommended: in `+`, `-` and `*`, a whole number of 2^53 or
-more that a double holds exactly (10^16, 2^60, a nanosecond clock)
-faults when the other operand is integral and not an Int**: a whole
-Num, or a string. With another Int, perl works on integers whatever
-came before, and nothing changes; with a Num that isn't whole it
-works on floats whatever came before. Two Ints are the common case
-and are untouched. The model has this, and holds under every past.
-(b) Leave D35 as it is until step 5, and decide there. The rule would
-then change under programs already written against it.
-
-#### The build, once the questions are answered
-
-- **`t/models/str.py` first, red before any code.** Python's `str` is
-  D24's string, code point for code point. The model writes: every
-  operator over strings and numbers at the edges of Q2; `substr` and
-  `index` over every position from well before to well past each of a
-  few strings; `x`, `.`, `length`, `ord`, `chr`, `uc`, `lc`; and a
-  fault test for each fault. perl confirms each line.
-  `briefs/step3-strings-as-numbers.py` is its starting point.
-- **An adversarial review of this proposal** before the build, and of
-  the claim behind Q2 (that a string's past shows nowhere the rule
-  doesn't fault).
-- **The lexer learns where it is**: after a value, a dot is an
-  operator and `x` is one; before one, a dot begins `.5` (D29 said
-  the parser would tell it). **Strings on the heap**, allocated and
-  never freed until step 7 brings the collector. **The oracle** loses
-  `-CSDA` if Q1 is (b).
-- Leave out: everything listed above as later.
-
-### 4. Booleans, undef, comparison, logic (done)
-
-Referee: perl. Size: large.
-
-**Built 2026-11-25**, by Fable 5.2, as agreed below, and with these
-differences and findings:
-
-- **The model and perl agree on every line**: `t/models/bool.py`
-  writes 300 to 307, about 13,000 lines (every comparison over the
-  edges of D35 and D40, truth of every kind of value, what each
-  logical operator gives, a boolean wherever a number or a string is
-  wanted, what is not worked out) and 40 programs that fault once
-  each, an undef in every place that wants a value among them. perl
-  5.42 printed the model's answer for each.
-- **The model was not written first this time.** The compiler was,
-  and the model the same hour, from the definition and not from the
-  compiler; it found nothing in the runtime. The order matters less
-  than that the two are separate derivations, but the plan said
-  model first, and step 5 should do it that way.
-- **One refusal more than the proposal had** (T109, D51): in a list
-  of arguments a word operator takes the list. `substr("abcdef", not
-  0, 1)` is `abcdef` in perl, in silence, `not` having taken `0, 1`.
-  So `not`, `and`, `or` and `xor` are in brackets of their own there.
-- **T101's refusal follows the list down** (T104): through the right
-  of `||`, `&&`, `//`, `or`, `and` and both branches of `? :`.
-- **The generated C has its first branches**: an operand that may not
-  be worked out is an `if` round its statements, with the value in a
-  temporary declared before it. Breaking that on purpose, both ways,
-  fails tests 305, 307 and 362.
-- **The runtime was broken 50 ways on purpose**
-  (`briefs/step4-mutations.py`): 49 caught the first time, and the
-  other changes nothing a program can see (a whole Num is below 2^53,
-  so beside it an Int's double is on the same side as the Int).
-- 364 and 360 to 363 are by hand with perl's answers: how the new
-  rows group, each line chosen so that a wrong grouping prints
-  something else; 380 to 407 are the refusals.
-- **The adversarial review of the definition** ran beside the build:
-  1.26 million random statements over the whole grammar, 950,000
-  comparisons, and a search of pasts by a method of its own (every
-  state perl can put a variable in, found breadth-first through 134
-  kinds of use, then every look in every state: 18 million looks; and
-  207,000 whole programs). **The claim that no comparison, test of
-  truth or boolean turns on a past the language doesn't fault was not
-  refuted**, the first of three such claims to stand. Two findings.
-  One the build had met (T109). The other is new in perl 5.42: it
-  warns of a precedence problem when an unbracketed `!` is the left
-  operand of a comparison, `!$x == $y` (T115). Refused now, test 407;
-  D50 carries it.
-- **The compiler was held to the reviewer's model and to perl**
-  (`briefs/step4-review/compiler.py`), as step 3's was: 83,000
-  random statements, of which the model prints for 37,103. The
-  compiler prints what perl prints for 36,866 and refuses 236, by
-  rules where it is the stricter (a bare `not` as a last argument,
-  `!` before `<=>`). The one left over is D46's case: a constant
-  perl can't build, in an operand that is never worked out.
-
-**Proposed 2026-11-25, and agreed the same day: Stevan took the
-recommendation on each question below, which are now D47 (Q1), D48
-(Q2), D49 (Q3, and what had nothing to choose), D50 (Q4) and D51
-(Q5).** The text is kept as it was proposed. Everything here about perl was run under
-5.42.0: [`briefs/step4-comparisons.py`](briefs/step4-comparisons.py)
-(every comparison, test of truth and boolean in arithmetic, under
-every past of each operand) and `briefs/claims.py`. Traps: T33, T39,
-T51, and T104 to T108, found writing this.
-
-#### The picture
-
-Two more kinds of value, and the operators that ask questions.
-
-```
-            as a number      as a string       true?
- undef      a fault          a fault           no
- false      0                ""                no
- true       1                "1"               yes
- Int, Num   itself           as say prints     unless it is zero
- Str        by D40           itself            unless it is "" or "0"
-```
-
-A comparison gives a **boolean**: `true` or `false`, which are also
-words a program may write. **undef** is the one value that is no
-value: asking whether something is defined, or true, is all that may
-be done with it. Then the ladder, perlop's, tightest first; this step
-adds what is in capitals:
-
-```
- **
- NOT-SIGN !, and the signs - +
- * / % x
- + - .
- length uc lc ord chr DEFINED            (the named unary operators)
- < > <= >= LT GT LE GE
- == != <=> EQ NE CMP
- &&
- || //
- ? :
- NOT
- AND
- OR XOR
-```
-
-**What I expected to be the hard part wasn't.** Steps 2 and 3 each
-claimed that a value's past shows nowhere their rule doesn't fault,
-and each had that refuted by a review. So before writing this I asked
-perl first: 57,376 numeric comparisons, each under 25 pairs of pasts
-(fresh, used as a float, as an integer, as a string, as both), 12,412
-string comparisons and tests of truth, and 2,400 uses of a boolean in
-arithmetic. perl has more than one answer for 8,609 of the
-comparisons, every one of them a string D40 already faults on. The
-rule is D35's one question again and needs no new fault. (The reason
-is in perl's source: it marks a number as carrying a float only when
-the float is exactly the number, so two whole numbers past 2^53 that
-differ are never compared as the one double they share.) The review
-will try to refute it with more pasts than my five.
-
-What is hard is how perl reads the words, which is where Q2, Q4 and
-Q5 come from.
-
-#### The language at step 4
-
-- **`true` and `false`**, bare; and the results of the comparisons,
-  of `!`, `not`, `xor` and `defined`. Q1.
-- **`undef`**, bare, and **`defined`**, a named unary operator like
-  `length`. Q2.
-- **`== != < <= > >=`** and **`<=>`**: both operands as numbers
-  (D40: a string that isn't a number faults). Both integral, the
-  whole numbers compared exactly; otherwise the doubles compared, so
-  `9007199254740993 == 2 ** 53` is true, as in perl (T39). `<=>` is
-  the Int -1, 0 or 1.
-- **`eq ne lt le gt ge`** and **`cmp`**: both operands as strings, a
-  number being what `say` prints for it (so `10 lt 9` is true, `0.1 +
-  0.2 eq 0.3` is true where `==` is false, and D36's fault applies),
-  compared character by character. No locale.
-- **Truth is perl's**: false is undef, `false`, a number that is
-  zero, the empty string, and the string `"0"`. `"0.0"`, `"00"` and
-  `" "` are true.
-- **`!`**, at the level of the signs, gives a boolean. **`&&`, `||`
-  and `//`** give one of their operands, not a boolean: `2 || 3` is
-  2, `0 && 1` is 0, and `//` asks defined, not true. The right
-  operand is not worked out unless it is needed, so `1 || 1 / 0` is
-  1, and a fault there doesn't happen. **`? :`**, grouping from the
-  right, works out one branch.
-- **`not`, `and`, `or`, `xor`**: `not` and `xor` give booleans, `and`
-  and `or` an operand. Q5.
-- Faults: `undef where a number is wanted`, `undef where a string is
-  wanted` (which is what `say undef` is).
-
-Left for later, and refused: `^^` (new in 5.40), `~~`, the bit
-operators and shifts, `<` `>` chains (Q4), `unless`-style words,
-assignment.
-
-#### The questions
-
-**Q1. What a boolean is, when it isn't being tested.** perl prints
-`true` as `1` and `false` as an empty string, adds them as 1 and 0,
-and says nothing: `say 1 == 2;` prints an empty line, `true + 1` is
-2, `false . "x"` is `x`. And false is not the empty string: `"" == 0`
-warns and `false == 0` doesn't.
-(a) **Recommended: as perl.** A boolean is a kind of its own; as a
-number it is the Int 1 or 0, as a string `"1"` or `""`, in silence.
-D15 already says what perl does silently stays, and `$count += $x >
-3` is ordinary Perl. The script holds "the Int 1 or 0" to perl beside
-every other operand under every past.
-(b) A boolean is only for testing: as a number or a string it faults,
-printing included. Stricter than perl in the way a typed language
-would be, and `say $a == $b` stops.
-
-**Q2. Where `undef` may stand.** To perl `undef` is an operator that
-takes an argument, the thing to make undefined, and it takes what
-follows for one whenever it can (T105): `undef * 2` is undef of a
-glob called `2`, in silence; `undef + 1`, `undef < 1` and `undef x
-3` don't compile; `undef == 1` and `undef // 1` are read as written.
-(a) **Recommended: bare `undef` may be followed by `)`, `,`, `;`,
-`?`, `:` or a logical operator (`//`, `||`, `&&`, `and`, `or`,
-`xor`), and by nothing else.** That is every place it is useful.
-Before any other operator it is refused, with a message that says to
-write `(undef)`; and there it faults when the program runs, since
-undef is no number and no string (D15). `undef(...)` with an
-argument is the operator on a variable, already cut.
-(b) Always in brackets, `(undef)`, wherever it is an operand: one
-rule, and `$x // undef` needs brackets it doesn't need in perl.
-With either: **`length(undef)` is undef**, in silence, as perl has
-it, and `defined`, `//`, `!` and the tests of truth take an undef;
-everything else that wants a number or a string of it faults.
-
-**Q3. Nothing to choose, but worth your eye: `&&` and `||` give an
-operand.** `say 0 || "x";` prints `x` and `say 5 && 7;` prints 7. It
-is what makes `$x || "default"` work, and it means these two are not
-"boolean operators" in the language's types later (step 25). The
-alternative, booleans only, isn't Perl.
-
-**Q4. Chains.** Since 5.32 perl chains comparisons of one row: `1 < 5
-< 3` is `1 < 5 && 5 < 3`, false; `1 != 1 == 0` is `(1 != 1) && (1 ==
-0)`, false, where reading from the left gives true (T108). `<=>` and
-`cmp` don't chain and don't compile in one.
-(a) **Recommended: refuse two operators of one row with no brackets
-between them**, as `SURFACE.md` already has it (Later). `1 < 2 == 1`
-is fine, being two rows. Nothing is lost that brackets or `&&` don't
-say.
-(b) Chain as perl does. It is in the language of the day, `0 <= $i <
-$n` reads well, and it costs the rule that the middle operand is
-worked out once. A later step can take it without breaking a program
-that (a) accepts.
-
-**Q5. `not`, `and`, `or`, `xor`.** Two traps.
-The first has one answer. These bind more loosely than `say` does:
-`say 0 or 2;` is `(say 0) or 2`, prints `0`, and perl warns; `say
-true and false;` prints `1` and perl says nothing at all (T106). So
-**a word operator after `say`'s argument is refused**, and inside
-brackets, `say(0 or 2)`, it is the argument's. `... or die` comes
-with `die` (step 15).
-The second is a choice. `not 0 || 1` is `not (0 || 1)`, false. But
-`not(0) || 1`, and `not (0) || 1`, are `(not 0) || 1`, which is 1: a
-bracket after `not` is all it takes, as after `length` (T107).
-(a) **Recommended: refuse an operator that binds tighter than `not`
-after `not (...)`.** `not ($a == $b)` is fine; `not ($a) || $b` is
-refused, with a message that says which brackets to add. It is T25's
-rule for `say (...)`, for the same reason: the two readings differ in
-silence.
-(b) As perl, which is also what D41 does for `length ("ab") . "c"`.
-Consistent, and a known trap kept.
-
-#### The build, once the questions are answered
-
-- **`t/models/bool.py` first, red before any code.** The comparisons
-  over the Ints, Nums and strings at the edges of D35 and D40 (it
-  imports `str.py` and `num.py`); truth of every kind of value; what
-  each operator gives, operand or boolean; a boolean wherever a
-  number or a string is wanted; and a fault test for each fault at
-  its edge, an undef in each place that wants a value.
-- **An adversarial review of this proposal**, started with it: the
-  definition against perl, and the claim that no comparison turns on
-  a past the rule doesn't fault.
-- **By hand, with perl's answers**: precedence and grouping, each
-  line chosen so that two readings print differently; what each
-  operator leaves unevaluated, by a fault that doesn't happen;
-  spellings (`1<2`, `"a"lt"b"`, `1?2:3`); each refusal.
-- **Lexer**: `true`, `false` and `undef` end a value, so an operator
-  comes next; the word operators after a value. **Parser**: the
-  rows, `? :`, the rule for one row; what may follow `undef`. **The
-  checker**: T101's list context goes down through the right of `||`,
-  `&&`, `//`, `or`, `and` and both branches of `? :` (T104).
-  **Generated C**: the first branches. An operand that may not be
-  worked out is a block of its own, entered or not: `if` and a
-  temporary, no `goto`. **Runtime**: two tags, undef and boolean;
-  `rt_truth`; the comparisons; every operator's fault for an undef.
-- Leave out: variables, so `defined $x` and `$x // 1` wait for step
-  5; `if` and the other statements (5, 6); `^^`; chains unless Q4 is
-  (b).
-
-### 5. Lexical scalars, assignment, blocks, `if` (done)
-
-Referee: perl. Size: large.
-
-**Built 2026-11-25**, by Fable 5.2 (the size the line asks for), as
-agreed below, and with these differences and findings:
-
-- **The model was written first, and was red before there was any
-  code** (`t/models/var.py`, commit 529a134). It is the first model
-  of statements: a program is a list of them run against scopes of
-  places, and an expression gives a place or a value, so that a late
-  read is the model's own and not the compiler's. It writes 500 to
-  504, about 5,000 lines on which perl 5.42 agrees with it (every
-  `++` and `--` over D52's table, fresh and after the variable has
-  been used each way; every assigning operator over step 3's and 4's
-  values; each shape of late read; scopes; `if` chains with each arm
-  taken and not), and 29 programs that fault once each, 520 to 546
-  and 550, 551.
-- **Holding the model to perl found two things before the compiler
-  existed.** A row of dots is one operation to perl, which reads
-  every piece of it late: `$x . "a" . ($x = 5)` is `5a5` (T117). And
-  an empty bare block is an anonymous hash (T116). The second is
-  refused. The first is **D57**: a concatenation in
-  which a later piece changes a variable an earlier piece reads is
-  refused. It was not in what Stevan agreed, and he took it when he
-  saw it, the same day. T110's row had `$x . ""` down as a value,
-  which it isn't beside another dot.
-- **The compiler went green on the model's 32 tests the first time
-  it ran**, which is what a model written first is for; what was
-  wrong was found by asking perl about what the model doesn't write.
-  `if (!($x = 5))`, `if (not $x = 5)` and `if (+($x = 5))` warn in
-  perl and were accepted: D53's rule now goes through `!`, `not` and
-  a unary plus (T112's row said perl was quiet under `!`; it is, in
-  `say(!($x = 5))`, and not in a condition). `$x = undef if $y;` was
-  refused and is plain perl. A fault in the test of a modifier that
-  spans lines named the line of the `if`, where perl names the line
-  the statement starts on (T118). After `$x++` the lexer expected a
-  value, so `$x++ or ...` and `$x++ x 3` didn't parse.
-- **A statement is one assignment**: `$x = 1 and $y = 2;` is refused
-  (D56 says what a statement is; perl also warns of this one, `Found
-  = in conditional`).
-- **A new pass**, `resolver.ts`, as D29 drew it: each variable to its
-  `my`, by number, before any C is made. It runs before the checker.
-- **The generated C**: a variable is a C local in the C block of its
-  scope, never copied into a temporary, so it is read when the
-  runtime call that uses it is made (D14). Where an operator gives
-  one of two operands (`||`, `? :`) the C keeps a pointer to it, and
-  a statement's temporaries are all declared at its top so that a
-  pointer set in a branch is good after it.
-- **The runtime and the code generator were broken 74 ways on
-  purpose** (`briefs/step5-mutations.py`: 37 in `rt.c`, 37 in the
-  compiler, the second kind new with this step). 71 were caught the
-  first time. One was a hole: a string that is exactly 2^53, stepped
-  back under it, had no test at its edge (550 and 551 now). One was
-  a check that could never matter, and is gone from the runtime
-  (every double of 2^53 and up is whole). And one no program of this
-  step can see: a `my` that isn't made undef again when its block is
-  entered a second time. **Step 6 must test that**, with its first
-  loop.
-- 560 to 565 are by hand with perl's answers (how `++`, `--` and
-  assignment group; the shapes after `say $x` that are not a file
-  handle; scopes; `if`; the assigning operators; the concatenations
-  D57 lets through); 547 to 549 are faults whose line is the point;
-  570 to 613 are the 44 refusals, each with what perl does in its
-  comment, run to write it.
-- **The adversarial review** (`briefs/step5-review/`) ran beside the
-  build and then on the compiler: 698,000 programs against a model
-  of its own before there was a compiler, 57,000 through the
-  compiler afterwards, and texts cut into tokens and joined again
-  with blanks and comments at random. It found the three things the
-  build had found (D57, the empty block, `!` over a tested `=`), on
-  its own, and **seven kinds of program the compiler took that it
-  should not have** (T125 to T130, and more of T112):
-  - **One printed what perl doesn't.** `$t .= ($u = $x . $z);` never
-    assigns `$u` in perl 5.42 or 5.38: a fault in perl's own joining
-    of dots (T129). Refused, under D57.
-  - **`++` and `--` on a float of 2^53 or more** faulted only when
-    one more was the same float, and perl warns by where the float
-    is: 2^53 + 2 and one more is a tie that rounds away (T130). The
-    builder's evidence script had no such value; it has them now,
-    went red, and the rule in it, the model and the runtime is
-    perl's own line. Tests 523 and 552 to 554, each edge broken on
-    purpose and caught.
-  - **Five where perl warns or doesn't compile**: a tested `=` whose
-    right side perl folds to a constant, `$x = 0 && $y`; a variable
-    taken for a file handle after `substr(` and `index(` (T125); a
-    name of more than 251 characters (T126); `$x =- $y` (T127); and
-    `say ("a")` with its `if` on the next line (T128).
-  All seven are refused or faulted now, tests 566 and 614 to 624.
-- **The claim stood**: that a variable's past shows nowhere the
-  language doesn't fault. 10,000 pairs of programs, one with reads
-  put in that give its variables a past: perl's two outputs parted
-  in 325, and in every one the model had faulted by then. 223,000
-  single programs of pasts broke nothing but T130. That is the
-  second such claim of five to stand, and the first with variables.
-- **The compiler and the reviewer's model never disagreed**: wherever
-  the compiler printed, the model printed the same. Of 57,000
-  programs the compiler agreed with perl on 32,060, faulted on
-  3,886, refused 5,810, and was wrong on 145, all of the seven
-  kinds; 15,099 that the model faults on were sampled, not run.
-- **Not checked by the review**: characters past ASCII; programs of
-  more than about forty statements; the line a fault names; clang.
-  The builder's tests cover the third (547 to 549) and the fourth.
-
-**Proposed 2026-11-25, and agreed the same day: Stevan took the
-recommendation on each question below, which are now D52 (Q1), D53
-(Q2), D54 (Q3), D55 (Q4) and D56 (Q5, what had nothing to choose).**
-The text is kept as it was proposed. Everything here about perl was run under
-5.42.0: [`briefs/step5-increments.py`](briefs/step5-increments.py)
-(`++`, `--` and the assigning operators under every past of the
-variable) and `briefs/claims.py`. Traps: T1, T26, T30, T43, T44, T58,
-T93, and T110 to T114, found writing this.
-
-#### The picture
-
-Until now a program was a list of things to print, each worked out
-from literals. This step gives it **places to keep a value**, and
-**statements that choose**.
-
-```
- my $x = 5;              a place, in the block it is declared in
- $x = $x + 1;  $x += 1;  $x++;      putting a value in a place
- { ... }                 a block: a scope for the places declared in it
- if (...) { ... } elsif (...) { ... } else { ... }
- say $x if $x > 3;       one statement, on a condition
-```
-
-Three things are new for the compiler, and they are the step.
-
-**A resolver.** Every `$x` is tied to its `my` before any code is
-made: use before `my`, a second `my` in one scope, and `my $x = $x`
-with no outer `$x` are refused, as perl refuses or warns of each.
-
-**A value now has a past, in perl.** Every rule of steps 2 to 4 was
-written so that a value needs none: it faults where perl's answer
-turns on what a value was used as before. With no variables that was
-a promise about the future; from here a program can use `$x` as a
-float on one line and as an integer on the next. Those rules were
-each tested that way (their evidence scripts are programs with
-variables), so nothing changes, but this is the step where they are
-load-bearing, and the review is asked to break them again. What this
-step adds to the question is `++` and `--`, which change a variable
-where it stands by routes of their own (Q1).
-
-**An operand that is a variable is read when its operator runs** (D14,
-decided). `my $x = 3; say $x + ($x = 5);` prints 10. The generated C
-already has the shape for it: a variable is a C local and is never
-copied into a temporary. What is new is how far "is a variable"
-reaches (Q5).
-
-#### The language at step 5
-
-- **`my $x;`** and **`my $x = EXPR;`**: one variable, undef until it
-  is given a value, visible from the next statement to the end of its
-  block. A name is a letter or `_`, then letters, digits and `_` (Q4).
-- **`$x = EXPR`**, and **`+= -= *= /= %= **= .= x= ||= &&= //=`**:
-  `$x OP= E` is `$x = $x OP E` (held to perl on 7,524 operations
-  under every past), with `||=`, `&&=` and `//=` working `E` out only
-  if it is wanted.
-- **`++$x`, `$x++`, `--$x`, `$x--`** (Q1).
-- **Blocks** `{ ... }`; **`if`**, **`elsif`**, **`else`**,
-  **`unless`** (Q3); **`STATEMENT if COND;`** and **`unless`**.
-- A statement is `say`, `print`, a `my`, an assignment, a `++` or
-  `--`, a block, or an `if`. An expression that only has a value,
-  `$x + 1;`, is refused: perl warns that it is useless.
-
-Left for later, and refused: `my ($a, $b)` and every list (9);
-`our`, `local`, `state`; loops (6); `do BLOCK`; a `my` in the right
-operand of `&&`, `||`, `//` or a branch of `? :`, or under a
-modifier (D21, T30); the special variables.
-
-#### The questions
-
-**Q1. `++` and `--`.** perl has five routes through each, by what
-the variable holds and what it has been used as. The rule, held to
-perl on 456 cases under seven pasts each:
-
-| The variable holds | `++` | `--` |
-|---|---|---|
-| undef | 1 (and `$x++` is worth 0) | -1 (and `$x--` is worth undef: T43) |
-| true, false | the Int one more | the Int one less |
-| an Int | the Int one more, or `integer overflow` | one less, or `integer overflow` |
-| a Num | what `$x + 1` is (D35): the Int if the Num is whole and below 2^53, otherwise the Num | the Num one less, always; a fault if the Num is whole and the answer reaches 2^53 in size (T93) |
-| a Num so large that the step is lost (`1e16`) | a fault: perl warns | a fault: perl warns |
-| a string that is a number | the Num one more or less, whatever kind of number it is; a fault if it is whole and reaches 2^53, and for `++` if it is digits that begin with a zero | |
-| any other string | a fault (T44) | a fault |
-
-Three rows need a word. **`--` on a Num is not `$x - 1`**: perl
-subtracts as a float unless the Num has been used as an integer, so
-the answer is a Num where `$x - 1` is an Int, and at 2^53 the two
-part. **A string stepped is a Num**, because perl steps a fresh
-string of digits as text (`"12"` becomes the string `"13"`, `"009"`
-becomes `"010"`) and one that has been used as a number as an
-integer, 10. The Num prints as both do, and faults where they
-differ. (My first run of the evidence missed the `"009"` case: it
-compared the numbers and not what printed. It compares both now.)
-**perl's string increment** (`"aa"` to `"ab"`, `"Az"` to `"Ba"`,
-`"zz"` to `"aaa"`) is cut, as `SURFACE.md` has had it, and so is the
-silent -1 that `--` makes of `"ab"`.
-(a) **Recommended: the table.**
-(b) `++` and `--` on an Int, a Num or an undef only, and a fault on a
-string or a boolean. Two rows fewer, and `"12"` stops being a number
-in this one place.
-
-**Q2. An assignment as a condition.** `if ($x = 5)` is nearly always
-a slip for `==`, and perl warns `Found = in conditional` when the
-right side is a constant, after it has folded what it can: `if ($x =
-2 + 3)`, `($x = 6) && ...`, `if (my $y = 6)`, `if (1 && ($x = 6))`.
-It says nothing of `if ($x = $y)` or `if ($x += 1)` (T112).
-(a) **Recommended: refuse a `=` whose right side has no variable in
-it, wherever its value is tested for truth** (an `if` or `unless`, a
-modifier, the test of `? :`, the left of `&&`, `||`, `//`, `and`,
-`or`, and what those pass a test down to). That is every case perl
-warns of and a few it doesn't, with no constant folder; and `if ((my
-$n = next_one()) > 0)` and, later, `if (my $m = f())` stay.
-(b) Refuse every `=` as a condition. Simpler to say, and the idiom
-`if (my $m = f())` is lost for good.
-
-**Q3. `unless` with `else`.** perl allows `unless (...) { } else { }`
-and `unless (...) { } elsif (...) { }`.
-(a) **Recommended: `unless` alone, and as a modifier.** With an
-`else` it is an `if` written backwards, and most style guides say
-so.
-(b) As perl.
-
-**Q4. Names.** `SURFACE.md` has "an identifier past ASCII, with `use
-utf8`" as In at this step. perl's rule for which characters make a
-name is Unicode's, with its own exceptions.
-(a) **Recommended: names are ASCII for now** (Later, not Cut). A
-character past ASCII stays refused outside strings and comments.
-(b) Unicode names now, as perl has them, which is a table and its
-edges.
-With either, **`$a` and `$b` are refused as names**: perl allows `my
-$a`, and then `sort { $a <=> $b }` in the same scope is broken. Say
-if you would rather meet that at step 10.
-
-**Q5. Nothing to choose, but worth your eye.**
-- **How far "the variable itself" reaches** (T110). `$x`, `($x)`,
-  `+$x`, `$x = E`, `$x += E`, `++$x`, and whichever operand `||`,
-  `&&`, `//` and `? :` give, are the variable, read late: `($x || 0)
-  + ($x = 5)` is 10. `$x++`, `-$x`, `$x . ""` are values: 8, 2. The
-  language agrees, as D14 has it; the generated C keeps a pointer
-  where it used to keep a copy.
-- **What an assignment may be assigned to**: a variable. perl takes
-  `($x = 5) = 7`, `($x += 1) *= 3` and `(1 ? $x : $y) = 8`; D17
-  already has values flowing and not places, and these are refused.
-- **`say $x -1;` dies** (T26, T111): perl takes `$x` for a file
-  handle when a variable comes first after `say` or `print` and what
-  follows the blank after it could begin a value: `-1`, `+$y`, `.5`,
-  `++`, `<name`. `say($x -1)` dies the same way. `say $x - 1;` and
-  `say $x-1;` are fine. Refused, by perl's own list of what it looks
-  for, read from its source.
-- **Which statements are refused**: one that only has a value (perl
-  warns); `my` under a modifier, `my $x = 10 if $c;`, which is
-  silent and leaves the last call's value behind (T30).
-
-#### The build, once the questions are answered
-
-- **`t/models/var.py` first, red before any code** (step 4 didn't,
-  and the plan said it should). The model has an environment, and
-  writes programs of several statements: every `++` and `--` over
-  the edges of Q1's table, before and after the variable is used
-  each way; every assigning operator over step 3's and 4's values,
-  an undef on the left included; late reads, each shape of T110;
-  scopes and shadowing; each branch of an `if` chain taken and not.
-  And a fault test for each fault at its edge.
-- **An adversarial review of this proposal**, started with it: the
-  definition against perl, and the claim that a variable's past
-  shows nowhere the language doesn't fault, now that a program can
-  give it one. The last three reviews each refuted a claim of that
-  kind.
-- **Lexer**: `$name`; `++` and `--`; the assigning operators; `{`
-  `}`; perl's file-handle guess after `say` (T111). **Parser**:
-  statements in blocks; `if` chains and modifiers; assignment, right
-  to left; `my`. **Resolver** (new): scopes, each name to its
-  declaration, the three refusals. **Checker**: Q2's rule; what a
-  statement may be; D21's places for `my`. **Generated C**: a
-  variable is a C local in a C block; a value that is one of two
-  operands (`||`, `? :`) is a pointer to it; temporaries are declared
-  at the top of their statement so that a pointer to one outlives
-  the branch that set it. **Runtime**: `rt_inc`, `rt_dec`; the
-  assigning operators are the operators.
-- Leave out: everything listed above as later.
-
-### 6. Loops (done)
-
-Referee: perl. Size: medium.
-
-**Built 2026-11-25**, by Fable 5.2 (a size above what the line asks
-for), as agreed below, and with these differences and findings:
-
-- **The model first, red before any code** (`t/models/loop.py`,
-  commit 394c2ab), on step 5's: a `last` or a `next` is a Python
-  exception that the loop it is for catches. It writes 700 to 703,
-  about 3,900 lines on which perl 5.42 agrees with it (each kind of
-  loop run no times, once and many; `last` and `next` from a loop in
-  a loop, of each kind, to the inner or the outer, through an `if`,
-  an `else`, a modifier and a labelled bare block; what is new each
-  time round; and every operator of steps 1 to 5 run again and again
-  in a loop with its operands' kinds changing each time), and 13
-  programs that fault once each, 720 to 732.
-- **The compiler went green on all 17 the first time it ran.** The
-  runtime is untouched. The parser has the loops, a label, `last`
-  and `next` as statements and the two modifiers; the resolver ties
-  each `last` and `next` to its loop and makes the three refusals
-  (none round it, no loop of that name, a bare block in the way:
-  D59); the checker holds a loop's test to D53 and a `for`'s parts
-  to D60. The C is `for (;;)` with the test inside it, the block in
-  a C block of its own, and a `goto` for each `last` and `next`: the
-  first jumps in the generated C, and the only kind.
-- **Where the language faults perl may carry on, and then a loop
-  never ends** (T131). The model's first fault test for an
-  overflowing counter was `while ($i > 0) { $i++; ... }`: the
-  language stops at the overflow, and perl goes on as an unsigned
-  integer and then a float, for ever. Run against perl it wrote 19
-  GB to disk in two minutes before it was stopped by hand, and took
-  the machine's memory with it. So: a fault test's loop is counted by
-  something the fault doesn't touch; and **the harness no longer
-  trusts that**. `t/run.sh` stops a test that prints past 8 MB, and
-  `t/checks.py` stops perl at 16 MB, each by the system's own limit
-  on a file's size; `t/harness/run.test.ts` and
-  `t/checks/same-prints-for-ever.pl` make both bite, with the
-  watchdog on time that was there already.
-- **A fault's line** is the line perl warns or dies at in 9 of the
-  model's 13 fault tests. Two differ, a `while`'s and an `until`'s
-  test after the first time round, where perl names the last
-  statement the block ran (T124, D62) and the language names the
-  loop; and at the two overflows perl says nothing.
-- **`$done and last;` has a message of its own**, since it is the
-  commonest thing D62 cuts: `last is a statement, not a value: write
-  'last if ...;'`.
-- **The compiler was broken 49 ways on purpose**
-  (`briefs/step6-mutations.py`, which compiles and runs the refused
-  tests too, a resolver and a checker being half refusals; each run
-  has ten seconds and a limit on what it may print, since a broken
-  loop may never end). 46 were caught the first time. The three that
-  weren't were holes in the tests, each closed: a fault under a
-  `while` modifier whose statement begins on an earlier line (743),
-  D53 in a `for`'s test (790), and a `my` in a modifier's test (791).
-  Step 5's unseen breakage, a `my` not made undef again each time
-  round, is caught now, by 702 and 730.
-- 740 to 742 are by hand with perl's answers (how loops are written;
-  which variable a name means in and round one; a dozen small
-  programs, FizzBuzz to Newton's square root, which the language can
-  now say); 743 is a fault whose line is the point; 750 to 791 are
-  the 42 refusals, each with what perl does in its comment, run to
-  write it.
-- **No adversarial review**, as the proposal said: the step is
-  medium, and adds no value and no arithmetic. What stands in for one
-  is the model's fourth test, the operators run again in a loop:
-  nothing turned on an operation having run before.
-
-**Proposed 2026-11-25, and agreed the same day: Stevan took the
-recommendation on each question below, which are now D58 (Q1), D59
-(Q2), D60 (Q3), D61 (Q4) and D62 (Q5, what had nothing to choose).**
-The text is kept as it was proposed. Everything here about perl was run under
-5.42.0 and is in `briefs/claims.py` (31 rows, `T32-next` to
-`PLAN6-cut`). Traps: T32, T64, and T119 to T124, found writing this.
-The outline this replaces said: `while`, `until`, their postfix
-forms, the C-style `for`, `last` and `next`, labels; a bare block as
-a loop that runs once (T32); the comma in a C-style `for`'s slots
-only; `do BLOCK while` if wanted (T64).
-
-#### The picture
-
-Step 5 gave a program places and choices. This step lets it **go
-round**.
-
-```
- while (TEST) { ... }        test, block, test, block, ... until the test fails
- until (TEST) { ... }        the same, until the test holds
- for (FIRST; TEST; EACH) { ... }
-                             FIRST once; then test, block, EACH, test, block, EACH, ...
- $i++ while $i < 10;         one statement, round and round: test first
- last;   next;               out of the loop; on to its next time round
- OUTER: while (...) { while (...) { next OUTER; } }
-```
-
-A loop is three places a program can be sent to, and that is all the
-compiler adds:
-
-```
-           +--> TEST --false--------------------------+
-           |      | true                              |
-           |    BLOCK  ... next; --+   ... last; -----+
-           |      |                |                  |
-           |      v                v                  v
-           +--- EACH <-------------+               after the loop
-```
-
-`next` goes to EACH (which is nothing in a `while`), `last` goes to
-after the loop, and the end of the block goes to EACH too. A label
-says which loop's two places are meant. **The runtime gains
-nothing**: every operation a loop runs is one steps 1 to 5 already
-have.
-
-Two things that were true by construction until now have to be made
-true:
-
-**A variable declared in a block is new each time round.** perl makes
-a `my` in a loop's block, or in a `while`'s condition, undef again on
-every pass (T119). In the generated C it is a local declared inside
-the loop's C block with its undef, so it is; but step 5's mutation
-run could not see a compiler that got it wrong, and this step's
-tests must.
-
-**The same operation now runs more than once.** A value has no past
-here; in perl an *operation* has one too, a scratch value of its own
-that it reuses each time it runs. Nothing known turns on it, and the
-model will ask anyway: every edge table of steps 2 to 5 again,
-inside a loop, with the kind of each operand changing from one time
-round to the next.
-
-#### The language at step 6
-
-- **`while (TEST) { ... }`** and **`until (TEST) { ... }`**. The
-  test is a test as an `if`'s is: D53 holds (`while ($x = 5)` is
-  refused; perl warns of it in all four kinds of loop), and a `my`
-  may stand in it, visible in the block, new each time round, gone
-  after the loop.
-- **`for (FIRST; TEST; EACH) { ... }`**: the C-style loop. Each part
-  may be empty; no TEST is true, so `for (;;)` runs until a `last`.
-  FIRST and EACH are what a statement may be: an assignment or a
-  step, and in FIRST a `my`, which is one variable for the whole
-  loop and gone after it (Q3 for the comma).
-- **`STATEMENT while TEST;`** and **`STATEMENT until TEST;`**: the
-  test comes first, so `say $i++ while $i < 3;` prints nothing when
-  `$i` is 5. The statement is `say`, `print`, an assignment or a
-  step, as under `if`, and one modifier to a statement.
-- **`last;`** and **`next;`**, each with a label or without, and with
-  an `if` or `unless` modifier: `last if $i > 5;`, `next OUTER
-  unless $ok;`. In a C-style `for`, `next` runs EACH and then the
-  test.
-- **Labels** (Q4).
-
-Left for later, and refused: `foreach` and `for` over a list, with a
-variable or without (9, 10), and postfix `for` (10); `do BLOCK`, so
-`do BLOCK while` (Q1); `redo`, `goto` and `continue` blocks (cut);
-`last` and `next` anywhere but in a loop of their own, which until
-subs (8) means anywhere outside one.
-
-#### The questions
-
-**Q1. `do { ... } while (TEST);`**, the loop that runs its block
-before the first test (T64). It is not a loop to perl: it is `do
-BLOCK`, an expression, with a `while` modifier that perl special-
-cases to test afterwards. So `last` and `next` in its block don't
-see it. They leave the loop *round* it, in silence, or with none
-round it die as they run (`Can't "last" outside a loop block`).
-(a) **Recommended: leave it out for now.** `do BLOCK` is its own
-construct with a value and a context (D18), and belongs with whatever
-step takes it. The loop is written `while (1) { ...; last unless
-TEST; }` in the meantime.
-(b) Take it at this step, as a loop form of its own, with `last` and
-`next` refused inside its block unless they are in an inner loop.
-More surface, for one trap fenced off.
-
-**Q2. `last` and `next` in a bare block** (T32). To perl a bare
-block is a loop that runs once. So `while (...) { { last; } say
-"still here"; }` never leaves the `while`: the `last` leaves the
-inner braces, and so does a `next`. `if` blocks are not loops, and
-there `last` does what it looks like. This is the trap in the step,
-and perl says nothing about it.
-(a) As perl, which is the plan's reading and what T32's row says:
-agree. It keeps the idiom of a block one can jump out of, `{ ...;
-last if $done; ... }`.
-(b) **Recommended: refuse a `last` or `next` with no label when the
-nearest thing round it that perl counts as a loop is a bare block.**
-The message says which braces it would leave, and to label the loop:
-`W: while (...) { { last W; } }` is the `while` to perl as well. A
-bare block is then a scope and nothing else, which is all step 5 made
-it. This is T25's and T107's habit: where the reading a person takes
-and perl's differ in silence, refuse. It reverses the plan's reading,
-and since (a) accepts strictly more programs, it can be reversed
-later without breaking one.
-
-**Q3. The comma in a C-style `for`** (T122). `for (my $i = 0, my $j
-= 9; $i < $j; $i++, $j--)` is the two-ended loop, and the only place
-the outline lets a comma operator in.
-(a) **Recommended: in FIRST and EACH only, joining what could each
-be a statement**: assignments, steps, and in FIRST a `my`. Not in
-the TEST, where perl tests the last part alone and warns that the
-others are useless.
-(b) No comma: one expression to a part. Simpler by a little; the
-two-ended loop becomes a `while` with its steps in the block, where
-a `next` then skips them.
-
-**Q4. Labels** (T121). `OUTER: while (...) { ... next OUTER; ... }`.
-perl takes a label on any statement, in any case, checks nothing as
-it compiles, and looks the name up when the `last` runs: a wrong
-name is a death in the middle of a run.
-(a) **Recommended: labels now, cut down to what they are for.** A
-label goes on a `while`, `until` or C-style `for`, one to a loop,
-written in capitals, digits and `_`, hard against its colon. `last
-NAME` and `next NAME` must name a loop that is round them, or the
-program is refused as it compiles. Of two loops with one name the
-inner is meant, as in perl. Not on a bare block (the surface cuts
-that already), not on `if` or any other statement.
-(b) No labels until something needs them. Then Q2's (b) has no way
-to say "the outer loop" from inside a bare block, so (b) here goes
-with (a) there.
-
-**Q5. Nothing to choose, worth your eye.**
-- **`last` and `next` are statements, not expressions** (T120). perl
-  takes `$done and last;`, `$x ? last : next;`, `my $v = last;`,
-  `last + 1;` (which dies looking for a loop called `1`) and `last
-  $name;`. Here: `last;`, `last NAME;`, and each with an `if` or
-  `unless` modifier, which says everything the first two do. It
-  follows from D56, a statement being one thing; it is also the one
-  item on this list that cuts an idiom people write (`... or next;`).
-  `or die` comes with `die` (15), and that is the place to ask
-  whether `or next` comes with it.
-- **A `my` new each time round** (T119), as above: in a block, in a
-  `while`'s or `until`'s test. In a C-style `for` a `my` is in FIRST
-  only: perl takes one in the TEST or EACH too, and nobody means it.
-  A `my` under a `while` or `until` modifier is refused, as under
-  `if`.
-- **`while ()` is refused** (T123): it is `while (1)` to perl, where
-  `until ()` doesn't compile. `while (1)` or `for (;;)` says it.
-- **The line a fault names** (T124): in a loop's test or its EACH,
-  the line of the `while`, `until` or `for`; under a modifier, the
-  line its statement starts on. perl agrees for `for` and for a
-  modifier. For a `while`'s test it agrees the first time and after
-  that names the line of whichever statement the block ran last,
-  which is an accident of how it keeps its place and not something
-  to copy. The tests check a fault's line by hand; perl's warning
-  line was never part of what the oracle compares.
-- **A program can run for ever now.** `t/run.sh` already stops a
-  test after `TIMEOUT` seconds and fails it; this step makes that
-  check fail on purpose, with a loop that never ends, before
-  trusting it.
-- **No collector until step 7**: a string made in a loop stays until
-  the program ends. Nothing a program can see, short of running out
-  of memory; the model keeps its loops short, and step 7 is next for
-  this reason.
-
-#### The build, once the questions are answered
-
-- **`t/models/loop.py` first, red before any code**, on `var.py`:
-  each kind of loop taken no times, once and many; `last` and `next`
-  from each depth, through `if` blocks and (by Q2) bare blocks, with
-  labels and without; `next` in a C-style `for` reaching EACH; a
-  `my` in a block and in a test, read each time round before it is
-  set; the edge tables of steps 2 to 5 inside a loop, the operands'
-  kinds changing each time round. Fault tests: a fault the third
-  time round, with what the first two printed before it; in a test
-  the first time and a later time, in EACH, under a modifier, each
-  for its line.
-- **By hand, with perl's answers**: the shapes (`while` after `}`
-  with no semicolon between, a label and its loop on two lines, an
-  empty block, empty parts of a `for`); nested loops with one label
-  twice; each refusal with what perl does in its comment.
-- **Lexer**: nothing new but the words; the colon is there already.
-  **Parser**: the three loops, a label before one, `last` and
-  `next`, the parts of a `for` and their commas, the two new
-  modifiers. **Resolver**: a loop's scopes (a `for`'s FIRST is round
-  its TEST, EACH and block); each `last` and `next` to its loop, by
-  label or nearest; the refusals for one with no loop, or a name
-  that isn't round it, or (Q2) a bare block in the way. **Checker**:
-  D53 in a loop's test; where a `my` may stand. **Generated C**:
-  `for (;;)` with the test inside it; the block in a C block of its
-  own, so its variables are made again each time round; `last` and
-  `next` as `goto` to a label after the loop or at the end of its
-  block, since C's own `break` and `continue` reach only the nearest
-  loop. D31's "no `goto`" was for an operand that may not be worked
-  out; this is the first jump, and the only kind. **Runtime**:
-  nothing.
-- **Break it on purpose**: step 5's unseen mutation first (a `my`
-  not made undef again), then each jump sent to the wrong place,
-  each test turned round, EACH skipped by `next`.
-- **Review**: the rule asks for an adversarial review of a *large*
-  step's proposal, and this one is medium, with no new values and no
-  new arithmetic. None is planned. The step 5 review came in after
-  this was written, and touches it in two places: T128's rule (a
-  modifier after `say (...)` is on the bracket's line) goes for
-  `while` and `until` as it does for `if`, and D53's constant is
-  what perl folds to one, in a loop's test as anywhere.
-- Leave out: everything listed above as later.
-
-### 7. The collector (done)
-
-Referee: none; the knobs are the test. Size: large.
-
-**Built 2026-11-25**, by Fable 5.2 (the size the line asks for), as
-agreed below, and with these differences and findings:
-
-- **The cap first, then tests that were red, then the collector.**
-  The knobs and the cap went in alone (a count and a fault). 800 to
-  805 each make a gigabyte of strings under a cap of 16 MB, one for
-  each way garbage is made, and with nothing freed each ended in
-  `out of memory`; 806 and 807 are the cap's own faults. The
-  collector turned them green, and changed no byte of what the 462
-  tests before them print.
-- **What was built is what D66 says**: every variable and temporary
-  is a slot of its function's frame (`f[3]`, where `v3_x` and `t2`
-  were C locals), a variable's slot its depth among those in scope;
-  the mark walks every slot of every frame and the sweep frees what
-  it didn't reach; a number as a string is on the C stack, so each of
-  the five functions that allocate does so once, last; a string read
-  after it was collected is `internal:`, checked in each of the five
-  places a string's bytes are read and again after the allocation in
-  the four functions that read an operand after allocating.
-- **Measured.** A loop that makes a gigabyte of strings a kilobyte at
-  a time peaks at 13 MB and takes 2.4 seconds, with the knobs off or
-  with a collection at every allocation. The whole golden suite takes
-  86 seconds under stress 1 with poison and 83 with the knobs off: so
-  D64's default costs four in a hundred, today. It will cost more
-  from step 9, as the review said.
-- **The runtime's own tests in C** (`runtime/tests/collect.c`, 12 of
-  the unit tests): what a slot keeps and what is freed, every frame,
-  a frame that opens empty and one left open, each knob and what a
-  bad value does, the policy with no knob, and a dead string read
-  each way. Every count in them was worked out by hand before the
-  program was run, and each was right: 100 collections in 100,000
-  kilobyte strings, and 701 strings on the heap at the end.
-- **The collector and the code generator were broken 47 ways on
-  purpose** (`briefs/step7-mutations.py`; a broken runtime is linked
-  with each test's C as first compiled, a broken compiler compiles
-  each again; the runtime's own tests run against each copy). 45
-  were caught the first time. The two that weren't were tests that
-  did not test what they were written for: the test of a frame
-  opening empty filled its slots with a pattern the collector skips,
-  and 810's string was not in the frame's last slot. Both put right,
-  and the last slot is now seen by a golden test as well as by C.
-- **One expected output of mine was wrong**, worked out by hand and
-  corrected by hand: 807's loop makes two kilobyte strings each time
-  round, not one, so its cap is reached at about 950 and not 1,900.
-- **`make sanitize` runs the suite twice** now: with poison on, as
-  every test runs, where the runtime itself sees a dead string; and
-  with it off, where the memory is really freed and the sanitizer
-  sees a use of it.
-- **The knobs are said in one file**, `t/knobs.sh`, which `t/run.sh`
-  sources and `t/checks.py` and the mutation scripts read, so a
-  test's binary runs the same way wherever it is run.
-- Left for their steps, as D66 lists: marking through a value that
-  holds values, and a mark stack (9, 13); a variable that outlives
-  its frame (14); unwinding at a caught `die` (15); a heap for each
-  context (29). And from the review: step 8's limit on recursion
-  must count a frame's bytes, not calls; step 9 must say that a stale
-  slot can hold a whole array.
-
-**Proposed 2026-11-25, amended the same day by its adversarial
-review, which could not break its rule and corrected a good deal
-round it ("What the review found", below; the text here is as
-amended), and agreed: Stevan took the recommendation on each
-question, which are now D63 (Q1), D64 (Q2), D65 (Q3) and D66 (Q4,
-what had nothing to choose).** D26 is decided and is not reopened here: a
-precise, non-moving mark and sweep, its roots on a shadow stack the
-generated C maintains, with a stress interval, poison and a heap cap
-from the start; no reference counts, so no `DESTROY` and no `weaken`.
-This is how. The outline it replaces said: every earlier golden test
-under stress 1; a loop that allocates a gigabyte of strings under a
-16 MB cap; `make sanitize`; before arrays, so that every container
-after is written with roots from its first line.
-
-#### The picture
-
-**This step changes nothing a program can print.** It is the first
-step with no language in it and no perl to say what is right. What
-changes is that a program which makes a gigabyte of strings, a
-kilobyte at a time, runs in a few megabytes and not in a gigabyte.
-
-Today every string a program makes goes on one list and stays there
-until the program ends. After this step the runtime can tell which
-strings the program can still reach, and frees the rest:
-
-```
-   the generated C                          the heap
-  +------------------------------+
-  | frame of curly_main          |         +-----------+
-  |  slot 0   $total   Int 15    |    +--> | "abcabc"  |  reached: kept
-  |  slot 1   $name    Str  -----+----+    +-----------+
-  |  slot 2   $line    Str  -----+----+    +-----------+
-  |  slot 3   t1       Str  -----+--+ +--> | "x: 15"   |  reached: kept
-  |  slot 4   t2       undef     |  |      +-----------+
-  +------------------------------+  |      +-----------+
-     every variable and every       +----> | "x: "     |  reached: kept
-     temporary of the function             +-----------+
-     is a slot the collector               +-----------+
-     can see                               | "old"     |  no slot points here: freed
-                                           +-----------+
-  constants ("abc" in the source) are not on the heap, and are never looked at
-```
-
-A collection is two walks. **Mark**: every slot of every frame; a
-slot that holds a heap string marks it. **Sweep**: every string on
-the heap's list; one that wasn't marked is freed. Strings hold no
-other values, so marking goes no deeper yet; arrays, hashes and
-closures will each add how to find what they hold, and that is why
-this comes before them.
-
-The whole of the step is one rule and the three places it has to be
-made true:
-
-> **A value the program can still use is in a slot, at every moment
-> a collection can happen.** A collection can happen only inside an
-> allocation.
-
-1. **The generated C.** A variable and a temporary are C locals
-   today, which the collector can't see. They become slots of one
-   array per function, linked from the context. D31's shape already
-   has every result stored before the next operation begins, so the
-   change is where a value lives, not what the code does.
-2. **Inside the runtime.** `"n = " . $n` allocates twice today: a
-   string for the number, and then the answer. The first is held only
-   in a C local of the runtime when the second is allocated, and a
-   collection there would free it. The cure is to stop allocating for
-   a conversion: a number as a string is at most 22 bytes, and can
-   sit on the C stack for as long as the operation runs (a *scratch*
-   string: neither on the heap nor a constant, flagged as neither,
-   and never the value a function returns). Then **every runtime
-   function allocates at most once, and it is the last thing it does,
-   or it holds what it has made in a frame of its own**. Today all
-   five that allocate are of the first kind; the second is for steps
-   9 and 10 (`split`, `sort` with a block, building a list), so the
-   frame is something runtime C can open too, from the start.
-3. **Between the two.** A fresh string is in a C return value for
-   the instant between `rt_concat` returning and the assignment to
-   its slot. No allocation can fall in that instant, because the
-   generated C never passes one call's result straight to another
-   (D31).
-
-Nothing proves the rule but the knobs, which is why D26 has them:
-
-- **Stress**: a collection at every allocation (or every nth). A
-  root that is missed is then missed the first time it could matter,
-  not on the day the heap happens to fill at the wrong line.
-- **Poison**: a freed string is overwritten and marked dead, and
-  under the knob its memory is never handed out again. Anything that
-  still points at it and reads it stops with `internal: a string was
-  used after it was collected`, where a plain `free` would let it
-  read whatever was put there next. Two things make that true, and
-  the review found both missing: the runtime reads a string's bytes
-  in three places today, not one, so they go through one accessor
-  that checks; and an operation that allocates and *then* reads its
-  operands checks them again after the allocation, since under
-  stress that allocation is the collection that killed them.
-- **A heap cap**: a program that would hold more than the cap after
-  a collection faults with `out of memory`. What is held counts the
-  poisoned dead too, or a runaway loop under poison never reaches
-  it. A loop that makes a
-  gigabyte of garbage under a 16 MB cap passes only if the garbage
-  is really freed, so this is the one way a golden test can see the
-  collector work.
-
-#### What changes
-
-- **`rt.h`**: a frame (`{ previous frame, how many slots, the slots
-  }`) and the context's list of them; a heap string gains a header
-  (the next string, its size, a mark), and a constant's `rt_str` a
-  flag that says it is one; the context gains the heap's list, its
-  counters and the three knobs. D28 holds: none of it is global.
-- **Generated C**: each function opens a frame for all its variables
-  and the most temporaries any one statement needs, zeroed (a zero
-  tag is no value, and is skipped), and closes it on the way out.
-  `v3_x` and `t2` become `f[3]` and `f[9]`. A variable's slot is its
-  depth among the variables in scope, so a block's slots are used
-  again by the next block.
-- **Runtime**: `str_new` is where a collection may start, before it
-  allocates; conversions go to the C stack; the mark and the sweep,
-  about a hundred lines; the knobs read from the environment once,
-  as the program starts.
-- **Every operator still checks its operands' tags**, and the one
-  place a value becomes a string to read checks that it wasn't
-  collected.
-
-#### The questions
-
-**Q1. How the knobs are set.** They have to reach a compiled program
-somehow, and "you are about to add an environment variable" is a
-point the process says to stop at.
-(a) **Recommended: three environment variables that every compiled
-program reads as it starts**: `CURLY_GC_STRESS=N` (a collection at
-every Nth allocation; unset, the ordinary policy), `CURLY_GC_POISON=1`
-and `CURLY_HEAP_CAP=BYTES`. The binary that is tested is the binary
-that ships, and one build can be run every way. The cost is that
-they are part of what a program is: anyone can slow a program with
-the first, and stop it with the third, from outside. None changes
-what a program prints short of `out of memory`.
-(b) Flags to `curlyc`, baked into the binary. The suite compiles
-every test again for each setting, and what is tested is a different
-binary from what ships.
-(c) A test build of the runtime only (`-DRT_KNOBS`). The same, and
-the shipped runtime's collector is then code no test has run.
-
-**Q2. `make test` under stress.** A golden test finds a missed root
-only if a collection falls between the allocation and the use, and
-under the ordinary policy a small test never collects at all.
-(a) **Recommended: `t/run.sh` sets stress 1 and poison for every
-golden test**, as the place where what every test assumes of the
-runtime is set; a test that is about the cap or the ordinary policy
-says so in its `# env:` header. One run, the strongest one. The cost
-is time, and the review measured it on a prototype: nothing yet
-(every test in under a second, collecting always or never; the
-largest frame is 30 slots). It will cost from step 9, when a
-collection walks every live value. A test that is too slow then
-raises its own interval in its `# env:` header; the default stays
-1, because coverage falls fast with the interval (with every root
-missed, intervals 1, 2, 3 and 10 turn 78, 64, 52 and 31 tests red).
-(b) `make test` plain, and `make stress` beside `make sanitize` as
-something to run before calling a runtime change done. Faster, and
-it will be skipped.
-
-**Q3. A cap by default.** With no cap a program takes memory until
-the machine says no, which on a shared machine is everyone's
-problem (step 6's runaway test took this one down, by disk).
-(a) **Recommended: the language has no cap of its own, and
-`t/run.sh` gives every test one** (256 MB, far above any test), so a
-test that runs away faults with `out of memory` in a second and
-takes nothing with it.
-(b) A default cap in the runtime, say 1 GB, raised by the variable.
-Safer for a stranger's first program, and one more way a correct
-program stops.
-(c) No cap anywhere unless a test asks.
-
-**Q4. Nothing to choose, worth your eye.**
-- **"Precise" is about what a slot holds, not about whether it will
-  be used.** A variable keeps its last string alive until its slot
-  is given something else or its function returns, and so does a
-  temporary: after `$s = $x . $y;` the string is in `$s` and in the
-  temporary it came through, and `$s = "";` frees nothing until a
-  later statement uses that temporary. No analysis of what is still
-  wanted. What is kept that nothing can reach is bounded by the
-  slots of the frames that are open, times the largest value: small
-  now, and from step 9 a stale slot can hold a whole array, which
-  that step has to say.
-- **The ordinary policy**, when no knob is set: a collection when
-  the bytes allocated since the last one pass the larger of 1 MB and
-  what was live after it, so the heap at most about doubles between
-  collections. It is the policy every shipped program runs and the
-  one the suite under stress never does, so it has a test of its own
-  in C, with no knobs.
-- **A number as a string no longer allocates**, anywhere: comparing,
-  joining, measuring. It is the cure for (2) above and it also takes
-  most of the garbage out of arithmetic-heavy string code.
-- **`out of memory` is a fault like any other**, with the line of
-  the statement, when `malloc` refuses or the cap is passed after a
-  collection. perl's own death for lack of memory is outside what
-  D12 promises (D46), so there is nothing to agree with.
-- **The collector's failures are `internal:` errors**, not faults: a
-  string used after it was collected is a bug in the compiler or the
-  runtime, never in the program, and says so, with exit status 2 as
-  the compiler's own internal errors have.
-- **No finalisers**, as D26 says; nothing runs when a value dies.
-- **What this leaves for later steps, by design**: marking through
-  a value that holds values, and a mark stack so that a long list
-  doesn't overflow C's (arrays, 9, and references, 13); a variable
-  that outlives its frame (closures, 14); unwinding the frames when
-  a `die` is caught (15); a heap for each context (29). Each has a
-  place to go in this shape, and none is built now.
-- **No model.** There is no second derivation of what a collector
-  should free: any program must print the same whatever is freed or
-  kept. The tests are the knobs over everything already tested, the
-  cap tests, and the runtime's own tests in C.
-
-#### The build, once the questions are answered
-
-- **The cap first, and then tests that are red before the
-  collector**: the cap is a count and a fault and needs no
-  collector, and without it a gigabyte loop today just takes a
-  gigabyte. Then the cap tests. Loops that make a gigabyte of
-  strings in pieces, each under a 16 MB cap, one for each way
-  garbage is made: a temporary in an expression, a variable given a
-  new value, a `my` in a loop's block, a string grown and cut back
-  (kept under half the cap: old and new both exist inside `.=`), a
-  number joined to a string; and beside each, what must *not* be
-  freed: a string held in an outer variable across a million
-  collections, read at the end. They are `same` tests (perl runs
-  them too), and with the cap and no collector each ends in `out of
-  memory`. And one `fault` test that holds more than the cap live
-  and must fault: without it nothing shows the cap is counted.
-- **The runtime's own tests in C** (`runtime/tests/`): frames built
-  by hand; make, drop, collect, count; a string in a slot survives,
-  one in no slot doesn't, a constant and a scratch string are never
-  touched; two frames, with a string only in the outer; a frame
-  opened by the runtime itself; the ordinary policy with no knobs,
-  100 MB of garbage and the counters; each knob, and what `0`, `-1`,
-  `abc` and nothing do as its value. `rt_run` stops with `internal:`
-  if a frame is still linked when the program's body returns.
-- **Tests written for what the suite cannot see by luck**: the last
-  temporary of the statement that has the most, and the deepest
-  variable, each holding a made string read after two more
-  allocations (no golden test today turns red when the last
-  temporary slot is left out of the mark).
-- **Every golden test of steps 0 to 6 under stress 1 with poison**,
-  byte for byte what it prints today; under gcc, clang, and the
-  sanitizers, whose own check for a use after a free needs the
-  poison's quarantine off, so both ways.
-- **Break it on purpose**, the collector: a slot left out of the
-  mark, each kind (a variable, a temporary, the first slot, the
-  last); a frame not linked, or not unlinked; only the newest frame
-  marked; the sweep freeing what is marked; the marks not cleared; a
-  constant treated as heap; a conversion allocating again; the cap
-  not counted; the ordinary policy never collecting, or its
-  threshold not growing. **And the code generator**, where most of
-  the change is: a `my` that doesn't make its slot undef;
-  temporaries that begin one slot early; a frame one slot short; a
-  block's variable given a slot still in use. Each must turn a test
-  red.
-- **The knobs wherever a test's binary runs**, not only in
-  `t/run.sh`: `t/checks.py` runs fault tests itself, and the
-  mutation scripts run binaries. One place says what the knobs are.
-- **An `internal:` error flushes what the program printed first**,
-  and the quarantine is freed on every way out, or the sanitizers
-  report a leak on each fault test.
-- **An adversarial review of this proposal**, started with it, as
-  the rule for a large step asks: a sequence of operations that
-  frees a string still in use, or keeps garbage without bound, under
-  this design.
-- **Measure**: the suite's time plain and under stress, and the
-  gigabyte loop's time and peak memory, into this section.
-- Leave out: everything listed above as later; any change to what a
-  program means.
-
-#### What the review found
-
-A reader with this proposal and the code, who also built the design
-as a prototype (`briefs/step7-review/`: `proto.py` patches a copy of
-the runtime to collect before every allocation and poison what is
-unreached, and rewrites each test's generated C to frames by macros).
-All 275 golden tests that compile print what they print today under
-it.
-
-- **The rule was not broken.** No program and no path through the
-  runtime frees a string in use. Of 653,853 lines of generated C,
-  every runtime call's result is the whole right side of an
-  assignment to a temporary or a variable, every argument is a slot,
-  a pointer to one, or a constant, and no temporary is live across a
-  nested statement. With conversions on the C stack there are five
-  allocation sites, each once and last.
-- **Four things the proposal had wrong about today's code**, put
-  right above: the number of allocations in its own example; the
-  "one place" a string is read (three); "at once and every time"
-  for poison (70 of the 78 tests that turn red with every root
-  missed printed poisoned bytes and no `internal:` line, and one
-  probe stayed green); and "today each ends in `out of memory`"
-  (there is no cap today).
-- **Poison with a cap that counts only the living never stops a
-  runaway**: the suite's own default settings, as Q2 and Q3
-  recommend them, together. The cap counts the dead.
-- **Holes in the test plan**, ten, each taken above: the last slot;
-  variables hidden by the stale temporary beside them; a cap that is
-  never seen to trip; an ordinary policy nothing runs; one function
-  and so one frame until step 8; mutations for the code generator;
-  the knobs' own parsing; and the places a binary runs that are not
-  `t/run.sh`.
-- **For the later steps**: the second half of the rule for runtime
-  functions (above); a per-test interval, not a global one; and step
-  8's recursion limit must count a frame's bytes, not calls, since
-  frames differ in size.
-- **Not checked by it**: the cap and the ordinary policy (its
-  prototype has neither); a chain of frames, frames on the C stack,
-  or state in the context (its frame is one static array); clang and
-  the sanitizers; a gigabyte loop.
-
-### 8. Subs (done)
-
-Referee: perl. Size: large.
-
-**Built 2026-11-25**, by Fable 5.2 (the size the line asks for), as
-agreed below and as D67 to D73 have it, and with these differences
-and findings:
-
-- **The model first, red before any code** (`t/models/sub.py`,
-  commit 2545ef2), on step 6's: a call is a Python call with its
-  context, a `return` an exception, an argument a place that is read
-  when its parameter's turn comes. It writes 900 to 904, about 1,100
-  lines on which perl 5.42 agrees with it (every form of parameter
-  and default with each kind of value; what is read when; recursion,
-  99 deep at the most; context; and the operators of steps 1 to 6 on
-  values that came through a sub), and 21 programs that fault once
-  each, 919 to 939. **perl agreed with the model on all five the
-  first time they were compared**, once the model's own layout of a
-  `return` was right; and every fault test's output is the start of
-  perl's, with perl's line where perl has one.
-- **The compiler went green on all 25 the first time it compiled
-  them.** The parser has `sub`, a signature, `return`, a call and
-  `no`; the resolver gives each sub a function of its own, ties each
-  call to its sub, and gives the file's variables slots of their
-  own; the checker has D69's walk and T143's refusals; the code
-  generator writes a C function for each sub. The runtime gained
-  the count of open frames, the stack check, and two faults that
-  take a name: no operator.
-- **D67 changed what was built**: there is no count for each sub,
-  and nothing happens at 100 calls deep. `no warnings 'recursion';`
-  is a pragma that does nothing here. 942 goes 3,000 deep with it.
-- **The limit, measured where it is.** A call of the smallest
-  recursive sub (`depth`, 6 slots) counts 1,120 bytes, so 3,743 of
-  them may be open: 943 makes exactly that many and prints, 944
-  makes one more and faults, at the line worked out by hand, under
-  gcc, clang and the sanitizers. The runtime's own test
-  (`runtime/tests/deep.c`) has the numbers with no compiler in the
-  way: 4,096 frames of no slots, and not 4,097; and a program given
-  a 4 MB stack stops before it starts.
-- **By hand**: 940 to 942 with perl's answers (a dozen small
-  programs, factorial to the Tower of Hanoi; how a sub and a call
-  may be written; deep recursion); 943 to 946, the limit from both
-  sides and two faults whose line is the point; 950 to 999, fifty
-  refusals (and 947 and 948, from the mutation run), each with what perl does in its comment and its line,
-  column and message worked out before the compiler was run. 33
-  were right. Of the 17 that weren't, two were the builder's own
-  miscounted columns; one was the lexer refusing `v65(` before the
-  parser could, with a message of its own; **and 14 were one rule
-  the builder had forgotten: every statement ends in a semicolon,
-  the last in a block too (step 5, t/604), so `sub f() { return 1 }`
-  is refused**, and so was every one-line sub in the proposal's own
-  examples. The rule stands; it is worth Stevan's eye now that subs
-  make it bite (below).
-- **A test of the builder's that perl rejected**: 940's Collatz
-  count of 27 is 112 calls deep, and perl warned, which the oracle
-  check would not have. It counts from 7 now.
-- **One refusal D69 makes that the proposal didn't spell out**:
-  `$x .= set();`, where `set` can change `$x`. The left of `.=` is
-  the first piece of a row (D57), so it is refused (988), though the
-  generated C would have agreed with perl there.
-- **A call may be a part of a `for`**, `for (init(); ...; step())`,
-  where D60 had refused whatever only has a value: a call is
-  something done. It is void there, as the review said (D7 of its
-  findings).
-- **A sub's name is refused where it is defined**, by the parser,
-  so that `sub q(...)` is what the message is about and not the
-  first `q(5)`. A word perl has no meaning for, at the head of a
-  statement with no bracket after it, is now told that a call has
-  brackets.
-- **The runtime and each pass were broken 81 ways on purpose**
-  (`briefs/step8-mutations.py`, which runs every test of step 8, the
-  refused ones too). 77 were caught the first time. Three were
-  holes in the tests, each closed: a last statement that is a call
-  handing its context on (919), a default that is not checked (947),
-  and a `$` alone outside a signature (948). The last can't be
-  caught: a sub that ends in `say` being worth the Int 1 and not
-  `true`, which nothing in the language can tell apart.
-- **gcc, clang, and the sanitizers with poison on and off**: green.
-- Left for their steps: lists in and out of a sub, and with them
-  the end of D71's fault and T143's refusals (9, 10); `@rest` and
-  `%opts` (10, 12); anonymous subs, closures, a sub in a block
-  (14); a caught `die` unwinding frames, and a `return` on its own
-  line with its value on the next, where perl names the value's
-  line (15); a call that is not a C call (29, D68).
-
-**For Stevan, from the build**: (1) D73, the review's ways out, and
-D74, what the build settled, were defaults; he confirmed both. (2) The semicolon before a closing
-brace. `sub double($x) { $x * 2 }` is how Perl is written, and it is
-refused for want of a `;`. perl takes both. Letting the last
-statement of a block go without one is a small change to the parser
-and to what step 5 decided; it is not made here. **He asked for it
-the same day, and it is D75**: 905 has every shape of it, 604, which
-was the test of the refusal, is a `same` test now, and 906 is the
-file's own last statement, which still ends in its semicolon.
-
-**Proposed 2026-11-25, by Fable 5.2 (the size the line asks for),
-and answered the same day: D67 (Q1: not the recommendation; nothing happens at 100 calls
-deep, and `no warnings 'recursion';` is accepted to keep perl as
-quiet, so there is no count for each sub to build), D68 (Q2: the recommendation as a default, on
-his condition that it box nothing in, which the entry spells out),
-D69 (Q3, as recommended), D70 (Q4: not the recommendation; a sub that
-ends in `say` is worth `true`, as in perl), D71 (Q5, as recommended)
-and D72 (what had nothing to choose). The text is kept as it was
-proposed, and **its adversarial review found four ways to be WRONG:
-"What the review found", at the end, and D73 for what was done about
-each**.** Everything here about perl was run under 5.42.0
-and is in `briefs/claims.py` (59 rows, `T1-args` to `T60-label`).
-Traps: T1, T19, T28, T31, T55, T60, and T132 to T142, found writing
-this. The outline this replaces said: named subs with signatures,
-positional parameters and defaults; calls with brackets (D21), before
-or after the definition; `return`; recursion; a wrong number of
-arguments is a fault; a sub stands at the top of the file and may not
-be named for anything perl knows; a sub that ends in a compound
-statement has no value; signature placeholders and `//=` defaults;
-and that the step decides how deep a program may recurse, how a test
-that goes 100 deep is checked, and the hidden context flag.
-
-#### The picture
-
-Until now a program was one run of statements. This step lets it
-**name a piece of itself and call it**, and a piece may call itself.
-
-```
- the file                                 as it runs
-
- use v5.42;                               frames, the newest first
- my $total = 0;       file variables:
-                      every sub after      +---------------------------+
- sub add($n) {        them may read        | fact(1)   $n = 1          |
-     $total += $n;    and write them       +---------------------------+
-     return $total;                        | fact(2)   $n = 2          |
- }                                         +---------------------------+
-                                           | fact(3)   $n = 3          |
- sub fact($n) {       parameters:          +---------------------------+
-     return 1 if $n < 2;   copies, new     | the file  $total  ...     |
-     return $n * fact($n - 1);  at every   +---------------------------+
- }                    call
-                                          a call opens a frame; every way
- say fact(3);                             out of the sub closes it
- add(5);
-```
-
-A sub is three things the compiler has not had before:
-
-1. **A second function in the generated C.** Step 7 made every
-   variable and temporary a slot of its function's frame, so that
-   this would be a matter of opening one more: a call opens a frame,
-   copies its arguments into the frame's first slots before anything
-   can allocate, and closes it on every way out.
-2. **A way out from the middle.** `return` leaves from inside any
-   number of loops and blocks. It is one `goto` to the one place
-   where the frame is closed, the third kind of jump the C has.
-3. **Variables that are not the function's own.** A sub reads and
-   writes the file's variables, which are slots of another frame.
-
-And one thing perl has that the language has to choose about:
-**a program can now run out of something other than memory.** perl
-keeps its calls on the heap and has no limit; C has a stack, and it
-ends (Q1, Q2).
-
-#### The language at step 8
-
-- **`sub NAME(PARAMETERS) { ... }`**, at the top level of the file,
-  among the statements, before or after the calls of it. A signature
-  is required, `()` for none. Not in a block, a loop or another sub
-  (T31: perl ties a named sub to the first time round, and warns
-  `will not stay shared` in a sub).
-- **A parameter** is `$name` (required); `$name = EXPR`, `$name //=
-  EXPR` or `$name ||= EXPR` (optional: the default is used when the
-  argument is missing; with `//=`, also when it is undef; with `||=`,
-  also when it is false); or a placeholder, `$`, `$=`, `$ = EXPR`,
-  which takes an argument and names nothing. Required ones first
-  (perl refuses otherwise). A default is worked out at each call that
-  needs it, left to right, after the parameters before it are set, so
-  it may read them: `sub f($x, $y = $x * 2)`. `@rest` and `%opts` are
-  steps 10 and 12.
-- **A parameter is a copy** (D17), and a variable like any other in
-  the sub: it may be assigned.
-- **The body** is the statements of steps 0 to 6, and `return`. Its
-  `my` variables are new at every call. It may name the file's
-  variables: those declared by a `my` at the top level, before the
-  sub in the file. A `last` or `next` is tied to a loop of the same
-  sub or refused (T60, already so).
-- **`return;`** and **`return EXPR;`**, with an `if` or `unless`
-  modifier or without. A statement, as `last` is (T139).
-- **A sub's value**, when it ends without a `return`, is its last
-  statement's, if that is an expression (D18): an assignment, a
-  step, a call, a `my`, or **a value alone, `$x * 2`, which is now a
-  statement in that one place** (perl warns `Useless use` of one
-  anywhere else, and not there). A sub that ends in anything else
-  has no value (D18, Q4).
-- **A call** is `NAME(ARGUMENTS)`: the arguments are expressions
-  with commas between, and one comma may follow the last. It is an
-  expression, and it is a statement: `add(5);`, with any modifier.
-- **Too few or too many arguments is a fault** (D13 has it so; perl
-  dies), raised after every argument has been worked out, as perl
-  does it, and naming the caller's line, as perl does.
-
-**Context** (D18) starts here, though nothing list-shaped exists. A
-call carries perl's three: *void* (`f();`), *scalar* (an operand,
-the right of `=`, a test, a builtin's argument), and *list* (an
-argument of `say`, `print` or another call). `return f();` and a
-last statement `f()` pass on what their own sub was called with; so
-do the arms of `? :` and the right side of `||`, `&&` and `//`. A sub
-returns one value under all three, with two exceptions that the flag
-is for: a sub with no value (Q4) faults unless it was called void,
-and a sub that returns nothing (Q5).
-
-#### What perl does that the obvious build gets wrong
-
-Each is a row of `TRAPS.md`, with the program.
-
-- **Arguments are read late too** (T1). `show($x, set())` hands
-  `show` what `set` left in `$x`: perl passes the variable and
-  copies it as the sub begins. So an argument that is a variable is
-  read at the call, after the other arguments have run, which is
-  D14's rule and its machinery. A sub's own value is a copy as it
-  returns: `get() + step()` is 6 where `$total + step()` is 106.
-- **A row of dots and a call** (T132, Q3). `$x . "-" . ch()` is
-  `b-c` when `ch` sets `$x` to `b`: D57's trap, through a sub.
-- **A sub that returns nothing is no argument at all** (T133, Q5).
-  With `sub f() { return; }`, `g(f())` calls `g` with nothing, and
-  `g`'s default is used.
-- **A call before a variable's `my`** (T134). `bump(); my $x; say
-  $x;` with `sub bump() { $x++ }` after it prints 1: at the top
-  level a `my` doesn't empty a variable. The generated C sets a
-  variable to undef at its `my` today.
-- **`-e(2)` is a file test** (T135), not minus `e(2)`: undef, in
-  silence, for 26 one-letter names; and `5-f(2)` doesn't compile.
-- **How perl reads a call depends on whether it has seen the sub**
-  (T136): `say f (1);` compiles after `sub f` and not before, and
-  `v65()` is a version string before `sub v65` and a call after.
-- **`f(1,,2)` is two arguments** (T137), in silence.
-- **A default sees the file's variable of a later parameter's
-  name** (T138): with `my $y = 10;`, `sub f($x = $y, $y = 2)` gives
-  `10 2`.
-- **`return` is an expression to perl** (T139): `my $x = return 5;`,
-  `1 + return 2`, `$c and return "t";`, a default that returns.
-- **What a sub is worth when it just ends** (T19, T140): its last
-  `if`'s test, 1 after `say`, an empty string after a `while`.
-- **Two parameters of one name, and a `my` of a parameter's name**
-  (T141): perl warns as it compiles, and takes the second.
-- **The warning at 100 is counted for each sub** (T142, Q1).
-
-#### The questions
-
-**Q1. Recursion, where perl warns.** perl warns `Deep recursion on
-subroutine "main::d"` when one sub has 100 calls of itself open at
-once, and carries on. It counts each sub by itself: two subs calling
-each other warn at 199 deep, not 100. D15 makes perl's warnings
-faults and left this one out for this step to settle. A `same` test
-must leave perl's stderr empty (D10), so today no test may go that
-deep.
-(a) **Recommended: a fault at the 100th open call of one sub, unless
-the program says `no warnings 'recursion';`**, which joins D16's
-list: one line, with the other pragmas, before the first statement.
-Under perl the line silences exactly this warning, so the file means
-the same to both, the oracle check keeps its rule that stderr is
-empty, and D15 has no exception. It is what Perl programmers who
-recurse already write. The fault names the sub and the line to add.
-The cost: one more pragma, a count for each sub, and a recursive
-program over anything long carries the line. (perl decides by where
-the *call* is written, so a pragma inside one block covers the calls
-in that block only; a line at the top is the whole file and the only
-place it is allowed.)
-(b) No fault at 100, and the pragma is accepted only so that a test
-can be silent under perl. Kinder, and it is D15's one exception made
-permanent: a program perl warns about that runs here without a word.
-(c) A fault at 100, always. No pragma, and no recursion over a list
-of a hundred things.
-
-**Q2. How deep, at the most.** The C stack ends, so there is a
-number whatever Q1 says. Measured (`briefs/step8-stack.c`): a call
-of a small sub takes 223 bytes of stack under gcc, 335 under clang,
-and about 790 under the sanitizers; each slot of its frame is 16
-more. On the 8 MB stack that Linux and macOS both give a program, a
-four-slot sub reaches 37,000 calls deep under gcc, 25,000 under clang
-and 10,500 under the sanitizers, and then the program dies of a
-segmentation fault. The limit has to be the same number on every
-build, or a test of it passes on one and not another.
-(a) **Recommended: the open frames may hold 4 MB**, counted as 16
-bytes a slot and 1 KB a call, which is more than any build measured
-takes, so the count runs out while half of the real stack is left.
-Past it: `fault: recursion too deep`, at the caller's line. That is
-about 3,800 calls deep for a small sub and 2,500 for one with forty
-slots. The runtime checks as it starts that the stack it was given
-is 8 MB or more, and stops with a message if not, so that the fault
-is never beaten to it by a crash. Twenty lines, and no new moving
-part. It is far less than perl allows (a million deep took it 0.7
-seconds), and it can be raised later without changing what any
-program that ran means.
-(b) The program's body runs on a stack the runtime makes, 256 MB,
-with 64 MB counted: about 60,000 deep. It no longer matters what
-stack the program was started with. It is a thread, or a hand-made
-stack, on two systems and under the sanitizers; step 29 will want
-stacks of its own and could bring this then.
-(c) No limit, as perl: frames on the heap and no C recursion. The
-generated C would no longer be D31's.
-
-**Q3. D57, now that a call can change a variable.** `$x . "-" .
-ch()` reads `$x` after `ch` has run (T132), and the straight-line C
-would have joined `$x` and `-` before it. Only a file variable can
-be changed by a call: parameters are copies.
-(a) **Recommended: refuse a concatenation in which a later piece
-calls a sub that can assign a variable an earlier piece reads**,
-"can" worked out from the whole program: the sub's own assignments
-and steps, and those of every sub it calls. It is D57's rule with
-one more way to change a variable, and the same message: make the
-change a statement of its own. A closed world (D20) makes it exact
-today; step 14's code references will have to say "any sub" where
-they can't tell.
-(b) Refuse wherever an earlier piece reads a file variable that any
-sub assigns and a later piece calls anything. No walk over the
-calls; it refuses `$count . ": " . name($k)` in any program with a
-sub that counts.
-(c) Join a row as perl does. D57 turned this down.
-
-**Q4. A sub that ends in `say` or `print`.** D18 has decided that a
-sub ending in an `if`, a loop or a block has no value, and that
-using it faults. `say` is left: perl's `say` returns 1, so `my $x =
-f();` is 1 when `f` ends in one.
-(a) **Recommended: no value, like the rest.** `say` and `print` are
-statements here and have never had a value. A sub's value is then a
-`return`'s, or a last statement that is an expression, and nothing
-else: a `return` under a modifier (`return 1 if $c;` as the last
-line gives perl's caller the test's value when `$c` is false), an
-`if`, a loop, a block, `say`, `print` all fault if the value is
-used, and none if the call was void.
-(b) 1, as perl. Then `say` has a value in one place and is a
-statement in every other.
-
-**Q5. A sub that returns nothing, where perl wants a list.** `return;`
-and a sub with an empty body give undef to a scalar call, in
-silence, and that is agreed with. To a list they give no values: so
-`g(f())` calls `g` with no arguments, and `say f();` prints an empty
-line (T133). There are no lists until step 9.
-(a) **Recommended: a fault**, `f returned nothing where a list is
-wanted`, until step 10 brings list returns and can agree. It is a
-fault where perl is silent, on D15's list of those, and a rare
-program: one that passes on or prints the value of a sub that has
-none.
-(b) Agree now: an argument list whose length is known only as it
-runs. That is step 10's work, done early for one case.
-
-**Nothing to choose, worth your eye.**
-
-- **A file variable keeps one slot for the whole run, and its `my`
-  no longer makes it undef** (T134): every slot is undef as the
-  program starts, and at the top level a `my` runs once. So perl's
-  answer is agreed with and nothing is refused. A `my` in a block, a
-  loop or a sub is undef at each entry, as now.
-- **A sub's name** is ASCII, at most 251 characters, and not: any
-  name in perl's own table (every keyword, function and quote
-  operator, and the words `use v5.42` brings in: `true`, `trim`,
-  `ceil`, `indexed` and the rest); `BEGIN`, `END`, `INIT`, `CHECK`,
-  `UNITCHECK`, `AUTOLOAD`, `DESTROY`, `import`, `unimport`, which
-  perl calls by itself; `v` and digits (T136). `briefs/step8-names.py`
-  asked perl about 3,448 names, each defined and called eight ways,
-  before and after the definition: for all but 59 the sub is simply
-  called, and each of the 59 is one of those. `x` works in perl, and
-  is refused with the rest of its table. Two subs of one name are
-  refused (perl warns, and takes the second), and so is a call of a
-  sub the program doesn't have (perl dies when it gets there).
-- **A minus hard against a one-letter name is refused** (T135): `-
-  e(2)` and `-(e(2))` are how to say it.
-- **After `say` or `print`, a call's bracket touches its name**
-  (T136). Elsewhere a blank or a new line may come between, as perl
-  has it either way round.
-- **`return` is a statement** (T139): not an operand, not after
-  `and`, not in a default, not at the top level. `$c and return 1;`
-  gets a message of its own, as `$done and last;` has. `return (5) +
-  1;` is 6 in perl, where `say (5) + 1;` is not, so that is agreed
-  with.
-- **A parameter may not be `$a`, `$b` or `$_`** (D55, and perl
-  refuses the last); nor a name used twice in a signature; nor may a
-  `my` at the top of the body take a parameter's name (T141). A
-  parameter may hide a file variable, in silence, as in perl; and a
-  default is resolved before its own parameter exists (T138).
-- **A fault's line** is still the statement's (D34), the sub's own
-  statement while the sub runs and the caller's again once it
-  returns: the generated C stores the line again after each call.
-  perl agrees in the cases tried.
-- **A value has no past, asked again.** An argument and a returned
-  value are copies, as an assignment's is, so nothing new is
-  expected; the model will put every edge table of steps 2 to 6
-  through a sub, as an argument and as a return, and ask.
-- **No model of the limit.** Q2's number is tested from both sides
-  in a golden test, under all three builds: the deepest call that
-  returns, and one more.
-
-#### The build, once the questions are answered
-
-- **The model first, red before any code** (`t/models/sub.py`, on
-  step 6's): a call is a Python call with the flag as an argument,
-  and `return` an exception. Its `same` tests: every form of
-  parameter and default, with each kind of value; arguments and
-  returns read late and copied (T1); recursion, two subs calling
-  each other, a call before its definition; `return` out of loops in
-  loops; the file's variables read and written from three calls
-  deep; each context, passed on through `return f()`, `? :` and
-  `||`; and every edge table of steps 2 to 6 through an argument and
-  through a return. Its fault tests, each at its edge: one argument
-  too few, one too many, with and without defaults; a sub with no
-  value used, for each way of ending; whatever Q5 makes a fault; the
-  99th call and the 100th (Q1); the deepest call and one more (Q2).
-  **A fault test's recursion is bounded** (T131): under perl the
-  program must end.
-- **By hand, with perl's answers**: the small programs the language
-  can now say (factorial, Fibonacci, Ackermann, greatest common
-  divisor, a string reversed by recursion, Hanoi counted); and every
-  refusal above as a test, with what perl does in its comment.
-- **The compiler**: the parser has `sub`, a signature, `return`, a
-  call; the resolver gives each sub its scope, ties each call to its
-  sub and each `return` to its own, and finds the file variables a
-  sub names; the checker has the refusals and Q3's walk; the code
-  generator writes a C function for each sub, declared before any is
-  defined. `names.ts` gains perl's table.
-- **The runtime**: a frame knows its size in bytes and the context
-  counts them (Q2); a count for each sub (Q1); the file's slots
-  reached through the context (D28: nothing global). No new
-  operator.
-- **Every golden test under stress 1 with poison**, as D64 has it:
-  an argument in flight is the new place a root could be missed.
-- **Break it on purpose**: an argument copied after the default
-  that allocates; a frame not closed on `return`, or on a `return`
-  from inside a loop; arguments worked out right to left; a variable
-  argument copied early; the line not stored again after a call; the
-  count for a sub not taken down on the way out; the bytes not
-  counted; a file variable given a slot a block uses; a default run
-  when the argument was given; `//=` treated as `=`; the flag not
-  passed through `return f()`. Each must turn a test red.
-- **gcc, clang and `make sanitize`**, and Stevan's Mac for the
-  limit's test above all: the 1 KB a call is measured on Linux.
-- **An adversarial review of this proposal**, started with it: a
-  program with a sub in it that would run, not fault, and differ.
-- Leave out: lists in or out of a sub, `@rest`, `%opts` (9, 10, 12);
-  anonymous subs, `my sub`, closures, a sub in a block (14); `die`
-  (15); `Name::f()` (18); any change to what steps 0 to 7 mean.
-
-#### What the review found
-
-A reader with the proposal and perl, before anything was built
-(`briefs/step8-review/`: `FINDINGS.md`, the programs it cites with
-perl's output, and its two harnesses). Each finding was run again by
-the builder and is in `claims.py`. **D73 has what was done about
-each**, defaults of the builder's on the safe side, for Stevan to
-see.
-
-- **Four ways to be WRONG.** `(...) x N` is a list in an argument, a
-  `return` and a last statement, and a call can count it (T143). A
-  `//=` or `||=` default runs before the arguments after it are
-  copied, so "copies its arguments ... as the sub begins" is not what
-  perl does (T144). A last statement under a modifier is worth its
-  test (T145), which the proposal said only of `return`. And list
-  context goes down through brackets, a unary plus and the right of
-  `and` and `or`, none of which the proposal named (T146).
-- **Three shapes perl refuses**: `say((f (1)));` before `sub f`, the
-  file-handle guess through brackets; `v1_0` as a name; and seven
-  loop and branch words that neither list behind the names sweep had
-  (T136, T28).
-- **Sentences put right**: `-t(2)` is defined; the minus rule is the
-  lexer's, wherever a minus is hard against one letter (T135);
-  "perl agrees" on a fault's line holds in nine shapes and not for a
-  `return` alone on a line with its expression on the next, where
-  perl names the expression's line and D34 the statement's.
-- **Holes in the test plan**, each a test and a mutation now: the
-  order of copies and defaults; a void call still works its value
-  out (T148); `my $x += 10;` after a call that set `$x` (T147); the
-  walk of D69 through an argument, a builtin, a default and a second
-  sub, with two subs that call each other, and the row inside an
-  argument, a `return` and a default; the minus rule's seven
-  positions and the `say` rule's; the flag for a call in a `for`'s
-  parts and under a modifier (void) and in a loop's test (scalar).
-- **What held**: late reads in 53 expressions and 28 argument
-  shapes; 31 shapes of signature; 24 of what a sub is worth; T134 in
-  20 programs; the pragma silences the recursion warning and nothing
-  else; 213,685 names of one to three characters, each in 33
-  positions the builder's sweep didn't try, both orders; and **a
-  value has no past through a sub**: 63 values after nine kinds of
-  use, through nine routes, 35 operations on each copy, 136,710
-  comparisons of perl with perl, none different.
-- **Not checked by it**: the generated C, the collector's roots and
-  D68's numbers, nothing being built; clang, the sanitizers, the Mac.
-
-### 9. Arrays and lists (done)
-
-Referee: perl. Size: large.
-
-**Built 2026-11-25**, by Fable 5.2 (the size the line asks for), in
-the two sub-steps Q5 asked for, as agreed below and as D76 to D80
-have it, with the builder's own defaults in D81 and these findings:
-
-- **9a, arrays and lists. The model first, red before any code**
-  (`t/models/list.py`, commit 6d946b0), on step 8's: an array is a
-  Python list with a name, a list is the values copied as they are
-  met, and the orders of D80 are written out (an assignment to an
-  element, `OP=`, a list assignment, a slice of a list). It writes
-  410 to 417, about 900 lines on which perl 5.42 agrees with it, and
-  20 programs that fault once each, 420 to 439. `t/models/sub.py`
-  has D79: 930 to 933, D71's faults, are gone, and a sub that
-  returns nothing is no value in a list.
-- **The runtime's array** is the collector's second kind of thing: a
-  block with its count, its room and storage of its own, which counts
-  against the cap. A list is an array with no name, in a temporary of
-  the statement that builds it. The kind is a bit of the header's
-  mark word, so a string's block is the size it was and step 7's
-  numbers stand. Nothing allocates twice: a list is made empty, in a
-  slot, and grows by `realloc`, which starts no collection.
-- **A call's arguments** are a pointer each when none of them is a
-  list, as at step 8, and otherwise one list and a pointer into it
-  for each value (`rt_arguments`); either way the sub is handed a
-  count and the pointers, and faults for a wrong count itself.
-- **D76's walk** is `checkOrder` in the checker: over the parts of
-  an expression or a list in the order they run, what each names,
-  and whether a later one can change it, through the subs it calls
-  (step 8's sets of what each sub changes, which now hold arrays).
-- **What the oracle and the sanitizers found in 9a**: `$a['x']`
-  warns as perl compiles it, and is refused (the fault test goes
-  through a variable); `@a[]` does not compile; `splice` on an array
-  that has never held a value did arithmetic on a null pointer, which
-  C leaves undefined (UBSan; `shift_values`).
-- **9a broken on purpose** (`briefs/step9a-mutations.py`): 66 of 69
-  caught the first time. Two were holes, a `splice` whose length runs
-  past the end from where it starts, and the left of `||` in a list
-  when it is the one given, and 453 closes both; the third was caught
-  by a test of step 5's that the script had not been running.
-- **9b, `foreach` and the freeze. The model first** again
-  (`t/models/each.py`, on `list.py`): 811 to 813, and 35 programs
-  that fault once each, 820 to 854, one for every way a frozen array
-  is changed, from the block and from a sub, and one for every shape
-  that names an array. **T131 came back while it was being
-  written**: three of the fault tests pushed onto the array in the
-  loop, and perl, which carries on where the language faults, never
-  left them. Every change in a fault test's loop is followed by a
-  `last`.
-- **The freeze is a count on the array**, added to as the loop
-  starts, for each array the resolver saw named in the loop's list,
-  and taken off on every way out: after the loop's `last_` label,
-  before the `goto` of a `last` or `next` to a loop further out, and
-  before a `return`'s. The code generator keeps the loops that are
-  open round a statement for that. Whatever stores to an array or
-  changes its size asks the count first.
-- **The loop's list is in a slot of its own**, a declaration no
-  program can name, since a statement's temporaries are the next
-  statement's too. A loop over one range has no list: two C integers.
-- **D77 and the read-only variable** are two walks in the checker.
-  D77's is over every scalar anywhere in the list, as its words have
-  it, and so it refuses `for my $i (1 .. $n) { $n-- }`, where perl
-  would have agreed (T172, D81).
-- **T169, found building**: which shapes in a loop's list make the
-  element. The fault reaches each of them.
-- **9b broken on purpose** (`briefs/step9b-mutations.py`): all 55
-  caught the first time it ran; but writing the list of breakages had
-  already shown five that nothing would have caught (a change inside
-  an expression of the block, in a loop of the sub's own, in the
-  third part of a `for`; a string as a counted range's first end; a
-  range too long to build), and each got its test before the run.
-- **The numbers**: 691 golden tests, 124 unit tests, 609 statements
-  about perl; green under gcc, clang, and UBSan with ASan, poison on
-  and off.
-- **What step 9 hands step 10**: `return` of a list, `@rest` in a
-  signature and a list as a sub's last statement are refused still,
-  and D79's "one value or none" widens to any number; `$_`, and with
-  it `for (LIST)` and the `for` modifier; `map`, `grep` and `sort`,
-  which freeze as `foreach` does and are the first to want the
-  runtime to call generated code (D68); a slice on the left of `=`,
-  `$#a = N`, `exists` and `delete` of an element, `@a` in a string,
-  `join`, `reverse`, `wantarray`. The exception D81 leaves open, a
-  range's ends in D77, is one line in the checker.
-
-**The proposal, as it was agreed**, with its review's amendments at
-the end:
-
-**Proposed 2026-11-25, by Fable 5.2 (the size the line asks for),
-and agreed the same day: Stevan took the recommendation on each
-question, as the review had amended it, which are now D76 (Q1), D77
-(Q2), D78 (Q3), D79 (Q4), and D80 (what had nothing to choose, the
-review's amendments, and Q5: two sub-steps). Its adversarial review
-found eleven ways to be WRONG: "What the review found", at the end,
-says what each is and how the proposal is amended. The text is kept
-as it was proposed.**
-Everything here about perl was run under 5.42.0
-and is in `briefs/claims.py` (52 rows, `T5-more` to `PLAN9-later`,
-and the review's 23, `T157` to `T168-repeat`).
-Traps: T5, T9, T13, T14, T21, T68, and T149 to T156, found writing
-this. The outline this replaces said: `my @a`, literals, elements,
-negative indexes, `$#a`, the count in scalar position, list
-assignment and swaps, `push`, `pop`, `shift`, `unshift`, `splice`,
-ranges, `foreach my $x`, an array as an argument (it flattens);
-`return @a` and slurpy parameters wait for step 10; and that the step
-decides D17's freezing, `for my $x ($p, $q)`, an index past the end,
-slices, a list assignment as a condition, and an element read in an
-expression that also removes it.
-
-#### The picture
-
-Until now a variable held one value. This step gives the program
-**a row of them, with a name**, and with it the thing Perl is built
-round: the **list**, a row of values with no name, which exists only
-while a statement is making or using it.
-
-```
- an array: a variable, @a                a list: no variable
-
-   @a  --->  +----+----+----+            (1, 2, @a, f(), 5..7)
-             | 10 | 20 | 30 |              |
-             +----+----+----+              v   flattened as it is built
-              [0]  [1]  [2]              +---+---+----+----+----+---+---+---+---+
-              [-3] [-2] [-1]             | 1 | 2 | 10 | 20 | 30 | f | 5 | 6 | 7 |
-                                         +---+---+----+----+----+---+---+---+---+
-   $a[1]      one element: a value         |
-   scalar(@a) how many: 3                  +--> assigned:   my @b = (...);
-   $#a        the last index: 2            +--> counted over:  for my $x (...) { }
-                                           +--> handed to a sub:  f(...)
-                                           +--> printed:   say ...;
-```
-
-An array is the first value that **holds values** and the first that
-**changes in place**. Both are new to the runtime. The collector has
-to follow an array to what it holds, which step 7 was built before
-arrays to make room for. And a program can now hold a thing in one
-place and change it from another, which is where every question of
-this step comes from: perl's lists are rows of *the containers
-themselves*, so a `foreach`, an argument, an operand all see a
-change made after they were handed their value. D17 decided that
-here values flow and containers don't. This step is where that has
-to be made true.
-
-The rule for all of it, in one line:
-
-> **A list is a row of values, copied as it is built. Wherever perl
-> would have shown a later change through one, the program is
-> refused or faults.**
-
-Two ways it is kept: a **freeze**, as the program runs, for
-`foreach` (D17: an array that a `foreach` is over can't be changed
-until the loop is done); and a **refusal**, as it compiles, for an
-element used in an expression whose later part can change its array
-(Q1).
-
-#### The language at step 9
-
-- **`my @a;`**, **`my @a = LIST;`**, **`@a = LIST;`**. An array's
-  name is its own: `@x` and `$x` are two variables. `@a` and `@b`
-  are names an array may have (D55 was about `$a`).
-- **A list**: values, arrays, slices, ranges and calls with commas
-  between, in brackets; it flattens, so `(1, (2, 3), @a)` is one
-  row. One comma may follow the last.
-- **An element**, `$a[EXPR]`: the index a whole number, by the rule
-  `substr` has for a position. A negative one counts from the end.
-  **Reading past either end is undef, in silence, and the array is
-  not made longer.** **Storing past the end makes it longer**, the
-  gap undef. Storing before the start is a fault (perl dies). An
-  element is assigned, stepped and worked on as a variable is:
-  `$a[0]++`, `$a[$i] .= "x"`, `$a[5] //= 7`.
-- **How many**: `scalar(@a)`, and an array wherever one value is
-  wanted: `my $n = @a;`, `"n: " . @a`, `@a + 1`, `if (@a)`,
-  `while (@a > 2)`. **`$#a`** is the last index, -1 for none.
-- **List assignment**: `my ($p, $q) = LIST;`, `($p, $q) = ($q,
-  $p);`, with `undef` for a value to skip, an element as a target,
-  and one array last, which takes the rest. The right side is
-  finished first. Too few values leave undef; too many are dropped.
-- **`push @a, LIST`** and **`unshift`** (each gives the new count),
-  **`pop(@a)`** and **`shift(@a)`** (undef from an empty array),
-  **`splice(@a, OFFSET, LENGTH, LIST)`** with its shorter forms.
-- **A range**, `FROM .. TO`, in a list: whole numbers, each end cut
-  toward zero, nothing if FROM is past TO.
-- **A slice**, `@a[LIST]`, and of a list, `(LIST)[LIST]`: the
-  elements at those indexes, as values.
-- **`(LIST) x N`** in a list: the list N times (T101's refusal ends
-  for `say`, and T143's for an argument).
-- **`for my $x (LIST) { ... }`**, and spelled `foreach`: the block
-  once for each value. `$x` is read-only (D17). `last` and `next`
-  as in any loop.
-- **`say LIST;`** and **`print LIST;`**: each value, one after
-  another, nothing between.
-- **An array in a call's arguments flattens**, so the count of
-  arguments is known only as the program runs; the fault for a
-  wrong count is step 8's.
-- **In a sub**: its own arrays, new at each call, and the file's.
-  `return @a`, a list-shaped last statement, and `@rest` in a
-  signature are step 10's, and refused.
-
-#### What perl does that the obvious build gets wrong
-
-- **A `foreach` walks the array itself** (T5): a store to an element
-  shows in the loop, a `push` makes it longer, a `shift` skips, a
-  new list assigned to the array is walked. Through `(@a, @b)`, a
-  slice, `? :`, a named element, and from inside a sub the loop
-  calls. A range is fixed when the loop starts.
-- **An element as an operand is the container** (T149): `$a[0] +
-  chg()` has what `chg` stored; `$a[0] + shift(@a)` is 2 for an
-  array that starts 1, 2; `$a[1] * splice(@a, 0, 1)` is 2, where
-  reading late gives 3 and reading early gives 2 by luck; and one
-  shape warns of a value that was freed. An array's count is a value
-  at once: `@a + grow()` is the count before.
-- **Flattened arguments are the elements** (T149): `f(@a)` whose
-  `//=` default stores to `$a[1]` hands the second parameter the new
-  one.
-- **`@a || LIST` is the count** (T150): `my @f = @a || (9);` is
-  one element, 3.
-- **Where one value is wanted, a list-shaped thing is its last, its
-  count, or nothing sensible** (T151, T68): `my $x = @a[0,1];` is
-  the last; `my $s = splice(...)` the last removed; `my $n = (my
-  ($p, $q) = @a);` the count of the right side; `my $x = (1..3);`
-  is perl's flip-flop.
-- **`pop @a + 1` doesn't compile** (T152), `pop @a || 0` does;
-  `shift` alone, at the top level, shifts the program's arguments.
-- **An index too large for a number wraps** (T153): `$a[1e30]` is
-  defined, for an array of one.
-- **A range of strings is another thing** (T154): `"a".."e"`,
-  `"08".."11"`; an undef end warns.
-- **`for my $x () { }` doesn't compile** (T155).
-- **A `my @a` at the top level doesn't empty the array** (T156), as
-  T134 has it for a scalar.
-
-#### The questions
-
-**Q1. An element as an operand.** A scalar variable is read when its
-operator runs (D14), and the generated C does that by never copying
-one. An element could be treated so, but perl's own answer stops
-being a rule once the array can change size under it (T149): what it
-gives turns on which of its internal values was freed.
-(a) **Recommended: an element is read where it stands, a value, and
-an expression is refused when a later part of it can change that
-array**: store to an element of it, resize it or assign it, by
-itself or through a sub it calls, worked out over the whole program
-as D69 is. "A later part" is the other operand, a later argument, a
-default of the sub being called, a later piece of a row of dots. So
-`$a[0] + $a[1]`, `$a[$i++] + $a[$i++]`, `$t[$i] = $t[$i - 1] +
-$t[$i]` are as perl has them, and `$a[0] + chg()`, `f($a[0],
-shift(@a))`, `f(@a)` with a default that stores to `@a` are refused,
-with a message that says to take the element into a `my` first. An
-assignment needs nothing new: its right side runs first, as now.
-(b) An element is a place, read late like a variable, and the
-runtime pins its array against a change of size until the operator
-has run: a store is agreed with (`$a[0] + chg()` is 51), a resize
-faults. More of perl kept, for a pin in the runtime and its release
-on every way out.
-(c) Read early and refuse nothing. `$a[0] + ($a[0] = 10)` is then
-11 where perl has 20: WRONG.
-
-**Q2. `for my $x ($p, $q)`**, a `foreach` over scalar variables
-named in the list (T13): perl walks the variables, so `$p = 7` in
-the block shows in `$x`. An array can be frozen; a scalar can't.
-(a) **Recommended: the values are copied, and the loop is refused
-when its block, or a sub the block calls, can assign a variable
-named in its list.** The same walk again. The common loops, `for my
-$x ($lo, $hi)` over things the block only reads, are in.
-(b) Refuse a scalar variable named in the list always; `($p + 0,
-$q + 0)` says a copy is meant.
-(c) Leave it refused, as it is.
-
-**Q3. A list assignment as a value.** `if ((my @r = f()))`, `my $n
-= (my ($p, $q) = @a);`, `my $c = () = LIST;`: in perl it is the
-count of the right side.
-(a) **Recommended: a list assignment is a statement, and refused
-anywhere else.** `my @r = f(); if (@r)` says it. The countof idiom
-`() =` is rare outside golf.
-(b) In, as the count. One more thing an assignment can be, and a
-test of `if ((my @r = ...))` against D53.
-
-**Q4. A sub that returns nothing, in a list** (D71). Step 8 made it
-a fault "until step 10", having no lists. There are lists now, and
-the answer is none of them: `my @c = none();` is empty, `(1, none(),
-2)` is two values, `g(none())` calls `g` with nothing.
-(a) **Recommended: agree now, and D71's fault ends.** A call in a
-list gives its one value or none; the argument count is already
-counted as the program runs. Step 10 widens "one or none" to any
-number.
-(b) Keep the fault until step 10.
-
-**Q5. Two sub-steps.** This is the largest step so far: a new kind
-of value in the collector, lists through every expression, a loop,
-and two static rules.
-(a) **Recommended: build it as 9a and 9b, each green and committed**:
-9a is arrays, lists, elements, the builtins, list assignment, `say
-LIST`, flattening and Q1; 9b is `foreach`, ranges walked without
-being built, the freeze, and Q2. One proposal, one review, this one.
-(b) One build.
-
-**Nothing to choose, worth your eye.**
-
-- **The freeze** (D17), as it will be: an array is frozen while a
-  `foreach` is over a list that names it: the array, a slice or an
-  element of it, through brackets, `? :` and `||`. A range, a call
-  and any other value freeze nothing, so **`for my $i (0 .. $#a) {
-  $a[$i] *= 2 }` is how an array is changed in a loop**. Frozen,
-  it may be read by anyone, and any store to an element or change of
-  its size, from the loop or from a sub, is a fault, `an array was
-  changed while a foreach is over it`. It is a count (two loops over
-  one array), and it is given back on every way out: the end,
-  `last`, a `next` or `last` to an outer loop, a `return`.
-- **What is refused where one value is wanted** (T151, T68): a
-  slice, a range, a comma list, `splice`, a list assignment. An
-  array there is its count, and `(LIST)[N]` with one index is that
-  element.
-- **`pop` and `shift` take their brackets**, `pop(@a)`, unless
-  nothing follows the array but the end of the expression (T152);
-  each names an array, always. `push` and `unshift` are written
-  either way, and need a value to add. `splice` has brackets.
-- **`scalar(@a)`**, of an array and nothing else.
-- **Faults**: an index that is not a whole number by `substr`'s
-  rule, undef, or too large to be one (T153); a store before the
-  start; `splice` past the end (perl warns) or before the start; a
-  range with a string or an undef for an end (T154), or an end
-  outside the integers; an array of more than 2^31 elements.
-  `out of memory` is as it was.
-- **A range as a list is built**, so `my @a = (1 .. 1e9);` is a
-  fault for memory; a `foreach` over one range counts and builds
-  nothing.
-- **A file's array** keeps its slot and is empty as the program
-  starts; `my @a;` at the top level stores nothing (T156).
-- **Later, and refused with a message**: a slice on the left of
-  `=`; `$#a = N`; `exists` and `delete` on an element; `for my ($i,
-  $x) (...)`; `for` with no `my`, and over `$_`; `each`, `keys` and
-  `values` of an array; `wantarray`; `@a` in a string.
-- **The collector** follows an array to its values. A collection
-  now costs the live values and not only the slots, so under D64's
-  stress a test that builds a large array says its own interval.
-- **No reference to an array, and none to an element** (step 13):
-  an array is its variable's, and assigning one copies it.
-- **A value has no past, asked again**: through an element, a list,
-  a slice, `push` and `pop`.
-
-#### The build, once the questions are answered
-
-- **The model first, red** (`t/models/list.py`, on step 8's): an
-  array is a Python list in a place, a list a Python list of
-  values, the freeze a count. `same` tests: every form above with
-  each kind of value; indexes at and past each end; list assignment
-  of every shape; each builtin at its edges (`splice` with every
-  sign of offset and length); ranges; slices; flattening into calls
-  with defaults; `foreach` over every kind of list, nested, left by
-  `last`, `next` and `return`; counts in every scalar position; the
-  file's arrays from subs; and the operators of steps 1 to 6 on
-  values that came through an element. Fault tests, each at its
-  edge and each ending under perl: every fault listed; every way a
-  frozen array is changed, and that it is not frozen after each way
-  out of the loop.
-- **By hand**: the programs the language can now say (a sieve, a
-  bubble sort, a stack and a queue, Pascal's triangle, a moving
-  average); every refusal, with what perl does in its comment.
-- **The runtime**: an array as a heap value with its own storage,
-  counted against the cap; the mark through it, with no recursion to
-  overflow C's stack (arrays hold no arrays yet, and the mark is
-  written for when they do); a runtime function that builds a list
-  opens a frame; the freeze count. Its own tests in C.
-- **The compiler**: arrays and lists in the tree; the resolver's
-  second namespace; context in the checker (where a list may stand
-  and where one value must); the two walks, with D69's; a call
-  handed a count and where each argument is, flattened or not.
-- **Break it on purpose**: the mark not following an array; a list
-  built in no slot; the freeze not counted, not given back on each
-  way out, not looked at by each of the six things that change an
-  array; an element copied late, or its index worked out after the
-  right side; each walk skipping defaults, or subs; a range built
-  for a `foreach`; an off-by-one at each end of every index.
-- **gcc, clang, `make sanitize`**; every golden test under stress.
-- **An adversarial review of this proposal**, started with it.
-- Leave out: `map`, `grep`, `sort`, `join`, `reverse`, `$_`, list
-  returns and slurpy parameters (10); hashes (12); references and
-  arrays of arrays (13); `@a` in a string (16).
-
-#### What the review found
-
-A reader with the proposal and perl, before anything was built
-(`briefs/step9-review/`: `FINDINGS.md`, 45 programs with perl's
-output, and its harness for pasts). Each finding was run again by
-the builder and is in `claims.py`; T157 to T168 are its traps. **The
-proposal's rule was stated for elements and for `foreach`, and
-perl's lists hold every container.** Its two tools were the right
-ones; each had too short a list of shapes, and the proposal had no
-order of evaluation written down, where three forms don't run left
-to right. **The text above is as it was proposed. This is how it is
-amended, as the builder's recommendation, and all of it is Stevan's
-to answer with Q1 and Q2.**
-
-- **Q1, widened: one walk, for everything a list or an expression
-  names.** A scalar variable in a list is read when the list is used
-  (T157), exactly as an operand is (D14) and an argument (D73). So:
-  **a later part of an expression or a list may not change what an
-  earlier part names**, where what is named is a scalar variable
-  standing as an item of a list, an element, a slice, a whole array,
-  or `$#a`; "change" is by itself or through a sub; and "a later
-  part" is anything worked out after it, an index of an assignment's
-  target included. Refused, with one message. What stays agreed with,
-  because the generated C already keeps the place: a scalar variable
-  as an operand and as an argument of a call.
-- **The order, written down** (T158, T159, T163), and agreed with:
-  `$a[I] = V` works out V's calls, then I, then reads V and stores;
-  `$a[I] OP= V` and a step work out I, **make the target** (the
-  array grows to hold it, or it is the fault for before the start:
-  T160), then V, then read, work and store; a list assignment works
-  out its right side, then every target's index, then stores; a list
-  slice works out its indexes before its list. A right side that can
-  change the size of its target's array is refused by the walk.
-- **The freeze, widened** (T162): of **every array named anywhere in
-  the `foreach`'s list**, whatever it stands in; and Q2's refusal of
-  every scalar named anywhere in it. It costs only loops that were
-  going to be WRONG.
-- **Past the end, where perl makes the element** (T161): an element
-  or a slice past either end in a `foreach`'s list, and a slice past
-  either end in a call's arguments, is a fault.
-- **A slice of an empty list is empty** in a list (T164), and undef
-  where one value is wanted: agreed with.
-- **More faults**: `splice`'s offset and length by the index's rule
-  (T165); a `foreach` over one range whose end is below -2^63 + 513,
-  where perl dies (T166).
-- **More refusals** (T167, T168): `@a[one index]`; `defined` and
-  `length` of an array; a comma after an assignment's right side,
-  `my @a = 1, 2, 3;`; `[` after a call's own brackets; `$a[0][0]`;
-  `my ($x, $x)`; an array among a list assignment's targets that is
-  not the last; a list assignment as a sub's last statement has no
-  value (D18); a comma list on the left of an `x` where one value is
-  wanted.
-- **Three sentences of the proposal that were wrong about perl**,
-  put right here: "the right side is finished first" (its calls
-  are; what it names is read at the store); "its index worked out
-  after the right side" as a breakage (for `=` that is perl's
-  order); and "`splice` past the end (perl warns)" (only with a
-  length; the fault stands for both).
-- **Holes in the test plan**, each a test now: a printing sub in
-  every operand of every new form; every one of the 22 ways an array
-  is changed, against the freeze, from the block and from a sub;
-  the freeze given back through two loops; T156 for each shape of
-  `my`; indexes at both edges of the integers; `1..3` with no blanks
-  (today's lexer reads a number); `say` with an undef in its list.
-- **What held**: an array's count in 29 positions; 60 ranges against
-  the rule; 53 calls of `splice`; Q4(a) in 14 positions; T155, T156;
-  about 25 list assignments whose right side names what the left
-  changes; and **a value has no past through an array**: 443,205
-  comparisons of perl with perl, through 23 routes, none different.
-- **What the freeze costs**, for Stevan to know: perl prints what a
-  copy would, and the language faults, for doubling in place by an
-  index kept beside the loop (`$a[$i] = $x * 2; $i++;`), which is
-  the common one; for `push` and then `last`; for `pop` on the last
-  time round.
-
-### 10. List operators, `$_`, list returns (done)
-
-Referee: perl. Size: large.
-
-**Proposed 2026-11-25, by Fable 5.2 (the size the line asks for),
-and agreed the same day: Stevan took the recommendation on each
-question, which are now D82 (Q1, with a note on the licence), D83
-(Q2), D84 (Q3), D85 (Q4) and D86 (Q5). Its adversarial review
-found six ways to be WRONG: "What the review found", at the end,
-says what each is and how the proposal is amended (D87). The text
-is kept as it was proposed.**
-
-**10a is built** (2026-11-25, by Fable 5.2): list returns, D18's
-fault, slurpy parameters, `join` and `reverse`. 10b and 10c are not.
-
-- **The model first, red before any code** (`t/models/ret.py`, commit
-  c62a15b), on `each.py`: 1000 to 1002, about 250 lines on which perl
-  5.42 agreed with it the first time they were compared, and 38
-  programs that fault once each, 1010 to 1047: every list shape
-  after `return` and as a last statement, to every kind of place
-  that wants one value.
-- **A sub that gives a list is known as the program compiles**
-  (`shapes.ts`, which the resolver, the checker and the code
-  generator share): one with a list-shaped `return` or last
-  statement, or one that hands on a call of such a sub, and so on
-  until nothing is added. It decides one thing: whether a call's
-  arguments are each handed over as a place, read late (D73), or
-  built as one list, when a call among them may give more than one
-  value. A sub that gives no list still gives a call one value or
-  none.
-- **The call grew one argument**: where the arguments are when they
-  were built as a list, one after another, so that a slurpy
-  parameter can take as many as there are. `rt_arguments` and its
-  array of pointers of a fixed size are gone from that path.
-- **D18's fault** is raised by the `return` itself, before anything
-  of the list is worked out, and names the `return`'s line.
-- **What the build found** (T193): `return 1, 2;` returns both, and
-  is refused for want of brackets; `(5, 6, 7)[two()]` where one
-  value is wanted is the slice's last when `two` gives a list, so a
-  slice by a call that gives a list is refused there; a `sub f(@r,)`
-  compiles in perl and is refused; and five refusals of step 9's
-  became tests of what is now in (480 to 482, 990, 991).
-- **Broken on purpose** (`briefs/step10a-mutations.py`): 51 of 56
-  caught the first time. Three were holes, each a way of being
-  list-shaped that no test reached (brackets and a comma round an
-  array, a slice of an array by one bracketed index, the second arm
-  of a `? :` alone), and 1072 to 1074 close them; one breakage was
-  the builder's own mistake and changed nothing; and one nothing in
-  the language can see: whether `join` reads its separator before or
-  after its list is built, since D87 refuses a list that could change
-  it.
-- **The numbers**: 760 golden tests, 125 unit tests, 677
-  statements about perl; green under gcc, clang, and UBSan with
-  ASan, poison on and off.
-
-**10b is built** (2026-11-25, by Fable 5.2): `$_`, `for (LIST)`, the
-`for` modifier, `map` and `grep`. 10c, `sort`, is not.
-
-- **The model first, red before any code** (`t/models/it.py`, commit
-  3f0b540), on `ret.py`: 1100 to 1102, about 200 lines on which perl
-  5.42 agreed with it the first time, and 45 programs that fault
-  once each, 1110 to 1154: each binder and each way its array is
-  changed, the freeze given back, every shape that names an array,
-  past the end in each binder's list, D18 for a `map` and a `grep`.
-- **T131 twice more, and perl's own crash** (T194): a `for` that
-  pushes onto its array never ends under perl, and **perl 5.42
-  itself dies of a segmentation fault** on a `grep` whose block
-  shifts or assigns its array. The freeze makes each a fault here,
-  and no test asks perl for them.
-- **A binder is a `foreach`**: the two `for`s are the same node with
-  `$_` for a variable, and the runtime gained nothing. `map` and
-  `grep` are a `foreach` in the middle of a statement: the block's
-  statements are generated where they stand, their temporaries
-  numbered after those the statement has in use, and the block's
-  value is the statement's own to work out, added to the list it is
-  building. Nothing calls anything.
-- **`$_` is a declaration of its binder's**, in the scope of its
-  block, so that a sub can not see it, a binder inside another hides
-  it, and a list is read outside it, all by the rule variables have.
-- **What a statement declares is stored to as it begins**, and a
-  `map` in it has slots while it runs: the resolver gives the
-  declarations slots after the map's.
-- **What the build found**: a block that ends in a `say` is worth
-  `true`, as a sub is (D70); `my $_` is refused by perl too; a
-  block's last statement had to take a word operator, for `$a <=> $b
-  or $a cmp $b` at 10c; and **the scan that tells a `for` of three
-  parts from one over a list counted the semicolons in a block**,
-  so `for (map { my $t = $_; $t * 2 } @a)` was read as three
-  parts: found by a breakage that nothing caught.
-- **Broken on purpose** (`briefs/step10b-mutations.py`, the compiler
-  alone): 37 of 41 caught the first time. One test did not test what
-  it was written for (a fault after a block of several lines: the
-  `map` had taken the faulting item into its own list); one was a
-  hole, a `map` in the first part of a `for` after a `my`, which is
-  where the slots above matter; one is caught by a test of step 5's
-  the script had not been running; and one changed nothing a program
-  can see, and is out of the list.
-- **The numbers**: 847 golden tests, 127 unit tests, 681
-  statements about perl; green under gcc, clang, and UBSan with
-  ASan, poison on and off.
-
-**10c is built** (2026-11-26, by Fable 5.2): `sort`. **Step 10 is
-done.**
-
-- **perl's merge twice, each held to perl before the language knew
-  of it** (D82). `t/models/merge.py` is `dynprep` and
-  `S_sortsv_flags_impl` of pp_sort.c as a Python generator, which
-  yields the two it wants compared; `runtime/sort.c` is the same as
-  a machine in C. For 4,200 lists (random, in order, reversed, runs
-  each way for the pass that looks for them, few keys for the one
-  that gallops) under four ways of comparing, one of them no order
-  at all, each asks for exactly the pairs perl's `sort` hands a
-  block, in perl's order. The Python agreed with perl the first time
-  it ran; the C differed on one list in the thousand, and the fault
-  was the test's (C's `%` is not perl's for a number below zero).
-  The model breaks itself eight ways, each caught.
-- **The generated code drives** (D83): `rt_sort_next` runs the merge
-  as far as its next comparison and returns the two values; the
-  block is generated where it stands, as a `map`'s is; its value
-  goes to `rt_sort_answer`; and `rt_sort_next` takes up where it
-  was. In C that is the merge with its variables in a struct and a
-  `switch` on which comparison it stopped at, each one a `case` in
-  the middle of the loops it is in. The runtime calls no generated
-  code, and no frame of its own is on the C stack while a block
-  runs. A sort in a sort's block is another machine; a fault in a
-  block gives the machines' memory back.
-- **The port is a file of its own**, `runtime/sort.c`, which says at
-  its head where it came from and under what terms, for the day the
-  repository has a licence (D82). rt.c includes it.
-- **The model first, red** (`t/models/sort.py`, commit 487284f):
-  1200, and 1201, which is the comparisons themselves, logged by the
-  block, over lists that take every path of the merge; perl agreed
-  with both the first time. 26 programs that fault once each, 1210
-  to 1235. The compiler passed 27 of the 28 the first time it
-  compiled them; the other was the model writing `sort (8 .. 12)`.
-- **What the review asked for is in**: a `sort` names what its list
-  names; an undef in an array sorted in place is a fault; D80's
-  fault past the end holds in a `sort`'s list; a word or a scalar
-  first after `sort` is refused; no brackets of its own; a lone
-  value is looked at for the four blocks perl throws away.
-- **Broken on purpose** (`briefs/step10c-mutations.py`): 40 of 40
-  caught, fifteen of them breakages of the merge itself; one, the
-  single value picked up into a long run, was caught only by the
-  runtime's own test of the machine, so 1201 has three lists that
-  take that path, and the golden tests catch it too.
-- **The numbers**: 898 golden tests, 129 unit tests, 682
-  statements about perl; green under gcc, clang, and UBSan with
-  ASan, poison on and off.
-- **What step 10 hands on**: `map EXPR, LIST` and the builtins that
-  mean `$_` are cut (D85), and can be proposed again; `reverse` and
-  `sort` where one value is wanted wait for the step that has
-  strings to propose (16); a slice on the left of `=`, `$#a = N`,
-  `exists` and `delete` of an element, `@a` in a string, are still
-  out; `keys`, `values` and a hash in a list come at 12, where the
-  freeze and D76's names meet hashes; and the licence of
-  `runtime/sort.c` is to be settled with the repository's.
-Everything here about perl was run under 5.42.0 and is in
-`briefs/claims.py` (46 rows, `T173` to `T184-global`). Traps: T3,
-T4, T6, T8, T10, T15 to T18, T20, T23, T29, T41, T54, T59, T61, and
-T173 to T184, found writing this. The outline this replaces said:
-`map`, `grep`, `sort` with and without a block, `join`, `reverse`,
-`foreach` and postfix `for` over `$_`; slurpy parameters; `return` of
-a list, and D18's fault, with void as the third context; and that
-the step decides block or hash after `map` (D21), `sort`'s
-comparator (D14), a string as a range's end (T41), `map EXPR, LIST`,
-`my $a` and `my $b` (T61), and `last` out of a `map` block (T59).
-
-#### The picture
-
-Three things, each standing on the one before.
-
-**1. A sub gives back a list.** Step 8 gave every call a flag with
-perl's three contexts, and step 9 a list to put values in. So this
-is small: where a list is wanted, a call adds every value its sub
-returned, where step 9 had "one or none". `return LIST`, a list as a
-sub's last statement, `@rest` in a signature, and D18's fault for a
-list-shaped `return` that reaches a call wanting one value. `join`
-and `reverse` come here, being the two list builtins that are only
-functions.
-
-**2. `$_`, and the constructs that bind it.** `for (LIST) { }`,
-`STATEMENT for LIST;`, `map { } LIST` and `grep { } LIST` are each
-step 9b's `foreach` under another spelling: the list copied once,
-every array named in it frozen, D77's refusal, and a block that runs
-once for each value with `$_` that value. The block is compiled where
-it stands, as a loop's block is: **`map` is a loop that adds its
-block's value to a list**, and `grep` one that adds `$_` when the
-block is true. Nothing calls anything, and D68's question does not
-come up for them.
-
-**3. `sort`, which is not a loop.** Which two values are compared
-next depends on how the last comparison came out, so the block can't
-be laid out as a loop's body by the compiler alone: the sorting and
-the block have to take turns. Q1 is what order perl's comparisons
-come in and whether it shows; Q2 is who is in charge of the taking
-of turns.
-
-#### The language at step 10
-
-- **`return LIST;`** and a list as a sub's last statement: to a call
-  where a list is wanted, every value. **D18's fault**: a `return`
-  (or a last statement) that is *list-shaped*, reached by a call
-  that wants one value, faults: `f returned a list where one value
-  is wanted`. List-shaped is by the tree, as D18 has it: an array, a
-  comma list, a slice, a range, `(LIST) x N`, `splice`, `map`,
-  `grep`, `sort`, `reverse`, and `? :` or `|| && //` with such an
-  arm, whichever arm is taken. `return (7);` is one value, and
-  `return ();` is `return;`. `return f();` hands its own context on.
-  A void call faults for nothing.
-- **`sub f($x, @rest)`**: a last parameter that takes every argument
-  left, as a new array of copies; `@` alone takes and names nothing.
-  No default, and nothing after it: perl compiles neither (T182).
-- **`join(SEP, LIST)`**, with brackets or without: SEP is one value
-  (an array there is its count, T182), each value of the list is
-  made a string as `.` makes one, so undef faults.
-- **`reverse LIST`**, where a list is wanted.
-- **`for (LIST) { ... }`** and **`STATEMENT for LIST;`**: `foreach`
-  with `$_` for its variable. The statement is what may stand before
-  `if` today.
-- **`map { ... } LIST`** and **`grep { ... } LIST`**. The block is
-  statements, the last an expression with no modifier, which is its
-  value: for `map` a list (any number of values, none too), for
-  `grep` one value, tested for truth. A `my` in the block is new
-  each time round. They take every value to the end of the list they
-  stand in, as perl's list operators do: `(9, map { $_ * 2 } 1, 2)`.
-- **`$_`** is read-only (D17), and is seen in the block or the
-  statement of the construct that binds it and nowhere else: not in
-  a sub that block calls (to perl it is one global variable, T180).
-  A binder inside another hides the outer `$_`.
-- **`sort LIST`**: by string, as `cmp` orders, and stable. **`sort
-  { ... } LIST`**: `$a` and `$b` are the two values being compared,
-  read-only, seen in the block alone; the block's value says which
-  comes first.
-- **Frozen while they run**: every array named anywhere in the list
-  of a `for`, a `map`, a `grep` or a `sort`; and D77's refusal for a
-  scalar named there that the block can change.
-
-#### What perl does that the obvious build gets wrong
-
-- **`sort`'s comparisons come in an order, and it shows** (T3, T173):
-  for `(5,3,8,1,9,2,7)` perl compares `53 81 92 31 38 58 27 79 12 23
-  37 75 78 89`, the same pairs every run, and another sequence when
-  the block is `$b <=> $a`. A block that prints, counts or stores
-  shows the order. So does one that is not a consistent order: `sort
-  { 1 }` of 1 to 5 is `5 4 3 2 1`, `sort { -1 }` is `1 5 3 2 4`.
-  **And the commonest block of all is not consistent at the edge**:
-  D49 compares an Int with a Num as doubles, so 2^53 + 1 equals the
-  Num 2^53, which equals the Int 2^53, which is less than 2^53 + 1;
-  perl sorts those three one way, and another merge would sort them
-  another.
-- **The block's value is cut to a whole number and then to 32 bits**
-  (T173): 0.5 is "equal", 4294967296 is "equal", 2147483648 is
-  "less".
-- **`return` in a `sort` block ends the comparison, and in a `map`
-  block ends the sub** (T174).
-- **A block or a hash?** (T175, T54) perl looks at the first thing
-  after `{`: a string or a number or a capitalised word, and then a
-  comma, and it is a hash and a syntax error; so is `{ }`. `map {
-  "a", $_ }` and `map { 1, $_ }` do not compile; `map { $_, 1 }`,
-  `map { 1.5, $_ }` and `map { -1, $_ }` do.
-- **A block that ends in an `if`** gives the empty string where the
-  test fails (T176); `grep { ($_, 0) }` takes the last and warns.
-- **`map` and `grep` make an element that is not there, as `foreach`
-  does; `sort`, `join` and `reverse` do not** (T177).
-- **Where one value is wanted** (T178): `grep` and `map` are a
-  count; `reverse` joins its arguments and reverses the characters;
-  `sort` is undef, with a warning.
-- **`sort` works on the array's own elements** (T179, T10): a store
-  to the array in the block shows in the result, `$a++` rewrites the
-  array, and a `push` in the block of `@a = sort { } @a` is lost.
-- **`$_` is one global variable** (T180, T15): a sub called from the
-  block sees it, and a sub called from a `sort` block sees `$a`.
-  `$_ *= 2` in a `for`, a `map` or a `grep` rewrites the array.
-  `map { length }`, `grep { defined }` and `say for` mean `$_`.
-- **`push @a, 9 for @a;` never ends** (T181; T131's kind).
-- **A list where one value is wanted, through a call** (T183, T16 to
-  T18): `(4, 5, 6)` is 6, `reverse` the joined string, `map` a
-  count, `splice` its last, `sort` undef, a range the flip-flop.
-- **Context is syntax** (T183): the last statement of a `map` block
-  is called for a list, of a `grep` or `sort` block for one value,
-  `join`'s first argument for one value, and a `map` in a `return`
-  is a list whatever the sub was called for.
-
-#### The questions
-
-**Q1. The order of `sort`'s comparisons.** perl's is fixed, and a
-program can see it three ways: an effect in the block, a block that
-is no consistent order, and a fault in the block (which pairs are
-compared decides whether a division by zero is ever reached).
-(a) **Recommended: perl's merge, ported.** It is `pp_sort.c`'s
-`S_sortsv_flags_impl`: runs found first (`dynprep`), then merged,
-about 450 lines of C. Every comparison is then the one perl makes,
-in perl's order, so every block agrees, an inconsistent one too, and
-the oracle is exact: a block that logs each pair it is given, run
-under perl and here over some thousands of arrays (sorted, reversed,
-runs of sixteen and more for the long-run path, many equal keys for
-the galloping one). D14 named this choice, and Chalk made it.
-**One thing for Stevan to say yes to**: that file is perl's, "under
-the same terms as Perl itself", and a port of it into the runtime is
-a derived work that is linked into every compiled program; the
-repository has no licence file yet.
-(b) A merge of the language's own, and the block held to what can't
-show: refused if it or a sub it calls changes anything or prints,
-and a fault... for what? The edge of `<=>` above is the ordinary
-block on ordinary values. Every comparison of an Int of 2^53 or more
-with a Num would have to fault inside a `sort`, and a block that is
-not `KEY($a) OP KEY($b)` refused. More rules, and they buy only not
-porting.
-
-**Q2. Who is in charge: the sort, or the generated code?**
-(a) **Recommended: the generated code.** The runtime's sort is made
-so that it can stop and be taken up again: `rt_sort_next` runs the
-merge as far as the next comparison and hands back the two values;
-the generated C runs the block, inline, as it would a loop's, and
-hands the answer to the next `rt_sort_next`. In C that is the ported
-merge with its variables in a struct and each comparison a place it
-can return from and come back to (a `switch` on where it was). The
-runtime still never calls generated code, a `sort` block is laid out
-like a `map` block, and nothing new sits on the C stack between the
-program and its block: what D68 asked to be kept open for step 29
-stays open. The cost: the port is less of a copy of perl's text, so
-it leans on the logged comparisons to show it is the same.
-(b) The runtime calls the block, as a C function handed its
-caller's frame. The port stays close to perl's text. It is the first
-call from the runtime into generated code, and it puts the runtime's
-C frames between a program and what its block calls, which is the
-shape that is hard to undo when a call stops being a C call.
-
-**Q3. `grep` and `map` where one value is wanted.** `my $n = grep {
-... } @a;` and `if (grep { $_ eq $x } @a)` are the count, in perl,
-and everyday (T178).
-(a) **Recommended: the count, for both, as perl has it.** It is
-what an array is where one value is wanted, and costs a line.
-`sort` and `reverse` there are refused: perl's `sort` is undef with
-a warning, and its `reverse` is another function (of strings, for
-the step that has strings to propose). A `return grep { ... } @a`
-reached by a call for one value is still D18's fault.
-(b) Refused, with step 9's lists: `my @m = grep ...; my $n = @m;`.
-
-**Q4. `map EXPR, LIST`, and the builtins that mean `$_` when given
-nothing.** perl has `map lc, @a`, `grep $_ > 1, @a`, `grep {
-defined } @a`, `say for @a` (T180).
-(a) **Recommended: neither. A block always, and `$_` always
-written.** `map EXPR, LIST` is the form where perl's parser guesses
-(`map ($_ * 2), (1, 2)` is a `map` of nothing, with a warning), and
-a builtin with no argument is already refused for what perl reads
-after it (T94). `grep { defined($_) } @a` says it.
-(b) `map EXPR, LIST` too. (c) Both.
-
-**Q5. One step or three?**
-(a) **Recommended: three, each green and committed.** 10a: list
-returns, D18's fault, slurpy parameters, `join`, `reverse`. 10b:
-`$_`, the two `for`s, `map`, `grep`. 10c: `sort`.
-(b) One.
-
-#### What has nothing to choose
-
-- **Refused in a `map`, `grep` or `sort` block**: `return` (T174:
-  perl gives it two meanings), `last` and `next` to any loop (T59).
-- **A block's first token** (T175, D21): refused when it is a string
-  or a number or a word and a comma follows, and when the block is
-  empty; perl compiles none of them as a block. No comma after the
-  block.
-- **A block that does not end in an expression** is refused (T176),
-  as a sub that ends so has no value.
-- **The block's value in a `sort`** is a whole number by the index's
-  rule, a fraction cut toward zero as perl cuts it, and a fault
-  outside 32 bits, where perl wraps (T173).
-- **Past the end** (T177): D80's fault for an element or a slice in
-  the list of a `for`, a `map` or a `grep`; not of a `sort`, a
-  `join` or a `reverse`, where perl makes nothing.
-- **`$a` and `$b`** are names in a `sort` block alone (T61, T10);
-  `$_` in its binder alone. A sub can't see either.
-- **`sort` with no list, `sort NAME LIST`, `sort $f LIST`** (T29),
-  `wantarray`, a string as a range's end (T41: still the fault).
-- **D76 goes through a block**: what a block changes is what its
-  `map`, `grep` or `sort` changes, for the walk.
-
-#### The build, once the questions are answered
-
-- **10a.** The model first, on `list.py`: a call's values, the
-  fault by shape and by context, slurpy parameters, `join`,
-  `reverse`. The call convention grows by one case: to a list a sub
-  hands back a list. Fault tests: every list shape, through every
-  arm, to every kind of place that wants one value.
-- **10b.** The model on `each.py`: the binders are `foreach` with a
-  name. Fault tests: 9b's, again for each binder (every way of
-  changing a frozen array, every shape that names one, every way
-  out), and T131's rule for every one of them.
-- **10c.** The merge twice: in the model, in Python, and in the
-  runtime, in C, each held to perl by logged comparisons, and to
-  each other. Unit tests in C for the machine itself: stopped and
-  taken up at every comparison, a collection at each.
-- Tests are numbered from 1000: 000 to 999 has two small gaps left.
-- **Adversarial review before any of it is built**, as the rule has
-  it. What I would ask it first: whether perl's numeric `sort`
-  leaves the values it sorted with a past that shows (it turns
-  strings to numbers in place); `$_` and `$a` reached in ways the
-  lexical rule does not see; contexts D18's shapes miss.
-
-#### What the review found
-
-**Six ways to be WRONG, eleven shapes perl warns of or refuses, and
-a dozen places the text left a builder to guess**
-(`briefs/step10-review/`, with its programs and two harnesses; T185
-to T192, 20 more rows of `claims.py`). None changes an answer to Q1
-to Q5. One line covers the three largest: `grep`, `sort` and
-`reverse` hand on the containers they were given, as a list does; a
-`sort` with a block treats its list as `map` and `grep` do; and what
-perl does for a `sort` turns on whether it could throw the block
-away, which it does for `{ $a <=> $b }` and its three kin, the only
-block this proposal had tried. The amendments, which D87 records:
-
-- **`grep`, `sort` and `reverse` name what their list names** (T185,
-  W1): for D76's walk, with a scalar counted as an item. `(reverse(@a),
-  chg())` has what `chg` stored, in perl. `map` copies and names
-  nothing.
-- **`join`'s separator is the first item of its list**, for that
-  walk (T186, W2): perl reads it when `join` runs.
-- **An undef in an array sorted in place is a fault** (T187, W3).
-  `@a = sort BLOCK @a` is done in place by perl, which drops every
-  element that was never stored, and whether one was is a past of
-  the array's that the language does not keep. In place is `@a = sort
-  ... @a`, through brackets on either side; `reverse sort` and a
-  `sort` into another array are not.
-- **Past the end, in a `sort`'s list too** (T188, W4): D80's fault,
-  whatever the block. The proposal's "not of a `sort`" was wrong.
-- **A word first after `sort`** that is not one of perl's own words
-  is refused (T189, W5 and W6): a sub's name, with its brackets too,
-  is the comparator to perl, and `true` there is the string `true`.
-  `sort +k(), 3` and a block say what was meant.
-- **A `sort` of one value** with no block, or with one of the four
-  blocks perl throws away, looks at that value as a comparison would
-  (T190): perl turns every value to a number or a string before it
-  sorts, and warns.
-- **`map`, `grep` and `sort` take no brackets of their own**: `sort
-  (@a), 9` warns (T190), `sort(k(), 3)` and `sort k(), 3` differ,
-  and `[` after them does not compile. `join(...)` and `reverse(...)`
-  are functions, with brackets or without.
-- **`join`'s separator is made a string whatever the list holds**
-  (T190): an undef there faults with nothing to join.
-- **Under a `for` modifier**: not `last`, `next` or `return` (T191:
-  `last for 1, 2;` leaves the modifier's own loop), and not a second
-  modifier (T192). `for () { }` is refused, as T155.
-- **A slurpy parameter is filled when its turn comes**, after every
-  default, from where the arguments are (T191), as each parameter
-  before it is.
-- **A binder's list sees the `$_` outside it**; and `$_`, `$a` and
-  `$b` are seen through a block that binds another of them (T191).
-- **In a block**: `return` at any depth is refused; `last` and
-  `next` are refused when their loop is outside the block, and fine
-  for a loop inside it (T192). A `{` first is refused (T192: a hash,
-  to perl). A block's last statement is a value: two joined by `or`
-  or `and` too (`$a <=> $b or $a cmp $b`), and an assignment to a
-  scalar; a list assignment has none (D78) and is refused there.
-- **T111's refusal knows `$_`, `$a` and `$b`** (T192): `say $_ -1`
-  is a file handle to perl. `$_[0]` is refused.
-- **T143's refusals end**: `(LIST) x N` after `return`, as a last
-  statement and in a `map` block is a list, and list-shaped for D18.
-- **`map` and `grep` may be statements** (perl does not warn);
-  `sort`, `reverse` and `join` alone are a statement that only has a
-  value.
-- **What stood**: the numeric past, which the proposal asked about
-  first. 108,416 comparisons of perl with perl through 32 routes;
-  1,106 differ, and the compiler already faults on every one. The
-  blocks perl throws away decide as the block would, pair by pair:
-  21,600 sorts, values on both sides of 2^53 among them. The order
-  of comparisons is the same in place, into a copy and under
-  `reverse`, over 3,000 arrays. Context is syntax, 75 calls; D18's
-  shapes, 47 `return`s.
-
-### 11a. Interpolation (done)
-
-Referee: perl. Size: large.
-
-**Proposed 2026-11-26, by Fable 5.2 (the size the line asks for),
-and agreed the same day: Stevan took the recommendation on each
-question, which are now D91 (Q1, as the review amended it), D92
-(Q2), D93 (Q3) and D94 (Q4); D95 has the builder's defaults, for him
-to confirm. Its adversarial review found one way to be WRONG, which
-amends Q1(a): "What the review found", at the end. The text is kept
-as it was proposed.** Pulled forward from step 16, to before the
-census (D90).
-
-**Built** (2026-11-26, by Fable 5.2).
-
-- **The model first, red before any code** (`t/models/interp.py`,
-  commit ca0c424), on `sort.py`: 1300 to 1302, about 2,100 lines
-  on which perl 5.42 agreed with it the first time they were
-  compared, once two mistakes in the cases were mended; and 37
-  programs that fault once each, 1310 to 1346. One of the mistakes
-  was T199 itself: a case wrote two colons after a name, and perl
-  read another variable. 138 tests failed against the compiler as
-  it was.
-- **By hand**: 1303, perl's own answers for what the model does not
-  write (a string made where it stands, the assignments perl keeps,
-  what follows a name and is text); 1349, the largest index there
-  is; and 101 refusals, 1350 to 1450, written from a table of the
-  program, the place and the message
-  (`briefs/step11a-refusals.py`), which asks the compiler nothing.
-  610 is a test of what prints now, and 200 and 201 are refused for
-  a variable that is not declared.
-- **The lexer does nearly all of it**: a string with a variable in
-  it is a token whose value is its pieces, each shape with its
-  place, and every refusal that needs no declaration is raised at
-  its character. The token is still a string to whatever asks what
-  a token is. **The tree has one new node**, whose pieces are the
-  nodes the language had; the resolver looks each variable up by
-  the rule it has, and knows it is in a string for two things: an
-  array there is not named by the list the string stands in, and
-  what is not declared is told how a string reads a name. The
-  checker's walks have nothing to learn: a node they do not know
-  has no parts. It is no constant, its pieces are checked as a
-  list's are, and D57's refusal looks for it on the right of `.=`.
-  **The generated C** is `rt_concat` and `rt_join`: each piece
-  joined on before the next is worked out. **The runtime gained
-  nothing.**
-- **The compiler passed every test of the model's and every refusal
-  the first time it ran them.** What failed were four tests that
-  were wrong: a place counted in a comment, a sub named for a word
-  of perl's, a `my` where the language has none, a line perl
-  itself warns of.
-- **Held to the reviewer's model** (`briefs/step11a-review/
-  compiler.py` and `classify.ts`, written after the build): over
-  1,885,000 strings from the reviewer's generators, the compiler and
-  the model both take 805,000, and the lexer's pieces are the
-  model's for every one. The 2,951 the compiler alone takes are
-  escapes the model does not carry, and each prints what perl
-  prints. A sample of 4,000 from each set was compiled and run
-  beside perl: the same, or a fault where perl warns. The 2,644 the
-  compiler alone refuses are D95's: a blank after an index's minus,
-  a slice by one index. With `::` after a name let through on
-  purpose the driver finds four programs that run where perl warns.
-- **What the build settled** (D95): past ASCII is refused after a
-  bare name alone; a slice by one index as outside a string;
-  `"$x->$y"` with the other arrows; of two faults in one string,
-  the left one's. One test that was planned could not be written, a
-  pragma's argument with a variable in it: the variable is not
-  declared where a pragma may stand.
-- **Broken on purpose** (`briefs/step11a-mutations.py`, the compiler
-  alone): 62 of 66 caught the first time. Four were holes, each
-  closed by a test: a blank after a brace alone (1449, 1450); the
-  largest index itself (1349); a variable in single quotes (1303);
-  and a resolver that never leaves a string, which shows only in an
-  array named after a string in a loop's list (1345).
-- **The numbers**: 1,041 golden tests, 131 unit tests, 737
-  statements about perl; green under gcc, clang, and UBSan with
-  ASan, poison on and off.
-- **What step 11a hands on**: step 12 gives `"$h{key}"` its
-  meaning, and step 13 the arrows, `"@{[ ... ]}"` and `"${\ ...}"`,
-  each a refusal with its step in the message today; step 16 keeps
-  `\U` and its kin, `qq` and heredocs; an expression as an index
-  in a string is cut (D91) and can be proposed again. The census's
-  probes can now be read past their first string.
-
-Everything here about perl was run under 5.42.0 and is in
-`briefs/claims.py` (50 rows, `T196` to `T210-brace`; about 420
-programs were run to find them). Traps: T34, and T196 to T210, found
-writing this. T9, T22 and T23, which the outline named, are step
-16's and step 9's: none is about interpolation. The outline this
-replaces said: a variable in a double-quoted string, `"$x"`, `"@a"`,
-`"$a[0]"`, `"@a[0, 1]"`, `"${x}"`; and that the step decides which
-shapes interpolate, what joins an array's values, an undef in a
-string, how a string sits with D57's row of dots and D76's walk, and
-where T34's refusal ends.
-
-#### The picture
-
-Two things, and the second is most of the work.
-
-**1. What a string is worth.** perl makes one value of an
-interpolated string, at the place where it stands: its text and its
-variables joined left to right, each variable made a string as `.`
-makes one, an array as `join(" ", @a)` makes one. That is all of
-the meaning, and the runtime has both operations already. **A string
-is a value**: perl compiles it as an operation of its own, which the
-row of dots round it does not take in (T196), so it is simpler than
-the concatenation it looks like. D57 and D76 have nothing to ask of
-it from outside.
-
-**2. Where a variable in a string ends.** This is the lexer's, and
-it is where perl is strange: a `$` may have blanks and a new line
-before its name (T200); `::` after a name makes it another variable,
-in silence for `$#a::` (T199); a letter past ASCII goes on with the
-name (T205); `[` after a name is always an element, and what stands
-in the brackets is any expression at all, read as code, quotes and
-comments too (T201, T202); `->[`, `{` and a second `[` are steps 12
-and 13 (T203); and `@-`, `@_`, `$-`, `$(` and thirty more are
-variables of perl's own that print something, or nothing, in silence
-(T204). So the rule is written from the other side: **a `$` or an
-`@` in a string begins one of a short list of shapes, written one
-way, or the string is refused.**
-
-What the census's probes use, counted roughly over the 8,811 files
-the census will read (6,152 have a `$` or `@` in double quotes):
-`$name` 4,915 times in 3,564 files and `@name` 2,385 times in 2,051;
-an element by a literal index 175 times in 134 files, by a scalar 3
-times, by `$#a` 4 times, by arithmetic twice in one file; a slice 22
-times; `$#a` 13 times. What is not this step's: a hash element 524
-times in 403 files (step 12), a dereference or an arrow in about
-200 files (step 13), `$@`, `$!`, `$0` and their kin in 189, `@_` in 113,
-`$main::x` in 93, `$1` in 53. With scalars, arrays and the simple
-elements in, 5,061 of the 6,152 files have no string the language
-refuses for its shape; every index perl allows would add two.
-
-#### The language at step 11a
-
-- **`"$x"`**: the scalar's value, made a string. The name is the
-  longest perl would take, so `"$x_y"` is `$x_y`; **`"${x}"`** ends
-  the name where the writer says, `"${x}_y"`. In a `for`, `map`,
-  `grep` or `sort` block, `"$_"`, `"$a"` and `"$b"` are as they are
-  outside a string.
-- **`"@a"`** and **`"@{a}"`**: the array's values with one space
-  between each two, as `join(" ", @a)`; nothing for an empty array.
-- **`"$a[I]"`**: the element. `$x[` in a string is an element of
-  `@x`, as it is to perl, whether or not there is a `$x`; without
-  an `@x` it is refused, and the message says to write `${x}[` or
-  `$x\[` if the scalar was meant.
-- **`"@a[I, J]"`** and **`"@a[I .. J]"`**: the slice, joined with a
-  space.
-- **`"$#a"`** and **`"$#{a}"`**: the last index.
-- **What I may be** is Q1.
-- **Each piece is made a string as `.` makes one**: a number as it
-  prints, a boolean `1` or the empty string, D36's fault for a whole
-  Num from 10^15. **An undef is D48's fault**, `undef where a string
-  is wanted`: a scalar, an element past the end, an undef among an
-  array's values or a slice's (T208). An element or a slice in a
-  string makes nothing.
-- **A string is a value, worked out where it stands**, left to
-  right. It is a Str whatever it holds: `"$t"` of a boolean is a
-  string (T207), and `"$n"` is `$n . ""`.
-- `\$` and `\@` are those characters, as before, and so `"$x\[0]"`,
-  `"$x\::y"` and `"me\@example.com"` say what they look like.
-- Still step 16's: `\U`, `\L`, `\Q` and `\E`, `qq`, heredocs.
-
-#### What perl does that the obvious build gets wrong
-
-- **A string is not the dots it looks like** (T196): `"$x-" . ($x =
-  5)` is `3-5` where `$x . "-" . ($x = 5)` is `5-5`. A build that
-  turned a string into a row of dots would be refused by D57 where
-  perl has an answer, and one that let the row read `$x` late would
-  be WRONG.
-- **Inside the string it is a row of dots** (T197): `"$i $a[$i++]
-  $i"` is `1 1 1`.
-- **perl loses an assignment** (T198, which is T129 again): `$t .=
-  ($u = "$x$z");` never assigns `$u`.
-- **`"$x::y"` runs** (T199): `use strict` passes a name with a
-  package in it. `"$#a::"` prints `-1` and says nothing.
-- **Blanks after a `$`** (T200): `"a $ b"` is `$b`.
-- **An index is code** (T202): `"$x[1_0]"` is element 10, `"$x['1']"`
-  and `"$x[\"0\"]"` are elements, a comment and a new line may stand
-  in the brackets, and an index of twenty nines is the last element.
-- **perl's own variables** (T204): `"@-"`, `"@+"`, `"@_"`, `"@$"` and
-  `"@1"` are arrays, empty and silent; `"a$-b"` is `a0b`.
-- **A name goes on past ASCII** (T205): `"$xé"` is the variable
-  `$xé`.
-- **A one-index slice warns** in a string as outside one (T206).
-- **A string in a loop's list is a copy** (T209): nothing of D17's
-  aliasing reaches through it.
-- **In a `sort` block `"$a[0]"` is `@a`'s element** (T210, T195).
-
-#### The questions
-
-**Q1. What may stand in the brackets of an element or a slice, in a
-string?** To perl, any expression, read as code inside the string:
-with quotes of its own if they are single or backslashed, with calls,
-assignments, comments. Outside a string the language has all of
-that; inside one it has to be found by the lexer, in the middle of a
-string, and perl reads the pieces of the string late (T197), so an
-index that changes a variable shows in the pieces before it.
-(a) **Recommended: a whole number or a scalar variable.** `"$a[0]"`,
-`"$a[-1]"`, `"$a[$i]"`; in a slice, two or more of those with commas
-between, or a range between two of them: `"@a[0, 1]"`, `"@a[$i ..
-$j]"`, `"@a[0, 2 .. 4]"`. The number is decimal digits with a minus
-or without, the whole index is on one line, and blanks are allowed
-where perl allows them. Anything else is refused, and the message
-says to take the index into a `my` first. Then nothing in a string
-can change anything, the order its pieces are read in can not show,
-and D57 and D76 have nothing to check inside one. It is what 178 of
-the probes' 184 elements in strings are (four of the others are
-`$a[$#a]`, and two `$i+1` and `$i-1`, in one file).
-(b) An expression that changes nothing: arithmetic on numbers,
-scalars, `$#a` and other elements, no assignment, no step, no call,
-no quote. `"$a[$i + 1]"`, `"$a[$#a]"`, `"$a[$i[0]]"`. The lexer
-reads an expression inside a string, by its own rules run again on
-those characters, and each difference between how perl reads code in
-a string and outside one is a place to be wrong. It adds those six
-of the probes' elements.
-(c) Whatever perl takes that the language has, with D57's and D76's
-walks through the string's pieces. Calls in an index, and the
-refusals that go with them.
-
-**Q2. A `$` or an `@` that perl takes for text.** `"a @ b"`, `"a@"`,
-`"@@"`, `"me@.x"` are text to perl, in silence; `"$x->y"`, `"$x->"`,
-`"$x:"`, `"$x-1"`, `"$x.$y"`, `"$x's"` are a variable and then text.
-(a) **Recommended: what follows a shape is text, as perl has it; a
-`$` or `@` that begins no shape is still refused.** The second half
-is T34 as it stands, with a shorter list of what it stops. `"a @
-b"` would be harmless, but the rule "an `@` in double quotes is an
-array's, or has its backslash" is one line, and perl's rule for
-which `@` is text is a table (`@-`, `@+`, `@_`, `@$` and `@1` are
-not, T204). For what follows a shape there is no table: after a
-name, an element, a slice or `$#a`, the language refuses `::`, `{`,
-`[` (after a name it is the element or the slice), `->` before `[`,
-`{`, `@` or `$`, and a character past ASCII; after `${x}` and
-`@{a}` nothing (T201, T203). Everything else is text.
-(b) Text wherever perl is silent: `"a @ b"` and its kin are in. The
-lexer carries perl's table.
-(c) Stricter after a shape: refuse any `->`, any `:`, any `'` hard
-after a name, so that `"$x's"` and `"$x: $y"` want braces. Safe, and
-it would refuse what everyone writes.
-
-**Q3. `$#a` in a string.** perl interpolates it, and 13 probes use
-it.
-(a) **Recommended: in**, `"$#a"` and `"$#{a}"`, since perl has one
-reading of them and it is a line of the lexer. `::`, `[` and `{`
-after it are refused (T199, T203).
-(b) Refused: `"last: " . $#a` says it.
-
-**Q4. The tests written round its absence.** Steps 5 to 10 wrote
-`say $x . " " . $y;` and `say join(" ", @a);` where anyone would
-write `"$x $y"` and `"@a"`.
-(a) **Recommended: leave them.** They test what they were written to
-test, their models are records of their steps, and rewriting 800
-tests proves nothing. New tests and new models use interpolation
-from here, and the refusal tests of T34 that are now in the language
-become tests of what they print (as five of step 9's refusals did at
-10a).
-(b) Rewrite the models to print through strings.
-
-#### What has nothing to choose
-
-- **`$"`** is not in the language, so the space between an array's
-  values is always one space, as perl's is until it is set.
-- **An undef is a fault** (D48, D15: perl warns), everywhere in a
-  string.
-- **D57 and D76** (T196, T209): a string is a value, so it is no
-  piece of the row it stands in, names nothing for D76's walk,
-  freezes no array in a loop's list, and names no scalar for D77.
-  Inside it, with Q1 as recommended, nothing can change. One refusal
-  is added to D57, perl's fault and not the language's: **the right
-  side of `.=` may not be an assignment of an interpolated string**
-  (T198), unless the string is one variable, one array or one
-  element and nothing else, where perl does assign.
-- **A `$` or `@` is hard against its name or its brace** (T200), and
-  a name in braces is hard against both: `"${ x }"` is refused, and
-  so are `"${x[1]}"` and `"@{a[0,1]}"`, which perl warns of (T201).
-- **`"${\ ...}"` and `"@{[ ... ]}"`** are refused, with a message
-  that says they come with references (step 13). So are `"$$x"`,
-  `"@$x"` and `"${$x}"`.
-- **`"$x{...}"` and `"@a{...}"`** are refused until step 12, with a
-  message that says so and says how to write a brace as text.
-- **A slice by one index** is refused, as outside a string (T206).
-  `"@a[@which]"`, a slice by an array, is refused with Q1 as
-  recommended.
-- **A variable that is not declared** is refused as it is anywhere,
-  and the message shows the name that was read: `"$x_y"` with only
-  `$x` declared says `$x_y`, and how to write `${x}_y`. For
-  `"user@example.com"` it says `@example`, and `\@`.
-- **A character past ASCII hard after a name** is refused (T205):
-  perl's rule is every letter, digit and mark of Unicode, by perl's
-  tables, and `${x}` says what is meant in a way no table has to
-  agree on. It refuses `"$x→"` too, which perl takes.
-- **`$_[`** is refused: an element of `@_`, which the language does
-  not have (T210). `"$a[0]"` in a `sort` block is the array's
-  element, as it is outside a string (T195).
-- **T175 stands**: a `map` block that begins with a string and a
-  comma is refused whether or not the string interpolates.
-- **A string that interpolates is no constant**: `if ($x = "a$y")`
-  is not D53's refusal, and perl does not warn of it.
-- **The lexer finds the end of the string first**, as perl does: the
-  first `"` without a backslash, whatever brackets are open.
-
-#### The build, once the questions are answered
-
-- **One step.** It is the lexer, a node, a walk or two that learn to
-  stop at it, and a few lines of generated C.
-- **The lexer** turns a string with a variable in it into a token
-  whose value is a row of pieces: text, and for each variable its
-  shape, its name, its index if it has one and its position. Every
-  refusal above is raised there, at the character, but the ones that
-  need a declaration.
-- **The tree**: one new node, an interpolated string, whose pieces
-  are text and the nodes the language has already (`var`, `elem`,
-  `array`, `slice`, `lastindex`), so the resolver finds each
-  variable by the rule it has. The checker's walks for D57, D69, D76
-  and D77, the freeze and D80's fault past the end treat it as a
-  value and do not look inside.
-- **The generated C** is what `.` and `join` generate: each piece
-  into a temporary, left to right, an array through `rt_join` with a
-  constant space, and the pieces joined with `rt_concat`. **The
-  runtime gains nothing**, unless joining many pieces one at a time
-  is slow enough to want one call that takes them all; that would be
-  measured first, and it would be the runtime's first function of
-  many operands, which opens a frame.
-- **The model first, red before any code** (`t/models/interp.py`, on
-  `list.py`'s values): each shape, each kind of value in each shape
-  (Int, Num, the Num that faults, boolean, Str, undef), text and
-  escapes between, a string as every kind of operand. A program for
-  each fault, one fault each: undef in each shape, past each end,
-  D36's Num, an index that is no whole number.
-- **By hand**: T196's and T209's programs with perl's answers, since
-  what they test is that nothing is read late and nothing aliased;
-  and a refusal test for every shape this proposal refuses, with the
-  character each message points at.
-- **T34's old tests**: the ones whose shape is now in become `same`
-  tests.
-- **Broken on purpose**, as every step: the lexer's ends of names,
-  the order of the pieces, the space, each fault.
-- **`docs/LANGUAGE.md`**, "Writing strings", gains the section; D43's
-  line that a `$` must have its backslash goes.
-- Tests are numbered from 1300.
-- **Adversarial review before any of it is built.** What I would ask
-  it first: a string perl reads as some other variable than the
-  lexer's rule does (the end of a name is the whole risk); a place
-  where an interpolated string is not the value this says it is (the
-  optimiser: T198 was found by trying, not by rule); and whether
-  `"$x"` and `$x . ""` ever differ in what a later operation sees.
-
-#### What the review found
-
-**One way to be WRONG, one shape perl refuses, one place the text
-left a builder to guess, and no recommendation overturned**
-(`briefs/step11a-review/`, with the reviewer's model of the lexing
-rule, its programs and seven scripts; T211 and T212, five more rows
-of `claims.py`). The amendments:
-
-- **The number in an index is the language's own whole-number
-  literal** (T211): `0`, or digits that do not begin with a zero, a
-  minus before it or not, and no more than 2^63 - 1. Q1(a) said
-  "decimal digits", and to perl `"$a[010]"` is element 8, in
-  silence; `"$a[08]"` does not compile; and from 2^63 up an index
-  wraps to the other end of the array, in silence. Outside a string
-  the language refuses all three already.
-- **T198's refusal has no exception for a long string** (T212):
-  T129 found that perl keeps the assignment of a concatenation of
-  three pieces; of a string it loses every one of two pieces or
-  more. And it loses it behind a test perl folds, so the refusal
-  looks through what D57's looks through.
-- **For the build**: five places in the compiler ask whether a token
-  or a node is a string (what comes after a value, T175, what
-  follows a bare `undef`, the index of a string known as it
-  compiles, a pragma's arguments), and three more walks meet an
-  array or a slice inside one (what is list-shaped, an array as a
-  count, how a call's arguments are handed over). Each has to learn
-  that an interpolated string is one value. `say "$x" -1;` is 2, and
-  `return "@a"` is one value.
-- **Left open, either reading safe**: a blank after an index's minus
-  (refused, as the simpler); a comma after a slice's last index
-  (allowed, as a list's is); `...` for `..` (refused).
-- **What stood**: where a variable ends, over about 890,000 strings
-  the reviewer's model accepts, each run under perl and held to the
-  same output with nothing on stderr; index and slice bodies, 2,469
-  accepted once amended; every word perl has a meaning for, as a
-  name in a string, 299 of them in 21 places; a string as a value
-  made where it stands, 80,000 programs; `"$x"` against `$x . ""`,
-  69 kinds of value under 18 things a later operation can see; and
-  that an interpolated string where a plain one stood does not
-  change how perl reads the statement, 7,285 strings in the 136
-  `same` tests. `.=` is the only place perl loses the assignment,
-  of 111 shapes tried.
-- **What it did not cover**: Q1(b) and Q1(c) were not modelled;
-  characters past ASCII were tried by hand; no loops or blocks in
-  the generated programs; which line a fault in a string of several
-  lines names.
-
-### 11b. The census (done)
-
-Referee: perl. Size: medium.
-
-**Proposed 2026-11-26, by Fable 5.2, and agreed the same day: what
-Stevan had said already is under "Decided" and is D96, and he took
-the recommendation on Q1 to Q4, which are D97.** After 11a (D90).
-D11; perigrin has agreed.
-
-**Built** (2026-11-26, by Fable 5.2).
-
-- **The import** (`t/census/import.py`, which needs the three
-  repositories beside this one, and is run again when one moves):
-  5,786 probes from 9,059 programs, `use v5.42;` in front of each
-  that lacked it, a copy counted once; `SOURCES.tsv` has every
-  place each came from, each repository's revision and its licence.
-  206 that perl itself stops at went to `not-perl/`.
-- **The census** (`t/census.py`, `make census`, about two minutes):
-  the compiler's front over every probe in one process
-  (`t/census/front.ts`), since most are refused; the driver, a run
-  with the knobs every test has, and perl under eight seeds, for
-  the ones that pass. `--sort` moved the 2,633 refused by design to
-  `by-design/`, each with its decision in `BY-DESIGN.tsv`: 1,721 for
-  D17 (`@_`, a sub with no signature, a loop's variable changed),
-  453 for D19 (`our`, `local`, `package`), 119 for D13, 81 for D76,
-  74 for D92.
-- **The first census** (`t/census/census.json`): **2,947 probes
-  run: 718 SAME, 66 LOUD, 2,163 REFUSED, no WARNS, none UNJUDGED,
-  no WRONG.** Of the refused, 1,662 wait for a step (643 for
-  references, 638 for hashes, 214 for patterns, 97 for step 16),
-  and 501 are *open*: 85 kinds of message the table has no reason
-  for, the largest a `$` or `@` that begins no name (202: perl's
-  own variables and dereferences without braces) and an assignment
-  to what is no variable (96). Of the LOUD, 28 are an array changed
-  while a loop is over it, 12 an integer overflow, 10 a string that
-  is no number.
-- **What it found before it was written**: T213, eleven probes
-  WRONG, one trap of step 9's, fixed first (see the Status).
-- **The check** (`t/checks.py census`, in `make test`): runs no
-  probe; holds the file to the probes of `run/`, to its own counts,
-  to no WRONG, and to the last commit's SAME; and runs the census's
-  own tests, 33 of them: the judge on each kind of run, the
-  reasons, and the check itself against each thing it guards
-  (`t/census.py --self`). With a SAME probe's verdict changed by
-  hand in the file, `make checks` fails and names the probe.
-- **What 11b hands on**: every step's account says how the census
-  moved; a step that takes a construct in takes its row out of the
-  census's table of reasons; the 501 open refusals are to be read,
-  and each given a reason or found to be a refusal the language
-  should not make; PerlOnJava's suite at step 18.
-
-#### What was measured first
-
-Every probe was run once beside perl 5.42 by a throwaway script,
-`use v5.42;` put in front of each that lacked it (all but 21).
-
-- **The probes**: perl5-son's `t/corpus/probes` (1,053) and its
-  audit's (4,557), Chalk's `t/data/audit-probes` (3,179, all but 18
-  of them copies of the audit's), and pvm's `conformance/mdtest`
-  (270 programs, 267 with perl's output): **5,786 distinct
-  programs**, 820 KB.
-- **Under perl, with the line in front**: 5,493 run clean, 87 warn,
-  69 die, 137 do not compile (most for `use strict`).
-- **Here**: 4,990 refused, 718 the same as perl, 67 a fault where
-  perl prints on, and **11 WRONG**, which is why the census exists.
-  The eleven were one trap of step 9's (T213), fixed the same day
-  and before this was written.
-- **What refuses them**, by the first refusal met: about 2,200 an
-  operator or a word that comes with a later step; 1,240 `@_` or
-  `$_[0]`; 700 a sub with no signature; 340 a variable of perl's
-  own; 340 `$_` or a loop's variable changed. So a large share is
-  refused by design (D17, D18, D21) and always will be.
-- **Not probes**: PerlOnJava's unit tests in pvm (986 files, each a
-  `Test::More` script: step 18, when a module can load, and then a
-  second measure of another kind); pvm's parser fragments, which
-  print nothing.
-
-#### Decided
-
-- **`use v5.42;` is put in front** of a probe that lacks it (Stevan,
-  2026-11-26). The language has no other first line, and perl's
-  output is regenerated here from the file as imported.
-- **The probes are imported into `t/census/`**, pvm's mdtest
-  programs with them, perl's output regenerated (Stevan).
-- **A probe refused by design is kept and not run**; if the
-  language takes back what refuses it, the probe moves to where it
-  is run (Stevan).
-- **`make census` writes a JSON file of the results, kept in git**:
-  the WRONG ones can be found and put in order, and the file's
-  history is the progress (Stevan).
-
-#### The proposal
-
-- **`t/census/run/`**: the probes that are compiled and run.
-  **`t/census/by-design/`**: the ones the language refuses for good,
-  each beside the decision that refuses it. **`t/census/not-perl/`**:
-  the 206 perl itself stops at with the line in front (does not
-  compile, or dies), kept for the record and never run. One file a
-  program, named for where it came from; a program that came from
-  two places is one file, and `t/census/SOURCES.tsv` lists every
-  place, with each repository's revision and licence.
-- **`t/census/census.json`**, written by `make census` and by
-  nothing else: for each probe in `run/`, its verdict, and for a
-  refusal its message, for a fault its message and line; sorted by
-  name, one probe a line, so that a diff reads; and the counts.
-- **The verdicts** are D11's four, and two more: **WARNS**, perl
-  warns and the language prints the same (D15 says that is no
-  agreement, and it is no WRONG either: a place to look); and
-  **REFUSED** carries a reason, *later* with the step that will take
-  it or *open* when nobody has said.
-- **`make test` checks the file, and runs no probe**: it is the
-  compiler's own record, so the check is that it is there, that it
-  lists exactly the files of `run/`, and the ratchet: no WRONG, and
-  no probe that was SAME in the last commit is anything else now.
-  `make census` is apart, and takes some minutes.
-- **The oracle's rules hold for probes**: eight seeds, and a probe
-  whose output moves with the seed is judged on none of them (its
-  verdict says so); T131's cap on what a program prints, and a
-  limit on its time; perl run plain.
-- **Every WRONG becomes a golden test and a row of `TRAPS.md`** when
-  it is fixed, as T213 has.
-
-#### The questions
-
-**Q1. How is "refused by design" told from "refused for now"?**
-(a) **Recommended: a table in the census's script, from a refusal's
-message to its reason**: a decision's number (by design), a step's
-number (later), and anything the table does not know is *open*, and
-`make census` lists those to be read. The compiler's messages do not
-change, and the table is a hundred lines that says what the language
-has decided about Perl. A probe is moved to `by-design/` by `make
-census --sort`, never by hand.
-(b) Each refusal in the compiler carries its reason, a field on the
-diagnostic. Exact, and it touches every `refuse` there is (about
-210).
-(c) By hand, a probe at a time.
-
-**Q2. May a WRONG stand in the committed file?** D11 says WRONG is 0
-and each is fixed before the next step.
-(a) **Recommended: yes, while it is being worked on, and never at
-the end of a step.** `make census` writes what it finds; a WRONG in
-the file fails `make test`, loudly, with the probe's name; so the
-commit that finds one is red and the one that fixes it is green, and
-the history has both. A list to put in order is the file itself,
-filtered.
-(b) No: `make census` refuses to write a file with a WRONG in it.
-Then the finding is in nobody's history.
-(c) Yes, with a field that says a WRONG is known and when it is due,
-which `make test` allows. That is the door D11 shut.
-
-**Q3. A probe that is only the first refusal deep.** A program with
-`@_` on line 1 and a hash on line 3 is refused for `@_`, and that
-is by design; the same program with the lines the other way round is
-refused "for now". The census sees one refusal a program.
-(a) **Recommended: live with it, and say so.** A probe's reason is
-its first refusal's; as steps land, probes move from *later* to the
-next thing that stops them, and some arrive at `by-design/` late.
-The counts are honest about what the compiler said.
-(b) Make the compiler go on after a refusal, to collect them all.
-Machinery, and a second refusal after a first is often nonsense.
-
-**Q4. One step, and what it leaves.**
-(a) **Recommended: one.** The import and `SOURCES.tsv`; the script
-and its own tests (a probe of each verdict, written for it, and the
-ratchet broken on purpose); the first `census.json`; the check in
-`t/checks.py`; `docs/` and the Status. PerlOnJava's suite is named
-at step 18.
-(b) Two: the import first.
+Built. The census: other people's probes held to perl, with a verdict each, and `make census`. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
 ### 12. Hashes
 
-Referee: perl. Size: medium.
-
-**Proposed 2026-11-26, by Fable 5.2, and agreed the same day:
-Stevan took the recommendation on each question, which are D98
-(Q1), D99 (Q2), D100 (Q3) and D101 (Q4). Its adversarial review
-found two ways to be WRONG: "What the review found", at the end,
-and D102, the builder's defaults on it, for him to confirm. The
-text is kept as it was proposed. 12a and 12b are built ("12a, as built" and
-"12b, as built", at the end): the step is done.** D27 (a hash keeps the order its keys were first stored
-in) and D17 (what freezes) are decided already, and this stands on
-them.
-
-Everything here about perl was run under 5.42.0 and is in
-`briefs/claims.py` (26 rows, `T214` to `T222`). Traps: T2, T7, T63,
-and T214 to T222, found writing this. The outline this replaces
-said: literals, elements, `exists`, `delete`, `keys`, `values`, a
-hash in list and scalar position, slurpy `%opts`, slices; a hash
-frozen while `values`, a slice or the hash itself is iterated, and
-not while its `keys` are; a `same` test sorts its keys; `=>` quotes
-the word on its left, whatever the word.
-
-**The census**: 638 probes wait for this step, more than for any
-other. Of them 536 use `=>`, 466 declare a hash, 442 read an
-element, 184 use `keys` (100 of those sorted), 55 `exists`, 52
-`delete`, 30 `values`, 29 a slice, 10 `each`. But 205 also want a
-reference and 276 a hash's element in a string, so the step's own
-account will say how many came through.
-
-#### The picture
-
-**A hash is an array whose indexes are strings.** Nearly every rule
-is step 9's with "key" for "index": an element is read where it
-stands and a read makes nothing (T216); storing makes the key; the
-orders of an assignment are the same (T218); D76 and the freeze say
-the same things of the same shapes (T217). What is new is small:
-keys are strings, and there are three ways to write one; `exists`
-and `delete`; `keys` and `values`; and the order, which perl does
-not have and D27 gives.
-
-#### The language at step 12
-
-- **`my %h;`** and **`my %h = LIST;`**: a hash of its own name (`%h`,
-  `@h` and `$h` are three variables). The list is keys and values
-  by turns; a key given twice keeps its last value and its first
-  place; **an odd number of values is a fault** (T219).
-- **`=>`** is a comma that makes a string of the word before it,
-  whatever the word: `(if => 1, true => 2)` has the keys `if` and
-  `true` (T214).
-- **`$h{KEY}`**: the element. **One word alone in the braces is that
-  string**, `$h{name}`, whatever the word; anything else is an
-  expression, made a string as `.` makes one: `$h{$k}`, `$h{"a
-  b"}`, `$h{$i + 1}`, `$h{1}` (T215). An undef key is D48's fault.
-  Reading a key that is not there gives undef and makes nothing;
-  storing makes it; `$h{k}++`, `+=`, `.=`, `//=` and the rest work
-  on it as on an array's element.
-- **`exists $h{k}`**, **`delete $h{k}`** (which gives the value that
-  was there, or undef), with brackets or without.
-- **`keys %h`**, **`values %h`**: lists, in the hash's order; where
-  one value is wanted, the count.
-- **`%h` where a list is wanted** is its keys and values by turns;
-  **where one value is wanted, how many keys** (T219): `if (%h)`,
-  `my $n = %h`.
-- **`@h{K1, K2}`**: a slice, the values at those keys, undef for one
-  that is not there.
-- **`sub f($x, %opts)`**: a last parameter that takes what is left
-  as a hash; an odd number left is a fault, as it kills perl
-  (T219). `%` alone takes and names nothing.
-- **The order** (D27): `keys`, `values` and the hash in a list go
-  in the order the keys were first stored; a key deleted and stored
-  again is last. perl's order is another every run, so a test that
-  shows it sorts, and the oracle check refuses one that does not.
-- **`"$h{k}"` in a string**: Q2.
-
-#### What perl does that the obvious build gets wrong
-
-- **`$h{true}` is the key `true`**, and so is `(true => 1)`; `$h{q}`,
-  `$h{shift}` and `$h{time}` are those words (T214, T215). A build
-  that asked its table of names first would be WRONG for every one.
-- **A sub's name before `=>` is not called** (T214): `(f => 2)` is
-  the key `f` beside a sub `f`.
-- **`=>` quotes across the end of a line and a comment** (T214).
-- **A key is a string, so `1`, `1.0` and `"1"` are one key**, and
-  `010` is the key `8` (T63, T214).
-- **`exists $h{a} + 1` dies** (T220): the sum is the argument.
-- **`&&=` makes the key and stores nothing** (T216).
-- **A key that is not there is made** by a loop over it, by `map`,
-  `grep` and `sort`, and by a slice among a call's arguments
-  (T216), as an array's element is.
-- **`values` are the hash's own** (T217, T218): a store shows
-  through a loop over them, and through a list they were put in.
-  `keys` are copies.
-- **A `%` parameter with an odd number of arguments is fatal in
-  perl** (T219), where an odd assignment only warns.
-
-#### The questions
-
-**Q1. One step or two?**
-(a) **Recommended: two, each green and committed.** 12a: the hash
-itself (declaring, the literal and `=>`, elements, `exists`,
-`delete`, `keys`, `values`, the count, assignment and copying, D76
-and the orders), which needs the runtime's table. 12b: what stands
-on it (the freeze in loops and binders, slices, `%opts`, a hash's
-element in a string).
-(b) One.
-
-**Q2. A key in a string.** `"$h{name}"` is in 276 of the waiting
-probes. To perl what stands in the braces is code, as an index is
-(D91 met the same thing): quotes, calls, arithmetic.
-(a) **Recommended: a word or a scalar variable**: `"$h{name}"`,
-`"$h{$k}"`, and nothing else; the message says to take the key
-into a `my`. Of the probes' keys in strings 304 are a word or a
-variable, 10 a number and 3 a quoted string. A slice in a string,
-`"@h{...}"`, is refused: a list of keys there has to be quoted, and
-a string cannot hold the quotes without backslashes.
-(b) And a whole number, and a string in single quotes: `"$h{1}"`,
-`"$h{'a b'}"`. Thirteen more of the probes' keys; and a number
-brings the leading zero back (T221: `"$h{01}"` is the key `1`).
-(c) Whatever perl takes.
-
-**Q3. Slices on the left of `=`, and `%h{...}`.** `@h{"a", "b"} =
-(1, 2);` stores two keys. An array's slice on the left is still out
-(step 9 left it).
-(a) **Recommended: both in at this step, the array's and the
-hash's**, as targets of a list assignment: it is one rule for the
-two, D80's order is already written for it (the right side, every
-index or key, then the stores), and 29 of the waiting probes use a
-hash's slice. `%h{...}`, the slice that gives keys and values, is
-cut: four probes, and perl warns of it where one value is wanted.
-(b) Reading only, as arrays have it; the left side later.
-
-**Q4. `each`, and `foreach my ($k, $v) (%h)`.** `each` is cut
-already (its iterator is hidden state in the hash). The loop of two
-variables is perl 5.36's replacement, and `SURFACE.md` has it for
-this step.
-(a) **Recommended: neither, at this step.** `for my $k (sort keys
-%h)` says it, and is what a test has to write anyway, since the
-order of the other is perl's own. A loop of two variables is a
-second shape of `foreach` in every pass, and can be proposed when a
-program wants it.
-(b) The loop of two variables, over any list, freezing as a loop
-over `%h` does.
-
-#### What has nothing to choose
-
-- **D76 for a hash** (T218): an element, a slice, the hash in a
-  list and `values` name their hash, and a later part may not
-  change it; `keys` names nothing. An assignment to an element and
-  a `++` before one name it too (T213).
-- **The freeze** (D17, T217): while a `foreach`, a `map`, a `grep`
-  or a `sort` runs, a hash named in its list by `values`, by
-  itself, by a slice or by an element is frozen; a store to it, a
-  delete or a new key is the fault arrays have. Not by `keys`.
-- **A key that is not there**, in such a list or in a slice among a
-  call's arguments, is D80's fault (T216).
-- **The orders are an array's** (T218): `$h{K} = V` is V, then K,
-  then the store; `$h{K} OP= V` is K, the element made, then V.
-- **`exists` and `delete` before an operator that binds tighter**
-  are refused without brackets (T220); `delete` of a slice gives a
-  list; `exists` and `delete` of an array's element stay out.
-- **Refused**: `-word` as a key (cut already); a word with `::`;
-  `$h{}`; `%h` in a string is text, as it is to perl; `"$h{a}{b}"`
-  and `$h{a}{b}` (step 13); `undef %h`, `keys %h = N`, `%$r`,
-  `wantarray`, `local`; `scalar(%h)` is allowed, being the count.
-- **Where one value is wanted**: `%h`, `keys %h` and `values %h`
-  are a count; a slice is refused, as an array's is.
-- **A `same` test sorts** what it prints of a hash's order, and
-  `t/checks.py` refuses one that does not. The check's reading rule
-  is by pattern (`TRAPS.md`, "The checks themselves"), and this is
-  the first step to lean on it: it is reviewed again once the
-  step's tests exist.
-- **In the runtime** a hash is a block of the collector's with
-  storage of its own, as an array is: its entries in the order
-  they were stored, and an index over them by the key's bytes. A
-  delete leaves a hole that the next growth closes. No seed: the
-  order is the language's, and a table that an adversary can slow
-  down is a question for the step that reads input (21).
-
-#### The build, once the questions are answered
-
-- **12a.** The model first, on `list.py`'s values: a Python dict is
-  already a hash that keeps the order of first storing. Fault
-  tests: an odd list, an undef key, D36's Num as a key. The
-  runtime's table, with its own tests in C. The census's table of
-  reasons loses its rows for step 12.
-- **12b.** The model on `each.py` and `it.py`: every way of
-  changing a frozen hash, for each binder and each shape that names
-  one; a key that is not there, in each list.
-- **Adversarial review before it is built**, though the step is
-  medium: every review so far has found a WRONG, and the census
-  found one more. What I would ask it first: a word in braces or
-  before `=>` that perl does not read as a string; a place where a
-  hash's element is not read as an array's is; and whether the
-  oracle check's reading rule lets a test through that shows
-  perl's order.
-
-#### What the review found
-
-**Two ways to be WRONG, four shapes perl refuses, three places the
-text left a builder to guess, and three findings about the oracle
-check** (`briefs/step12-review/`, with eight scripts and their
-programs; T223 to T229, 13 more rows of `claims.py`). No answer to
-Q1 to Q4 is overturned. Both WRONGs are one thing: **a word stops
-being a string when a line end stands beside it.** The amendments,
-which D102 records:
-
-- **A word alone in braces is on one line with its braces** (T223):
-  only blanks between. Across a line `$h{ true }` is the key `1`
-  to perl and `v65` is `A`, in silence, and an ordinary word does
-  not compile. The proposal's "whatever the word" was right on one
-  line and nowhere else.
-- **A word and its `=>` are on one line** (T224): perl quotes every
-  word across a line but a `v` and digits, which is a version
-  string there. One rule for all of them is stricter than perl and
-  needs no list.
-- **`keys` and `values` are named unary operators too** (T225):
-  T220's refusal is for the four of them.
-- **`%` alone checks the count**, and **an odd count is the fault
-  for a wrong number of arguments, raised as the sub is entered**,
-  before any default runs (T226).
-- **After a hash's element in a string** (T227): `[`, `{`, and `->`
-  before `[ { @ $` are refused. Step 11a's list said "a second
-  `[`", and after `$h{a}` the first is already an index.
-- **For D76, `delete` and an assignment to a hash are changes**:
-  perl reads freed values there (`(%h, del())` prints a value that
-  is gone, and one shape crashes perl). None can be a test that
-  asks perl.
-- **A slice on the left stores an undef for each target the list
-  does not reach**, and so makes it (T228). A slice of one on the
-  left is refused, as a slice of one is on the right. A hash that
-  is not the last target is refused, as an array is. `@h{...} +=
-  1` is refused.
-- **`%h` after `return` is list-shaped** (T229): D18's fault.
-- **`map { $_ => 1 } @l` stays refused**, for the bare comma in a
-  block: `map { ($_ => 1) } @l` says it. (To perl the braces may be
-  a hash there, T175.) `$h{$k, }` is refused.
-- **The oracle check, which this step is the first to lean on**:
-  its reading rule lets an order through three ways (a `sort` whose
-  block compares nothing, or logs; a `grep` or `map` that prints,
-  between a `sort` and its `keys`; `(keys %h)[0]`), and eight seeds
-  agree on a pair of keys often enough that a test of two keys can
-  be one seed's accident. And it rejects what shows no order at
-  all: `if (%h)`, `my $n = %h`, `my %g = %h`, a `%opts` parameter,
-  `keys %h == 2`. **Both are mended at 12a, before any test of a
-  hash is written**, each with a fixture in `t/checks/`: the rule
-  learns the places a hash is counted, copied or handed to a `%`
-  parameter, and rejects a `sort` block that does not compare `$a`
-  with `$b` or that does anything else, a block that prints
-  between a `sort` and its `keys`, and a slice of `keys`. A test of
-  a hash has four keys or more.
-- **No fault test asks perl for what crashes it** (T194's kin): a
-  `grep` or a `sort` over `values` whose block deletes or assigns
-  the hash is a segmentation fault in perl 5.42, and a loop over
-  `values` that deletes prints a freed value.
-- **What stood**: a word is a string on one line, for all 328 of
-  perl's words in every place the proposal names, beside a sub of
-  that name and in a string too (8,885 programs); a key is the
-  string `.` makes, 113 values in 12 places; perl makes a hash's
-  element exactly where it makes an array's, in 45 places; D80's
-  orders; T220 for `exists` and `delete`, 700 programs; Q2 as
-  amended, 67,483 strings; Q3's order.
-- **What it did not cover**: keys past ASCII; large hashes; the
-  freeze beyond T217; D36's and D48's faults for a key, beyond
-  perl's warning.
-
-#### 12a, as built
-
-**Built** (2026-11-26, by Fable 5.2): the hash itself. Declaring one,
-`=>` and the word before it, elements, `exists`, `delete`, `keys`,
-`values`, the count, copying, D76 and the orders, and the runtime's
-table. 12b has what stands on it: the freeze in a loop's list,
-slices, `%opts`, an element in a string.
-
-- **The oracle check's reading rule first** (commit 690f9b5), as the
-  review asked, with five fixtures; and three more places a hash is
-  only counted, found writing the tests by hand: a hash tested by
-  `? :` or behind a `!`, the last target of a `my (...)`, and a
-  variable that is called `$values`.
-- **The model next, red before any code** (`t/models/hash.py`, commit
-  0f31d13), on `interp.py`: a hash is a Python dict. 1500 to 1502,
-  about 360 lines on which perl agreed under three seeds, and 21
-  programs that fault once each, 1510 to 1530. **1503 is the order
-  where perl has no answer**, a `new` test, the first there is: a
-  Python dict keeps the order of first storing, which is the
-  model's whole claim to know D27. perl agrees with it line for
-  line once each line's values are sorted.
-- **By hand**: 1540, perl's own answers for what the model does not
-  write (every kind of word as a key, numbers and booleans as keys,
-  an element hard against each operator, small programs); 1541,
-  keys past ASCII, which the review had not covered; 1542, the
-  order again, by hand; and 57 refusals, 1550 to 1606, from a table
-  of the program, the place and the message
-  (`briefs/step12a-refusals.py`), which asks the compiler nothing.
-- **In the runtime a hash is the block an array is**
-  (`runtime/hash.c`, which `rt.c` includes): its storage holds a
-  key and its value by turns in the order stored, so the collector
-  marks, frees and counts a hash exactly as it does an array, and a
-  hash where a list is wanted is its storage, copied. Over it is an
-  index by the key's bytes (FNV-1a, no seed, probed in a line). A
-  deleted pair is a hole that every reader steps over; the holes
-  are closed, and the index made again, when it fills or more than
-  half the pairs are holes. A key that was a number is made a
-  string as it is stored, the one allocation there is. **The cost:
-  an array's own block is three words longer**, 88 bytes empty
-  where it was 64 (D104).
-- **The lexer has the words**: `%name` where a value may begin and
-  the modulus after one; `=>` as a comma; a word before `=>`, and a
-  word alone in a key's braces, as a string, whatever the word, on
-  one line (T223, T224). It marks the braces of a key, so that the
-  brace that closes one ends a value: `$h{a} % 2`. **The tree keeps
-  an array's nodes**, with a flag: a hash, its `my` and its element
-  are what an array's are to every walk the checker has, which is
-  how D76 and D80's orders came with nothing written for them. One
-  node is new, for `exists`, `delete`, `keys`, `values` and the
-  count. The generated C calls `rt_helem` where it called
-  `rt_elem`.
-- **The compiler passed 23 of the model's 24 tests the first time it
-  ran them**; the last sorted `values %h`, which waits for 12b, and
-  the model takes that list into an array first. Of the 57
-  refusals, 50 matched the table the first time; seven were the
-  table's own places, and one the compiler's (a builtin's refusal
-  pointed at its word, not its hash).
-- **Broken on purpose** (`briefs/step12a-mutations.py`: the runtime's
-  table and every pass of the compiler): 79 of 84 caught the first time. Five were holes in the tests,
-  each closed: `exists $h{k} < N` without brackets; a literal the
-  language refuses in the key of `exists`; a change inside that key,
-  for D76; the value worked out before the key, which shows only
-  when the key has an effect of its own; and `&&=` on a key that is
-  not there. **And writing the fourth found a WRONG that is not
-  step 12's** (T230): `$a[$i = 2] = $i . "v";` stores `2v` under
-  perl, which joins a concatenation as it stores it, after the
-  index is worked out, and the compiler printed `0v`, for an
-  array's element since step 9 and an interpolated string since
-  11a. It is refused now, as D57 refuses its kin: the index or key
-  of an element that is stored to may not change a variable that a
-  concatenation on the right reads, itself or through a sub (1607
-  to 1611; three more breakages, of the refusal, all caught).
-- **The sanitizers found a leak the tests could not**: a hash's
-  index was not freed as the program ends. One line.
-- **The census**: of the 638 probes that waited for this step, **91 now
-  print what perl prints**, and none prints anything else: 809 SAME
-  (from 718), 67 LOUD, no WRONG. 181 wait for 12b (most for an
-  element in a string), 127 for references, 163 are refused by
-  design behind their hashes (118 for `@_`, D17) and were moved to
-  `by-design/`, 70 are open (40 of them a `$` or `%` with no name
-  after it, 7 `exists` or `delete` of an array's element). No probe
-  left SAME. `run/` has 2,784 probes now, and the refused are 1,367
-  for a later step and 541 open.
-- **What the build settled** (D104, the builder's defaults, which
-  Stevan confirmed): T230's refusal; until 12b a hash in the list of a `for`, a
-  `map`, a `grep` or a `sort`, other than by `keys`, is refused,
-  since the freeze belongs to such a list and has no fault test
-  yet; `$h {a}` with a blank is refused; `exists $h{k};` and `keys
-  %h;` alone are refused as statements that only have a value,
-  though perl is silent; `%h{...}` stays out, and the four builtins
-  are for a hash alone.
-- **What the build found**: `sort(keys %h)` is refused, by step
-  10c's rule that `sort` takes no brackets of its own, and it is
-  what a Perl programmer writes; nothing is changed, and it is one
-  for the review of the census's open refusals. perl is silent
-  about `exists $h{k};` as a statement, where the refusal's words
-  said it warns: the words are mended. The oracle check's reading
-  rule cannot see that a list of `keys` is only counted later, so
-  such a line sorts or goes in a `new` test (`TRAPS.md`, "The
-  checks themselves").
-- **The numbers**: 1,141 golden tests, 142 unit tests, 795
-  statements about perl, 52 tests of the oracle check itself;
-  green under gcc, clang, and UBSan with ASan, poison on and off.
-- **What 12a hands 12b**: the runtime already faults a change to a
-  frozen hash (`a hash was changed while a foreach is over it`,
-  tested from C, since nothing in the language can freeze one yet);
-  the resolver has one line to take out; `"$h{k}"` is refused in
-  the lexer with its step in the message.
-
-#### 12b, as built
-
-**Built** (2026-11-26, by Fable 5.2): what stands on a hash. The
-freeze in the list of a loop, a `map`, a `grep` or a `sort`; slices,
-read, stored to and deleted; a hash as a last parameter; a hash's
-element in a string. Step 12 is done with it.
-
-- **The model first, red before any code** (`t/models/hash.py` again,
-  committed before the build): 1620 and 1622 to 1624, on which perl
-  agreed under four seeds; 1621, the loops with no sort, a `new`
-  test, where the order is D27's; and 68 programs that fault once
-  each, 1640 to 1707: every binder over every way of naming a hash,
-  every change perl survives, a key that is not there in each list,
-  an odd count for a hash parameter. **No fault test asks perl for a
-  delete or an assignment under a loop over the hash's own values**
-  (T194's kin: perl reads freed memory there); those two are the
-  runtime's own tests, in C.
-- **The first cases were wrong in a way the oracle would have
-  caught and the model could not**: several printed a loop's
-  variable over an unsorted hash, which is perl's own order. They
-  were rewritten so that no block reads the value it is handed, and
-  a `grep` or a `sort`, which hand their list on, is over a sorted
-  one.
-- **The oracle check's reading rule learned two more shapes**, each
-  with a fixture it must pass and one it must fail: a loop or a
-  `map` over a hash whose block never reads what it is handed, and a
-  hash handed to a sub whose last parameter is a hash. It is still
-  by pattern.
-- **By hand**: 1710, perl's own answers for small programs with all
-  four; and 42 refusals, 1720 to 1761, from a table
-  (`briefs/step12b-refusals.py`). Seven of the table's comments
-  about perl had been written before perl was asked, and were
-  wrong; each is perl's own words now.
-- **The build was small, because 12a had made a hash an array's
-  node**: the resolver stopped refusing a hash in a list and put it
-  in the set a loop freezes (not for `keys`, not in a string); the
-  runtime's freeze already took a hash. A slice of a hash is the
-  slice node with the flag; on the left of `=` a slice, an array's
-  too, is the one target of a list assignment; `delete` of a slice
-  is the hash builtin with a list of keys. The lexer lets a brace
-  hard after `@name` open keys, takes `%` alone in a signature, and
-  in a string reads `$h{word}` and `$h{$k}` and nothing else. The
-  runtime gained seven small functions.
-- **The compiler passed all of the model's tests the first time but
-  for the words of one fault**: the model said an array was changed
-  where the runtime says a hash was. The model was wrong.
-- **Broken on purpose** (`briefs/step12b-mutations.py`): 49 of 54
-  caught the first time. Two were holes, each closed by a refusal: a
-  change hidden in the keys of a `delete` of a slice, and a hash
-  parameter named in a D76 refusal. Three were the script's own
-  mistakes, breakages that changed nothing; two are taken out and
-  one mended.
-- **Decided on the way** (Stevan's, under D100): a slice is the one
-  target of its assignment, for now; `($x, @h{...}) = ...` is
-  refused.
-- **What the build found**: `1 .. %h` as a loop's list names the
-  hash and freezes it, as `$#a` names its array, where `1 .. keys
-  %h` does not; `"$h{$i}"` on the right of a store to `$h{$i =
-  ...}` is refused by T230's rule though perl reads that piece
-  early, the rule being wider than it has to be.
-- **The census**: of the 181 probes that waited for 12b, **83 print what
-  perl prints**, 58 are refused by design behind what they waited
-  for, 22 wait for step 16 and 4 for references, 10 are open, and 4
-  fault where perl carries on. No probe left SAME, and none is
-  WRONG. With the other session's D105 on the same branch the file
-  stands at 1,019 SAME, 124 LOUD, 2,120 REFUSED (1,233 for a later
-  step, 887 open) and one that cannot be judged, of 3,264 run: a
-  loop over `values` whose sub stores to the hash, which perl
-  answers by its own order and this faults.
-- **The numbers**: 1,253 golden tests, 146 unit tests, 806 statements
-  about perl, 55 tests of the oracle check itself; green under gcc,
-  clang, and UBSan with ASan, poison on and off, on the tree as
-  merged with D105.
+Built. Hashes: `my %h`, elements, `exists`, `delete`, `keys`, `values`, slices, loops over a hash and the freeze, and a hash parameter. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
 ### 13. References and nested data
 
-Referee: perl. Size: large.
-
-**Proposed 2026-11-26, by Fable 5.2. Stevan, before he read it: "do
-not ask me questions, I will only agree with your recommendations
-anyway", so each question is answered with its recommendation, as
-D106 to D113, his to overturn.** The outline this replaces said:
-`\@a`, `\%h`, `\$x`, `[ ]`, `{ }`, the arrows, postfix dereference,
-`ref`; writing through undef as perl, reading through it a fault; a
-reference as a string or a number, and `==` and `!=` only; cutting
-dereference without braces. Traps: T12, T42, T48 to T50, and T231 to
-T248, found writing this; 43 rows of `briefs/claims.py`, all run
-under 5.42.0. About 230 programs were run.
-
-**The census**: 795 probes wait for this step. 372 of them use
-nothing a later step brings (closures, `bless`, `die`, regexes,
-`local`); of those 171 use a dereference without braces and 45 a
-reference to an element, both cut below. So perhaps 150 will come
-through; the step's account will say.
-
-#### The picture
-
-**A reference is a value that says where a container is.** Until
-now every container had one name, and every rule that keeps the
-language from being WRONG (D76's order, D77, D57, T230's) is a walk
-over names. A reference is a second way to a container, one no walk
-can follow. Two things carry the step:
-
-1. **The freeze was always on the container** (the runtime's block),
-   so a loop over `$r->@*` freezes what `$r` points at, whoever
-   stores to it and by what name. Nothing new.
-2. **The walks get one more name, "what references reach"** (D109):
-   every read through a reference names it, every store through one
-   changes it, and so does a store to a variable whose reference is
-   taken anywhere in the program. That is sound and blunt: it
-   refuses `say $o->{name}, bump($o);` when `bump`, or anything it
-   calls, stores through any reference at all. The message says to
-   take the value into a `my` first, as D76's does.
-
-In the runtime an array or a hash is already a block of the
-collector's that its variable's slot points at, and `my @a` makes a
-new one each time it is reached, so `\@a` is that pointer with
-another tag. Only `\$x` needs something new: a variable whose
-reference is taken lives in a cell on the heap, which step 14's
-closures want too.
-
-#### The language at step 13
-
-**13a. References to arrays and hashes, and elements through them.**
-
-- **`[ LIST ]`** is a new array holding copies of the list, and a
-  reference to it; **`{ LIST }`** a new hash, as `my %h = LIST`
-  makes one (a key twice keeps its first place and last value; **an
-  odd count is a fault**, T244). **`\@a`** and **`\%h`** are
-  references to the variable's own container.
-- **`EXPR->[I]`**, **`EXPR->{K}`**: the element. What may stand
-  before the arrow: a scalar variable, an element, a call, brackets
-  round one value, `[ ]` and `{ }` themselves. **Between two
-  subscripts the arrow may be left out**: `$a[0][1]`, `$h{a}{b}`,
-  `$r->[0]{k}`. After a variable it may not: `$r[0]` is an element
-  of `@r`, as it always was. Indexes and keys are step 9's and 12's.
-- **Reading through what is not a reference is a fault** (D107):
-  `undef where a reference is wanted` when the thing read through is
-  undef (a variable, or an element that is undef or not there),
-  `not a reference to an array` (or `to a hash`) for anything else.
-  perl makes the container on the way, in silence (T231, T233,
-  T48 to T50), the variable itself included: `my $r; my $x =
-  $r->{a};` leaves `$r` a hash. `exists` and `delete` read (T231).
-- **Storing through undef makes it**, as perl does (T248): the
-  target of `=`, of an assigning operator or of `++` and `--` may be
-  a chain, and every hop on the way that is undef or not there
-  becomes a new array or hash, by the subscript that follows it.
-  `$h{a}{b} = 1`, `$r->[0]++`, `$h{y}{z} //= 4`; `&&=` too (T233).
-  A hop that is defined and not the right reference faults, an
-  empty string and `false` included (T234).
-- **A reference as a value** (D112): true; defined; `==` and `!=`
-  between two references say whether they are one container (T241).
-  **Anywhere else a number or a string is wanted it is a fault**: `a
-  reference where a number is wanted`, `a reference where a string
-  is wanted`. So arithmetic, `<`, `eq`, `==` against what is not a
-  reference, `.`, a string it stands in, `say`, a hash's key, `x`,
-  `length`, `++`, `sort`'s default order, `join`. perl answers each
-  with an address, in silence (T241, T42).
-- **`ref EXPR`**: `ARRAY`, `HASH` (and `SCALAR`, `REF` at 13c), and
-  the empty string for anything else, undef too. A named unary
-  operator, with brackets or without, under D41's rules: `ref $r eq
-  "ARRAY"` is as it reads and `ref $r . "x"` is refused (T242).
-- **Copies are shallow** (T245): `my @c = $r->@*;` copies the
-  values, and a value that is a reference still points where it
-  did. `([0]) x 2` is one reference twice.
-- **`{` and `[`** (D113). Where a value may begin, `{` is always a
-  hash and `[` an array, as perl has it (T243). Where a statement
-  may begin `{` is a block, as it was; and the three places perl
-  guesses stay refused or become so: a block that starts with a
-  word or a string and then `,` or `=>`, or is empty (T116); `{`
-  first in the block of a `map`, `grep` or `sort` (T175; `+{ ... }`
-  says a hash); `{` first after `say` or `print`.
-- **The order of a statement** is D80's with the chain for the
-  index: for `=` the right side, then the chain left to right,
-  making as it goes, then the store; for an assigning operator and
-  a step the chain, then the right side. **T230's rule holds
-  through a reference** (T238).
-- **D109's name**, in every walk: `checkOrder` (D76), D77, D57 and
-  D69's rows of dots, T230. A read through a reference names "what
-  references reach" and whatever its chain names (so `say $r->[0],
-  ($r = [7])->[0];` is refused for `$r`: perl prints a freed value
-  there, T236); a store through a reference changes it; a variable
-  that has a `\` anywhere in the program is named and changed under
-  both its own name and that one; a sub changes it if it, or a sub
-  it calls, does.
-- **The collector** walks from a container to what it holds with a
-  stack of its own, not C's; a cycle is collected like anything
-  else (D26).
-
-**13b. The whole container through a reference.**
-
-- **`EXPR->@*`**, **`EXPR->%*`**, **`EXPR->$#*`**, and the same with
-  braces round: **`@{ EXPR }`**, **`%{ EXPR }`**, **`$#{ EXPR }`**
-  (D108). Each stands wherever `@a`, `%h` and `$#a` may: in a list
-  (flattened), where one value is wanted (the count), copied by `my
-  @c = ...`, as the array of `push`, `pop`, `shift`, `unshift` and
-  `splice`, under `keys`, `values`, `sort`, `reverse`, `join`,
-  `map`, `grep`, in the list of a `for`, among a call's arguments,
-  after `return` (list-shaped, D18), and assigned to: `$r->@* =
-  LIST;`.
-- **Slices**: `EXPR->@[I, J]` and `EXPR->@{K1, K2}`, read, and as
-  the one target of a list assignment (D100); `delete EXPR->@{...}`.
-- **Through undef**: `push`, `unshift`, `splice`, an assignment to
-  the whole and a slice on the left make it (T248). **Every other
-  use is D107's fault**, where perl dies for half of them
-  (assignment from it, the count, `sort`, `reverse`, `join`) and
-  makes it in silence for the other half (`for`, `map`, `grep`,
-  `keys`, `values`, a call's arguments, a slice, `pop`, `shift`,
-  `->$#*`: T232).
-- **A loop freezes the container, not the name** (T237): the
-  reference is worked out once, as the loop starts; what it points
-  at is frozen while the loop runs, by every rule 9b and 12b have
-  (not through `keys`); assigning to `$r` in the block is allowed
-  and changes nothing of the loop. `map`, `grep` and `sort` alike.
-- What stands in the braces of `@{ }` is an expression that gives
-  one value; **a word alone there is refused** (`@{name}` is `@name`
-  to perl).
-
-**13c. References to scalars.**
-
-- **`\$x`**, where `$x` is a `my` variable or a parameter; **`EXPR->$*`**
-  and **`${ EXPR }`**, read and stored to, the target of every
-  assigning operator and step. `ref` gives `SCALAR`, or `REF` when
-  the scalar holds a reference. Reading through undef is D107's
-  fault; storing through undef makes a new scalar (T248).
-- **A `my` that is reached again is a new variable** to every
-  reference taken (T240), an array and a hash too (they already
-  are).
-- **Not** (D110): a reference to a loop's variable, `$_`, `$a` or
-  `$b` (D17, T12: it would reach into the list); to an element,
-  `\$a[0]`, `\$h{k}` (to perl the element lives on after `shift` or
-  `delete`, T239; here an element is a place in a row); `\(LIST)`
-  and `\` before a slice (a list of references to each, T239); `\`
-  before a value, a call or `my`.
-- In the runtime such a variable's slot holds a cell, and every use
-  of the variable goes through it; the resolver marks the
-  declarations that have a `\`. Step 14 will mark the captured ones
-  the same way.
-
-**13d. In a string** (D111).
-
-- After a scalar variable or an element in double quotes, a chain:
-  `"$r->[0]"`, `"$r->{k}"`, `"$h{a}{b}"`, `"$a[0][1]"`,
-  `"$r->[0]{k}[1]"`, each subscript one D91 or D99 allows (a whole
-  number or a scalar variable; a word or a scalar variable). To perl
-  the chain goes on as long as `[`, `{` or `->[`, `->{` follow hard
-  (T247), so those are taken as subscripts now, where 11a and 12b
-  refused them, and refused when they are not one of the shapes.
-- `"$r->@*"` and `"@{ CHAIN }"`, joined with one space;
-  `"$r->$#*"` and `"$#{ CHAIN }"`; `"$r->$*"` and `"${ CHAIN }"`;
-  `"$r->@[I, J .. K]"` as an array's slice is. CHAIN is a scalar
-  variable with or without subscripts.
-- **Refused for good**: `"@{[ ... ]}"` and `"${\ ... }"`, which put
-  code in a string (the message says to say it outside the string);
-  a hash's slice in a string, as 12b has it.
-
-**Cut by D108**: `@$r`, `%$r`, `$$r`, `$#$r`, `$$r[0]`, `$$r{k}`,
-`@$r[...]`, in code and in strings (T246: `$$r[1]` is `${$r}[1]`, an
-element of what `$r` points at, and never `${$r[1]}`); a subscript
-after braces, `${$r}[0]`, `@{$r}{...}`, which the arrow says; `%h{...}`
-and `->%[...]`, the key-and-value slices (no probe uses one); `exists`
-and `delete` of an array's element stay refused. Each refusal's
-message gives the spelling that is in.
-
-#### What perl does that the obvious build gets wrong
-
-- **A read makes the variable** (T231), and what dies and what
-  makes is by the operator (T232). One fault for all of it.
-- **An element through a reference is read late** like any other
-  (T235): `say $s->[0], f($s);` prints what `f` stored. D109.
-- **perl prints a freed value** when a later part of a list
-  replaces what an earlier part read through (T236). No test asks
-  it to; D109 refuses the shapes.
-- **An interpolated string is made where it stands** (T235, as
-  T196), so it names nothing.
-- **`{ $x => 1 }` as a sub's last statement is a block** to perl,
-  and `{ "$x" => 1 }` a hash (T243). As a value both are hashes.
-- **`my %h = {a => 1};`** warns; here it is one value, an odd
-  count, a fault (T244). `my @a = [1, 2, 3];` is one element.
-- **`ref $r . "x"`** is the empty string (T242).
-- **A chain in a string goes on** (T247): `"$r->[0]->[1]"` is two
-  subscripts, `"$r->[0]{x"` does not compile, and `"email@$r"`
-  interpolates.
-
-#### The decisions, each the recommendation
-
-- **D106: four sub-steps**, 13a to 13d as above, each green and
-  committed. Rejected: one step.
-- **D107: reading through undef, or through what is not there, is a
-  fault, everywhere; storing makes it.** Rejected: perl's own
-  behaviour for elements (one more wart kept, and a `keys` that
-  shows phantom keys); perl's exactly (a table of which operator
-  dies and which makes). **A fault can be made to agree later and
-  no program changes; the other way round breaks programs.** The
-  cost is real: `if ($seen{$x}{$y})` faults where `$seen{$x}` was
-  never stored, and is written `if ($seen{$x} && $seen{$x}{$y})`.
-- **D108: the arrows and the postfix forms; braces for the whole
-  container; nothing without braces.** As the outline had it and
-  Stevan's style guide does. The cost: 237 of the 795 waiting probes
-  use a spelling without braces. Rejected: `@$r`, `%$r` and `$$r`
-  alone (the commonest spelling in old Perl, and a third way to say
-  one thing; it can be let in later, and nothing would change
-  meaning); everything perl takes (T246's precedence).
-- **D109: the walks get one name for everything a reference
-  reaches.** Rejected for now: guarding at run time, by freezing
-  what an expression has read through a reference until the
-  expression is done (precise to the container, and more generated
-  code, with a fault test for every shape). **It is the next move
-  if the census shows the refusals bite**: a refusal that becomes a
-  guard changes no program that compiled.
-- **D110: `\` takes a named array, a named hash or a `my` scalar.**
-  Rejected: references to elements (every element would have to be
-  a cell); no scalar references until step 14 (the cell is step
-  14's too, but 121 probes take `\$x`).
-- **D111: in a string, chains and the whole-container forms; no
-  code.**
-- **D112: a reference is true, defined, and `==` or `!=` to another;
-  any other use as a number or a string is a fault** (D14).
-- **D113: `{` where a value may begin is a hash; where a statement
-  may begin, a block; perl's guesses are refused.**
-
-#### Tests
-
-A model, `t/models/ref.py`: Python's lists and dicts are references
-already, so the model is short; it writes programs over the edges
-(every kind of hop, missing and undef and wrong, at every depth, read
-and stored; identity; shallow copies; cycles; the freeze through two
-names) and their output, and the oracle check holds perl to it. A
-fault test for every fault, at its edge, each printing something
-perl prints too before it stops. Refusals from a table by hand. No
-test prints a reference, compares two by `<`, or asks perl for
-T236. The collector: a long chain (a list linked a million deep)
-under the stress knob, and a cycle dropped under the cap.
-
-#### How it moves the other files
-
-`SURFACE.md`: the rows for references move to In or to Cut by D108
-and D110. `DIFFERENCES.md` gains rows: no dereference without
-braces (Feel: high; Met: often), a read through undef faults (high,
-often), no reference to an element (low, seldom), no reference as a
-string (low; debugging prints), D109's refusals (a guess: medium,
-sometimes). The census: its table loses step 13's rows and says
-what moved.
-
-#### What the review found
-
-An adversarial review (2026-11-27, a reader who did not write this,
-with perl; `briefs/step13-review/`, 315 programs and `FINDINGS.md`)
-found **three ways to be WRONG**, one place where a builder's guess
-could be, and three shapes perl refuses. No decision was overturned.
-**D114** has what is done about each, the builder's defaults under
-Stevan's standing instruction. Where this section and the text above
-differ, this section is right.
-
-- **Making a hop is a store to whatever held the undef** (T249). To
-  perl `push $r->@*, 1` assigns `$r` when it was undef, and that
-  shows wherever `$r` is read late: `for my $v ($r, $r) { ...; push
-  $r->@*, 1 }` sees `u` then `d`; `my @l = ($cfg, get());` has the
-  hash `get` made. **So in every walk a store through a chain also
-  changes the head of the chain**, the variable or the container
-  the chain starts from, and D76 and D77 then refuse these as they
-  refuse any change. In the runtime making a hop is a store: it
-  checks the freeze.
-- **A store through a loop's variable, `$_`, `$a` or `$b` that holds
-  undef is a fault**, `undef where a reference is wanted` (T250):
-  to perl the variable is the element, and the array it makes lands
-  in the list; a copy has nowhere to put it. Through a parameter it
-  makes, in the copy, as perl does.
-- **A list on perl's stack holds no count** (T251): replace the
-  last reference to an array while `map`, `grep`, `sort`, or a
-  `for` over more than the one array, walks it, and perl prints
-  freed values or dies. **So D77 covers, with no exception, every
-  scalar that a chain in the list of a `for`, `map`, `grep` or
-  `sort` reads through, and every container along such a chain is
-  frozen, not only the last.** This withdraws "assigning to `$r` in
-  the block is allowed" (T237's third program is refused).
-- **Only a variable or an element can be made** (T252): `f()->[0] =
-  5;` with `f` giving undef dies in perl, and so do `($r ||
-  $s)->[0] = 5` and brackets round any value. A store through an
-  undef that is not a variable or an element, at the head of a
-  chain, is D107's fault. `($c ? $r : $s)->[0] = 5` makes `$r` in
-  perl; here the head is no variable and it faults.
-- **In a string, after the braces of `${ }`, `@{ }` and `$#{ }` and
-  after `->$*`, `->@*` and `->$#*`**: `[`, `{`, and `->` before `[
-  { @ $` are refused (T253: after the braces perl reads on, after
-  the postfix forms it stops).
-- **`{` is refused first inside `say(` and `print(`** too, and
-  **first inside the braces of a dereference** (`%{ {} }` does not
-  compile); **a word alone is refused in all four brace forms**,
-  `true`, `false` and `undef` among them (T254).
-- **A file's variable has one cell from the start** (T255): a sub
-  may take `\$x` before the `my` has run, and the `my` stores
-  nothing, as step 8 has it.
-- `defined` and `length` of a whole container through a reference
-  are refused as they are of `@a` (T256). A slice through a
-  reference among a call's arguments faults for what is not there,
-  as 9b's and 12b's do. A number first in a statement's `{` counts
-  as a word in perl's guess; the refusal stands, and its message
-  says so.
-- **What stood**: D109 for names (42 programs: late reads through a
-  sub's return, a literal, an inner array, a shallow copy, `values`,
-  a slice); interpolated strings made where they stand; T230
-  through a reference; D112; 13c's cells; D113 where a value may
-  begin (74 programs); 13d's chains (38); all 18 of the proposal's
-  claims. The order of making is perl's: the right side, then the
-  chain left to right, and an index's call sees the hop before it
-  already made.
-
-#### 13a, as built
-
-**Built** (2026-11-27, by Fable 5.2, alone overnight under Stevan's
-standing instruction): references to arrays and hashes, and elements
-through them. **The Size line**, large, is the whole step's; by the
-workbench's `docs/MODELS.md` 13a alone is a large sub-step for this
-model, the compiler's every pass and the collector, and it took one
-session, as 12a did.
-
-- **What is in**: `[ LIST ]`, `{ LIST }`, `\@a`, `\%h`; `EXPR->[I]`
-  and `EXPR->{K}`, the arrow left out between two subscripts; read,
-  with D107's faults; stored to with `=`, every assigning operator,
-  `++` and `--`, making each hop (only a variable or an element, and
-  not a read-only one: D114); a target through a reference in a list
-  assignment too, its hops made in turn after the right side; `exists`
-  and `delete` through a chain; `ref`; a reference true, defined, `==`
-  and `!=` by identity, and a fault wherever else a number or a string
-  is wanted (D112), every runtime operator and builtin with its fault
-  and a fault test; D113's braces; D109's name in every walk, with
-  D114's change of a chain's head; the freeze of every container a
-  chain in a binder's list goes through; the collector's walk by a
-  stack of its own. **Nothing of 13a's scope is left undone.**
-- **The tree** (for 13b to 13d): `chain` (`head`, `index`, `hash`) is
-  an element through a reference, its head any expression; `anon` (`items`,
-  `hash`) a new container; `ref` (`of`, an `array` node; 13c's `\$x`
-  gives it a `var`); `hashop` has `chain` for `exists` and `delete`
-  through one. 13b's whole container through a reference should be a
-  node of its own with a `head` as `chain` has, and reuse `genChain`
-  (codegen.ts), which works a chain out to its last container, reading
-  through or making as it goes, and records each container it passes
-  for the freeze while a binder's list is built (`Code.frozen`). In the
-  resolver a binder whose list holds a chain gets a second hidden
-  declaration, `the frozen`, whose slot holds those containers
-  (`Each.frozen`); 13b's `->@*` in a loop's list is the same freeze.
-- **The runtime** (`runtime/ref.c`, which rt.c includes): the tags
-  `RT_TAG_AREF` and `RT_TAG_HREF`, whose payload is the container's
-  block; `rt_aref`, `rt_href`, `rt_deref` (the fault for undef and for
-  what is not the reference wanted; it gives the container as the
-  value an array's or a hash's variable holds, so every element
-  function takes it), `rt_vivify` (a variable stored through),
-  `rt_elem_hop` and `rt_helem_hop` (a hop of a store: read, or made,
-  which is a store and checks the freeze), `rt_ref`, and
-  `rt_frozen_add`, `rt_freeze_all`, `rt_thaw_all`. **13c's `\$x`
-  needs `RT_TAG_SREF` and a cell; `a_scalar` (rt.c) is the one list
-  of what a scalar may hold, and `to_str`, `numeric`, `rt_is_true`
-  and the two `==` are where a new reference kind is taught.** The
-  collector's stack of containers still to walk is in the context
-  (`marks`), malloc'd, kept between collections, freed with the heap,
-  and not counted against the cap.
-- **Tests**: 1810 to 1814 from `t/models/ref.py` (Python's lists and
-  dicts are references already; the model works every path into four
-  structures and just off their edges, stores from undef and into
-  them, the assigning operators and steps, and writes references as
-  values, loops and subs by hand from the definition), on which perl
-  agreed under all eight seeds the first time; 90 programs that fault
-  once, 1820 to 1909: every way to read or store through what is not
-  the reference wanted, each head that may not be made, 45 operators
-  and builtins given a reference, the freeze through a second name and
-  through a chain in each binder's list; 1910 to 1982, 73 refusals
-  from a table by hand (`briefs/step13a-refusals.py`, each comment
-  perl's own words, pasted by the script's `--perl`); 1983, a list
-  linked a million deep under the stress knob, and 1984, 600,000
-  containers in cycles dropped under a cap of 8 MB; the runtime's own,
-  `runtime/tests/ref.c`, four unit tests: the chain a million deep
-  and a cycle collected, `rt_deref`'s faults, what a store makes and
-  the freeze of a hop, and every operator's fault for a reference.
-  **The model was not committed red before the build**, as 12b's
-  was: the runtime and the passes came first, the model after, and
-  the compiler agreed with it and perl on every line but where the
-  model's own text was wrong (a `my $v` declared twice, `sort(keys
-  %h)`, a sub in a block, a fault's line counted from the wrong
-  header).
-- **Builder's defaults** (none of them a decision; each the simplest
-  answer that cannot be WRONG): `ref` without brackets before a binary
-  operator is refused, and only `ref` (T242); a blank between two
-  subscripts, `$a[0] [1]`, `$h{a} {b}`, and after an arrow, `$r->
-  [0]`, is refused, where perl takes all three; a subscript after a
-  list slice, `(LIST)[0][1]`, stays refused (perl takes it); `exists`
-  and `delete` through a chain take one that starts from a variable,
-  and `++` before a chain one that does, where `f()->[0]++` is taken;
-  brackets round a variable are the variable, `($r)->[0] = 5` making
-  `$r` as perl does; `{` after a word is a new hash only after
-  `return`, a named unary operator, a function, `join`, `reverse`,
-  `say` and `print`, and a block after any other word, so that a
-  later step's `try {` is a block with nothing to change; **a chain
-  anywhere in a binder's list freezes what it goes through**, inside
-  an index too, as an array named anywhere there is frozen, but not
-  in a range's ends, which are numbers once worked out, nor in a
-  `map`'s or a `sort`'s own block; a target through a reference in a
-  list assignment is in, its hops made after the right side is
-  copied, so `($r->[0], $r->[1]) = ($r->[1], $r->[0])` swaps;
-  **making is held to what the right side *is***, not to what it
-  names (`aliases` in checker.ts): `$a[0][0] = $a[0]` and `($q->[0],
-  $x) = ($q, 1)` are refused (perl takes the value after the hop is
-  made, T249), while `$m[$i][$j] = $m[$i - 1][$j]` is in, since a hop
-  is made only where there was undef, which frees nothing; T129's
-  lost assignment is not extended to a chain, which perl assigns
-  (T259); `[ ]` and `{ }` are no constants for D53 (perl does not warn
-  of `if (my $r = [1])`).
-- **What the build found**: T258, perl crashing on `map { $r = [7];
-  $_ } ($r->[0], $r->[1])`, which D77 with D114 refuses; T259, perl
-  assigning `$t .= ($r->[0] = $x . $z)` (and an element of a named
-  array or hash: T129's rule for an element is stricter than perl's,
-  and stays); T340, `say {a => 1}->{a}` taken by perl for a hash,
-  refused all the same. A frozen list built in the slot it is kept in
-  was clobbered by a `sort` in the same list, whose `$a` had the slot
-  first, which the model's `map ... sort` caught: the containers are
-  gathered in a temporary and put in the slot once the list is built.
-  And step 14's review found that a sub ending in an assignment of a
-  list gave undef where perl gives a count (T257, a WRONG since step
-  9); it is the fault for a sub with no value now, D78's own words,
-  in a commit of its own with nine fault tests, 1800 to 1808.
-- **Old tests moved**: the refusals of 11a, 12a and 12b whose
-  messages named step 13 name 13b, 13c or 13d now; 474, 1557 and 1558
-  (an element of an element) are fault tests and 1559 a `same` test.
-  The tables in `briefs/step11a-refusals.py` and the rest are the
-  record of their steps and keep the old words.
-- **Broken on purpose** (`briefs/step13a-mutations.py`): 61 of
-  69 caught the first time. Seven were holes in the tests, closed by
-  1985, by hand with perl's answers (the right side before the chain;
-  a list assignment's hops made; `\@a` in a loop's list, which freezes
-  nothing; a new array, which is no constant for D53; an operator
-  after a new hash) and by two refusals, 1986 and 1987 (a `delete`
-  through a reference after a read through one; T230's rule for a key
-  that is not the last). One was the script's own: `arrowable` in
-  parser.ts is asked only where an arrow may already stand, so
-  breaking it changes nothing, and it is taken out of the script.
-- **The census**: of the 795 probes that waited for step 13, **51
-  print what perl prints**, 32 fault (reading through undef, and the
-  freeze) and 3 cannot be judged (perl's hash order); 233 are refused
-  by design and moved to `by-design/` (175 for D108, a dereference
-  without braces; 22 behind references for D17, 14 for D109, 12 for
-  D19, 5 for D110, five for others); the rest wait for 13b (36), 13c
-  (30), 13d (76), 14 (172), 17 (113) or the steps after (11), and 38
-  are open, 22 of them for `open`. Of the probes that had been open,
-  68 more are refused by design for D108 and 78 now say they wait for
-  13b or 13c. No probe left SAME, and none is WRONG. **1,070 SAME,
-  157 LOUD, 1,732 REFUSED (954 for a later step, 778 open), 4
-  UNJUDGED, of 2,963 run**, and 2,617 by design. D109's refusals met
-  14 probes, all programs that hunt for perl's order of reading:
-  whether they bite real code is still unknown, and a guard at run
-  time is D109's own next move if they do.
-- **The numbers**: 1,435 golden tests, 151 unit tests, 885 statements
-  about perl, 55 tests of the oracle check itself; green under gcc,
-  clang, and UBSan with ASan, poison on and off.
-
-#### 13b, as built
-
-**Built** (2026-11-27, by Fable 5.2, alone under Stevan's standing
-instruction): the whole container through a reference. **The Size
-line**, large, is the whole step's; 13b alone is a medium sub-step for
-this model by the workbench's `docs/MODELS.md` (every pass of the
-compiler, nothing in the runtime), and it took one session with the
-D10 commit before it.
-
-- **What is in**: `EXPR->@*`, `EXPR->%*`, `EXPR->$#*`, `@{ EXPR }`,
-  `%{ EXPR }`, `$#{ EXPR }` wherever `@a`, `%h` and `$#a` stand: a
-  list, one value (the count, the last index), `push`, `pop`, `shift`,
-  `unshift`, `splice`, `keys`, `values`, `scalar`, the list of a
-  `for`, a `map`, a `grep` and a `sort`, a call's arguments, `return`
-  (list-shaped, D18), `=` and the last target of a list assignment;
-  the slices `EXPR->@[...]` and `EXPR->@{...}`, read, the one target
-  of a list assignment, and `delete` of a hash's. D107's fault for
-  every read through undef or what is not there; `push`, `unshift`,
-  `splice`, an assignment and a slice on the left make what they go
-  through, by `genChain`'s hops, a variable or an element and nothing
-  else (T252), not a read-only one (T250). A loop over one freezes the
-  container and every container on the way (D114, T251), not through
-  `keys` or a count. D109's name in every walk: the whole container
-  names what references reach and its head, a builtin through one
-  changes what references reach, and `push`, `unshift`, `splice` and
-  the assignments change the head they may make (T249). D108's cuts
-  and D114's refusals, each with its message. **Nothing of 13b's scope
-  is left undone.**
-- **The tree**: `deref` (`head`, `hash`, `last`), and a `deref` on
-  `arrayop`, `hashop` and `slice` for what they reach through a
-  reference, their `name` the empty string. In the code generator
-  `genDeref` is `genChain` of a chain whose last link is the deref
-  (the container its head points at, read through or made), and `box`
-  gives a builtin's or a slice's container, a named one's slot or
-  that. In the lexer a postfix form is one token (`->@*`, `->%*`,
-  `->$#*`, and `->@` before a slice's bracket), and the braces are a
-  `cast` token and a brace marked `deref`. **The runtime gained
-  nothing**: a container through a reference is the very value a
-  variable's slot holds (`rt_deref`), so every array and hash function
-  takes it.
-- **Builder's defaults** (none of them a decision; each the simplest
-  answer that cannot be WRONG): what may stand before a postfix form
-  is what may stand before an arrow, and in the braces any expression
-  of one value; **a subscript or an arrow after the braces is refused
-  wherever it stands**, past blanks and the end of a line (perl reads
-  on, T343), and after a postfix form (perl does not compile it, or
-  dies); a slice of one through a reference is in (perl does not warn
-  of it, as it does of `@a[0]`); `sort $r->@*` is a list, with the
-  arrow hard against the variable, and `sort $r ->@*` stays refused
-  (T345); a builtin takes the whole container as one term beginning
-  with a scalar variable, `@{`, `%{`, a bracket, `[`, a new hash or a
-  call (so `keys +{...}->%*` is refused; `keys %{ +{...} }` says it);
-  `scalar` of `$r->$#*` is refused, as `scalar($#a)` is; **`keys` and
-  a count freeze nothing** in a loop's list, `values`, the whole and a
-  slice freeze every container on the way; an assignment works out its
-  right side, then the head, then makes and stores, and `push` and
-  `unshift` make their container before their list (T344, perl's
-  orders); only a named array sorted into itself is sorted in place
-  (T341: through a reference perl copies, and drops nothing); D77
-  refuses a loop whose block may make its list's head (`push
-  $r->@*` in a loop over `$r->@*`), since the push may assign `$r`, as
-  13a refuses a store through a chain there; the oracle's reading rule
-  reads `%{ ... }` and `HEAD->%*` as it reads `%h` (fixtures both ways
-  in `t/checks/`).
-- **What the build found**: T341 (an in-place sort is a named array's
-  alone), T342 (perl crashes on three shapes D109 refuses: a list that
-  replaces what an earlier part read the whole of, a `push` whose list
-  does, a `map` whose block does), T343 (a subscript after the braces
-  past a blank or a line's end), T344 (the orders of making), T345
-  (`sort $r->@*`). 20 rows of `briefs/claims.py`.
-- **Tests**: 2000 to 2003 from `t/models/whole.py` (Python's lists and
-  dicts again; the model writes a `show` sub into each program, and
-  prints every structure the program builds by it), on which the
-  compiler and perl agreed with the model once the model's slices past
-  the end stood outside a `map`'s list (T177); 2004 by hand with
-  perl's answers (the orders, T341, the count where one value is
-  wanted, the heads, what a value's end lets follow the braces, what
-  `keys` and a count do not freeze); 2020 to 2101, 82 programs that
-  fault once: every
-  read of the whole container through undef (19 uses of an array, 9
-  of a hash), through what is not there, through the other kind, a
-  number, a string; every store that may not make; the odd list;
-  before the start; every change to a frozen container by another
-  name, from a block, a `map`, a `grep`, a `sort` and a sub; a slice
-  past the end where perl would make it; 2110 to 2175, 66 refusals
-  from a table by hand (`briefs/step13b-refusals.py`, each comment
-  perl's own words, pasted by its `--perl`). 1915 to 1922, 13a's
-  refusals of what 13b takes in, are `same` tests now; seven refusals
-  of other steps say their message's new words. **1,843 golden tests,
-  156 unit tests, 1,065 statements about perl, 70 tests of the oracle
-  check itself.**
-- **Broken on purpose** (`briefs/step13b-mutations.py`): 63 of 68
-  caught the first time, six of them breakages of the runtime that 13b
-  leans on and 62 of every pass of the compiler. The five holes, each
-  closed: an assignment to the whole container as the last target of
-  a list assignment, to a frozen array (2086); the end of a value after
-  the braces, which only `x`, `%` and `.` after them show (2004); what
-  `keys` in a loop's own list freezes, which a `sort` round them hid
-  (2004); **a `push` through a chain making the variable its chain
-  starts from, which an earlier part of a list names**, `my @l = ($h,
-  push($h->{m}->@*, 1));`, where perl's list holds `$h` itself, made a
-  hash by the push (2174); and **the whole container as a list among
-  a call's arguments**, which makes a scalar variable before it a place
-  that a later argument may change, `f($x, $r->@*, ($x = 5))`, perl
-  giving `5 2 5` (2175). Each of the last two would have been a WRONG
-  had its rule been missing.
-- **The census**: of the 105 probes that waited for 13b, **41 print
-  what perl prints**, 8 fault (6 for D107, reading a whole container
-  through undef in a `for`, `keys` or `scalar`, and 2 for the freeze),
-  36 are refused by design and moved to `by-design/` (24 for `$_[0]`,
-  D17; 3 each for D108 and D109, all three of D109's order-hunters
-  whose perl prints what was stored later; 2 for D114, 2 for D102, one
-  each for D77 and D78), and the rest wait for 13d (8), 17 (5), 13c and
-  18 (one each) or are open (5, three of them `scalar @{...}` with no
-  brackets). No probe left SAME, and none is WRONG. **1,178 SAME, 172
-  LOUD, 1,525 REFUSED (736 for a later step, 789 open), 4 UNJUDGED,
-  of 2,879 run**, and 2,701 by design.
-- **What 13c needs**: `\$x` and the cell (13a's notes stand); `${`
-  is refused in the lexer's `$` branch, where 13b's `cast` (which
-  takes `@`, `%` and `$#`) would take `$` too; `->$*` is refused in
-  the arrow branch beside 13b's `WHOLE`; the `deref` node would gain a
-  kind for a scalar, and `genDeref` already makes or reads through
-  what its head points at. **What 13d needs**: the lexer's string
-  pieces (`variable`, `Piece`) have no chain and no whole container;
-  T253's rules for what follows them in a string are D114's.
-
-#### 13c, as built
-
-**Built** (2026-11-27, by Fable 5.2, alone under Stevan's standing
-instruction): references to scalars. **The Size line**, large, is the
-whole step's; 13c alone is a medium sub-step for this model by the
-workbench's `docs/MODELS.md` (every pass of the compiler, a small piece
-of the runtime), and it took one session, with a fix to 13a's tests
-(T351) in a commit of its own before it.
-
-- **What is in**: `\$x` of a `my`, a parameter or a `catch`'s variable;
-  `EXPR->$*` and `${ EXPR }`, read, the target of `=`, of every
-  assigning operator and of `++` and `--` (`++${ $r }` too), and a
-  target of a list assignment; D107's faults for every read through
-  undef or what is not there, `not a reference to a scalar` for the
-  wrong kind; a store that makes the scalar where its head is undef, a
-  variable or an element, not a read-only one (T250) nor anything else
-  (T252); `ref` gives `SCALAR`, or `REF` when the scalar holds a
-  reference; a reference to a scalar true, defined, `==` and `!=` by
-  identity, and D112's fault at every operator and builtin; thrown by
-  `die` and caught as itself (D142). **A `my` reached again is a new
-  cell** (T240), a sub's `my` and parameters at every call, a C-style
-  `for`'s first part one for the loop, a file's variable one cell from
-  the start (T255). D109's name in every walk, and **a part of it, the
-  scalars references reach** (`CELLS` in checker.ts). **Nothing of
-  13c's scope is left undone.**
-- **The tree**: `sderef` (`head`), its own kind, so that every place
-  that does not know it treats it as an opaque scalar value; `ref` has
-  a `var` for `of`. The resolver adds a taken scalar to `taken`, and
-  refuses one that is read-only. In the code generator a declaration in
-  `taken` that is no array lives in a cell (`inCell`): `variable` gives
-  `RT_CELL(slot)`, a place as a slot is, so every use reads or writes
-  through it; `slotOf` is the slot itself, which `my` (a new cell,
-  `rt_cell_wrap`), a parameter, a `catch` and the file's start fill.
-  `genCell` is `genChain` with a last link that is a scalar (`hash` 2
-  in the runtime's calls), and its cell kept for no freeze.
-- **The runtime** (`runtime/ref.c`): `RT_TAG_CELL`, an array's block
-  holding one value, which the collector walks as it walks an array, and
-  `RT_TAG_SREF`, its reference; `rt_cell_wrap`, `rt_sref`, and `RT_CELL`
-  in rt.h; `rt_deref`, `rt_vivify`, `rt_elem_hop` and `rt_helem_hop` take
-  2 for a scalar. A cell's one value never moves, so a pointer to it is
-  good as a slot's is: a sub is handed `&RT_CELL(f[n])` for a taken
-  variable, and reads it late, as perl reads the scalar.
-- **Builder's defaults** (none of them a decision; each the simplest
-  answer that cannot be WRONG): **nothing may follow the scalar through a
-  reference**, `$r->$*->[0]`, `${ $r }->{k}`, `$r->$*->$*`, where perl
-  goes on through the reference the scalar holds (`${ $r->$* }` says the
-  last); `\` before `->$*` or `${ }` is refused; the scalar through a
-  reference is read where it stands, into a temporary, as an element
-  through one is, and named in every walk whether or not a scalar
-  variable would be (so `$$r + ($x = 5)` is refused, where `$x + ($$r =
-  5)` is 10 as in perl, T346); **D77 for a loop over the scalar through
-  a reference, or over a scalar whose reference is taken, refuses a
-  store to any scalar a reference reaches**, by name, through a
-  reference, or in a sub the block calls, and allows a store through an
-  element or a whole container, which can change no scalar (no element
-  has a reference of its own, D110); the cell is frozen by nothing, and
-  D77 does the freeze's work; **a store by name to a sub's own scalar
-  changes nothing a reference reached before the call** (it is a new
-  cell at every call), so a sub that only fills its own `my $c` before
-  `return \$c` may be called beside a read through a reference (an
-  array keeps 13a's rule); T230's rule reads the head of `${ ... } = `
-  as its index (T348: perl does join late there); `chomp` and `chop`
-  stay a named variable's (D130).
-- **What the build found**: T346 (the scalar through a reference is read
-  late, as the variable it is), T347 (a loop walks the scalar under
-  every name), T348 (T230 through `${ }`), T349 (T249's, for a scalar in
-  a list assignment), T350 (what makes in silence and what dies, for a
-  scalar). 27 rows of `briefs/claims.py`. And T351, by the coordinator
-  on Stevan's Mac: a reference as a count is an address, a few billion
-  there, so 13a's 1872 and 1874 asked perl for gigabytes; they ask for
-  nothing now (D46), in a commit of their own.
-- **Tests**: 2200 to 2203 from `t/models/sref.py` (a taken scalar is a
-  Python `Cell`, and a reference the cell itself; the model writes a
-  `show` sub that prints `\` before what a reference to a scalar holds),
-  on which perl agreed the first time but for the model's own slip (a
-  name made twice); 2204 by hand with perl's answers (the orders, a
-  variable read late through its cell, `chomp`, a default, a file's
-  variable stepped by a sub); 2205, a chain of a million cells under the
-  stress knob, and 2206, cycles of cells dropped under a cap of 8 MB;
-  2220 to 2270, 51 programs that fault once: every read through undef
-  (a variable, an element, a key, a hop, a call, `defined`, a loop's
-  list, an argument), the wrong kind both ways, every store that may not
-  make, 18 operators and builtins given a reference to a scalar, `die`
-  of one uncaught, the freeze of a container on the way; 2300 to 2348,
-  49 refusals from a table by hand (`briefs/step13c-refusals.py`, each
-  comment perl's own words, pasted by its `--perl`). 1924 is a fault
-  test now, 1928 a `same` test; five refusals of other steps say their
-  message's new words (583, 1910, 1914, 1933, 1934). Two unit tests more,
-  the lexer's tokens and the runtime's cell (`runtime/tests/ref.c`).
-  **1,950 golden tests, 158 unit tests, 1,094 statements about perl.**
-- **Broken on purpose** (`briefs/step13c-mutations.py`): 62 of 70 caught the first
-  time, the first 20 of them breakages of the runtime and the rest of
-  every pass of the compiler; one of the runtime's (a cell tagged as an
-  array) is seen by the runtime's own tests alone, which is as it
-  should be: nothing in the language reads the tag of a cell. Of the
-  eight it missed, two were lines nothing read, `chains.fill` for the
-  scalar through a reference in the resolver and `addId`'s adding the
-  scalars references reach, and both lines went; six were holes, closed
-  by two lines of 2204 (a value ends after `->$*` and a step; brackets
-  round the scalar through a reference make a list assignment) and four
-  refusals, 2345 to 2348, **three of which would have been WRONGs
-  without their rules**: an assignment to the scalar through a reference
-  as an earlier part of a list, which perl reads late as the scalar
-  itself (`77`); a list assignment through one in a sub a later part
-  calls (`51`); and a store that makes the very scalar the right side
-  is (`$x->[0] = $r->$*`, where perl stores `$x` in itself).
-- **The census**: of the 40 probes that waited for 13c, **13 print what
-  perl prints**, 11 are refused by design for D110 (`\(@a)`, `\` before
-  a loop's variable or `$_`, `\$a[0]`), 7 for D19 (`our`), 3 for D108 (a
-  subscript after `${$r}`), 2 for D114 (`${x}`), one each for D17
-  (`$_[0]`) and D55 (`my $a`), one waits for 13d and one is open; 3 open
-  probes moved to D108 by the `$$$` message. 28 moved to `by-design/`.
-  No probe left SAME, and none is WRONG. **1,191 SAME, 172 LOUD, 1,484
-  REFUSED (697 for a later step, 787 open), 4 UNJUDGED, of 2,851 run**,
-  and 2,729 by design.
-- **What 13d needs**: the lexer's string pieces have no chain, no whole
-  container and no scalar through a reference; `"${ $r }"` is refused
-  today by 11a's rule for a name in braces, and `"$r->$*"` by 13d's own.
-  A taken scalar in a string is already read through its cell, as every
-  `variable` is.
-
-#### 13d, as built
-
-**Built** (2026-11-27, by Fable 5.2, alone under Stevan's standing
-instruction): references in a string, and with it step 13. **The Size
-line**, large, is the whole step's; 13d alone is a small sub-step for
-this model by the workbench's `docs/MODELS.md` (the lexer and a few
-lines of the parser and the code generator, nothing in the runtime),
-and it took one session, most of it the evidence.
-
-- **What is in**: in double quotes, `qq` and a heredoc, after a scalar
-  variable or an element of a named array or hash, **a chain**, each
-  subscript after an arrow or hard after the one before it,
-  `"$r->[0]"`, `"$r->{k}"`, `"$a[0][1]"`, `"$h{a}{b}"`,
-  `"$r->[$i]->{$k}[2]"`, each index one D91 allows and each key one D99
-  does; after it, if it comes, **one postfix form**, `->@*` (joined with
-  one space), `->$#*`, `->$*`, `->@[...]` (the indexes of an array's
-  slice in a string); and **the braces**, `"@{ CHAIN }"`, `"$#{ CHAIN
-  }"`, `"${ CHAIN }"`, CHAIN a scalar variable with its subscripts or
-  without, hard together, blanks round it. Each piece is the node it is
-  outside a string, so D107's faults, D48's and D112's hold inside one
-  with nothing new; the string is made where it stands (T235), so it
-  names nothing for D76, D77 and D57, and a chain in it freezes nothing
-  in a binder's list (the resolver's `quoted`, ready since 13a). T230's
-  rule sees a chain in an interpolated string as reading what references
-  reach, as 13a's code already had it. **Refused**: a subscript after a
-  postfix form or the braces (D114, T253); an arrow before `@` or `$`
-  that is no postfix form (T354); a hash's slice through a reference,
-  `"$r->@{...}"` (D99, D111); `"$$r"`, `"@$r"`, `"$#$r"`, `"$$r[0]"`
-  (D108); code, `"@{[ ... ]}"`, `"${\ ... }"`, and anything else in the
-  braces (D111); `qq<...>` holding an arrow, which perl does not compile
-  (T352). **Nothing of 13d's scope is left undone, and step 13 is
-  done.**
-- **The tree and the passes**: the lexer's string pieces gain `chain`
-  (`head`, `index` or `key`), `deref` (`head`, `last`), `sderef` and
-  `dslice`, each a piece with a head; `scalar` reads a scalar variable
-  and what perl takes with it, `key` a key, `ends` refuses what may not
-  follow a postfix form or braces. The parser maps each to `chain`,
-  `deref`, `sderef` and `slice` with a `deref`; the code generator joins
-  a whole array through a reference as it joins `@a`. **The runtime
-  gained nothing.**
-- **Builder's defaults** (none of them a decision; each the simplest
-  answer that cannot be WRONG, and Stevan's to overturn): **`::` after
-  a chain, a postfix form or the braces is text**, as perl has it, and
-  after an array's element stays refused (11a's, D92); an arrow before
-  `@` or `$` that is not `->@*`, `->$#*`, `->$*` or `->@[` is refused,
-  where perl takes the arrow as text and then a variable (`"$r->[0]->@x"`
-  is `1->2`); `->%*`, `->&*` and the rest are text to perl and here (a
-  reference before them is D112's fault); **in the braces only a scalar
-  variable and its subscripts, hard together**, blanks before and after
-  (spaces, on one line), no postfix form, no call, no blank between a
-  variable and its subscript (code to perl, where `@{$r [0]}` is an
-  element of `@r`); a slice through a reference in a string takes its
-  indexes as an array's slice in a string does, ranges and a comma after
-  the last; the scalar through a reference ends the chain, as in code
-  (13c's default); the hash's slice through a reference is refused, as
-  D111 said, though perl does not warn of it.
-- **The evidence** (`briefs/step13d-review/`, after the method of 11a's
-  review): `strings.py` makes strings of four kinds and holds every one
-  the compiler takes to perl, each printed in a block of its own that
-  declares the program's data again (perl makes what a read goes through,
-  in silence, and a later string would see it): **valid**, every chain
-  that reaches something in the data, written every way, with what may
-  follow it, 25,534 strings, all 15,029 taken run; **exhaustive**, heads
-  and links of every kind two deep with suffixes, 116,675 strings;
-  **braces**, 217,992; **random**, 30,000 over an alphabet of pieces; of
-  the last three, 12,000 taken run each. **Nothing differs**: 8,080
-  strings print what perl prints; every string perl warns of, dies at or
-  prints an address for (34,185 and 3,200) that was compiled alone, 3,501
-  of them, faults; and the 468 that fault where perl prints in silence
-  are all D107's, a last index or a whole container through what is not
-  there, which perl makes (T353). Of the strings the compiler refuses,
-  perl runs about one in twenty of those asked in silence, by the rules
-  above (`outputs.txt`).
-- **What the build found**: T352 (`qq<$q->{k}>`: the arrow's `>` ends
-  the string, to perl), T353 (a last index through undef in a string
-  makes the array, in silence), T354 (an arrow and a variable are text
-  and the variable; a slice through a reference reads on, a postfix form
-  does not). 37 rows of `briefs/claims13d.py`, which `claims.py` reads.
-- **Tests**: 2400 to 2403 from `t/models/qref.py` (the model's own data,
-  every chain to a value four deep, every array to its whole, last index
-  and slices, `qq` and heredocs, and strings made where they stand beside
-  stores through what they read, a loop and a `map` over them), on which
-  perl agreed the first time but for the model's own `qq<...>`, which was
-  T352; 2420 to 2458, 39 programs that fault once: every read through
-  undef or what is not there in a string, the wrong kind, an undef or a
-  reference made a string, in `qq` and a heredoc, the second of two
-  pieces; 2500 to 2555, 56 refusals from a table by hand
-  (`briefs/step13d-refusals.py`, each comment perl's own words, pasted by
-  its `--perl`). Old tests moved: 1960 to 1963 and 3833 to 3835 are
-  `same` tests now; 1375, 1376, 1383, 1385, 1388 to 1392 and 1755 to 1757
-  fault, as perl dies; 1371 to 1374, 1384, 1393 and 2635 say their new
-  words. One unit test more, the lexer's pieces. **2,049 golden tests,
-  159 unit tests, 1,131 statements about perl.**
-- **Broken on purpose** (`briefs/step13d-mutations.py`, the compiler
-  alone): 35 of 39 caught the first time. Of the four: a line nothing
-  read (a bracket hard after a variable, which its array's element had
-  taken first), which went; two that the refusals of 11a's and 12b's
-  strings catch, which the script now runs too, and of which one, a key
-  with more after its word, had no test of 13d's, now 2537 and 2538;
-  and one nothing in the language can see (a last index joined as a list
-  of one is the number made a string all the same).
-- **The census** (`make census`, sorted): of the 85 probes that waited
-  for 13d, **22 print what perl prints**, none faults, 44 are refused by
-  design for D108 (`"@$r"`, `"$$r{k}"` in a string), 11 for D111 (code
-  in a string, `"@{[ ... ]}"`), 2 for D19 and one each for D17, D78 and
-  D99, all 60 moved to `by-design/`; one waits for step 19 and 2 are
-  open (`length` and `shift` with no argument). No probe left SAME, and
-  none is WRONG. **1,213 SAME, 172 LOUD, 1,402 REFUSED (613 for a later
-  step, 789 open), 4 UNJUDGED, of 2,791 run**, and 2,789 by design.
+Built. References and nested data, in four parts: 13a elements through a reference, 13b the whole container, 13c references to scalars, 13d references in a string. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
 ### 14. Closures
 
-Referee: perl. Size: large.
+Built. Closures: subs with no name, calls through a reference, `\&name`, `__SUB__`, and the capture rules (D160 to D166). The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
-Anonymous subs, captured variables, `my sub`, `__SUB__`, calling
-through a reference, `state`. The resolver's capture analysis; a
-captured variable lives in a cell on the heap. Decides: a closure
-over, or a reference to, a `foreach` variable (D17: refused so far,
-since perl's closure keeps the alias to the array's element after the
-loop has ended; `for my $x (@list) { push @subs, sub { $x } }` is too
-common an idiom to leave refused, so this step either gives it perl's
-meaning or finds the fault that makes a copy safe). Traps: T11.
+### 15. `die`, `try`, `catch`
 
-### 15. `die`, `try`, `catch` (done)
-
-Referee: perl. Size: large (the builder, Fable 5.2, agrees: the
-language is small, the unwinding touches every way out of a block,
-and the checks gain a kind).
-
-**Proposed 2026-11-27, by Fable 5.2, while steps 13 and 14 are built
-in another tree and step 16 in a third. Stevan, before it was
-written: "do not ask me questions, I will only agree with your
-recommendations anyway", so each question is answered with its
-recommendation, as D140 to D149 (and D150, D151 from its review), his to overturn.** The outline this
-replaces said: a `die` with a string (and perl's ` at FILE line N.`
-when there's no newline, byte for byte) or with an object; `try` and
-`catch`; an uncaught `die` (D12, tests of kind `dies`); `warn`, and
-how a test of it is checked (D10); how unwinding is compiled;
-`finally` and `defer`; `...`; that `return` inside `try` returns from
-the sub; D13 confirmed with tests of what `try` does not catch; which
-line a `die` reports, and a comment that changes it (T74). Traps:
-T53, T65, T70, T74, and T300 to T315, found writing this; their rows
-are in `briefs/claims.py`, all run under 5.42.0. About 260 programs
-were run.
-
-**Pulled ahead of 13 and 14**, so nothing here leans on references,
-closures, classes or `sprintf`. The value a `die` throws is any value
-in the runtime, so that a reference or an object drops in when those
-steps merge; until then a `die` given one faults (D142).
-
-**The census**: 19 probes wait for this step by their first refusal
-(17 for `die`, one each for `warn` and `try`). Most of them use
-`eval`, which D20 cut, so they will move to `by-design/`; perhaps
-three come through. The language gains far more than the census
-shows: `die "usage\n" unless ...` is how a program stops.
-
-#### The picture
-
-**A `die` is a value thrown to the nearest `try` that is open, or out
-of the program.** Everything between is put back as it was when the
-`try` began: the frames that were opened, the arrays and hashes that
-loops froze, the sorts that were under way. A fault is not a `die`
-(D13) and goes straight past every `try`.
-
-The runtime already keeps everything a `die` must undo in the
-context, as lists: the frames (D66), the sorts under way (step 10c).
-The freezes are counts on the containers; they become a stack in the
-context too, one entry a freeze. **So a `try` is three numbers and a
-`setjmp`**: how many frames, sorts and freezes were open, and where
-to come back to. A `die` gives back every freeze above the mark,
-frees every sort above it, drops the frames, and `longjmp`s. Nothing
-runs per call, and the generated code is changed only where a `try`
-stands. What leaves a `try` by its own way, `return`, `last` and
-`next`, closes it on the way out exactly as it gives back a loop's
-freezes today: the code generator's list of what to do on every way
-out gains one kind of entry.
-
-#### The language at step 15
-
-**15a. `die`, `try` and `catch`.**
-
-- **`die LIST`** stops the program, or the `try` round it. Its
-  message is the list's values joined with nothing between, each
-  made a string as `.` makes one (an undef is D48's fault, a whole
-  Num from 10^15 D36's). An empty message, from `die;`, `die "";`,
-  `die false;` or an empty array, is `Died`. **If the message does not
-  end in a newline, ` at FILE line N.` and a newline are added**, byte
-  for byte as perl adds them (T300, T301): FILE is the path the
-  program was compiled by, which is the path perl is given (D10), and
-  N is the line the statement starts on (D34), which is perl's line
-  in every shape run (T302): over several lines, in a test, in a
-  `map`'s block, in a default.
-- **An uncaught `die`** writes the message to stderr, after
-  everything the program printed, and exits 255 (D12): a test of kind
-  `dies`. The message is printed as `say` prints: a character past
-  ASCII needs `use open` and a noncharacter is a fault (T307).
-- **`die` is a list operator**, with brackets or without, and a value
-  wherever a value may stand: `my $v = $h{$k} // die "no $k\n";`,
-  `$ok ? $x : die("bad")`, an argument. It is a statement too, and
-  takes an `if` or an `unless`. **It is never tested and never the left
-  operand of an operator** (D146): perl warns `Possible precedence
-  issue with control flow operator` of `die(...) . "x"`, `if (die
-  ...)`, `STATEMENT if die ...` (T303). `$x or die ...;` as a
-  statement is refused as every statement joined by a word operator
-  is (D56): `die ... unless $x;` says it.
-- **`try BLOCK catch ($e) BLOCK`**, a statement. The block runs; if a
-  `die` reaches it, everything the block had open is put back and
-  the catch block runs with `$e` holding what was thrown: the message,
-  ` at FILE line N.` and all. `$e` is a new variable each time, seen
-  in the catch block, which may assign it; a `my $e` inside the block
-  is a second variable, as in perl (T310). `$a`, `$b` and `$_` are
-  refused for it (D55). Either block may be empty. A `try` is no
-  loop, and takes no label.
-- **`return`, `last` and `next` in a `try` or a `catch` do what they
-  do anywhere** (T304): `return` returns from the sub, and `last` and
-  `next` go to their loop, in silence under perl 5.42. The `try` is
-  closed on the way out.
-- **A die in a `catch` goes to the `try` further out**, and `die $e`
-  throws the message again unchanged, since it ends in a newline
-  (T305). `try` nests.
-- **What a `try` catches is a `die`, and nothing else** (D13): a
-  fault, `division by zero` or `recursion too deep` or any other, goes
-  past it and stops the program, where perl runs the `catch` (T306).
-- **A sub that ends in a `try` has no value** (D18, T65): calling it
-  for its value is the fault `f has no value`, unless every way
-  through the `try` and the `catch` ends in a `return`. perl gives the
-  value of the block's last statement.
-- **`...`**, a statement alone, is `die "Unimplemented"` (T70, D145):
-  `Unimplemented at FILE line N.`. perl refuses it anywhere else, with
-  a modifier too.
-- **What is put back** after a `die` is what the program could see
-  as half done, and perl agrees with each (T308, T309): a list
-  assignment, `@a = LIST`, `push`, `splice` and `%h = LIST` change
-  nothing when their list dies; `@a = sort { ... } @a` leaves `@a` as
-  it was; but `$h{k} .= f()` and `$a[3] += f()` have made the element
-  before `f` dies (D80's order), as perl has.
-- **A comment perl reads as a line directive is refused** (T74,
-  D147): a line whose first character is `#`, then blanks, the word
-  `line`, blanks and a digit. perl takes the line and file a `die`
-  names from it (`# line 0` drops ` at FILE line N` altogether).
-- **Refused**: `catch` with no variable (T53, perl refuses it too), a
-  `try` with no `catch`, two `catch`es, `try` as a value (perl
-  refuses each); `finally` and `defer` (D144: perl 5.42 warns that
-  `finally` is experimental, and has no `defer` without a `use
-  feature` the language doesn't take); `eval` stays cut (D20).
-
-**15b. `warn` and stderr.**
-
-- **`warn LIST`** writes a message to stderr made as a `die`'s is
-  (`Warning: something's wrong` when it is empty), and the program
-  goes on; its value is `true`. The same rules for printing past
-  ASCII as `say`'s (T307).
-- **`say STDERR LIST;` and `print STDERR LIST;`**: `say` and `print`
-  to stderr. The word `STDERR`, a blank, and a list that is not in
-  brackets of its own. No other handle, and no `{STDERR}`.
-- **How a test of stderr is checked** (D148, D149): the golden tests
-  keep stdout and stderr apart and compare stdout, then stderr, which
-  is how the oracle has always written a `dies` test; a test whose
-  program writes to stderr and ends normally is of a new kind,
-  **`warns`**, whose `.expected` is perl's stdout, then its stderr,
-  then the exit status if it is not 0. For `warns` and `dies` the
-  check runs perl once more with every warning that does not come
-  from the program's own `warn` marked, and fails the test if perl
-  wrote one: that closes the hole "The checks themselves" left open
-  for step 15 (a `dies` test in which perl also warns). A `fault`
-  test's warnings must be the start of perl's stderr, as its stdout
-  is of perl's stdout.
-
-#### What perl does that the obvious build gets wrong
-
-- **` at FILE line N.` is added when the message does not end in a
-  newline**, which is not the same as "has no newline": `die
-  "a\nb"` gets it (T301). An empty message is `Died`, from
-  `die ""`, `die false` and an empty array (T300).
-- **`return` in a `try` returns from the sub** (T304), which an
-  `eval`-shaped build would get wrong; and so a `try` can't be one
-  mechanism with the `die` that unwinds through it.
-- **A `die` named first, or in brackets before an operator, warns**
-  (T303), and the brackets after `die ` are all its arguments: `die
-  ("a") . "b"` dies with `a`.
-- **A `die` in a sort block leaves an in-place sort's array as it
-  was** (T308): perl sorts a copy and stores it at the end, and so
-  does this runtime.
-- **`$h{k} .= f()` makes the key when `f` dies** (T309): D80's order,
-  seen for the first time from inside a program that carries on.
-- **`# line N "file"`** changes the file and line a `die` reports
-  (T74); `# line 0` takes ` at ... line` away (T311).
-- **The message goes to stderr by perl's layers** (T307): `é` is one
-  byte without `use open`, and `☺` a warning.
-- **perl's `$@` is empty in a `catch`** (T312): not in the language
-  (D20), and nothing changes.
-
-#### The decisions, each the recommendation
-
-- **D140: two sub-steps**, 15a (`die`, `try`, `catch`, `...`, the
-  unwinding, T74) and 15b (`warn`, stderr, the `warns` kind), each
-  green and committed. Rejected: one step; `warn` left for a later
-  step (it is the one thing a program can say on stderr, and the
-  check's hole is this step's to close).
-- **D141: unwinding is `setjmp` and `longjmp`**, a `try` recording
-  how many frames, sorts and freezes are open and a `die` putting
-  each back. It works because the runtime never calls generated code
-  (D83) and everything a `die` must undo is in the context: the cost
-  is at `try` alone, and nothing changes for a program with none.
-  Rejected: **a test after every call** (a branch at every call in
-  every program, and at each one a path out through every loop,
-  `map`, `grep` and sort round it: the largest change the code
-  generator could have, for a feature most programs use twice);
-  C++'s exceptions or unwinding tables (the runtime is C, D3).
-  `return`, `last` and `next` leave a `try` by a `goto`, closing it
-  on the way, so they are not a `die` and need no `longjmp`. What it
-  costs: a C local changed inside a `try` and read after a `die` is
-  indeterminate to C, so the generated code keeps nothing there (the
-  variables are frame slots, in memory, as they always were), and the
-  thrown value is handed over in the context.
-- **D142: what a `die` throws is a value**, a string today: the
-  message as perl makes it, ` at FILE line N.` by D34's line. The
-  runtime takes the list and makes the message, so that when
-  references and objects merge (steps 13 and 17) a list of one
-  reference can be thrown as itself, as perl throws it; **until
-  then a `die` given a reference faults** (`a die with a reference:
-  not in the language yet`). Rejected: making the message in the
-  generated code (it would have to change when objects come).
-- **D143: `try` and `catch` as perl 5.42 has them**, a statement,
-  `catch ($e)` always (T53), `return`, `last` and `next` as anywhere
-  (T304), a fault never caught (D13), and a sub that ends in one with
-  no value (D18, T65). Rejected: `try` as a value (perl refuses it).
-- **D144: `finally` and `defer` stay Later**, refused. perl 5.42
-  warns of `finally` (experimental), so it would need a pragma D16
-  doesn't have, and `defer` is not perl at all without `use feature
-  'defer'`. Their use is cleanup, and memory is collected: revisit at
-  step 21, with files. Rejected: taking `finally` under `no warnings
-  'experimental::try'` (a second experimental pragma, for a block
-  nothing yet needs).
-- **D145: `...` is a statement, and a `die "Unimplemented"`**, as
-  perl has it (T70). Rejected: refusing it (it costs one line).
-- **D146: `die` is never tested and never a left operand**, a
-  refusal; stricter than perl, which is silent for `(die ...) || 1`
-  and `until (die ...)`, neither of which means anything. And `$x or
-  die ...;` is refused as D56 has it. Rejected: allowing `or die` as a
-  statement (a second spelling of `unless`; with files at step 21 it
-  may be worth it, and it changes no program that compiles now).
-- **D147: a line directive is refused** (T74). Rejected: agreeing
-  (a second file name in a program, and every fault's line moved
-  too); refusing only perl's exact shape (quotes, `line 0`, and
-  where a directive inside a statement takes effect).
-- **D148: the text of a `die` and a `warn` is perl's, byte for
-  byte**, since a program can catch a message and print it on stdout;
-  and stderr, which D12 left the language's own, is compared for a
-  `dies` and a `warns` test. A fault's text stays the language's.
-- **D149: the `warns` kind**, and stdout and stderr kept apart in
-  the golden tests (stdout first, as `dies` has always been
-  written). Rejected: allowing stderr in a `same` test (D10's
-  empty-stderr rule is what makes a warning of perl's visible);
-  `t/run.sh` going on mixing the two streams (the order would be the
-  buffers', not the program's).
-
-#### Tests
-
-A model, `t/models/die.py`, in which Python's `try`/`except` is the
-model of `try`/`catch`: programs that `die` at a depth through subs,
-loops over arrays and hashes, `map`, `grep` and `sort` blocks, nested
-`try`s, a `catch` that dies or throws again, `return`, `last` and
-`next` out of a `try`, and then use what was frozen or opened, with
-the output worked out by the model; the oracle check holds perl to
-it. By hand: `dies` tests for each way a message is made and for an
-uncaught `die` from a sub, a block and a `catch`; a fault test for
-each fault, among them every fault going through a `try` (D13), an
-undef in a `die`'s list, a character past ASCII in an uncaught
-message without `use open`, and `recursion too deep` inside a `try`;
-refusals from a table (`briefs/step15-refusals.py`). Every golden
-test runs with a collection at every allocation and poison, so a
-root that a `die` loses is `internal:` the first time; and a C test,
-`runtime/tests/unwind.c`, unwinds through frames, freezes and a sort
-by hand. 15b: `warns` tests from perl, and fixtures in `t/checks/`
-for the new rule, each one failing in its own way.
-
-#### How it moves the other files
-
-`SURFACE.md`: `die`, `try`, `catch` and `...` to In (15); `warn`,
-`print STDERR` and `say STDERR` to In (15b); `finally` and `defer`
-stay Later, with D144; the line directive becomes Cut, D147.
-`DIFFERENCES.md` gains rows: `finally` and `defer` (idiom, rarely,
-errors); a fault is not caught by `try` (it is already said, D13; now
-with a program); `die` tested or first (accident, rarely, errors);
-`$x or die` as a statement (habit, sometimes, errors: a guess, until
-files make it common); the line directive (accident, rarely,
-layout); and "Errors" leaves "Decided, not built". The census: its
-`later 15` rows go, and the account says where each probe went.
-
-#### What the review found
-
-An independent session was given this proposal and perl 5.42, and
-nothing else of this tree, and asked for a program the proposal
-would run, not fault, and print differently from perl. Its report
-was handed back as text (the builder had no tool to give it the
-tree, and saved its findings here and in `TRAPS.md`, T316 to T320;
-the report itself is in that session's transcript). Three ways to
-be WRONG, two gaps, and a list of what held; each is answered by
-agreeing, faulting or refusing, as the working rules order:
-
-1. **A `die` in a `while`'s or `until`'s test names the last
-   statement the block ran**, not the loop's line, after the first
-   time (T316, T124's kin). D34's line is the language's own for a
-   fault, but a `die`'s line is in a message a program prints.
-   **Refused** (D150), unless the message is written to end in a
-   newline, when there is no line in it.
-2. **A statement over several lines has a line of perl's lexer's
-   choosing** (T317): one that begins with `(` or `@a`, or that has a
-   word alone in a hash's braces anywhere in it, names a later line.
-   **Refused** the same way (D150): a `die` or `warn` whose message
-   is not written to end in a newline may not stand in a statement,
-   a test, a loop's header or a default over more than one line.
-   Only the innermost statement counts: a `die` in a block's own
-   statement, a sub or a `map`'s block is judged by that statement.
-3. **An uncaught `die` exits with perl's errno**, which a string read
-   as a number or a `**` that underflows sets to ERANGE: exit 34
-   (T319). **A fault** at the uncaught `die` after such an underflow
-   (D151); D12's reason for not following `$!` was too narrow.
-4. **A default names its parameter's line** (T318): the generated
-   code already stores it; now tested.
-5. **The line directive with no blank after `#`** is perl's too: the
-   rule was written "blanks" and built as "any blanks, none
-   included"; tested.
-6. Stated now: `!die` and `-die`, which perl takes in silence, are
-   not tests, and are in; every assigning operator makes its element
-   before its right side dies, `//=` and `||=` too (claim
-   `15-defined-or`); the faults for printing past ASCII are where the
-   message is written, an uncaught `die` or a `warn`, and never a
-   caught `$e`; `say STDERR ("x"), "y"` prints `xy` (T320), and
-   brackets of its own after `STDERR` are refused; `die`'s arguments
-   are a list, `map`, `grep`, `sort` and `reverse` in it (claim
-   `15-list`); a sub that ends in `try` is idiomatic in 5.40 code, and
-   `DIFFERENCES.md` gets a row for its fault.
-
-What held, by the reviewer's runs: every message shape, numbers in
-messages, the state after a caught `die` over every container
-operation tried (an in-place sort over 11 lengths, 30 seeds and dies
-at comparisons 0 to 40), `return`, `last` and `next` out of `try` and
-`catch`, `$@` empty after a `try`, the exit status 255 otherwise,
-`warn`'s value and messages.
-
-#### 15, as built
-
-Built 2026-11-27 by Fable 5.2, 15a and 15b together, in a tree of its
-own while steps 13 and 14 were built in another and 16 in a third; all
-of it as proposed and as the review amended it (D140 to D151).
-
-**In the runtime**, `runtime/unwind.c`, included by rt.c as sort.c and
-hash.c are. A `try` is an `rt_try` on the C stack of the function it is
-in: `rt_try_begin` notes the newest frame, the depth, the newest sort
-and how many freezes are held, and links it into the context; the
-generated code `setjmp`s; `rt_try_end` unlinks it. `rt_throw` with no
-`try` open writes the message (after `say`'s checks for what may be
-printed) and exits 255, or faults after an underflow (D151, the
-context's `underflowed`, set by the read of a string as a number and by
-`**`); with one, it gives back every freeze above the mark (the count on
-the container, and the entry on the context's new stack of freezes, which
-`rt_freeze` and `rt_thaw` keep), frees every sort above it
-(`sorts_release_to`, sort.c's one addition), puts the frames and the
-depth back, unlinks the `try`, leaves the value in the context and
-`longjmp`s. `rt_caught` hands it to the catch's variable before anything
-can allocate. `rt_die` and `rt_warn` make perl's message of a list in one
-allocation (`message`), and refuse a value that is not a scalar, for the
-references and objects to come (D142). `rt_say_err_list` and
-`rt_print_err_list` are `say STDERR` and `print STDERR`. rt.h gained the
-`rt_try` struct, `<setjmp.h>`, five fields of the context and eight
-functions; rt.c four one-line hooks. **What a merge with 13 and 14 must
-see**: a new kind of value reaches `message` and faults until it is
-decided what a `die` of a reference throws (D142); a new collector that
-walks from the frames needs nothing, since nothing a `die` puts back is
-a root but the frames, and the thrown value is in a slot before anything
-allocates.
-
-**In the compiler**: `die` and `warn` are list operators in the table
-(`listop`), so every walk that knows `join` knows them; `try`, `catch`,
-`...` and `STDERR` are rows of their own. The tree has one new statement,
-`try` (its body, its variable as a `my`, its handler), and `say` and
-`print` an `stderr` flag. The parser reads `try`, its one `catch`, `...`
-alone, `STDERR`, and keeps a stack of **units** (a statement with its
-modifier, a test, a loop's header, a default): each `die` and `warn` is
-noted in the innermost, and one whose message is not written to end in a
-newline is refused in a unit over more than one line, or anywhere in a
-`while`'s or an `until`'s test (D150). The resolver gives the catch's
-variable a scope round the catch's block; the checker refuses a `die`
-tested or first (D146) and walks a `try`'s blocks in all four of its
-walks; `shapes.ts` finds a `return` in a `try`. The code generator writes
-a `try` as above, and puts an entry in the list of what every way out
-does (`open`, which held a loop's thaws), so that `return`, `last` and
-`next` close the `try` they leave, exactly as they give back a loop's
-freezes: an entry no loop's number matches. The lexer refuses a line
-directive (D147) and lets `...` through where a value may begin.
-
-**The checks**: `t/run.sh` keeps stdout and stderr apart and prints
-stdout first; the `warns` kind (D149); for `dies` and `warns`, a run of
-perl with `t/oracle/Warned.pm`, which overrides `warn` and marks every
-other warning, closes the hole "The checks themselves" kept for this
-step; a fault test's stderr before the fault must be the start of
-perl's. Eight fixtures in `t/checks/`, 63 in all. The census judges a
-`die` and a `warn` by perl's stderr too (six more of its own tests, 39).
-
-**Tests**: 3000 to 3004 by hand, from perl; 3010 to 3016 from
-`t/models/die.py`, in which Python's `try` is the model; 3050 to 3065
-`dies`, from perl; 3080 to 3095 faults by hand, every fault of the step
-and five that go through a `try` (D13); 3100 to 3148 refusals from
-`briefs/step15-refusals.py`; 3200 to 3203 `warns`, from perl; and
-`runtime/tests/unwind.c`, which unwinds through frames, freezes and a
-sort by hand, under stress and poison. 1,350 golden tests and 149 unit
-tests in all; 941 statements about perl. 008's expected moved: its `#
-line 1` is now refused before its `#!` line is.
-
-**Broken on purpose** (`briefs/step15-mutations.py`): 52 of 58 caught
-the first time. Five holes closed: a message whose last value is empty
-(3016), a `try` that ends with no `die` left open (3004), what is in a
-`try`'s blocks unchecked (3146, 3147), D69 blind inside a `try` (3148),
-and a `return` of a list in a `try` not making its sub one that gives
-lists (3004). One cannot be seen: which of two entries for the same
-container a thaw takes from the stack of freezes, since the entries are
-the same pointer.
-
-**What was left out, on purpose**: `finally` and `defer` (D144), `eval`
-(D20), `$@`, a `die` of a reference or an object (steps 13 and 17), any
-handle but `STDERR`, `exit` (step 21), and `X or die` as a statement
-(D146), which step 21 may want with `open`.
-
-**The census** (`make census`, rerun): of the 19 probes that waited for step 15, 17 use `eval`, which D20 cut, and moved to `by-design/` (2,334 there now, with the one below); `warn` alone came through (`io8`), and one that printed to `STDERR` (`bl-h2`), which had waited for step 21; `rl-q5`, the one probe with a `try`, is refused for its `no warnings;`. One probe with a `# line` directive is refused by design now (D147). **1,021 SAME, 124 LOUD, 1 UNJUDGED, no WRONG**, and no probe left SAME.
-
-#### 15 merged with 13a
-
-Merged 2026-11-27 into the tree that had built 13a. The code merged
-without a conflict of meaning: the lexer's arrow and backslash and its
-`...` sit one after the other; rt.c includes `ref.c` and `unwind.c`;
-13a's `rt_freeze_all` and `rt_thaw_all` go through `rt_freeze` and
-`rt_thaw`, so a `die` gives back what a chain in a loop's list froze.
-**A `die` of a reference is in** (D142's note): one value that is a
-reference is thrown as itself, as `pp_die` throws a list of one, and a
-`catch` gets the container; uncaught, and among several values or in a
-`warn`, it is D112's fault, where perl writes an address. D109's walk
-sees a store through a reference in a `try` or a `catch` of a sub it
-calls (3809, 3810). Tests 3800 to 3810.
+Built. `die`, `try` and `catch`, `warn`, STDERR, and the unwinding runtime. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
 ### 16. Strings, the rest
 
-Referee: perl. Size: large.
+Built. Strings, the rest: `q`, `qq`, `qw` and heredocs, `sprintf` and `printf`, `ucfirst` to `chop`, and 16d (POD, `__FILE__`, case escapes, `substr` of four, the census's reading asked for). The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
 
-(Interpolation went to step 11a: D90.) `q`, `qq`, `qw`, heredocs, `sprintf` and `printf`, the
-remaining string builtins. Decides: exactly which shapes interpolate
-(perl guesses at `"$x[1]"`, `"$h{a}"`, `"@name"` and an email address;
-D21 says refuse what it has to guess). Traps: T9, T22, T23.
+### 17. Classes (17a done)
 
-**Proposed 2026-11-27, by Fable 5.2, working alone overnight in a
-worktree of its own while another session builds steps 13 to 15 in
-the main tree; pulled ahead of them by that session's lead. Stevan,
-of step 13 and of this: "do not ask me questions, I will only agree
-with your recommendations anyway". So each question below is
-answered by its recommendation, recorded as D120 to D130 by that
-standing instruction, each his to overturn. Its adversarial review
-found five ways to be WRONG: "What the review found", at the end,
-and D131, which answers each. The text is kept as it was proposed.**
-The shapes that
-interpolate were decided at step 11a and 12b (D91 to D99) and are not
-reopened: a `qq` and a heredoc use them whole. Nothing here needs a
-reference, a closure or `die`; where a construct would (`"@{[ ]}"`,
-`sprintf` of a reference), it stays refused with step 13's name.
-Regexes are step 19: `split`, `tr`, `s///` and `=~` stay out.
-
-**The size.** The outline says large. By `MODELS.md` it is medium in
-the compiler (the lexer gains the quoting forms; the parser gains one
-token and two builtins) and medium in the runtime (a formatter, a
-file of its own, `runtime/format.c`); large only taken whole, with
-`substr` of four arguments and the case escapes, which need lvalues
-and perl's case tables. So the night builds 16a to 16c and leaves
-16d, below.
-
-Everything here about perl was run under 5.42.0 and is in
-`briefs/claims16.py` (rows `T260` to `T277` and `16-...`), which
-`claims.py` reads. Traps: T9, T22, T23, T79 from before, and T260 to
-T277, found writing this.
-
-**The census**: 130 probes are refused today with "later 16" as the
-reason, by the first thing each meets: `qw` (48), `sprintf` (25),
-`chomp` (20), a heredoc (7), `ucfirst` (5), `printf` (4), `rindex`
-(3), `qq` (1); and `int` (12), `abs` (3) and `sqrt` (2), which the
-census's table had put here and `SURFACE.md` puts at step 22 (the
-table is mended, and those 17 move to "later 22"). Of the formats in
-`t/census/run/`, `%s` and `%d` are most of them, then `%g`, `%x`,
-`%03d`, `%.2f`, `%e`, `%o`; `%v`, `%n`, `%p` and `%2$s` appear once
-or twice each, in probes written to find perl's corners. That order
-is the build's: the quoting forms first (qw is the one most probes
-meet first), then the formats, then the builtins.
-
-#### The picture
-
-**Every string here is a string the language has already.** `q()` is
-single quotes, `qq()` double quotes, a heredoc either one spread over
-lines, and `qw()` a bracketed list of single-quoted words; the lexer
-turns each into the token the parser already reads, so no pass but
-the lexer, and the parser's one case for `qw`, learns anything. The
-risk is entirely where a string ends and what its characters mean,
-and perl's rules there are text rules, not grammar.
-
-**`sprintf` is one runtime function over a list**, as `join` is: its
-format is first, its values after, and the list is built as any
-list is. The format is a literal, so the compiler checks every
-conversion and knows how many values it takes; the runtime does the
-formatting, through C's `snprintf` for the numbers (perl's own
-numbers come from the same C library, and `%.0f` of 2.5 is 2 in
-both) and by hand for strings, which perl pads in characters.
-
-**`chomp` and `chop` change a variable**: they are statements, an
-assignment of the variable to itself less its newline or its last
-character, so every rule about assignment already holds of them.
-
-#### The language at step 16
-
-16a, the quoting forms:
-
-- **`q(...)`, `qq(...)`, `qw(...)`**, with `[...]`, `{...}` or
-  `<...>` in place of the brackets, hard against the word. The string
-  ends where perl's ends: brackets of its kind nest, and a backslash
-  takes the character after it with it. In `q` a backslash before a
-  backslash or either bracket is that character, and any other
-  backslash is itself (T261). `qq` is a double-quoted string, its
-  escapes and its variables exactly D43's and D91 to D99's. `qw` is
-  the words between blanks (new lines among them).
-- **`qw(a b c)` is `('a', 'b', 'c')`**, a bracketed list, and
-  everything the language says of one holds: `qw(a b c)[1]` is a
-  slice (`b`, T260), `qw(a b) x 2` a list repeated, `my ($p, $q) =
-  qw(a b);` a list assignment; where one value is wanted it is refused
-  unless it has one word, as `('a', 'b')` is (perl warns `Useless use
-  of a constant`).
-- **Heredocs**: `<<"END"`, `<<END` (the same), `<<'END'`, and each
-  with `~` after the `<<`. The body is the lines after the line the
-  heredoc stands on, up to a line that is `END` alone (with `~`,
-  blanks and then `END`); `"END"` is a double-quoted string, `'END'`
-  takes every character as it is, backslashes included (T262). With
-  `~` the blanks before the last `END` are taken off every line of the
-  body; a line that does not begin with them, and is not empty, is
-  refused (perl dies: T263). A heredoc is a value where it stands:
-  `lc <<END`, `<<END . "x"`, `print(<<END);`.
-
-16b, formats:
-
-- **`sprintf(FORMAT, LIST)`**, with brackets or without, as `join`
-  is; **`printf(FORMAT, LIST);`** and `printf FORMAT, LIST;`, a
-  statement, as `print` is, to stdout. **The format is a string
-  literal with no variable in it** (any of the quoting forms that has
-  none).
-- **The conversions**: `%%`, `%s`, `%c`, `%d`, `%u`, `%o`, `%x`,
-  `%X`, `%b`, `%B`, `%e`, `%E`, `%f`, `%g`, `%G`; the flags `-`,
-  `+`, a blank, `0` and `#`; a width, and a precision after a point,
-  each digits or `*` (taken from the list, before the value). What
-  perl prints for each, as C's `printf` does, `%b` and `%B` too.
-- **A value is taken as its conversion wants it**: `%s` as `.` makes
-  a string, the width and the precision counted in characters and `0`
-  padding with zeros (T268, T269); `%c` as `chr` takes a number, with
-  its faults, and with no width (T277); `%d` a number cut toward zero to a whole number, as
-  `substr` cuts one, and a fault outside the Ints (T265); `%u`, `%o`,
-  `%x`, `%X`, `%b` and `%B` the same, a negative one as its 64 bits
-  (`%x` of -1 is `ffffffffffffffff`, T266), and a Num from 2^63 up to
-  2^64 as the whole number it is; `%e`, `%f` and `%g` the number as a
-  double. undef is D48's fault, a string that is no number D40's.
-- **The count is the format's**: one value too few or too many is a
-  fault (T270), after the list is built.
-
-16c, the rest of the builtins:
-
-- **`ucfirst` and `lcfirst`**, named unary operators as `uc` and `lc`
-  are: the first character, if it is an ASCII letter, changed; a
-  first character past ASCII is a fault, as it is in `uc`.
-- **`rindex(STR, SUB)` and `rindex(STR, SUB, POSITION)`**, in
-  brackets, as `index`: where `SUB` last begins at or before the
-  position, which is moved into the string; -1 if nowhere.
-- **`chomp($x);` and `chop($x);`**, with brackets or without, of a
-  scalar variable, as statements: the variable made a string as `.`
-  makes one, less a newline at its end (`chomp`) or its last
-  character (`chop`). An undef is D48's fault.
-
-#### What perl does that the obvious build gets wrong
-
-- **`qw(a b c)[1]` is `b`** (T260). A build that spliced the words
-  in as a list with no brackets refuses it, or worse, reads `[1]` as
-  something else.
-- **`qw(a\ b)` is two words, `a\` and `b`**, and `qw(a\(b c)` is
-  `a(b` and `c` (T261): the backslash goes before a bracket and
-  nowhere else. So a backslash in a `qw` is refused.
-- **`<<'END'` keeps every backslash** (T262): `a\\b\'c` is printed
-  as it stands, where `'a\\b\'c'` is `a\b'c`.
-- **A string that goes on past the end of a heredoc's line hides the
-  body** (T264): `say <<END . "a⏎b";` does not compile, and `say "a⏎b"
-  . <<END;` takes the body after the string's last line. A build that
-  read the body from the next line in the file would be WRONG for the
-  second.
-- **`sprintf("%d", 1e30)` is -1, and `sprintf("%d", 9.3e18)` is
-  -9146744073709551616** (T265): perl converts a double past the Ints
-  as the machine does. A build that clamped, or wrapped, would agree
-  with one and not the other.
-- **`sprintf("%g", -$x)` is `-0` when `$x` holds `0.0` and `0` when
-  it holds `0`** (T267, T79's second half): perl negates an integer
-  zero to an integer. Here `-0.0` is a Num, and `%e`, `%f` and `%g` of
-  a negative zero is a fault.
-- **`sprintf("%05s", "ab")` is `000ab`** (T268), which C leaves
-  undefined, and **`sprintf("%3s", "é")` is `  é`** (T269): the
-  width is characters. So strings are padded by hand.
-- **But `sprintf("%3c", 0x263A)` is `☺` with no blanks, and
-  `sprintf("%3c", 0x100)` has one** (T277): perl pads a character
-  past U+00FF by its bytes, and one from U+0080 by its bytes too once
-  the string has a wide character in it. A width on `%c` is refused.
-- **`sprintf("%s-%s", "a")` prints `a-` and warns `Missing argument
-  in sprintf`; `sprintf("%s", "a", "b")` warns `Redundant argument`**
-  (T270). Faults here (D15).
-- **`sprintf(@a)` takes `scalar(@a)` for its format** (T22): `3` for
-  `("%s-%s", 2, 3)`. A literal format refuses it.
-- **`my $s = 1e15; chomp($s); say $s + 1;` prints
-  `1000000000000001`** (T272): `chomp` made the number the string
-  `1e+15`, and the sum is a float's. Here `chomp` makes its variable a
-  string as `.` does, and a whole Num from 10^15 is D36's fault.
-  (Wrong: the review's second finding, T279. `chomp` leaves a number.)
-- **`chomp` of `"ab\r\n"` leaves `ab\r`** (T272's kin): only `$/`,
-  which is a newline and is not in the language.
-- **`printf ("%s\n", "a");` with one blank does not warn** (T273): the
-  bracket closes and `;` follows, as T76 has it for `say`. The lexer's
-  look along the line, which every statement word has, holds for
-  `printf` too.
-- **`sprintf("%vd", "1.22.333")` is `49.46.50...`**, a version string
-  format (T276); `%n` writes to its argument, `%p` prints an address,
-  `%2$s` picks an argument by number. Refused, each.
-
-#### The questions, each answered by its recommendation
-
-**Q1. Which sub-steps, and what is left (D120).** 16a the quoting
-forms, 16b `sprintf` and `printf`, 16c `ucfirst`, `lcfirst`,
-`rindex`, `chomp`, `chop`. Left as 16d, not proposed: the case
-escapes `\U \L \u \l \Q \E \F` (perl's case tables, and they reach
-across interpolation), `substr` with four arguments and on the left
-of `=` (lvalues), `reverse` of a string where one value is wanted
-(T23; refused today, `scalar reverse` needs `scalar` of a value),
-`__FILE__` and `__LINE__` (`__FILE__` is the path perl was given,
-which the oracle check and the compiled program see differently),
-POD and `__END__`, `printf` to a handle (21), `fc`, `trim`, `uc` and
-`lc` past ASCII. Recommended: build the most-used three whole.
-Rejected: all of it in one night, partly.
-
-**Q2. Which delimiters (D121).** perl takes any character that is not
-a blank or a word character after `q`, `qq`, `qw`, and a blank or a
-comment between (`q #a#` is not `q#a#`). Recommended: the four
-bracket pairs, hard against the word: the census's programs have
-`qw(` 124 times, and `qw` or `qq` with another delimiter four times. Rejected: perl's whole
-rule (a `#` that is a delimiter in one place and a comment in another;
-`q =x=`; a delimiter that is also a quote, which the oracle's reading
-rule would then have to pair); brackets with a blank before them
-(perl's, but one spelling is enough).
-
-**Q3. What `qw` is (D122).** Recommended: a token of its own that the
-parser reads as a bracketed list of strings, so that `qw(a b)[1]`,
-`(qw(a b)) x 2` and `qw(a b) x 2` mean what they do to perl, and
-`for my $x qw(a b) {...}`, `if qw(a) {...}` and `f qw(a)` are refused
-as perl refuses them or guesses. Rejected: the lexer handing the
-parser `(`, strings and commas (the parser would then take `for my $x
-qw(a b)`, which perl does not compile since 5.18); a list without
-brackets (refuses `qw(a b)[1]`, which perl runs).
-
-**Q4. Heredocs (D123).** Recommended: `<<"END"`, `<<END`, `<<'END'`,
-each with `~` or without; the terminator a word, hard after `<<`, the
-`~` or the quote; one heredoc on a line, and nothing after it on that
-line that goes on past the end of the line (T264). Rejected: perl's
-quoted terminators with blanks (`<<"E O"`) and the empty one (`<<""`,
-a body that ends at the first empty line); `<< "END"` (perl's, a
-second spelling); two on a line (perl's, and rare; the second waits
-behind the first, which the lexer can do when someone wants it).
-
-**Q5. The format (D124).** Recommended: a literal, with no variable
-in it, so that every conversion is checked as the program compiles
-and its count is known. Rejected: a format made as the program runs
-(perl takes `sprintf(@a)`'s count for one, T22; every mistake in it
-would be a fault instead of a refusal, and the census has no probe
-that needs it); a format with variables in it (a `%` in a variable
-would be a conversion).
-
-**Q6. Which conversions (D125).** Recommended: the fifteen above,
-with the five flags, widths and precisions. Cut: `%i`, `%D`, `%U`,
-`%O` and `%F` (perl's other spellings of `%d`, `%ld`, `%lu`, `%lo`
-and `%f`: write those); `%a` and `%A` (hex floats, which the
-language has no literal for); `%n`, `%p`, `%v`, an argument's
-number (`%2$s`); the size letters `h`, `l`, `q`, `L`, `V`, `z`, `t`,
-`j`, which perl ignores; a flag, width or precision on `%%`; a width on `%c` (T277); a width
-or precision of 2^31 or more, which perl does not survive (T271); an
-unfinished or unknown conversion, which perl prints as it is and
-warns of. Rejected: perl's whole list (each of the cut has a
-spelling here, or no use).
-
-**Q7. Which numbers, and how (D127).** perl converts a value for
-`%d` and the unsigned conversions as the machine converts a double,
-which past 2^63 is clamped on one side and garbage on the other
-(T265), and a negative zero has a past (T267). Recommended: a whole
-number, cut toward zero as `substr` cuts one; for `%d` an Int, for the
-unsigned ones an Int (a negative one as its 64 bits) or a Num up to
-2^64; a fault outside; a negative-zero Num to `%e`, `%f` or `%g` a
-fault. Rejected: perl's conversions as they are (the language's Num
-past the Ints has no answer to agree with); faulting a negative
-value under `%x` (perl's answer is the 64 bits, one answer, and
-`%x` of -1 is the idiom).
-
-**Q8. `printf` and `sprintf` in the grammar (D128).** Recommended:
-`printf` a statement as `print` is (perl's value for it is 1, and
-`say` has none here either); `sprintf` a value as `join` is, so its
-list names what `join`'s names for D76, and is built and read the
-same. Rejected: `printf` to a handle (21).
-
-**Q9. `ucfirst`, `lcfirst`, `rindex` (D129).** Recommended: as `uc`,
-`lc` and `index` are; past ASCII, `ucfirst` and `lcfirst` look at the
-first character only, so `ucfirst("aé")` is `Aé` and only a first
-character past ASCII faults. Nothing rejected.
-
-**Q10. `chomp` and `chop` (D130).** perl gives a value (how many
-characters `chomp` took, the character `chop` took), takes a list, an
-array or a hash, and reads `$/`. Recommended: a statement on one
-scalar variable, `chomp($x);` or `chomp $x;`, built as `$x =
-chomp-of($x)`. Cut: its value (`my $n = chomp($s)`, `if (chomp
-$s)`), arrays, hashes, elements, `chomp(my $x = ...)`, `chomp;` and
-`chomp for ...` (`$_` is read-only), and `$/`. Rejected: values (a
-`chomp` in the middle of an expression changes a variable there, and
-D76's walk would have to learn it as a change); elements (the index
-would be worked out twice).
-
-#### What has nothing to choose
-
-- `qq` and heredocs interpolate with 11a's lexer, called on the body:
-  every refusal D92 to D99 has holds there unchanged.
-- A string past ASCII in a `q`, a `qq`, a `qw` or a heredoc needs
-  `use utf8` on a line before it, as in quotes (T73).
-- `q`, `qq` and `qw` before `=>` or alone in a hash's braces are the
-  words they are (T214, already built).
-- `sprintf`'s list is a list as `join`'s is: D76 and D77 hold, a sub
-  that returns nothing is no value in it (D79), an array flattens.
-- A format's `%` is one character; `%` in a value is printed as it is
-  (`sprintf("%s", "%d")` is `%d`).
-- `printf`'s and `sprintf`'s numbers are C's: `%.0f` of 0.5, 1.5 and
-  2.5 is `0`, `2`, `2` under perl and C alike (T275); `%f` of 1e300
-  prints the double's 301 digits in both.
-
-#### The tests
-
-- 16a: a model, `t/models/quote.py`, of `q`, `qq`, `qw` and heredocs
-  (what each body stands for), writing `same` tests; refusals from a
-  table by hand, `briefs/step16a-refusals.py`.
-- 16b: a model, `t/models/fmt.py`, whose formatter is Python's `%`
-  operator (C's printf, written again) with the language's rules for
-  values in front of it, writing `same` tests over every conversion,
-  flag, width and precision, and a fault test for each fault at its
-  edge (a value too few, one too many, `%d` of 2^63 as a Num and of
-  -2^63 - 2048, `%x` of 2^64, `%c` of a surrogate, a negative zero to
-  `%g`, undef, a string that is no number); refusals from a table.
-- 16c: `ucfirst`, `lcfirst`, `rindex`, `chomp` and `chop` in a model
-  too (`t/models/strfn.py`), their faults, and refusals.
-- Golden numbers 2600 to 2999: 2600s for 16a, 2700s for 16b, 2800s
-  for 16c.
-
-#### How it moves the documents and the census
-
-- `SURFACE.md`: `q`, `qq`, `qw`, heredocs In (16); `qw` with commas
-  stays Cut; the builtins row splits: `ucfirst`, `lcfirst`, `rindex`,
-  `sprintf`, `printf`, `chomp` and `chop` of a variable In (16),
-  `substr` with four arguments and `reverse` of a string Later (16d).
-- `DIFFERENCES.md`: gains rows for what a Perl programmer meets cut:
-  a delimiter that is not a bracket, a format that is not a literal,
-  `chomp` as a value; D120 to D130 each cited or listed as saying
-  nothing.
-- The census: about 100 of the 130 should get past their first
-  refusal; how many come through SAME is the build's account.
-
-#### What the review found
-
-**Five ways to be WRONG, two ambiguities an obvious build would get
-WRONG, and four risks** (`briefs/step16-review/FINDINGS.md`, by a
-reader who did not write the proposal, given it and perl 5.42: a
-separate Claude Code process, Opus, run from the command line, since
-this session could spawn no agent of its own). Each is answered by
-agreeing with perl, faulting or refusing, in that order, as D131
-records; T278 to T284 have the programs, and `briefs/claims16.py` the
-rows.
-
-- **1, WRONG: in `qq` a backslash before the delimiter's bracket is
-  gone before perl interpolates** (T278): `qq[$x\[0\]]` is the element
-  `$x[0]` to perl, where `"$x\[0\]"` is `$x` and the text. Refused: a
-  backslash before either bracket of a `qq`'s own delimiter. (In `q` it
-  stays what 16a says: that bracket.)
-- **2, WRONG: `chomp` of a number leaves the number** (T279): perl's
-  `chomp` does nothing to a value whose string has no newline, and a
-  number's never has, so `my $x = 1/3; chomp $x; say $x * 3;` is `1`.
-  T272's account was wrong (its `1000000000000001` is the integer add,
-  `chomp` or not). Agreed: `chomp` changes a Str and leaves any other
-  value as it is (undef still D48's fault). `chop` makes the string, as
-  proposed (`chop` of 1.5 is `1.`).
-- **3, WRONG: a bare `%.0f` is perl's own, not C's** (T280): with no
-  flag and no width, perl rounds by adding 0.5 (`F0convert`), and
-  `sprintf("%.0f", 0.5000000000000001)` is `0` where C prints `1`.
-  Agreed: the runtime does what perl does there, statement for
-  statement, and the model too.
-- **4, WRONG: `rindex` with a negative position finds nothing** (T281):
-  perl adds the length of what it looks for to the position, and then
-  moves it into the string; `rindex("abc", "a", -1)` is `-1`. Agreed;
-  and where that sum passes 2^63 - 1 perl has two answers, by whether
-  the string is UTF-8 inside: a fault.
-- **5, WRONG: the string `"-0"` is a negative zero to `%e`, `%f` and
-  `%g`** (T282), where D40 makes it the Int 0, and perl's answer turns
-  on the string's past. A fault: a string whose number is zero and
-  which has a minus sign, under those three, as for the Num.
-- **6, ambiguous: what a `*` takes** (T283). A whole number, taken as
-  `%d` takes one; a negative width is the `-` flag, a negative
-  precision none (perl's, and C's); outside 2^31 - 1 either way a fault
-  (perl prints a width of 4294967297 whole, and refuses 2^62 as it
-  runs); undef D48's fault.
-- **7, ambiguous: the format is checked as its value**, after D43's
-  escapes (`"\x25d"` is `%d`), and a `qw` of more than one word is no
-  format (it is a list).
-- **8, risk: C's `printf` is glibc's here.** macOS's has no `%b`, and C
-  leaves `#` on `%d` and `+` on `%x` undefined. So the integer
-  conversions are formatted by hand, as perl formats them itself;
-  `snprintf` is kept for `%e`, `%f` and `%g`.
-- **9, risk: Python's `%` is not C's** (`%.0d` of 0, `%#o`, `%u` of -1,
-  no `%b`). The model formats integers by hand too, and these rows are
-  among its tests.
-- **10, minor: flags perl ignores.** Refused, since none means
-  anything (and `%.0c` is not ignored: it prints nothing, which the
-  review's own paste missed): a flag or a precision on `%c`, and `+`, a blank or `#` on
-  `%s`.
-- **11, minor: a heredoc's body is the lines after its own line even
-  when the statement goes on** (T284): `my @a = (<<A,⏎"x");` takes
-  `"x");` into the body, under perl and here, and both then refuse what
-  is left. `<<123` is refused (a word starts with a letter or `_`);
-  `q(ab)x3` is refused as `"ab" x3` is (T57).
-
-What it checked and found to hold: the integer conversions against
-glibc over 29,190 cases and the float ones over 16 values with every
-flag, all agreeing but `%.0f`; `%s` padded in characters, so T277 is
-`%c`'s alone; D127's ranges; the `q` backslash rules; `qw`; `<<~`;
-`ucfirst`; `index`; `chop`; repeated flags.
-
-#### 16, as built
-
-**Built** (2026-11-27, by Fable 5.2, in a worktree beside steps 13 to
-15): 16a, 16b and 16c, each green and committed; 16d is left (D120).
-
-**16a, the quoting forms.** The lexer alone, in functions of its own
-that call 11a's `escape` and `variable` and change neither: `closing`
-finds where perl's string ends, `body` reads what is between (for a
-`qq` and a double-quoted heredoc as double quotes, refusing whatever
-runs past the end perl found), `quoteLike` is `q`, `qq` and `qw`,
-`hereDoc` reads a heredoc's body where it is met and leaves a note
-that the main loop takes up at the end of the line: it jumps the
-body, and refuses anything that crossed the line first (T264). `qw`
-is a token of its own, and the parser's `primary` reads it as a
-bracketed list, sliced as one. `sub q(...)` is still the refusal it
-was (a sub named for a word of perl's), which the first full run
-caught. **The oracle check's reading rule learned the four forms**
-(a heredoc's apostrophe had been listed as open in `TRAPS.md`, "The
-checks themselves"): three fixtures, each failing the old rule.
-
-**16b, formats.** `compiler/src/format.ts` reads the literal's value
-and refuses what D125 cuts; `sprintf` is a `listop` beside `join`,
-`printf` a statement beside `print`, and the format is the list's
-first value. `runtime/format.c` works through the format twice, as
-`join` does its list: once to count, where every fault is met, and
-once to write, after the one allocation. Integers by hand; floats
-through `snprintf`, but for the bare `%.0f`, which is perl's
-`F0convert` ported (T280). The 2^31 limit is tested from C
-(`runtime/tests/format.c`).
-
-**16c.** `ucfirst`, `lcfirst` and `rindex` are rows of `names.ts` and
-functions of `runtime/strfn.c`. `chomp` and `chop` are a new kind of
-name, `changer`: the parser builds `{ $x = chomp-of($x); }`, an
-assignment in a block of its own, so that every rule about assignment
-holds (a loop's variable is refused by D17's own check) and it is the
-value of nothing: a sub that ends in `chomp $x` has no value, where
-perl's has the count.
-
-**Tests**: 2600 to 2603 from `t/models/quote.py`, 2620 to 2656
-refusals (`briefs/step16a-refusals.py`); 2700 to 2703 from
-`t/models/fmt.py` (about 860 lines), 2720 to 2746 faults and 2760 to
-2790 refusals (`briefs/step16b-tests.py`); 2800 and 2801 from
-`t/models/strfn.py`, 2820 to 2828 faults and 2840 to 2854 refusals
-(`briefs/step16c-tests.py`); 1,382 golden tests and 147 unit tests on
-this branch, 935 statements about perl (77 of them this step's).
-
-**Broken on purpose** (`briefs/step16-mutations.py`): 77 of 83 caught
-the first time. Three were holes, closed: nothing told a `qw` of one
-word from a string under `x` (`qw(a) x 3` is three values), no
-`rindex` had a piece that was there and a position below zero, and
-nothing showed that a sub ending in `chomp` has no value (2828). Three
-change nothing a program can see: `%s` of undef faults in the string
-it makes anyway, `rindex` can't match in the middle of a character
-since a piece never begins with a later byte, and a literal format
-reads the same in either context.
-
-**The census** (`make census`, then `--sort`): of the 130 probes that
-waited for step 16, **64 are SAME now**, 7 LOUD (each a fault perl
-warns at: a missing argument, a negative zero, a string that is no
-number), 30 refused by design and moved to `by-design/` (22 by D130,
-`chomp` as a value or of an array; 3 by D125, 2 by D121, the rest
-behind older decisions), 20 wait for step 22 (`int`, `abs`, `sqrt`,
-which the census's table had wrongly put here, and the left shift),
-1 for step 19, and 8 are open. **1,083 SAME, 131 LOUD, 2,019 REFUSED
-(1,124 for a later step, 895 open), 1 UNJUDGED, of 3,234 run; 2,346
-by design; no WRONG**, and no probe left SAME. The table gained rows
-for D121, D125 and D130.
-
-**The documents**: `LANGUAGE.md` four sections; `SURFACE.md` the
-quoting rows and the builtins row split; `DIFFERENCES.md` nine rows
-and 16d under "Decided, not built"; `DESIGN.md` the negative zero;
-`briefs/step16-status.md` what CLAUDE.md's Status should gain, since
-this branch does not edit it.
-
-**What is left, 16d**: the case escapes `\U \L \u \l \Q \E \F`;
-`substr` of four arguments and on the left of `=`; `reverse` of a
-string where one value is wanted (T23); `__FILE__` and `__LINE__`;
-POD and `__END__`; `printf` to a handle (21); `uc` and `lc` past
-ASCII; `chomp`'s value, if the census's 22 probes are thought worth
-D76 learning it. **Not done on this branch**: Stevan's Mac (the
-integer formats are by hand for it, but `%e %f %g` are its libc's);
-and the review was one reader, a separate process, not the usual
-sub-agent.
-
-#### 16 merged with 13a and 15
-
-Merged 2026-11-27 after 13a and 15. The code merged without a conflict
-of meaning: names.ts has both kinds, the parser's refusals of `try`,
-`...` and `chomp` as values stand together, codegen has `die`, `warn`
-and `sprintf` at the head of `listop`, rt.c includes all four files.
-**A reference in what 16 added** is D112's fault, through `to_str` and
-the numbers 13a already guards: `sprintf` and `printf` under every
-conversion, `ucfirst`, `lcfirst`, `rindex` (either string or the
-position), `chop`, and a reference interpolated by `qq` or a heredoc;
-`chomp` of a reference leaves it, as perl does (it had faulted `not a
-value`). A chain in `qq` or a heredoc is refused for step 13d, as in
-double quotes, by the same function; `sprintf`'s and `printf`'s lists
-are walked for D109 as `join`'s. Tests 3820 to 3837.
-
-### 17. Classes
-
-Referee: perl. Size: large.
+Referee: perl, and for roles a perl with Stevan's roles (D181).
+Size: large, and split (D185).
 
 D19: `class`, `field`, `:param`, `:reader`, `method`, `ADJUST`,
 `:isa`, `new`, method calls, `isa`, `SUPER::`. A missing method is a
@@ -6241,10 +144,10 @@ Traps: T52, T56.
 **Roles, from the start** (Stevan, 2026-11-25). He wants roles to be
 a key part of the object system, and not left for the metaobject
 protocol, so this step's proposal takes them up beside `class`
-instead of leaving them to step 27. Nothing about them is decided;
-this is a note of where the question is to be raised, not an answer
-to it. Read two of his repositories first, both public (a session
-clones them with `add_repo`):
+instead of leaving them to step 27. What is decided is D180 to D185
+(2026-11-27, below); the rest is the proposal's. Read five of
+Stevan's repositories first, all public (a session clones them with
+`add_repo`):
 
 - `stevan/p5-roles-algebra`: `ROLE_ALGEBRA.md`, an algebra of role
   composition for `feature 'class'` (every class and role built from
@@ -6256,15 +159,571 @@ clones them with `add_repo`):
 - `stevan/p5-core-role-tests`: programs written for roles in core,
   `role Name { }` and `class Name :does(...)`, with the roles they use
   in `lib/`.
+- `stevan/p5-MOP` (CPAN's `MOP`, added 2026-11-27): a metaobject
+  protocol for Perl 5. `MOP::Role` is a package seen as a role: its
+  name, version and authority, the roles it does, its methods,
+  required methods and slots, each to add, get, delete and alias;
+  `MOP::Class` does `MOP::Role` and adds superclasses and the `mro`;
+  `MOP::Method`, `MOP::Slot` with its initializer, and `MOP::Util`'s
+  `compose_roles` and `inherit_slots`. Tests in `t/`, by role
+  (composition, method and slot conflicts), class, method and slot.
+- `stevan/p5-UNIVERSAL-Object` (CPAN's `UNIVERSAL::Object`, added
+  2026-11-27): what Stevan calls the *instance construction protocol*.
+  `new` hands its arguments to `BUILDARGS`, which makes them one hash
+  of names and values; `BLESS` calls `CREATE`, which takes an empty
+  instance from `REPR` and fills each slot `SLOTS` names, from the
+  arguments or the slot's initializer, and blesses it; then every
+  `BUILD` runs, the root class's first; `DEMOLISH` the other way at
+  destruction. `UNIVERSAL::Object::Immutable` makes the instance
+  read-only. Its tests build instances on a scalar, an array, a
+  reference, a code reference and a regex as well as a hash
+  (`t/030-instance/`, `t/040-immutable/010-repr-types.t`).
+- `stevan/Cor` (added 2026-11-27): "Initial prototype of Cor Object
+  System for Perl", 2020, a compiler from a class syntax to Perl that
+  targets the two above, so **the one place the lowering this step
+  needs has been done**: from `class`, `role`, `has` and `method` to
+  the construction protocol and composed roles. **It was written in
+  the early days of the Corinna spec work** (Stevan, 2026-11-27), so
+  it has what was still being debated there, the twigils (`$.x`,
+  `$!x`) and the `module` keyword: read it for the lowering, not the
+  syntax. It parses with
+  `PPR` (perl's grammar as regexes, widened for slots) into an AST
+  and writes a `.pmc` beside each `.pm`, which perl loads in its
+  place. The syntax: `module Name;` before the units of a file; `class
+  Name VERSION isa A does R, S { }` and `role Name does R { }`; `has
+  $x = DEFAULT;`, `has $.x` (given to the constructor) and `has $!x`
+  (refused there), with a type before the name parsed and not yet
+  used; `method m;` required, `method m :ro($x);` and the traits `ro`,
+  `rw`, `wo`, `reader`, `writer`, `accessor`, `predicate`, `clearer`,
+  `method m : private (...)`; `const NAME = EXPR;`; a slot read in a
+  method by its own name. What it writes (`t/010-compiler.t` has a
+  whole class, expected): a package with `@ISA`, `UNIVERSAL::Object`
+  when no parent is named; `%HAS`, each slot's initializer a sub, a
+  parent's slots copied in; a `BUILDARGS` made from the slots, which
+  dies `Illegal Arg` for a private one; `@DOES` and
+  `MOP::Util::compose_roles` at `BEGIN`; `$self` added to every
+  signature; every slot in a method body rewritten to
+  `$self->{q[$x]}`, so its instances are hashes; a private method a
+  lexical code reference. **A `:REPR` attribute was planned for the
+  other representations** (Stevan, 2026-11-27) and not written:
+  nothing in the repository's history mentions it. **Its state**: `master` (2020-06-10) is the
+  newest and fullest; the branches `slittle/compiled-methods`,
+  `slittle/private-methods` and `slittle/use-statements` (March 2020)
+  are older states, all merged into it, with nothing of their own.
+  The first commits were the same design under other names (`Static`,
+  then `Builder`, then the AST). What is unfinished is types: parsed
+  into `TypeReference`s, which the compiler does not read. Its tests
+  were read, not run.
 
-**perl 5.42 has neither** (run 2026-11-25: `role Eq {` is a syntax
-error, and `:does(...)` is `Unrecognized class attribute does`), so
-roles are still an exception to D2 (D5) wherever they are built, and
-the proposal says what referees them: whether they erase by being
-flattened into the classes that use them, which would keep perl as
-the oracle (step 27's option), and whether the algebra's tests can be
-the model. It also says whether roles are a step of their own,
-straight after this one, and what is then left for step 27.
+**What Stevan decided of them** (2026-11-27, D180 to D185). Both are
+Perl-specific implementations, to adapt and not copy: most of
+`p5-MOP`'s API is usable here, with adaptations and new names; the
+representation types of `p5-UNIVERSAL-Object`, an instance that is a
+scalar, an array, a hash and so on, with a construction protocol a
+class can hook into at each part, are a feature (D180). **Roles are
+refereed by a perl with Stevan's roles** (D181), below. **The runtime
+holds the core of the object system, bootstrapped** (D182): `class
+Object`, `role Role` and `class Class`, where `Class` does `Role`,
+`Role` and `Class` are subclasses of `Object`, and `Object` is an
+instance of `Class`, the piece `p5-MOP` leaves implicit by taking a
+package's stash to be its class's instance; every class and role a
+program declares is an instance of `Class` or `Role`, created
+internally. That is classes and roles done, from a user's point of
+view; the metaobject protocol, the API that shows those instances to
+a program, stays step 28's (D183: introspection at run time, never
+mutation, never wrapping or replacing a method at run time).
+`DEMOLISH` is left out until something needs it (D184). **The step
+is split** (D185), below.
+
+**perl 5.42 has no roles** (run 2026-11-25: `role Eq {` is a syntax
+error, and `:does(...)` is `Unrecognized class attribute does`;
+claims `17-role` and `17-does`), and **no representations**: its
+object is of the reftype `OBJECT` whatever its fields (`$o->{x}` dies
+`Not a HASH reference`), `bless` of one dies `Can't bless an object
+reference`, and nothing between `new` and `ADJUST` chooses or makes
+the instance; a `sub new` in a class replaces the constructor with
+the warning `Subroutine new redefined`, which D15 makes a fault
+(claims `17-reftype` to `17-new`, run 2026-11-27). So both are
+exceptions to D2 (D5). Roles have their referee (D181);
+**representations have none yet**, and the sub-step that builds them
+proposes one, or a model, or that they erase to a program perl runs.
+
+**The referee for roles** (D181). Stevan's branch,
+`stevan/perl5`'s `slittle/roles-v3-pr`, implements the roles algebra.
+**It is blead's, not 5.42's**: it was cut from blead at 5.43.10
+(2026-03) and has merged blead since. Its roles are thirteen commits
+of Stevan's (`1dec215`, "class: roles v3 -- algebraic composition
+with conflict detection and 'does'", and twelve that fix CI, move
+the tests to `t/role/` and follow a macro blead renamed), the first
+of them 41 files, 7,100 lines in and 2,500 out. Applied to perl
+5.42.0's source as they are (2026-11-27), 135 of the first commit's
+213 hunks are refused, and 10 of the other twelve's 61:
+
+- **Most are generated files**, made again rather than patched:
+  `perly.tab`, `perly.act` and `perly.h` (`regen_perly.pl`, which
+  takes bison 2.5 to 2.7 or 3.0 to 3.8; the cloud machine's is 3.8.2),
+  `keywords.c` and `keywords.h`, `opcode.h` and `opnames.h`,
+  `embed.h` and `proto.h` (`regen.pl`).
+- **Sixteen are source, ported by hand**: `class.c` 9 (the largest
+  is the change of a field's index to one relative to its class,
+  made absolute when the class is sealed, against a `class.c` that
+  differs from blead's by 258 lines), `perly.y` 3 (the grammar of
+  `role`, whose context moved: `perly.y` differs by 997 lines), and
+  one each in `pad.c`, `hv.h`, `gv.c` and `B::Deparse`. The two in
+  `Module::CoreList` are blead's version and are dropped.
+
+So "a patch could be extracted and `patchperl` used" holds, but the
+patch is a port to 5.42.0, not an extraction. The port was
+recommended over building the branch as it is, which would referee a
+role program's every other construct by a perl that is not 5.42
+(`toke.c` alone differs by 3,154 lines), and **Stevan picked it**
+(D186).
+
+**The port, as built** (2026-11-27; `tools/perl-roles/`, whose
+`README.md` has the whole account). **The hunks were the small part
+of it.** The roles code stands on blead's own rework of classes since
+5.42.0: a method's `$self` processed as a signature parameter, its
+accessors built through the signature functions, `SAVEt_PADSV`, no
+pad SV for a field. So the patch is four layers on 5.42.0's source:
+blead's class layer (31 of the 32 commits from v5.42.0 to the branch's
+base that touch `class.c`, `pad.c` or their headers, six of them
+tree-wide cleanups taken for those files alone, and `cb60726e`
+skipped, which respells 5.42's `Unrecognised parameters` message);
+three commits of blead's signature functions, for those files alone
+and **without `OP_MULTIPARAM`** (`3c2e3561`, which runs every
+signature by new code: Curly holds signatures to 5.42 closely); the
+eleven roles commits, without the one that follows a macro blead
+renamed and the one that bumps `Module::CoreList`; and the port's own
+mending (`role` in 5.42's grammar, `force_word` as 5.42 calls it,
+two hunks of blead's that the roles commit itself carried put back
+as 5.42.0 has them, `B::Deparse`'s version left alone, two tests
+that fail on the branch too: an `is_deeply` no `t/test.pl` has, and
+`role` and `does` missing from `Deparse-core.t`'s list). The generated files are
+made again by `regen.pl`, `regen_perly.pl` (bison 3.8.2) and
+`regen/keywords.pl`. **The patch is `tools/perl-roles/roles-5.42.0.patch`**,
+58 files, applied by `patch -p1` to the 5.42.0 tarball, by
+`tools/perl-roles/build.sh` (which checks the perl it installed has
+roles) or by `patchperl` through the plugin beside it; the two make
+the same tree.
+
+**Checked**: the branch's `t/role/` (10 files, 233 tests) and perl's
+`t/class/` pass; perl's own suite, run whole from the tarball and
+the patch, passes all of its 1,339,352 tests but one that fails on
+stock 5.42.0 on the same machine (`lib/perl5db.t`, for want of
+manual pages); Curly's oracle check holds all 1,950 golden tests
+with the roles perl as the oracle; and every
+statement `claims.py` makes about perl 5.42, 1,101 of them, holds
+under the roles perl but three: `17-role` and `17-does`, which are
+roles, and `17-method-count`, below. **Where it
+is not 5.42.0**: what blead's class layer fixed (an array field
+initialised from an empty list, refaliasing a field, thread cloning,
+a reader after a strict error) and one message, the argument count
+of a `method` with a signature, which counts `$self` (`got 1;
+expected 2` where 5.42.0 says `got 0; expected 1`; claim
+`17-method-count`). Curly faults a wrong count, and a fault is not
+caught (D13), so no program can print it.
+
+The roles perl is a second oracle, named by `CURLY_PERL_ROLES` when a
+sub-step uses it, asked only of a program with a role in it, and not
+run by `make test` until 17b makes it so. It is not built by the
+environment's setup script yet: `build.sh` takes about three minutes
+on four cores, and a session that needs it builds it or has the
+script grow by it.
+
+**A first cut of the split** (D185; the proposal may change it):
+
+- **17a, classes as perl 5.42 has them** (D19, the paragraph above),
+  with the bootstrap in the runtime from the start (D182), since
+  every class is an instance of `Class`. Referee: perl 5.42.
+- **17b, roles**: `role`, `:does`, composition by the algebra.
+  Referee: the roles perl (D181, D186), built (`tools/perl-roles/`).
+- **17c, representations and the construction protocol** (D180).
+  Referee: to be proposed.
+
+Step 27 keeps whatever of roles 17b does not take, and step 28 the
+API (D183).
+
+#### The proposal (begun 2026-11-27)
+
+**Begun while step 14 is built in another session, so nothing here
+leans on closures**: a method is a named sub, and `sub { }` in a
+method waits for 14. Its traps are T400 to T421 (`TRAPS.md`, "Found
+proposing step 17"), each a row of `briefs/claims17.py`, about 150
+programs run under perl 5.42.0 and the roles perl. **Size**: large, as
+the line above says, and 17a alone is about 13a's: a new kind of value
+in the runtime, a new kind of call, and every walk over names learning
+what a method call may reach. The questions are Q1 to Q8 below, each
+with a recommendation, and **Stevan took every recommendation**
+(2026-11-27: D170 to D177). **Its adversarial review found eight
+ways to be WRONG** (T422 to T437, "What the review found" at the end,
+answered by D178, the builder's defaults, which Stevan confirmed the same day). 17b and 17c are outlined here and
+proposed in full when 17a is built.
+
+**The census**: 124 probes wait for step 17. 104 stop at a method
+call and 20 at `bless`, but **only 16 use `class`**: the rest call
+methods of packages made with `bless`, `@ISA` or `our`, or run in
+`eval`, all cut by D19 and D20, and will move to `by-design/`. Of the
+16, perhaps 14 come through `SAME`; two (`class-feature-09`,
+`pp-x249`) take a method's array for its count, which D18 faults, as
+it does for a sub. As at step 15, the language gains far more than
+the census shows.
+
+##### The picture
+
+**An object is a value that says which instance it is; an instance is
+a block of the collector's that holds its class and one slot a
+field.** A class is itself an instance of `Class` (D182), made as the
+program starts from what the compiler wrote down: its name, its
+parent, its fields, the code of each method, the code that builds an
+instance. `Object`, `Role` and `Class` are the first three, built by
+hand in the runtime; nothing in the language names them until the
+metaobject protocol (step 28), so to a program they do not exist
+(T415).
+
+**The program is one file until step 18, so every class, every method
+and every call is known as it compiles.** That is what lets the
+compiler's walks (D18's shapes, D69, D76, D77, D109, D57, T230's
+rule) see through a method call: a call `$x->m(...)` may reach any
+method named `m`, and the walks take all of them (Q3). The runtime
+dispatches by a number the compiler gives each method name: a class's
+table, built as the program starts, holds the code for each number it
+answers, its parent's where it has none of its own.
+
+**Construction is generated code, as a sort's comparisons are**
+(D83): `Name->new(LIST)` calls a C function written for the class,
+which checks the pairs, makes the instance, runs every field's
+initializer from the root class down, then every `ADJUST` from the
+root down (T400), and gives the object back. The runtime still calls
+no generated code: it makes the instance and fills the tables.
+
+##### The language at 17a
+
+- **`class NAME { DECLARATIONS }`**, at the top level, NAME a word or
+  words joined by `::`, declared once (T409), not `Object`, `Role` or
+  `Class` (T415), not the name of a sub (T407). A class may be used
+  above its declaration (`17-used-before`): it exists before the
+  program's first statement runs.
+- **What the block holds is declarations, and nothing else** (Q2,
+  T408): `field`, `method`, `my method`, `ADJUST`. No statement, no
+  `my`, no `sub` (T411), no `use`, no class inside it.
+- **`field $x`, `field @a`, `field %h`**, with a default (`= EXPR`)
+  worked out at each construction, in order, seeing the fields above
+  it and never `$self` (T401); a list for an array or a hash, an odd
+  list for a hash a fault (`17-field-hash-odd`). A field is seen in
+  the methods and `ADJUST` blocks of its own class, and not in a
+  subclass (T56: a subclass may declare one of the same name,
+  `17-shadow-field`).
+- **`:param`** on a scalar field (`17-param-array`), `:param(NAME)`,
+  with `=`, `//=` or `||=` for its default (`17-param-defined-or`),
+  the default not worked out when the argument is given
+  (`17-param-default-skipped`). A name used twice along the chain is
+  refused, as perl refuses it (`17-param-collide`).
+- **`:reader`**, `:reader(NAME)`: a method giving the field's value, a
+  copy (`17-reader-copy`). **A reader of an array or a hash is
+  list-shaped** (D18, T418): where one value is wanted it faults, where
+  perl gives the count. **`:writer`** on a scalar field (Q5): `set_x`,
+  one argument, giving the object back (`17-writer`).
+- **`method NAME SIGNATURE BLOCK`** and `method NAME BLOCK` (D105: any
+  number of arguments, worked out, none seen). `$self` is the object,
+  **read-only** (T413). A method is a sub to every rule of step 8 and
+  10a: copies, perl's order, a wrong count a fault (the language's
+  message: perl's leaves `$self` out of its count, `17-method-count`),
+  `return` and a last statement, list-shaped or not. Names may be
+  perl's own words (`17-builtin-names`); not `new`, `isa`, `can`,
+  `DOES`, `VERSION`, `DESTROY`, `AUTOLOAD`, `import` or `unimport`
+  (T409, T416), not one already given by a `:reader` or `:writer`
+  (T409). `method NAME;` with no block is refused (T419).
+- **`my method NAME ...`** and **`$self->&NAME(ARGS)`**, a method seen
+  only in its class's block (`17-lexical-method`).
+- **`ADJUST BLOCK`**, any number, run in order after every field
+  (T400); it sees `$self` and the class's fields; `return` leaves it.
+- **`:isa(PARENT)`**, one parent, a class declared above (T410). A
+  parent's methods are the child's unless it has its own, and its
+  `:param`s are the child's arguments too (`17-param-parent`).
+- **`NAME->new(PAIRS)`**, on a class's name and nothing else (Q4:
+  perl takes an object too, `T411-new-on-object`). Each pair names a
+  `:param` of the class or a parent; an odd count (T402), an unknown
+  name, a missing required one (T404) or **a name given twice** (T403,
+  D187: perl lets the last win, in silence) is a fault, each found
+  before any of the construction runs (D178). Inside a method,
+  **`__CLASS__->new(...)`** makes one of the object's own class
+  (`17-field-class`).
+- **`EXPR->NAME(ARGS)`** and `EXPR->NAME`, a method call: the
+  invocant first, then the arguments, a variable invocant read when
+  the call is made (D14, T405). **`$self->SUPER::NAME(...)`** in a
+  method. A call whose invocant is undef, not an object, or an object
+  with no such method is a fault (`17-undef`, `17-unblessed`,
+  `17-missing`); **a name no class has is refused**, and so is
+  `NAME->m` for a NAME no class has, and a method of a class called on
+  its name (T411).
+- **An object** is true, `==` and `!=` to another by identity, `ref`
+  gives its class's name, `builtin::blessed` the same,
+  `builtin::reftype` `OBJECT` (`17-object`); **anywhere a number or a
+  string is wanted it is D112's fault** (T414), printing and hash keys
+  among them. `die` throws one as itself and a `catch` gets it
+  (`T414-caught`). **`EXPR isa NAME`**, NAME a class the program
+  declares (T52 for its precedence; perl gives false for any other
+  name, `17-isa`).
+- **A field is a container** (T412): a loop over a field's array or
+  hash freezes it (D17), as over any array; `\@a` of a field in a
+  method is in (D110, `17-field-ref`), and what references reach knows
+  it (D109).
+- **Refused at 17a**: everything above marked so, and `class NAME;`
+  without a block (Q5), `class NAME VERSION` and `:isa(NAME VERSION)`,
+  a method chosen by a string, a class named by a string (`$c->new`,
+  `ref($self)->new`), `next::method` (T417), `NAME::m($obj)` (T411),
+  calls of `UNIVERSAL`'s methods (T416), `new NAME` (perl refuses it,
+  `17-indirect`).
+
+##### What perl does that the obvious build gets wrong
+
+The rows of T400 to T421; the ones that would print what perl doesn't:
+
+- **Construction is two passes** (T400): fields of every class, root
+  first, then every `ADJUST`, root first. One class finished before
+  the next prints in another order.
+- **A variable invocant is read late** (T405): the obvious build reads
+  `$o` before working out the arguments.
+- **Which method runs, and whether it gives a list, is known only as
+  the program runs** (T406): a shape decided by the method the
+  compiler happens to see first is WRONG for the other.
+- **A sub of the class's name is called instead of the class** (T407).
+- **A class's block runs where it stands** (T408): a `my` in it is
+  undef until then, for every method and default that reads it.
+- **A loop over a field's array sees what the loop pushes** (T412).
+- **An object made a string is its address** (T414), which differs
+  from run to run.
+
+##### The questions, each with a recommendation: all taken, D170 to D177
+
+- **Q1 (D170). Three sub-steps, and the core from the first** (D185): 17a
+  classes as perl 5.42 has them, on the core of D182 built from the
+  start, its three names held back from programs; 17b roles, by the
+  roles perl; 17c representations and the construction protocol.
+  **Recommended.** Rejected: plain records for classes at 17a and the
+  core at 17b (every class would be made twice over, and D182 says a
+  class *is* an instance of `Class`).
+- **Q2 (D171). A class's block holds declarations only** (T408, T411):
+  `field`, `method`, `my method`, `ADJUST`. **Recommended.** Rejected:
+  `my` in the block with perl's meaning (a variable that is undef
+  until the block's place in the file is reached, T408: a file
+  variable says the same, and every reader of it would need T147's
+  rule again); `sub` in a class (perl calls it as a method with the
+  class's name or an object first, T411: a second kind of method, and
+  the first thing a class method wants is a class named by a string).
+- **Q3 (D172). A method call reaches every method of its name**, the program
+  being one file: its shape is a list if any of them gives one, and
+  the fault of D18 is raised at run time by the method reached, as a
+  `return` raises it now; every walk over names takes all of them.
+  **Recommended.** Rejected: refusing a call whose methods disagree in
+  shape (stricter, and refuses `v` in two unrelated classes); types
+  to narrow it (step 25). What it costs: a method that changes a field
+  makes every call of its name a change of that field's name, wherever
+  the call is, which is blunt and safe; whether it bites is for the
+  review and the census to say.
+- **Q4 (D173). `new` on a class's name alone, `__CLASS__->new` in a method.**
+  **Recommended.** Rejected: `$obj->new` as perl has it (T411), a
+  class named by what a value holds.
+- **Q5 (D174). The surface of 17a**: `:writer` in (it is small, and perl 5.42
+  has it); `class NAME;` without a block, `class NAME VERSION` and
+  `:isa(NAME VERSION)` out until a step wants them (the first is a
+  class that runs to the end of the file or the next `package`, which
+  is step 18's question). **Recommended.**
+- **Q6 (D175). `$self` is read-only, and a field is a container** (T412,
+  T413): frozen by a loop over it, reached by `\`, known to D109.
+  **Recommended.**
+- **Q7 (D176). An object is a reference by D112**: true, `==` by identity,
+  `ref` and `blessed` its class, `reftype` `OBJECT`, a fault as a
+  number or a string. **Recommended.** Rejected: a string for an
+  object (perl's is an address).
+- **Q8 (D177). `Object`, `Role` and `Class` are held back**: refused as a
+  class's name and after `isa`, until step 28 shows them (T415).
+  **Recommended.** Rejected: letting a program see them now (`$o isa
+  Object` would be true here and false under perl).
+
+##### 17b and 17c, in outline
+
+**17b, roles**, refereed by the roles perl (D181, D186): `role NAME {
+}` with what a class's block holds and `method NAME;` for a required
+method; `:does(ROLE, ...)` on a class or a role; composition by the
+algebra as the roles perl does it, its errors refusals here (missing,
+conflicting: `17b-required-missing`, `17b-conflict`, a field's too,
+`17b-field-conflict`); a class's own method over a role's
+(`17b-class-wins`); a role's fields private to it
+(`17b-field-private`); its `ADJUST` after the class's (T420); no `sub`
+in a role (T421); `EXPR does ROLE` (`17b-does`). A role is an instance
+of `Role` (D182). Its questions: whether a role's method that names a
+role's field is compiled once or once per class that does it; the
+test kind for a program the roles perl referees; whether `isa` of a
+role is refused (perl gives false).
+
+**17c, representations and the construction protocol** (D180): no
+perl has them, so the sub-step's first question is its referee. The
+options to weigh then: the instance made by `:repr(...)` or by a
+method of `p5-UNIVERSAL-Object`'s (`REPR`, `CREATE`), with `Cor`'s
+planned `:REPR` for its spelling; a patch to the roles perl, as roles
+had, so that perl referees it; or a model of its own (D5). Nothing of
+17c is proposed yet.
+
+##### In the runtime and the compiler, 17a
+
+- **The runtime** gains an object's tag and an instance's block (its
+  class, then one slot a field, the collector walking them as it walks
+  an array), a class's block (an instance of `Class`, its slots the
+  name, the parent, the fields' count, the method table), the three of
+  the core made by hand, and dispatch: `rt_method(ctx, obj, id)` gives
+  the code or faults. A frozen field is a frozen container as now.
+- **The compiler**: `class`, `field`, `method`, `ADJUST` in the
+  parser and the table of names; the resolver gives each field its
+  slot and each method name its number; the checker's walks learn
+  method calls (Q3); the code generator writes a C function a method,
+  `$self` its first parameter, and one a class's construction (T400),
+  and the tables the runtime fills at the start.
+- **Tests**: a model, `t/models/obj.py` (Python's classes with perl's
+  two passes, readers, `SUPER`), writing `same` tests and the edges'
+  faults; fault tests by hand at each edge; refusals from a table
+  (`briefs/step17a-refusals.py`); C tests of dispatch and the
+  collector's walk of an instance.
+
+##### How it moves the other files
+
+- **SURFACE.md**: the rows of "Classes" by the answers: `:writer` In
+  (Q5), `sub` inside a class and `my` in a class's block Cut (Q2),
+  `class Name;` Later (Q5), `$obj->new` Cut (Q4), `UNIVERSAL`'s
+  methods Cut (T416).
+- **DIFFERENCES.md**: rows for what a Perl programmer will meet and
+  miss: `sub` in a class and class methods (`P->make(...)`), `my` in a
+  class's block, `$obj->new` and `ref($self)->new`, `->isa` and
+  `->can`, a reader of an array where one value is wanted. Each to be
+  rated with the answers.
+- **The census**: as above, about 16 in and 108 by design.
+
+##### Where 17a meets step 14, as built
+
+Written before closures landed, and read against "14, as built" since
+(the claims `17-clo-*` are perl's, run 2026-11-27):
+
+- **A sub with no name in a method, a field's default or an `ADJUST`
+  captures a field as it captures a `my`** (D161). A scalar field is
+  the instance's cell from construction (D178, T432), so the closure
+  holds that cell: it sees a later store and stores through it, each
+  instance its own (`17-clo-field-live`, `-field-store`,
+  `-instances`); an array or a hash field is held by its block
+  (`-array-field`). A field's default may make a closure over the
+  fields above it, and an `ADJUST` too, both live (`-default`,
+  `-adjust`).
+- **`$self` is captured as a read-only `my`** (D175, D178): a closure
+  that uses it, or a field, uses something from outside, so D161
+  makes a new one each time; one that uses nothing is one value for
+  the run (`-identity`).
+- **The walks compose by union**: a method call reaches every method
+  of its name (D172), and a call through a reference every sub with
+  no name in the program (D163), those written in methods, defaults
+  and `ADJUST`s among them. A store by such a sub to a field it
+  captured is a change of that field, as `changedBy` counts a store to
+  what a sub with no name captured; and `NAME->new` is a call of every
+  default and `ADJUST` (D178), so of what they call, through a
+  reference too.
+- **`->&name`** is refused on main with a message naming step 17;
+  17a takes in `$self->&name` below its `my method` alone (D178, T424).
+  Outside a class `$p->&m` is a call of `main::m` to perl
+  (`17-amp-outside`), and stays refused.
+- **`my sub`** stays Later (D160); in a class's block D171 refuses it
+  with everything else that is not a declaration.
+
+##### What of perl's class we do not want (D179)
+
+Stevan, 2026-11-27, after the review: perl's `class` is in places
+badly designed, and Curly is to be stricter than it, not repeat it.
+**D179** lists what is not wanted, from T400 to T437, and where each
+stands: most are refused already, by D171, D173, D175 and D178. The
+two it left open are answered by **D187** (Stevan, 2026-11-27): a
+parameter given twice is a fault, found before any of the
+construction runs, with the odd count, the unknown name and the
+missing one (T403); and the construction order stays perl's two
+passes for 17a (T400, T427, as D178 answers it), to be taken up again
+at 17c with the construction protocol (D180). D170 to D178 stand as
+they are, and 17a is built on them.
+
+##### What the review found
+
+A reader who did not write the proposal, given it, the decisions and
+perl (`briefs/step17-review/FINDINGS.md`, 17 findings, 80 programs,
+each a row of `briefs/claims17.py`), found **eight ways to be WRONG**
+and nine lesser things: T422 to T437. Every one comes from one fact
+the proposal left out: **a class is a package, and a method a sub of
+it**, so names in a class are looked up there, and `new`, readers and
+writers are code that runs. **D178** has the answers, the builder's
+defaults for Stevan to confirm. They amend 17a as follows.
+
+- **A call of the program's sub in a class** (T422, finding 1): perl
+  looks a bare name up in the class's package and never in `main`, so
+  `helper(1)` dies there. Refused, with a message naming `P::helper`;
+  **`main::helper(1)` is taken in**, which perl runs. The same in a
+  field's default and an `ADJUST`.
+- **Names a method may not have** (T423, T425, finding 2, 4): the
+  thirteen `use v5.42` imports (`true`, `false`, `weaken`, `unweaken`,
+  `is_weak`, `blessed`, `refaddr`, `reftype`, `ceil`, `floor`,
+  `is_tainted`, `trim`, `indexed`), the five special blocks, a class's
+  name, and `N` in `C` when a class `C::N` exists. The same for a
+  reader, a writer and a `my method`.
+- **A class's name** (T426, finding 5): every part begins with a
+  capital letter, and is not one of perl's own (`UNIVERSAL`, `CORE`,
+  `SUPER`, `DB`, `STDIN` and the rest) nor a package perl holds by the
+  end of the preamble with every pragma D16 allows, a list kept in
+  `names.ts` from a run of perl. The C names made from a class's and a
+  method's are injective and prefixed (finding 17).
+- **`my method` and `->&`** (T424, finding 3): a `my method` takes
+  every call of its name below it, a builtin's too, and `->&` calls
+  with no dispatch. So: no `my method` of a perl word or an import;
+  `->&NAME` only below `my method NAME`, only of one, only on
+  `$self`; no `my method` beside a method of its name.
+- **`new`'s order** (T427, finding 6): its keys are read at the call,
+  and each value at its field's turn, after the defaults above it, the
+  parents' included. **Agreed**: `new` is handed places, as a sub is
+  (D73), and copies each value at its turn; D76's walk counts every
+  default above a `:param`, along the chain, as a later part.
+- **What `new`, readers and writers run** (T428, finding 7): the
+  walks see `NAME->new` as a call of every field's default and every
+  `ADJUST` of NAME and its parents, `__CLASS__->new` written in C as
+  that for C and every class below it, a reader as a read of its field
+  and a writer as a store.
+- **The invocant** (T429, finding 8): the call's first argument, in
+  every shape D14 knows, for D14 and every walk.
+- **Names inside a class** (T430, finding 9): a field is seen from its
+  declaration on, as a `my` is; `$self` is not a parameter, a `my` or
+  a field, and no `my` or parameter takes a field's name.
+- **`SUPER::`** (T431, finding 10): the parent of the class the method
+  is written in, resolved as the program compiles; on `$self` alone;
+  not `SUPER::new`; no other `->NAME::NAME`.
+- **References** (T432, finding 11): `\$x` of a scalar field is the
+  same cell each time, made with the instance; `\$self` is refused;
+  `ref \$o` is `REF`. Every place the runtime asks "is this a
+  reference" learns the object's tag, `rt_ref` first, and each has a
+  test.
+- **17b** (T433, finding 12): no `SUPER::` in a role, and T422's rule
+  in a role's block too.
+- **Attributes** (T434, finding 13): hard against their brackets, no
+  blank inside them, never empty, each once.
+- **When the constructor faults** (T435, finding 14): an odd count, an
+  unknown name and a missing one are all found before any of the
+  construction runs, which stops sooner than perl and is allowed.
+- **D150** (T436, finding 15): a field's declaration is a statement.
+- **The core** (finding 16): `Object` gives a program's classes no
+  method to dispatch to; a test calls each name the core might have.
+- **The tests** (T437, finding 17): no test asks perl for the
+  segmentation fault of a `grep` whose method shifts the field it is
+  over; a parent's `ADJUST` that dispatches to the child's method is a
+  `same` test; findings 1 to 5 are refusals from the table, not the
+  model; a reader of a hash field shows D27's order, so its test is a
+  `new` test; construction runs under the stress knob with the
+  instance in a slot; nested construction counts against D68's limit;
+  `use experimental 'class'` stands with the pragmas, before the first
+  statement.
+
+#### 17a, as built, and its independent review
+
+Built. The account ("17a, as built", and "What the independent review found (17a)") is in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under step 17. 17b (roles) and 17c (representations) are not built and are above.
 
 ### 18. Modules
 
@@ -6291,30 +750,49 @@ compiled by the compiler into a program the runtime's matcher runs, a
 backtracking matcher with perl's order of trying. Decides: the subset
 (`SURFACE.md`); `$1` or only returned and named captures; a step limit
 on backtracking, since a regex is the one place a small program can
-run for ever by accident. Traps: T66, T67.
+
+**Step 19 is built** (matching, with the step limit, D225 to D244). Its proposal, review and "as built" accounts are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md). **Step 20 (substitution, `split`, `tr`, `qr`, named captures) is not built and not proposed**; the paragraph above is its outline.
 
 ### 21. Files and the outside
 
-Referee: perl. Size: large.
+Built: 21a (stdin, `@ARGV`, `%ENV`, `exit`) and 21b (files and handles). The proposal, reviews and "as built" accounts are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md). **21c is not built.** Its outline and what it must see, copied verbatim from the archived text:
 
-`open`, `close`, `readline`, `eof`, `print` to a handle, stdin,
-`@ARGV`, `%ENV`, `exit`, file tests. Decides: handles as values;
-`print $fh LIST` or only `print {$fh} LIST` (D21); what an error from
-the system is (`$!`'s text comes from the C library and differs
-between machines, so a `same` test can't print it). **D152**: a file
-handle is the first resource from outside the program, and what it is
-as a value, and how it is given back with no `DESTROY` (D26), is what
-every library shipped after it will copy; and starting a process and
-a pipe to it, wherever it is proposed, is the one way a program
-reaches a C library that was not shipped.
+#### 21b and 21c, in outline
+
+21b: `open(my $fh, '<', $path)` and `'>'`, `'>>'`, three arguments
+always; a handle is a new kind of value, true, `==` by identity, D112's
+fault where a number or a string is wanted; `print {$fh} LIST` (and
+`print $fh LIST`, which T111 refuses today, to be decided with D21);
+`<$fh>`, `eof($fh)`, `close($fh)`; an `open` that fails returns false
+and sets `$!`, whose text is the C library's, so `$!` is a string no
+`same` test prints; `open ... or die` is D146's refusal, so `die ...
+unless open(...)`; each run of a test in a directory of its own, with
+files a header names. 21c: `-e -f -d -s -r -w -x -z`, `unlink`,
+`rename`, `mkdir`, `rmdir`, `opendir`, `readdir` (sorted by the test,
+since the order is the system's), `closedir`.
+
+**Left for 21c**: file tests (`-e -f -d -s`), `unlink`, `rename`,
+`mkdir`, `rmdir`, `opendir` and its kin. It must see D276 (a file test
+or an `unlink` of a file open for writing sees what perl has written
+and the runtime has not), D272 (each sets errno when it fails), and
+D282 (a directory per run is there already).
+
+**D152** leaves processes outside 21c: starting one and a pipe to it
+is the one way a program reaches a C library that was not shipped,
+and is a library of its own, by proposal. 21b's handle is what it
+will copy, except that a pipe may not be closed by the collector
+(D152's note).
 
 ### 22. Numbers and time
 
-Referee: perl. Size: medium.
+Built: 22a to 22c (numeric functions, bit operators, `rand`/`srand`, the virtual clock). The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md). **22d is not built**; copied verbatim from the archived text:
 
-The numeric builtins, the bit operators on integers (T46), `rand` and
-`srand` (perl's own generator, so a seeded program agrees with perl on
-every machine), `time` on a virtual clock in tests.
+22d, left (D200): `localtime` and `gmtime` (perl's lists and its
+string of the date, and for `localtime` the machine's time zone, which
+the oracle and the program would have to agree on), `sleep` (which
+would move the virtual clock), `times`, `use integer` (signed bit
+operators, another meaning for every arithmetic operator), `ceil` and
+`floor` from `builtin` (they wait with `trim` and `indexed`).
 
 ### 23. The prelude, in the language
 
@@ -6332,6 +810,78 @@ table below. And one measurement, not a gate: Chalk's own `lib/`,
 file by file, as REFUSED (and for what) or compiled. It is the subset
 this language started from (D4), and the list of reasons is the
 truest account of how far apart the two have grown.
+
+**How the examples are held** (2026-11-27, the examples that no longer
+wait). Each is `examples/NAME.pl` with `examples/NAME.expected` beside
+it, which `t/run.sh` and `t/checks.py` already read as they read
+`t/`: a `same` test like any other, its `.expected` written from perl
+by the oracle and held to it under the eight seeds, and run under the
+knobs. A file of `examples/` has a name and no number, so that it reads
+as a program and not as a test; a header comment names where it came
+from. The golden numbers 5800 to 5999 are kept for a reduced test of a
+WRONG the examples find (none was found).
+
+**Built, the first part** (2026-11-27): 54 programs, 30 to 160 lines,
+3,900 in all: the table's Opal ports (factorial, Fibonacci, gcd, even
+and odd, 99 bottles, Ackermann, Hanoi, Collatz, binomial, sum of
+digits) grown into programs, and 44 of the author's own in the style a
+Perl programmer writes (sorting and searching, n-queens, sudoku,
+matrices, closures as stacks, queues, iterators and an event bus, a
+bank and a shop with `die` and `try`, a pretty printer, Huffman,
+Dijkstra, union-find, a topological sort, a Brainfuck interpreter, a
+stack machine with an assembler, and more). **Every one prints what
+perl prints; none is WRONG.** **`examples/BENDS.md`** records each
+bend (D8) by decision: the Perl, the message, what was written, and a
+judgement of how much a Perl programmer will resent it, with five
+refusals it recommends loosening; what perl does in each is a row of
+`docs/briefs/claims24.py`. The largest costs are not decisions but
+steps still to come: `split` and regexes (19 programs) and `int` (16);
+of the decisions, D108 (28 programs, mechanically) and `scalar`
+without brackets (11, by no decision). The language caught three
+mistakes of the author's that perl ran on (two undefs, D48; an
+overflow perl printed as a fraction of doubles, D35). Crayon's 25
+programs could not be read on this machine and are not ported;
+Chalk's `lib/` measurement is not done.
+
+**Built, the second part** (2026-11-29): grey-static's `functional/`,
+`stream/` (less the three operations that want concurrency) and
+`datatypes/util/`, 36 modules with 30 of their test files, as
+`examples/grey-functional.pl`, `grey-stream.pl` and `grey-util.pl`
+(333, 1,298 and 114 lines). Each prints what perl prints, which is what
+the tests' own `@expected` say. `BENDS.md`, "grey-static: three ports",
+has the bends: the one that costs most is D171 (no `sub` in a class, so
+no class method: `Stream->of` is `stream_of`, 9 subs), then D18 (a
+collector whose result is a list or a string, by a ternary, faults where
+one value is wanted). The language caught nothing; the port found a bug
+of grey-static's (`None()->or_else(...)` is always `None()`).
+
+**Class methods, and the third part** (2026-11-29). Stevan asked for
+class methods: **D323**, a `sub` in a class called on a class's name, on
+`__CLASS__`, or on its own read-only first parameter, which may call
+`new` too; reviewed before it was built (TRAPS T785 to T790, six programs
+the first text would have let differ, each now refused or agreeing),
+built with golden tests 8500 to 8509 (and 4120, which it was refused
+by). The three programs above were written again with it, as grey-static
+wrote them. Then `datatypes/numeric/`, Tensor, Scalar, Vector, Matrix
+and `Tensor::Ops`, as `examples/grey-tensor.pl`, `grey-vector.pl` and
+`grey-matrix.pl` with all of their tests but those of the overloaded
+operators (2,342 checks, the tests turned by
+`docs/briefs/grey-numeric-tests.py`): each prints what perl prints. The
+port found three more bugs of grey-static's, two of its own tests
+failing under perl among them (`BENDS.md`, "grey-static's numeric
+classes").
+
+**The fourth part** (2026-11-30): `concurrency/util/` and
+`concurrency/reactive/`, the Executor, ScheduledExecutor, Promise and
+Flow, as `examples/grey-executor.pl`, `grey-flow.pl` and
+`grey-flow-more.pl` with 25 test files (449 checks, by
+`docs/briefs/grey-concurrency-tests.py`), each printing what perl prints.
+It is a loop of callbacks in plain Perl, so it needs nothing of the
+runtime's; ScheduledExecutor's real clock is a simulated one. It found
+`refaddr` unbuilt though In, built at **D324**. The actors
+(`concurrency/actor/`) wait for step 29: they are made of attributes, a
+method called through a value and a class named by a value, each refused
+by design (`BENDS.md`, "grey-static's concurrency").
 
 ### 25, 26. Gradual types
 
@@ -6353,8 +903,16 @@ To be proposed; exceptions to D2. One option to weigh: roles that
 erase by being flattened into the classes that use them, which is
 what composing a role means, and which would keep perl as their
 oracle. **Roles are to be taken up at step 17 instead** (Stevan,
-2026-11-25: see there), so what is left here, if anything, is what
-step 17 doesn't take.
+2026-11-25: see there), refereed by a perl with Stevan's roles (D181),
+and with them the core of the object system, bootstrapped in the
+runtime (D182), so what is left of 27 is what step 17 doesn't take.
+**Step 28, the metaobject protocol, is an API onto that core** (D183):
+`stevan/p5-MOP`'s API the starting point, adapted; introspection while
+the program runs; no change to a class while it runs, and wrapping
+or replacing a method a compile-time feature if at all; a class made
+while the program runs only if it costs a declared class nothing, and
+doubtful even then. These are Stevan's thoughts for now, and the
+protocol may go another way.
 
 ### 29. Concurrency
 
@@ -6473,6 +1031,26 @@ in `SURFACE.md`, with no decision of its own.
 
 ### The port of grey-static, less its concurrency (planned)
 
+**As compiled, 2026-11-29** (the counts below were made by pattern
+before step 17, and are kept as they were written): `functional/`,
+`stream/` less Throttle, Debounce and Timeout, `datatypes/util/` and
+`datatypes/numeric/` are built, as step 24's second and third parts,
+the last two after class methods came in (D323). Of what follows, the
+numeric classes are done and D171 holds nothing back any more. What the rest meets, compiled
+file by file: the five collections each have a class method (`of`,
+`empty`, D171), `use overload '""'`, and `any`/`all` (Later); `Map`
+prints `keys` in perl's order, which a test can't show; the four
+numeric classes have 14 subs in a class between them (7 in `Tensor`),
+four `my sub`s, a `package Tensor::Ops` of 28 subs, named `sub`, `eq`
+and `and` among them, POSIX's `floor` and `ceil` (22d) and arithmetic
+overloading. **D171 is what holds most of it**: 12 of the 48 files of
+`functional/`, `stream/` and `datatypes/` have a class method (11 a sub
+in a class, and `Stream::Collectors` subs in a package), which the
+survey below predates. `io/stream/` and `time/stream/` were not
+tried. Whether these classes become a library is step 18's question
+(how a module is found; a library perl can load, or there is no
+oracle), not this port's.
+
 *Stevan, 2026-11-26: "lets plan to port everything except the
 concurrency parts. We already have plans to add proper concurrency to
 the runtime, so we can hold off on this until later, and use
@@ -6548,12 +1126,13 @@ steps 21 and 22.
 
 | Example | From | Needs | Status |
 |---|---|---|---|
-| Factorial, Fibonacci, gcd, even and odd | Opal `tests/` | step 8 | waits |
-| 99 bottles | Opal `tests/` | steps 6, 16 | waits |
-| Ackermann, Hanoi, Collatz, binomial | Opal `author/TESTING.md` | step 8 | waits; none may go 100 calls deep until step 8 says how that is tested |
-| Sum of digits | Opal `author/TESTING.md` | steps 8, 22 (`int`) | waits |
+| 44 programs of the examples' own, and `examples/BENDS.md` | written for step 24 | steps 8 to 16 | built (2026-11-27): each `examples/NAME.pl`, a `same` test held to perl |
+| Factorial, Fibonacci, gcd, even and odd | Opal `tests/` | step 8 | built: `examples/factorial.pl`, `fibonacci.pl`, `gcd.pl`, `even-odd.pl`; gcd's `($a, $b)` bent (D55) |
+| 99 bottles | Opal `tests/` | steps 6, 16 | built: `examples/bottles.pl`, as Opal wrote it and as a Perl programmer would |
+| Ackermann, Hanoi, Collatz, binomial | Opal `author/TESTING.md` | step 8 | built: `examples/ackermann.pl`, `hanoi.pl`, `collatz.pl`, `binomial.pl`; the deep ones carry `no warnings 'recursion';` (D67), all under D68's limit |
+| Sum of digits | Opal `author/TESTING.md` | steps 8, 22 (`int`) | built, bent: `examples/sum-digits.pl` takes the digit off before dividing, for want of `int` |
 | Opal's `t/*.t` with a TAP library in the language | Opal `t/`, `lib/Test.opal.pm` | steps 14, 18 | waits; the library leans on dynamic scope and must change (D8) |
 | `Chalk::Grammar::Symbol`, `Rule` | Chalk `lib/Chalk/Grammar/` | step 17 | waits |
-| About 25 small programs: subs, classes, references, `try` | Crayon `docs/superpowers/plans/2026-03-31-crayon-interpreter.md` | steps 8 to 17 | waits; their expected values were written by hand and some are wrong, so perl writes them (D7); four must bend (`show 42`, `:writer`, roles, a subclass reading a parent's field) |
+| About 25 small programs: subs, classes, references, `try` | Crayon `docs/superpowers/plans/2026-03-31-crayon-interpreter.md` | steps 8 to 17 | waits; their expected values were written by hand and some are wrong, so perl writes them (D7); four must bend (`show 42`, `:writer`, roles, a subclass reading a parent's field). Not on the machine of 2026-11-27, and not ported; 44 programs of the examples' own cover their subs, references and `try` |
 | The graded corpus, tier by tier | perl5-son `t/corpus/mdtest/pvm/` | step 11 | waits on D11 |
-| Streams, the functional classes, datatypes, concurrency: 98 modules, about 4,000 lines | `stevan/grey-static`, `lib/grey/static/` (`stream/`, `time/stream/`, `io/stream/`, `functional/`, `datatypes/`, `concurrency/`) | steps 12 to 17, 18, 22 | waits; the plan of it is under Proposals. Surveyed by pattern, 2026-11-26, a sub with no signature allowed (D105): 59 modules as written, 4 with small edits, 13 held only by `use overload`, 22 by something cut (`@_` in 7, `Time::HiRes` in 5, `Scalar::Util` in 5, which `use v5.42` imports already). The loader, `error`, `source`, `mop`, `logging` and `tty` are not wanted (Stevan) |
+| Streams, the functional classes, datatypes, concurrency: 98 modules, about 4,000 lines | `stevan/grey-static`, `lib/grey/static/` (`stream/`, `time/stream/`, `io/stream/`, `functional/`, `datatypes/`, `concurrency/`) | steps 12 to 17, 18, 22 | `functional/`, `stream/` (27 of 30), `datatypes/util/`, `datatypes/numeric/`, `concurrency/util/` and `concurrency/reactive/` built (2026-11-29 and 30): `examples/grey-functional.pl`, `grey-stream.pl`, `grey-util.pl`, `grey-tensor.pl`, `grey-vector.pl`, `grey-matrix.pl`, `grey-executor.pl`, `grey-flow.pl`, `grey-flow-more.pl`, as step 24 has them; the actors wait for step 29, and the rest as as the plan of it under Proposals says. Surveyed by pattern, 2026-11-26, a sub with no signature allowed (D105): 59 modules as written, 4 with small edits, 13 held only by `use overload`, 22 by something cut (`@_` in 7, `Time::HiRes` in 5, `Scalar::Util` in 5, which `use v5.42` imports already). The loader, `error`, `source`, `mop`, `logging` and `tty` are not wanted (Stevan) |

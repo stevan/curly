@@ -1,3 +1,5 @@
+import type { Regex } from './regex.ts';
+
 // The syntax tree: the one data structure the passes share (D29). Plain
 // objects with a `kind`, a position on every node, and nothing changed
 // after the parser has made it. The vocabulary starts from Crayon's
@@ -39,7 +41,68 @@ export type Binary = { kind: 'binary'; op: string; left: Expr; right: Expr; pos:
 // against a scalar on the left of `=`, later).
 export type Expr = Int | Num | Str | Interp | Constant | Var | My | Assign | Step | Unary | Binary | Ternary | Apply | Invoke
     | ArrayVar | MyArray | Elem | LastIndex | List | Slice | ArrayOp | ListAssign | ListOp | Binder | Sort | HashOp
-    | Chain | Anon | Ref | Deref | Sderef;
+    | Chain | Anon | Ref | Deref | Sderef | AnonSub | CallRef | SubRef | CurSub
+    | MethCall | ClassCall | New | CurClass | Isa | Readline | StdinEof | Match;
+
+// Step 17a (D170 to D178, D187). A method call, `EXPR->NAME(ARGS)` or
+// `EXPR->NAME`: the invocant is worked out first, then the arguments, and
+// the invocant is read when the call is made, as an argument that is a
+// variable is (T405, T429). With `super`, `$self->SUPER::NAME(...)`,
+// resolved as the program compiles (T431); with `lexical`,
+// `$self->&NAME(...)`, a call of the class's `my method` (T424). `pos` is
+// the name's.
+export type MethCall = { kind: 'methcall'; invocant: Expr; name: string; args: readonly Expr[]; super?: true; lexical?: true; pos: Pos; bracketed?: true };
+
+// `NAME->new(PAIRS)` (D173), and with no `cls`, `__CLASS__->new(PAIRS)`,
+// of the object's own class; with `via`, `$c->new(PAIRS)`, `$c` the first
+// parameter of a class method (D323). `pos` is the class's name's.
+export type New = { kind: 'new'; cls?: string; via?: Var; args: readonly Expr[]; pos: Pos; bracketed?: true };
+
+// A class method's call (D323): `NAME->m(ARGS)`, and with no `cls`,
+// `__CLASS__->m(ARGS)`. (`$c->m(ARGS)`, on a class method's first
+// parameter, is a MethCall the resolver finds is one.) `pos` is the
+// method's name's.
+export type ClassCall = { kind: 'classcall'; cls?: string; name: string; args: readonly Expr[]; pos: Pos; bracketed?: true };
+
+// `__CLASS__` as a value: the name of the object's own class.
+export type CurClass = { kind: 'curclass'; pos: Pos; bracketed?: true };
+
+// `EXPR isa NAME`, NAME a class of the program's (T52). `pos` is `isa`'s.
+export type Isa = { kind: 'isa'; left: Expr; cls: string; pos: Pos; bracketed?: true };
+
+// `<STDIN>` (step 21a; D211): the next line, or undef, where one value is
+// wanted, and every line that is left where a list is, as an array is its
+// count or its elements. `eof(STDIN)` (D214).
+// With `handle`, `<$fh>`: of the file handle the scalar variable holds
+// (step 21b; D281).
+export type Readline = { kind: 'readline'; handle?: Var; pos: Pos; bracketed?: true };
+export type StdinEof = { kind: 'stdineof'; pos: Pos; bracketed?: true };
+
+// A pattern match (step 19; D225 to D237): `subject =~ /pattern/` and,
+// with `negate`, `subject !~ /pattern/`. `regex` is the pattern compiled
+// (compiler/src/regex.ts). Where one value is wanted it is a boolean;
+// where a list is, what it captured (D235). It works its subject out once
+// and makes copies: it names nothing for the walks. `pos` is the
+// operator's.
+export type Match = { kind: 'match'; subject: Expr; negate?: true; regex: Regex; pos: Pos; bracketed?: true };
+
+// A sub with no name, where a value may begin (step 14; D161): `sub
+// (PARAMETERS) { ... }` and `sub { ... }`. Its value is a reference to the
+// sub, holding the variables it uses from outside it. `pos` is the word's.
+export type AnonSub = { kind: 'anonsub'; sub: Sub; pos: Pos; bracketed?: true };
+
+// A call through a reference (step 14; D163, D164, D166): `EXPR->(ARGS)`,
+// and after a subscript or another such call with the arrow left out,
+// `$h{add}(1, 2)`, `$f->(1)(2)`. Its arguments are worked out first and
+// then `head`, the reference (T370). `pos` is the head's.
+export type CallRef = { kind: 'callref'; head: Expr; args: readonly Expr[]; pos: Pos; bracketed?: true };
+
+// `\&name`, a reference to one of the program's named subs (step 14), one
+// value for the whole run. `pos` is the backslash's.
+export type SubRef = { kind: 'subref'; name: string; pos: Pos; bracketed?: true };
+
+// `__SUB__`, in a sub with no name: that sub's own reference (step 14).
+export type CurSub = { kind: 'cursub'; pos: Pos; bracketed?: true };
 
 // An element through a reference (step 13a; D107): `EXPR->[I]` and
 // `EXPR->{K}`, and either one after a subscript with the arrow left out,
@@ -170,11 +233,22 @@ export type Use = { kind: 'use'; version: string; pos: Pos };
 export type Pragma = { kind: 'pragma'; name: string; args: readonly Expr[]; pos: Pos };
 
 // A builtin that is a statement, `say` and `print`, and its arguments.
-// With `stderr`, `say STDERR LIST;` (15b).
-export type Call = { kind: 'call'; name: string; args: readonly Expr[]; stderr?: true; pos: Pos };
+// With `handle`, `say STDERR LIST;` (15b), and STDOUT, and `printf` to
+// either (step 21a; D218).
+// With `to`, `print $fh LIST;` and `print { EXPR } LIST;` (step 21b; D278):
+// the first of `args` is then what gives the file handle written to, an
+// `apply` of `print handle`, worked out before the list as any first item
+// is (T683).
+export type Call = { kind: 'call'; name: string; args: readonly Expr[]; handle?: string; to?: true; pos: Pos };
+
+// `exit;` and `exit EXPR;` (step 21a; D217).
+export type Exit = { kind: 'exit'; value?: Expr; pos: Pos };
 
 // An expression as a statement: an assignment, a `++` or `--`, a `my`.
-export type Do = { kind: 'do'; expr: Expr; pos: Pos };
+// (`novalue`: `chomp(my $x = EXPR);`, which is one statement for its `my`'s
+// sake and is worth nothing to a sub or a block that ends in it: perl's
+// value would be how many characters `chomp` took, D130, T522.)
+export type Do = { kind: 'do'; expr: Expr; novalue?: true; pos: Pos };
 
 // `{ ... }`: a scope.
 export type Block = { kind: 'block'; body: readonly Stmt[]; pos: Pos };
@@ -183,14 +257,20 @@ export type Block = { kind: 'block'; body: readonly Stmt[]; pos: Pos };
 // with `negate`; `STATEMENT if T;` is one arm with `modifier`, its body
 // the statement.
 export type Arm = { test: Expr; negate?: true; body: readonly Stmt[]; pos: Pos };
-export type If = { kind: 'if'; arms: readonly Arm[]; otherwise?: readonly Stmt[]; modifier?: true; pos: Pos };
+// With `joined`, `EXPR or die LIST;` and its kin (step 16d, D260): a
+// modifier written the other way round, whose test may declare a `my` for
+// what follows, as a statement's own expression may.
+export type If = { kind: 'if'; arms: readonly Arm[]; otherwise?: readonly Stmt[]; modifier?: true; joined?: true; pos: Pos };
 
 // A loop's label, `NAME:` (D61).
 export type Label = { name: string; pos: Pos };
 
 // `while (T) { }`, and `until` with `negate`; `STATEMENT while T;` with
 // `modifier`, its body the statement, which tests first all the same.
-export type While = { kind: 'while'; test: Expr; negate?: true; body: readonly Stmt[]; label?: Label; modifier?: true; pos: Pos };
+// With `post`, `do { } while T;` and `do { } until T;` (step 16d, D253):
+// the block first and then the test, its body one `block`; no loop to
+// perl, so no `last` or `next` is for it, and it takes no label.
+export type While = { kind: 'while'; test: Expr; negate?: true; body: readonly Stmt[]; label?: Label; modifier?: true; post?: true; pos: Pos };
 
 // `for (FIRST; TEST; EACH) { }`: FIRST and EACH are expressions with
 // commas between them (D60), and no TEST is true.
@@ -217,7 +297,33 @@ export type Param = { my?: My; op?: string; default?: Expr; slurpy?: true; hash?
 
 // `sub name(params) { body }`. `pos` is the word `sub`'s, `named` the
 // name's, and `end` the closing brace's.
-export type Sub = { kind: 'sub'; name: string; params: readonly Param[]; body: readonly Stmt[]; pos: Pos; named: Pos; end: Pos };
+// A sub with no name (step 14) has `anon`, and a name made for it that no
+// named sub can have, for the generated C.
+export type Sub = { kind: 'sub'; name: string; params: readonly Param[]; body: readonly Stmt[]; pos: Pos; named: Pos; end: Pos; anon?: true; method?: Method };
+
+// Step 17a. What a sub of a class is: a `method`, a `my method`
+// (`lexical`), an `ADJUST` block, the reader or the writer of a field
+// (made by the parser from its attribute, a method of one statement), or
+// the fields of a class, `init`, which the constructor calls with the
+// places of the class's own parameters, and whose body the parser has
+// made of the fields' defaults, as statements, for the walks alone. `cls`
+// is the class's name.
+// `bare` is a method written with no signature (an empty one of those is
+// T731's).
+// `classsub` is a class method, a `sub` in a class's block (D323).
+export type Method = { cls: string; how: 'method' | 'lexical' | 'adjust' | 'reader' | 'writer' | 'init' | 'classsub'; field?: Field; bare?: true };
+
+// `field $x`, `field @a`, `field %h`, in a class's block (step 17a), with
+// its attributes and its default: `op` is `=`, `//=` or `||=`. `param` is
+// the name `new` takes it by.
+export type Attribute = { name: string; pos: Pos };
+export type Field = { kind: 'field'; var: My | MyArray; param?: Attribute; reader?: Attribute; writer?: Attribute; op?: string; default?: Expr; pos: Pos };
+
+// `class NAME { ... }` and `class NAME :isa(PARENT) { ... }` (step 17a):
+// its block holds declarations alone (D171), the fields and the subs in
+// the order written, the readers and writers each after its field; `init`
+// is the sub of its fields.
+export type Class = { kind: 'class'; name: string; isa?: Attribute; body: readonly (Field | Sub)[]; init: Sub; pos: Pos; named: Pos };
 
 // `return;` and `return value;`.
 export type Return = { kind: 'return'; value?: Expr; pos: Pos };
@@ -228,7 +334,7 @@ export type Return = { kind: 'return'; value?: Expr; pos: Pos };
 export type Try = { kind: 'try'; body: readonly Stmt[]; var: My; handler: readonly Stmt[]; pos: Pos };
 
 export type Loop = While | For | Foreach;
-export type Stmt = Use | Pragma | Call | Do | Block | If | While | For | Foreach | Jump | Sub | Return | Try;
+export type Stmt = Use | Pragma | Call | Do | Block | If | While | For | Foreach | Jump | Sub | Return | Try | Class | Exit;
 
 // `end` is where the file ends, for a diagnostic about what isn't there.
 export type Program = { kind: 'program'; body: readonly Stmt[]; end: Pos };

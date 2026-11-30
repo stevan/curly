@@ -47,10 +47,14 @@ test is tested apart, on `t/000-say.pl`.)
 | `same-keys-sliced` | `(keys %h)[0]`, one key picked before the sort |
 | `same-hash-into-an-array` | A hash's values, and the hash, copied into an array that is only sorted or counted (step 12a) |
 | `same-hash-into-an-array-shown` | The same, and the array printed once as it is |
+| `same-hash-undef` | A hash made empty by `undef`, by name and through a reference (step 16d) |
+| `same-hash-undef-shown` | An `undef` beside a hash in a list, which is not of it |
 | `same-hash-into-an-array-element` | The same, and one element of the copy read |
 | `same-hash-loop-unread` | A loop or a `map` over a hash whose block never reads what it is handed; a hash handed to a sub whose last parameter is a hash (step 12b) |
 | `same-hash-loop-read` | The same loops, the value read each way it can be, and a `grep`, which hands its list on |
 | `same-hash-to-a-list-parameter` | A hash handed to a sub that takes a list |
+| `same-hash-anon-parameter` | A hash as the last parameter of a sub with no name: no order shows (step 14) |
+| `same-hash-anon-parameter-shown` | The same sub, whose body prints its hash's keys unsorted: the reading rule fails it |
 | `same-hash-in-string` | A hash inside a string that runs code |
 | `same-scalar-each` | `scalar(each %h)`, which is a key and not a count |
 | `same-scalar-reverse` | `scalar reverse keys %h` |
@@ -58,6 +62,9 @@ test is tested apart, on `t/000-say.pl`.)
 | `same-sort-variable` | `&$sort(keys %h)`: a variable called sort |
 | `same-two-headers` | Two `# args:` lines, which `t/run.sh` and the check read differently |
 | `same-env-seed` | `# env: PERL_HASH_SEED=0`, which would turn the seeds off |
+| `same-env-machine` | A variable of the machine's the test did not set, `HOME`: perl is not given it (step 21, D220) |
+| `same-env-knob` | The collector's knobs are given to perl as to the program (D220) |
+| `same-env-path` | `PATH` is `/usr/bin:/bin` for perl and the program on every machine, not the machine's own (the review of step 21a, D223) |
 | `same-limit` | A limit that isn't a whole number of seconds |
 | `same-cr-header` | A `# kind:` after a carriage return, which only Python takes for a new line |
 | `dies-ok` | A good `dies` test |
@@ -81,6 +88,7 @@ test is tested apart, on `t/000-say.pl`.)
 | `warns-undef` | An undef in `warn`'s list is a warning of perl's |
 | `warns-died` | A `warns` test that dies: it is a `dies` test |
 | `dies-perl-warns` | A `dies` test in which perl also warns: the hole "The checks themselves" left for step 15 |
+| `dies-exits` | A `dies` test that writes to stderr and exits 255 with no `die`: the hole left for step 21 (D220) |
 | `fault-warned-ok` | A fault after a `warn`, the warn the start of perl's stderr (`.stderr` stands in for it) |
 | `fault-warned-wrong` | A fault after the program wrote to stderr what perl does not |
 | `same-heredoc-ok` | A heredoc, a `q{}` and a `qw()` holding an apostrophe, a `%` and the words `keys` and `values`: none is code (step 16a) |

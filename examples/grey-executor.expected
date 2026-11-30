@@ -1,0 +1,274 @@
+# 003-executor.t
+ok 1 - ... got the expected data: ['ping(10)', 'pong(9)', 'ping(8)', 'pong(7)', 'ping(6)', 'pong(5)', 'ping(4)', 'pong(3)', 'ping(2)', 'pong(1)', 'ping(0)']
+# 006-executor-edge-cases.t
+# basic callback execution
+ok 2 - ... three callbacks queued: '3'
+ok 3 - ... not done yet: '0'
+ok 4 - ... all callbacks executed: '0'
+ok 5 - ... is done: '1'
+ok 6 - ... callbacks executed in order: ['1', '2', '3']
+# callbacks added during tick
+ok 7 - ... first tick executed only initial callbacks: ['1', '2']
+ok 8 - ... second tick executed callback added during first tick: ['1', '2', '3']
+# exception handling preserves callbacks
+ok 9 - ... correct exception message: 'callback error
+'
+ok 10 - ... only first callback executed: ['1']
+ok 11 - ... remaining callback preserved: '1'
+ok 12 - ... remaining callback executed after exception: ['1', '3']
+# multiple exceptions
+ok 13 - ... first exception caught: 'error 1
+'
+ok 14 - ... two callbacks remain after first exception: '2'
+ok 15 - ... second exception caught: 'error 2
+'
+ok 16 - ... one callback remains after second exception: '1'
+ok 17 - ... successful callbacks executed: ['1', '4']
+# set_next prevents circular chain
+ok 18 - ... circular chain prevented: 'Circular executor chain detected: setting next would create a cycle
+'
+ok 19 - ... exe2->next remains undef: undef
+# chain with work executes correctly
+ok 20 - ... chain with work executed correctly: ['exe1-callback1', 'exe1-callback2', 'exe2-callback2', 'exe2-callback1']
+# find_next_undone with chain
+ok 21 - ... no work found in chain: undef
+ok 22 - ... found work in exe2: Executor
+ok 23 - ... found work in exe1: Executor
+# collect_all with chain
+ok 24 - ... collected both executors: '2'
+ok 25 - ... exe1 in collection: true
+ok 26 - ... exe2 in collection: true
+# long chain without cycle
+ok 27 - ... found work at end of long chain: Executor
+ok 28 - ... collected all 101 executors: '101'
+# ping-pong between executors
+ok 29 - ... ping-pong executed correctly: ['ping(5)', 'pong(4)', 'ping(3)', 'pong(2)', 'ping(1)', 'pong(0)']
+# self-referential executor prevented
+ok 30 - ... self-reference prevented: 'Circular executor chain detected: setting next would create a cycle
+'
+ok 31 - ... next remains undef: undef
+# three-way chain
+ok 32 - ... all three executors ran: ['1', '2', '3']
+# empty executor run
+ok 33 - ... empty executor run completed: pass
+ok 34 - ... executor is done: '1'
+# diag with chain
+ok 35 - ... diag completed with chain: pass
+# 007-executor-set-next-safety.t
+# set_next to undef
+ok 36 - ... next is undef: undef
+# set_next simple chain
+ok 37 - ... exe1->next is exe2: Executor
+ok 38 - ... exe2->next is undef: undef
+# set_next self-reference
+ok 39 - ... correct exception message: 'Circular executor chain detected: setting next would create a cycle
+'
+# set_next two-executor cycle
+ok 40 - ... correct exception message: 'Circular executor chain detected: setting next would create a cycle
+'
+ok 41 - ... exe2->next remains undef: undef
+# set_next three-executor cycle
+ok 42 - ... correct exception message: 'Circular executor chain detected: setting next would create a cycle
+'
+ok 43 - ... exe3->next remains undef: undef
+# set_next long chain cycle
+ok 44 - ... correct exception message: 'Circular executor chain detected: setting next would create a cycle
+'
+ok 45 - ... exe5->next remains undef: undef
+# set_next to executor with existing cycle
+ok 46 - ... correct exception for creating cycle: 'Circular executor chain detected: setting next would create a cycle
+'
+ok 47 - ... exe1->next is exe2: Executor
+# replacing next
+ok 48 - ... initially exe1->next is exe2: Executor
+ok 49 - ... after set_next, exe1->next is exe3: Executor
+# complex chain rearrangement
+ok 50 - ... exe1 -> exe2: Executor
+ok 51 - ... exe2 -> exe3: Executor
+ok 52 - ... exe3 -> exe4: Executor
+ok 53 - ... exe1 now points to exe4: Executor
+ok 54 - ... exe2 still points to exe3: Executor
+# 019-promise-basic.t
+# promise creation
+ok 55 - created a Promise: true
+ok 56 - correct type isa Promise: Promise
+ok 57 - starts in IN_PROGRESS state: 'in progress'
+ok 58 - is_in_progress returns true: true
+ok 59 - is_resolved returns false: true
+ok 60 - is_rejected returns false: true
+ok 61 - result is undef initially: undef
+ok 62 - error is undef initially: undef
+# promise resolution
+ok 63 - status is RESOLVED: 'resolved'
+ok 64 - is_resolved returns true: true
+ok 65 - is_in_progress returns false: true
+ok 66 - is_rejected returns false: true
+ok 67 - result is set correctly: '42'
+ok 68 - then callback received correct value: '42'
+# promise rejection
+ok 69 - status is REJECTED: 'rejected'
+ok 70 - is_rejected returns true: true
+ok 71 - is_in_progress returns false: true
+ok 72 - is_resolved returns false: true
+ok 73 - error is set correctly: 'error message'
+ok 74 - catch callback received correct error: 'error message'
+# promise chaining
+ok 75 - chained promises execute in order with correct values: ['first:5', 'second:10', 'third:11']
+# then with only resolve callback
+ok 76 - resolve callback executed: 'success'
+# multiple then calls on same promise
+ok 77 - all then callbacks are executed: ['a:42', 'b:42', 'c:42']
+# then called after promise is resolved
+ok 78 - then callback executes even when added after resolution: '10'
+# then called after promise is rejected
+ok 79 - catch callback executes even when added after rejection: 'error'
+# 020-promise-advanced.t
+# promise flattening
+ok 80 - promise returned from then is flattened correctly: ['first:5', 'second:10']
+# error in then callback propagates
+ok 81 - error from then callback caught: 'intentional error'
+# error propagation through chain
+ok 82 - error skips intermediate then callbacks until caught: ['first', 'caught:error']
+# rejection propagation through chain
+ok 83 - rejection propagates directly to catch handler: ['caught:initial error']
+# catch handler recovery
+ok 84 - catch handler can recover and continue promise chain: ['caught', 'continued:100']
+# nested promise flattening
+ok 85 - deeply nested promises are flattened: '21'
+# promise returned from catch handler
+ok 86 - promise returned from catch handler is flattened: '999'
+# empty catch handler
+ok 87 - promise with rejection and no catch handler does not crash: pass
+# 021-promise-edge-cases.t
+# double resolve throws error
+ok 88 - double resolve throws error: 'Cannot resolve promise: Promise is already resolved
+'
+ok 89 - original value preserved: '42'
+# double reject throws error
+ok 90 - double reject throws error: 'Cannot reject promise: Promise is already rejected
+'
+ok 91 - original error preserved: 'first error'
+# resolve after reject throws error
+ok 92 - resolve after reject throws error: 'Cannot resolve promise: Promise is already rejected
+'
+ok 93 - status remains REJECTED: 'rejected'
+# reject after resolve throws error
+ok 94 - reject after resolve throws error: 'Cannot reject promise: Promise is already resolved
+'
+ok 95 - status remains RESOLVED: 'resolved'
+# executor parameter type checking
+ok 96 - invalid executor type throws error: 'Invalid 'executor' parameter for Promise: Expected an Executor object, got: scalar
+'
+# resolving with undef
+ok 97 - can resolve with undef value: undef
+ok 98 - result is undef: undef
+ok 99 - promise is resolved: true
+# rejecting with undef
+ok 100 - can reject with undef error: undef
+ok 101 - error is undef: undef
+ok 102 - promise is rejected: true
+# promise without executor runs synchronously
+ok 103 - callback executed: '10'
+# deep promise chaining
+ok 104 - deep chain calculates correctly: '13.5'
+# promise resolving to another promise value
+ok 105 - promise1 is resolved: true
+# 031-promise-timeout.t
+# timeout - promise resolves before timeout
+ok 106 - promise resolved before timeout: 'Success: Done!'
+ok 107 - at least 50ms elapsed (>= 50): '50'
+ok 108 - less than 100ms elapsed (< 100): '50'
+# timeout - promise times out
+ok 109 - promise timed out: 'Error: Timeout after 30ms'
+ok 110 - at least 30ms elapsed (timed out) (>= 30): '50'
+# timeout - promise rejects before timeout
+ok 111 - promise rejected before timeout: 'Error: Failed!'
+ok 112 - at least 50ms elapsed (>= 50): '50'
+ok 113 - less than 100ms elapsed (< 100): '50'
+# timeout - immediately resolved promise
+ok 114 - immediately resolved promise works with timeout: 'Success: Immediate!'
+ok 115 - minimal time elapsed (no delays scheduled) (< 5): '0'
+# delay - basic delayed resolution
+ok 116 - delayed promise resolved with correct value: 'Hello'
+ok 117 - at least 10ms elapsed (>= 10): '10'
+ok 118 - less than 30ms elapsed (< 30): '10'
+# delay - chaining with transformations
+ok 119 - delayed promise chains correctly: '13'
+ok 120 - at least 10ms elapsed (>= 10): '10'
+ok 121 - less than 30ms elapsed (< 30): '10'
+# delay - zero delay
+ok 122 - zero delay works (enforced minimum of 1ms): 'Immediate'
+ok 123 - completes quickly (< 10ms) (< 10): '0'
+# delay - chaining multiple delays
+ok 124 - multiple delays chain correctly: ['A', 'B']
+not ok 125 - at least 15ms elapsed (10+5) (>= 15): '14'
+ok 126 - less than 40ms elapsed (< 40): '14'
+# timeout - delayed promise completes before timeout
+ok 127 - delayed promise completes before timeout: 'Got: Success'
+ok 128 - at least 20ms elapsed (>= 20): '20'
+ok 129 - less than 50ms elapsed (no timeout) (< 50): '20'
+# timeout - delayed promise times out
+ok 130 - delayed promise times out: 'Error: Timeout after 30ms'
+ok 131 - at least 30ms elapsed (timed out) (>= 30): '100'
+# timeout - complex promise chain
+ok 132 - complex chain with timeouts works: ['User_123', 'Post1,Post2']
+ok 133 - at least 25ms elapsed (10+15) (>= 25): '25'
+ok 134 - less than 60ms elapsed (< 60): '25'
+# timeout - invalid executor type
+ok 135 - rejects non-ScheduledExecutor: 'Invalid executor for timeout: Expected a ScheduledExecutor, got: Executor
+'
+# delay - invalid executor type
+ok 136 - rejects non-ScheduledExecutor: 'Invalid executor for delay: Expected a ScheduledExecutor, got: Executor
+'
+# timeout - timer cancellation
+ok 137 - timeout timer was cancelled after resolution: '0'
+ok 138 - promise resolved successfully: 'Success: Done!'
+# timeout - multiple handlers
+ok 139 - multiple handlers work on timeout promise: ['Handler1: Done!', 'Handler2: Done!', 'Handler3: Done!']
+# 032-scheduled-executor.t
+# ScheduledExecutor construction
+ok 140 - the object isa ScheduledExecutor: ScheduledExecutor
+ok 141 - ScheduledExecutor extends Executor isa Executor: ScheduledExecutor
+ok 142 - starts with current monotonic time: true
+ok 143 - starts with no timers: '0'
+# schedule_delayed basic functionality
+ok 144 - callbacks not executed yet: []
+ok 145 - callbacks executed in time order: ['B', 'A', 'C']
+ok 146 - at least 150ms elapsed (>= 150): '150'
+ok 147 - but less than 250ms (with margin) (< 250): '150'
+# wait() sleeps for duration
+ok 148 - at least 50ms elapsed (>= 50): '50'
+ok 149 - but less than 100ms (< 100): '50'
+# cancel scheduled callback
+ok 150 - cancel_scheduled returns 1 for success: '1'
+ok 151 - cancelled callback did not execute: ['A', 'C']
+# cancel non-existent timer
+ok 152 - cancel_scheduled returns 0 for non-existent timer: '0'
+# immediate callbacks (delay 0)
+ok 153 - delay-0 callback executes first: ['immediate', 'delayed']
+# callbacks can schedule more callbacks
+ok 154 - nested callback executes: ['first', 'nested']
+# empty executor completes immediately
+ok 155 - completes quickly (< 10ms) (< 10): '0'
+ok 156 - run() completed without hanging: pass
+# multiple callbacks at same time
+ok 157 - all three callbacks executed: '3'
+ok 158 - all callbacks fired: ['A', 'B', 'C']
+# schedule_delayed works with next_tick
+ok 159 - next_tick callbacks run before delayed timers: ['tick1', 'tick2', 'delayed2', 'delayed1']
+# schedule_delayed returns unique IDs
+ok 160 - ID 1 and 2 are different: '1'
+ok 161 - ID 2 and 3 are different: '2'
+ok 162 - ID 1 and 3 are different: '1'
+# timer tracking
+ok 163 - executor tracks scheduled timers: '2'
+ok 164 - executor empty after all timers fire: '0'
+# has_active_timers
+ok 165 - no active timers initially: true
+ok 166 - has active timers after scheduling: true
+ok 167 - no active timers after run completes: true
+# should_wait calculation
+ok 168 - should_wait is 0 with no timers: '0'
+ok 169 - should_wait is positive with pending timer (> 0): '0.1'
+not ok 170 - should_wait is <= 100ms (0.1s) (<= 0.1): '0.1'
+1..170

@@ -1,0 +1,2 @@
+t/7019-review-substr-argument-of-new.pl:14:5: a later part of the arguments of A->new can change $v, which an earlier part names: perl reads it after the change; take the value into a my first
+exit: 1

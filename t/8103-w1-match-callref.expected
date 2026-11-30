@@ -1,0 +1,2 @@
+t/8103-w1-match-callref.pl:6:18: a later part of a call through a reference can change $x, which an earlier part names: perl reads it after the change; take the value into a my first
+exit: 1

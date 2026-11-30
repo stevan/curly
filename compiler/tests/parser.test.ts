@@ -319,7 +319,8 @@ test('what a loop may not be', () => {
     refused('for $x (1) { }', 'for $x (...) borrows a variable from outside the loop: for my $x (...)', 1, 5);
     refused('foreach my ($k, $v) (1, 2) { }', 'foreach my (...) takes a list several values at a time, which is not in the language', 1, 12);
     refused('for my $x 1 { }', "expected '(' after for my $x, found 1", 1, 11);
-    refused('do { } while ($x);', "'do' is not in the language", 1, 1);
+    refused('do { } for 1;', "do { ... } is in the language followed by while or until, found 'for': do BLOCK as a value is not (D253)", 1, 8);
+    refused('do 1;', "'do' is not in the language", 1, 1);
     refused('while ($x) say 1;', "expected '{', found 'say'", 1, 12);
     refused('while $x { }', "expected '(' after while, found '$x'", 1, 7);
     refused('while ($x) { } else { }', 'else without an if before it', 1, 16);
@@ -357,8 +358,9 @@ test('last and next are statements: alone, with a label, under if or unless (T12
     refused('say last;', value('last'), 1, 5);
     refused('my $v = next;', value('next'), 1, 9);
     refused('$x = $y ? last : next;', value('last'), 1, 11);
-    refused('$x++ and last;', value('last'), 1, 10);
-    refused('$x == 2 or next;', value('next'), 1, 12);
+    // Joined to a statement by a word operator, they are in since step 16d
+    // (D260): `$x++ and last;` is `last if $x++;`.
+    refused('$x++ and last + 1;', after('last'), 1, 15);
     refused('last if $x while $y;', "expected ';', found 'while'", 1, 12);
 });
 
@@ -452,7 +454,7 @@ test('use takes a version, or a pragma and its arguments', () => {
 
 test('where an operand is wanted', () => {
     const wanted = (found: string) => `expected a value, found ${found}`;
-    refused('say;', wanted("';'"), 1, 4);
+    refused('say;', 'say with no argument: perl prints $_, and the language has no implicit $_ (D85); write say $_ ...;', 1, 4);
     refused('say 1 + ;', wanted("';'"), 1, 9);
     refused('say 1 +', wanted('the end of the file'), 1, 8);
     refused('say -;', wanted("';'"), 1, 6);
@@ -479,8 +481,11 @@ test('where an operator or an end is wanted', () => {
     refused('say (1) (2);', "expected ';', found '('", 1, 9);
     refused('say 1 + (2 3);', "expected ')', found 3", 1, 12);
     // One of perl's operators that is a word.
-    refused('say 1 isa 2;', "'isa' is not in the language yet", 1, 7);
+    refused('say 1 isa 2;', "after isa comes a class's name, found 2: a class named by what a value holds is not in the language", 1, 11);
     refused('say lt 1;', "expected a value, found 'lt'", 1, 5);
+    refused('my $r = bless {}, "Foo";', "'bless' is not in the language (D19)", 1, 9);
+    refused('say wantarray;', "'wantarray' is not in the language (D18)", 1, 5);
+    refused('say for 1, 2;', 'say with no argument: perl prints $_, and the language has no implicit $_ (D85); write say $_ ...;', 1, 5);
     refused('say 1 foo 2;', "expected ';', found 'foo'", 1, 7);
 });
 
@@ -681,7 +686,7 @@ test('sort LIST and sort { } LIST', () => {
     const last = sort.body[1]!;
     assert.ok(last.kind === 'do' && last.expr.kind === 'binary');
     assert.deepEqual([sort.a?.name, sort.b?.name, sort.body.map(s => s.kind), last.expr.op, sort.items.map(i => i.kind)], ['a', 'b', ['do', 'do'], 'or', ['array', 'int']]);
-    refused('my @r = sort(@a);', 'sort takes no brackets of its own: sort LIST, or sort { ... } LIST', 1, 13);
+    refused('my @r = sort (@a);', 'sort, a blank and a bracket: perl warns that it is read as a function, and the brackets hold all of its list; write sort(...) or sort LIST', 1, 14);
     refused('my @r = sort f(), 1;', 'f first after sort: perl takes a word there for the name of a sub that compares, or for a string; put a + before it, or give sort a block', 1, 14);
     refused('my @r = sort $x, 1;', '$x first after sort: perl takes a scalar there for a sub that compares; put a + before it, or give sort a block', 1, 14);
     refused('my @r = sort { say $a } @a;', "sort's block ends in an expression, which is its value", 1, 16);
@@ -768,4 +773,34 @@ test('a slice of a hash, a slice on the left, and a hash as the last parameter',
     assert.ok(said?.kind === 'call' && said.args[0]?.kind === 'interp');
     const parts = said.args[0].parts;
     assert.deepEqual(parts.map(p => p.kind === 'elem' && [p.name, p.hash, p.index.kind, p.index.kind === 'str' ? p.index.value : p.index.kind === 'var' && p.index.name]), [['h', true, 'str', 'a'], ['h', true, 'var', 'k']]);
+});
+
+// Step 17a: a class's block, its fields' attributes, and method calls.
+test('a class: its declarations, readers and writers made as methods, and the fields of init', () => {
+    const [c] = parse(lex("class P :isa(Q) { field $x :param(ex) :reader = 1; field @a; method m($v) { $v } my method n { 1 } ADJUST { 2 } }")).body;
+    assert.ok(c?.kind === 'class');
+    assert.equal(c.isa?.name, 'Q');
+    assert.deepEqual(c.body.map(b => (b.kind === 'field' ? `field ${b.var.name}` : `${b.method!.how} ${b.name}`)), ['field x', 'reader x', 'field a', 'method m', 'lexical n', 'adjust ADJUST']);
+    const f = c.body[0]!;
+    assert.ok(f.kind === 'field');
+    assert.deepEqual([f.param?.name, f.reader?.name, f.op], ['ex', 'x', '=']);
+    assert.equal(c.init.body.length, 1);
+    refused('class P { field $x :param :param; }', ':param twice on one field (T434)', 1, 28);
+    refused('class P { say 1; }', "'say' in a class's block: it holds field, method, my method and ADJUST, and perl runs anything else where the block stands (D171, T408)", 1, 11);
+    refused('method m { 1 }', "method outside a class's block: it is a declaration of a class, class NAME { method ... }", 1, 1);
+});
+
+test('a method call, SUPER and a my method; new on a class\'s name; isa', () => {
+    const [s] = parse(lex('$o->m(1)->SUPER::n->&k; P->new(a => 1); $o isa A::B;')).body;
+    assert.ok(s?.kind === 'do' && s.expr.kind === 'methcall');
+    assert.deepEqual([s.expr.name, s.expr.lexical, s.expr.invocant.kind === 'methcall' && s.expr.invocant.super], ['k', true, true]);
+    // A call on a class's name, and `$c->new`, are the resolver's to judge
+    // (D323): a class method's call, and a new on what may name a class.
+    const [c] = parse(lex('P->m(1); $o->new(a => 1); __CLASS__->m;')).body;
+    assert.ok(c?.kind === 'do' && c.expr.kind === 'classcall' && c.expr.cls === 'P' && c.expr.name === 'm');
+    const [, v, k] = parse(lex('P->m(1); $o->new(a => 1); __CLASS__->m;')).body;
+    assert.ok(v?.kind === 'do' && v.expr.kind === 'new' && v.expr.via?.name === 'o');
+    assert.ok(k?.kind === 'do' && k.expr.kind === 'classcall' && k.expr.cls === undefined);
+    refused('$o->SUPER::new;', "->SUPER::new: new is called on a class's name (D173): NAME->new(...), or __CLASS__->new(...) in a method, or $c->new(...) on a class method's first parameter (D323)", 1, 5);
+    refused('my $x = !$o isa P;', "'!' before 'isa': perl warns of a precedence problem; write !(... isa ...)", 1, 9);
 });

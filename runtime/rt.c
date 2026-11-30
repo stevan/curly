@@ -8,6 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include "rt.h"
 
 // 2^53: a double holds every whole number below it, and not every one
@@ -31,8 +34,11 @@
 // garbage, and a collection frees it.
 //
 // The rule everything here leans on: a value the program can still use is
-// in a slot whenever a collection can happen, and one can happen only
-// inside `str_new`. So a runtime function allocates at most once, as the
+// in a slot whenever a collection can happen, and one can happen in
+// `block_new` (so in every allocation of a string, array, hash, reference,
+// code, object or handle: `str_new` and the rest go through it), in
+// `file_open`'s own `rt_collect` calls (file.c), and in the regex matcher's
+// memory check when a heap cap is set (regex.c). So a runtime function allocates at most once, as the
 // last thing it does (its operands are still in its caller's slots, and
 // what it makes is in a slot before anything allocates again), or it
 // opens a frame of its own for what it makes.
@@ -45,11 +51,41 @@ typedef struct rt_block {
 
 #define REACHED ((uint64_t)1)
 #define IS_ARRAY ((uint64_t)2)
+#define IS_BUFFER ((uint64_t)4)
+
+// A string `.=` made (D326): its header is followed by the block that
+// holds its bytes, its owner, which it keeps alive. The owner is a buffer:
+// this header again (its own owner), then its room, then the bytes. Every
+// string of one buffer begins at the buffer's first byte, and the bytes
+// below `used` are never written again; past it is room for the next
+// append.
+typedef struct {
+    uint64_t used;
+    uint64_t room;
+} rt_room;
+
+static rt_block **owner_of(const rt_str *s) {
+    return (rt_block **)(s + 1);
+}
+
+static rt_room *room_of(rt_block *buffer) {
+    return (rt_room *)((char *)(buffer + 1) + sizeof(rt_str) + sizeof(rt_block *));
+}
+
+static const rt_str *slice_new(rt_block *block, rt_block *owner, const char *bytes, uint64_t len, uint64_t chars) {
+    rt_str *s = (rt_str *)(block + 1);
+    s->len = len;
+    s->chars = chars;
+    s->bytes = bytes;
+    s->where = RT_STR_SLICE;
+    *owner_of(s) = owner;
+    return s;
+}
 
 // An array's values are storage of its own, which grows; it is counted
 // with the block against the cap.
 static uint64_t storage(const rt_array *a) {
-    return a->room * sizeof(rt_value) + a->slots * sizeof(uint32_t);
+    return (a->front + a->room) * sizeof(rt_value) + a->slots * sizeof(uint32_t);
 }
 
 // With no knob set, the first collection comes after this many bytes, and
@@ -61,7 +97,8 @@ static void free_list(rt_block *list) {
     while (list) {
         rt_block *next = list->next;
         if (list->marked & IS_ARRAY) {
-            free(((rt_array *)(list + 1))->items);
+            rt_array *a = (rt_array *)(list + 1);
+            free(a->items == NULL ? NULL : a->items - a->front);
             free(((rt_array *)(list + 1))->index);
         }
         free(list);
@@ -75,16 +112,26 @@ static void sorts_release_to(rt_ctx *cx, struct rt_sort *keep);
 static void unwind_frozen(rt_ctx *cx, rt_array *a);
 static void unwind_thawed(rt_ctx *cx, rt_array *a);
 static void unwind_release(rt_ctx *cx);
+// file.c's (step 21b): every file closed, as the program ends; and the
+// files whose handles a collection did not reach, before its sweep.
+static void files_release(rt_ctx *cx);
+static void files_reap(rt_ctx *cx);
+// How many lines the file read last has given since it was closed last.
+static uint64_t file_lines(rt_ctx *cx);
 
 static void release(rt_ctx *cx) {
     sorts_release(cx);
     unwind_release(cx);
+    files_release(cx);
     free_list(cx->heap);
     free_list(cx->dead);
     cx->heap = NULL;
     cx->dead = NULL;
     free(cx->marks);
     cx->marks = NULL;
+    free(cx->read_buf);
+    cx->read_buf = NULL;
+    cx->read_room = 0;
     cx->marking = cx->mark_room = 0;
 }
 
@@ -109,6 +156,7 @@ void rt_enter(rt_ctx *cx, rt_frame *frame, rt_value *slots, uint64_t count) {
     frame->prev = cx->frames;
     frame->count = count;
     frame->slots = slots;
+    frame->live = frame->base = frame->top = 0;
     cx->frames = frame;
 }
 
@@ -142,8 +190,12 @@ static void mark(rt_ctx *cx, rt_value v) {
     case RT_TAG_STR:
         if (v.as.s->where == RT_STR_DEAD) rt_internal(cx, "a slot holds a string that was collected");
         if (v.as.s->where == RT_STR_HEAP) ((rt_block *)v.as.s - 1)->marked |= REACHED;
+        if (v.as.s->where == RT_STR_SLICE) {
+            ((rt_block *)v.as.s - 1)->marked |= REACHED;
+            (*owner_of(v.as.s))->marked |= REACHED;
+        }
         return;
-    case RT_TAG_ARRAY: case RT_TAG_HASH: case RT_TAG_AREF: case RT_TAG_HREF: case RT_TAG_CELL: case RT_TAG_SREF:
+    case RT_TAG_ARRAY: case RT_TAG_HASH: case RT_TAG_AREF: case RT_TAG_HREF: case RT_TAG_CELL: case RT_TAG_SREF: case RT_TAG_CODE: case RT_TAG_OBJ: case RT_TAG_GLOB:
         mark_container(cx, v.as.a);
         return;
     default:
@@ -153,17 +205,30 @@ static void mark(rt_ctx *cx, rt_value v) {
 
 void rt_collect(rt_ctx *cx) {
     cx->collections += 1;
+    // Before anything is freed: the character cursor's string may be (D322).
+    cx->generation += 1;
     // Mark: every slot of every frame, and from a container to every value
     // it holds, by a stack of the runtime's own (step 13a): a chain of
     // references a million long takes no more of C's stack than one.
     cx->marking = 0;
     for (rt_frame *frame = cx->frames; frame; frame = frame->prev) {
+        // The slots nothing will read again, emptied (T700).
+        if (frame->top != 0) {
+            if (frame->live > frame->base || frame->base > frame->top || frame->top > frame->count) rt_internal(cx, "a frame says it uses slots it does not have");
+            memset(frame->slots + frame->live, 0, (frame->base - frame->live) * sizeof(rt_value));
+            memset(frame->slots + frame->top, 0, (frame->count - frame->top) * sizeof(rt_value));
+        }
         for (uint64_t k = 0; k < frame->count; k++) mark(cx, frame->slots[k]);
     }
+    // The core of the object system (step 17a; D182).
+    for (int k = 0; k < 3; k++) mark(cx, cx->core[k]);
     while (cx->marking > 0) {
         rt_array *a = cx->marks[--cx->marking];
         for (uint64_t n = 0; n < a->count; n++) mark(cx, a->items[n]);
     }
+    // A handle nothing reached: its file is closed, what was written to
+    // it written (step 21b, D276).
+    files_reap(cx);
     // Sweep: what was not reached is poisoned, and freed; or, under the
     // poison knob, kept where nothing will be put in its place.
     uint64_t live = 0;
@@ -184,15 +249,17 @@ void rt_collect(rt_ctx *cx) {
             rt_array *a = (rt_array *)(block + 1);
             cx->held -= storage(a);
             block->size -= storage(a);
-            free(a->items);
+            free(a->items == NULL ? NULL : a->items - a->front);
             free(a->index);
             a->items = NULL;
             a->index = NULL;
-            a->count = a->room = a->slots = 0;
+            a->count = a->room = a->slots = a->front = 0;
             a->dead = 1;
         } else {
+            // A buffer's bytes are poisoned with it; a header of one has none.
             rt_str *s = (rt_str *)(block + 1);
-            memset((char *)(s + 1), '~', s->len);
+            if (block->marked & IS_BUFFER) memset((char *)(room_of(block) + 1), '~', room_of(block)->used);
+            else if (s->where != RT_STR_SLICE) memset((char *)(s + 1), '~', s->len);
             s->where = RT_STR_DEAD;
         }
         if (cx->poison) {
@@ -225,10 +292,18 @@ static uint64_t knob(const char *name, uint64_t most) {
 }
 
 int rt_run(void (*body)(rt_ctx *cx), const char *file) {
-    rt_ctx cx = { .file = file, .threshold = FIRST_COLLECTION };
+    return rt_run_args(body, file, 0, NULL);
+}
+
+// With the program's arguments, for `@ARGV` (step 21).
+int rt_run_args(void (*body)(rt_ctx *cx), const char *file, int argc, char **argv) {
+    rt_ctx cx = { .file = file, .threshold = FIRST_COLLECTION, .argc = argc, .argv = argv };
     cx.stress = knob("CURLY_GC_STRESS", UINT32_MAX);
     cx.poison = knob("CURLY_GC_POISON", 1);
     cx.cap = knob("CURLY_HEAP_CAP", (uint64_t)1 << 62);
+    // The virtual clock (D206): `time` is this, always, when it is set.
+    cx.clock = knob("CURLY_TIME", (uint64_t)INT64_MAX);
+    cx.re_plain = knob("CURLY_RE_PLAIN", 1);
     // The limit on recursion is counted, and must be reached before the C
     // stack ends (D68): so the stack has to be what the count assumes.
     struct rlimit stack;
@@ -316,24 +391,65 @@ static uint32_t decode(const char *p, int *size) {
     return (uint32_t)(u[0] & 0x07) << 18 | (uint32_t)(u[1] & 0x3F) << 12 | (uint32_t)(u[2] & 0x3F) << 6 | (u[3] & 0x3F);
 }
 
+// A string past ASCII is walked from wherever is nearest of its start, its
+// end and the context's cursor (D322, review R6), and the cursor is left
+// where the walk ended: so a loop that indexes a string in order, either
+// way, walks it once, and not once for every index. The cursor is a
+// place to start and nothing more, used only when its key is this
+// string's (rt.h says why the key is enough). A number's scratch string
+// is never kept: it lives on the C stack, and is ASCII.
+static int cursor_on(const rt_ctx *cx, const rt_str *s) {
+    return cx->cursor_bytes == s->bytes && cx->cursor_len == s->len && cx->cursor_generation == cx->generation;
+}
+
+static void cursor_set(rt_ctx *cx, const rt_str *s, uint64_t k, uint64_t at) {
+    if (s->where == RT_STR_SCRATCH) return;
+    cx->cursor_bytes = s->bytes;
+    cx->cursor_len = s->len;
+    cx->cursor_generation = cx->generation;
+    cx->cursor_k = k;
+    cx->cursor_at = at;
+}
+
 // The byte at which character number `k` begins, for k from 0 to the
 // string's length.
-static uint64_t offset_of(const rt_str *s, uint64_t k) {
+static uint64_t offset_of(rt_ctx *cx, const rt_str *s, uint64_t k) {
     if (s->len == s->chars) return k;
-    uint64_t at = 0;
-    while (k > 0) {
+    uint64_t here = 0, at = 0;
+    uint64_t far = k;
+    if (cursor_on(cx, s)) {
+        uint64_t d = cx->cursor_k > k ? cx->cursor_k - k : k - cx->cursor_k;
+        if (d < far) { far = d; here = cx->cursor_k; at = cx->cursor_at; }
+    }
+    if (s->chars - k < far) { here = s->chars; at = s->len; }
+    while (here < k) {
         at += 1;
         while (at < s->len && continues(s->bytes[at])) at += 1;
-        k -= 1;
+        here += 1;
     }
+    while (here > k) {
+        at -= 1;
+        while (continues(s->bytes[at])) at -= 1;
+        here -= 1;
+    }
+    cursor_set(cx, s, k, at);
     return at;
 }
 
 // How many characters begin in the first `n` bytes.
-static uint64_t chars_in(const rt_str *s, uint64_t n) {
+static uint64_t chars_in(rt_ctx *cx, const rt_str *s, uint64_t n) {
     if (s->len == s->chars) return n;
-    uint64_t count = 0;
-    for (uint64_t at = 0; at < n; at++) count += !continues(s->bytes[at]);
+    uint64_t count = 0, at = 0;
+    uint64_t far = n;
+    if (cursor_on(cx, s)) {
+        uint64_t d = cx->cursor_at > n ? cx->cursor_at - n : n - cx->cursor_at;
+        if (d < far) { far = d; count = cx->cursor_k; at = cx->cursor_at; }
+    }
+    if (s->len - n < far) { count = s->chars; at = s->len; }
+    for (; at < n; at++) count += !continues(s->bytes[at]);
+    for (; at > n; at--) count -= !continues(s->bytes[at - 1]);
+    // Kept only where a character begins, which is what the cursor says.
+    if (n == s->len || !continues(s->bytes[n])) cursor_set(cx, s, count, n);
     return count;
 }
 
@@ -378,7 +494,7 @@ static const rt_str *to_str(rt_ctx *cx, rt_value v, scratch *number) {
     if (v.tag == RT_TAG_BOOL) return v.as.i ? &STR_TRUE : &STR_FALSE;
     if (v.tag == RT_TAG_UNDEF) rt_fault(cx, "undef where a string is wanted");
     // perl prints an address, in silence (D112, T241).
-    if (v.tag == RT_TAG_AREF || v.tag == RT_TAG_HREF || v.tag == RT_TAG_SREF) rt_fault(cx, "a reference where a string is wanted");
+    if (rt_ref_tag(v.tag)) rt_fault(cx, "a reference where a string is wanted");
     int len = format_number(cx, v, number->bytes);
     number->s.len = (uint64_t)len;
     number->s.chars = (uint64_t)len;
@@ -399,6 +515,15 @@ static int noncharacter(uint32_t c) {
 // warns on a wider one, and neither is what the language prints.
 static void emit_checked(rt_ctx *cx, rt_value v, int newline, int write);
 
+// The faults of printing a string that holds a character past ASCII.
+static void check_text(rt_ctx *cx, const char *bytes, uint64_t len) {
+    int size;
+    for (uint64_t at = 0; at < len; at += (uint64_t)size) {
+        if (noncharacter(decode(bytes + at, &size))) rt_fault(cx, "a noncharacter printed");
+    }
+    if (!cx->out_utf8) rt_fault(cx, "a character past ASCII printed without 'use open'");
+}
+
 static void emit(rt_ctx *cx, rt_value v, int newline) {
     emit_checked(cx, v, newline, 1);
 }
@@ -409,16 +534,10 @@ static void emit_checked(rt_ctx *cx, rt_value v, int newline, int write) {
     char buf[32];
     const char *bytes = buf;
     size_t len;
-    if (v.tag == RT_TAG_STR || v.tag == RT_TAG_BOOL || v.tag == RT_TAG_UNDEF || v.tag == RT_TAG_AREF || v.tag == RT_TAG_HREF || v.tag == RT_TAG_SREF) {
+    if (v.tag == RT_TAG_STR || v.tag == RT_TAG_BOOL || v.tag == RT_TAG_UNDEF || rt_ref_tag(v.tag)) {
         scratch none;
         const rt_str *s = to_str(cx, v, &none);
-        if (s->len != s->chars) {
-            int size;
-            for (uint64_t at = 0; at < s->len; at += (uint64_t)size) {
-                if (noncharacter(decode(s->bytes + at, &size))) rt_fault(cx, "a noncharacter printed");
-            }
-            if (!cx->out_utf8) rt_fault(cx, "a character past ASCII printed without 'use open'");
-        }
+        if (s->len != s->chars) check_text(cx, s->bytes, s->len);
         bytes = s->bytes;
         len = s->len;
     } else {
@@ -529,17 +648,27 @@ static number from_string(rt_ctx *cx, const rt_str *s) {
         return v;
     }
     // The C library reads a decimal as perl does, to the nearest double
-    // (docs/briefs/step2-literals.py). The text from `start` to `stop` is
-    // all it can take: a blank or the string's last NUL comes next.
+    // (docs/briefs/step2-literals.py). It is given a copy of the text from
+    // `start` to `stop`, ended by a NUL: what follows a string's bytes may
+    // be a longer string's (D326), and `strtod` would read on into it.
+    uint64_t n = (uint64_t)(stop - start);
+    char small[128];
+    char *text = n < sizeof small ? small : malloc(n + 1);
+    if (text == NULL) rt_fault(cx, "out of memory");
+    memcpy(text, start, n);
+    text[n] = '\0';
     char *read_to;
     errno = 0;
-    double x = strtod(start, &read_to);
-    if (read_to != stop) rt_fault(cx, "not a numeric string");
+    double x = strtod(text, &read_to);
+    int range = errno == ERANGE;
+    int read_all = read_to == text + n;
+    if (text != small) free(text);
+    if (!read_all) rt_fault(cx, "not a numeric string");
     // perl's own read of it sets errno, which an uncaught `die` exits
     // with (T319, D151): noted, for `rt_throw`.
     int nonzero = 0;
     for (const char *d = first; d < stop && *d != 'e' && *d != 'E'; d++) nonzero |= *d >= '1' && *d <= '9';
-    if (errno == ERANGE || (x != 0.0 && fpclassify(x) == FP_SUBNORMAL) || (x == 0.0 && nonzero)) cx->underflowed = 1;
+    if (range || (x != 0.0 && fpclassify(x) == FP_SUBNORMAL) || (x == 0.0 && nonzero)) cx->underflowed = 1;
     if (isinf(x)) rt_fault(cx, "float overflow");
     int whole = x == trunc(x);
     if (exponent && whole && fabs(x) < TWO_53) {
@@ -592,7 +721,7 @@ static number numeric(rt_ctx *cx, rt_value v) {
     case RT_TAG_UNDEF:
         rt_fault(cx, "undef where a number is wanted");
     // perl takes the address, in silence (D112, T241).
-    case RT_TAG_AREF: case RT_TAG_HREF: case RT_TAG_SREF:
+    case RT_TAG_AREF: case RT_TAG_HREF: case RT_TAG_SREF: case RT_TAG_CODE: case RT_TAG_OBJ: case RT_TAG_GLOB:
         rt_fault(cx, "a reference where a number is wanted");
     default:
         rt_fault(cx, "not a numeric value");
@@ -950,8 +1079,58 @@ static int below_zero(number v) {
     return v.is_int ? v.i < 0 : v.n < 0.0;
 }
 
+// `.=` (D326, T791). perl grows the string where it is, so a loop of
+// appends takes time in proportion to what it appends; a copy at every
+// `.=` takes time in proportion to the square of it. A string is never
+// changed (D24), and still a long result of `.=` is made in a buffer with
+// room after it: the next `.=` to that string writes into the room and
+// makes only a new header, of the longer length, over the same bytes. The
+// string it began from keeps its own length, and so its own value. Only a
+// string that ends where the buffer's bytes end may be appended to there:
+// a second `.=` to the shorter one would write over what the longer one
+// holds, so it copies into a buffer of its own. A string's bytes are
+// therefore not followed by a NUL (`numeric` copies before `strtod`).
+//
+// Under SMALLEST bytes a result is an ordinary string, so that a short
+// append costs what it did; the room is as much again as the result, so
+// the copies of a loop of appends come to about twice its length.
+#define SMALLEST 64
+
 rt_value rt_concat_to(rt_ctx *cx, rt_value a, rt_value b) {
-    return rt_concat(cx, a.tag == RT_TAG_UNDEF ? rt_string(&STR_FALSE) : a, b);
+    if (a.tag == RT_TAG_UNDEF) a = rt_string(&STR_FALSE);
+    scratch x, y;
+    const rt_str *s = to_str(cx, a, &x);
+    const rt_str *t = to_str(cx, b, &y);
+    uint64_t len = s->len + t->len;
+    if (len < SMALLEST) return rt_concat(cx, a, b);
+    if (s->where == RT_STR_SLICE) {
+        rt_block *owner = *owner_of(s);
+        rt_room *r = room_of(owner);
+        if (s->len == r->used && r->room - r->used >= t->len) {
+            // One allocation, of the new header; the buffer is reached
+            // through `s`, which is still in its caller's slot.
+            rt_block *block = block_new(cx, sizeof(rt_block) + sizeof(rt_str) + sizeof(rt_block *));
+            alive(cx, s);
+            alive(cx, t);
+            char *bytes = (char *)(r + 1);
+            memcpy(bytes + r->used, t->bytes, t->len);
+            r->used += t->len;
+            return rt_string(slice_new(block, owner, bytes, len, s->chars + t->chars));
+        }
+    }
+    // A new buffer, its header in the same block: one allocation.
+    uint64_t room = 2 * len;
+    rt_block *block = block_new(cx, sizeof(rt_block) + sizeof(rt_str) + sizeof(rt_block *) + sizeof(rt_room) + room);
+    block->marked |= IS_BUFFER;
+    alive(cx, s);
+    alive(cx, t);
+    rt_room *r = room_of(block);
+    r->room = room;
+    r->used = len;
+    char *bytes = (char *)(r + 1);
+    memcpy(bytes, s->bytes, s->len);
+    memcpy(bytes + s->len, t->bytes, t->len);
+    return rt_string(slice_new(block, block, bytes, len, s->chars + t->chars));
 }
 
 // (An operand is read after the allocation, which may have been a
@@ -995,29 +1174,15 @@ rt_value rt_length(rt_ctx *cx, rt_value a) {
     return rt_int((int64_t)to_str(cx, a, &x)->chars);
 }
 
-// `uc` and `lc` change the ASCII letters. Past ASCII perl has tables,
-// under which a string can change length (T45); until they come, a
-// character past ASCII is a fault.
-static rt_value change_case(rt_ctx *cx, rt_value a, char from, char to, const char *fault) {
-    scratch x;
-    const rt_str *s = to_str(cx, a, &x);
-    if (s->len != s->chars) rt_fault(cx, fault);
-    char *bytes;
-    const rt_str *changed = str_new(cx, s->len, s->chars, &bytes);
-    alive(cx, s);
-    for (uint64_t at = 0; at < s->len; at++) {
-        char c = s->bytes[at];
-        bytes[at] = c >= from && c <= from + 25 ? (char)(c - from + to) : c;
-    }
-    return rt_string(changed);
-}
+// Past ASCII by perl's own tables since step 16d (D257), in more16d.c.
+static rt_value case_string(rt_ctx *cx, rt_value a, int which);
 
 rt_value rt_uc(rt_ctx *cx, rt_value a) {
-    return change_case(cx, a, 'a', 'A', "uc of a character past ASCII");
+    return case_string(cx, a, 0);
 }
 
 rt_value rt_lc(rt_ctx *cx, rt_value a) {
-    return change_case(cx, a, 'A', 'a', "lc of a character past ASCII");
+    return case_string(cx, a, 1);
 }
 
 rt_value rt_ord(rt_ctx *cx, rt_value a) {
@@ -1071,8 +1236,8 @@ static rt_value substring(rt_ctx *cx, rt_value a, rt_value offset, rt_value coun
     if (start < 0) start = 0;
     if (end > size) end = size;
     if (end < start) end = start;
-    uint64_t from = offset_of(s, (uint64_t)start);
-    uint64_t to = offset_of(s, (uint64_t)end);
+    uint64_t from = offset_of(cx, s, (uint64_t)start);
+    uint64_t to = offset_of(cx, s, (uint64_t)end);
     char *bytes;
     const rt_str *piece = str_new(cx, to - from, (uint64_t)(end - start), &bytes);
     alive(cx, s);
@@ -1092,11 +1257,11 @@ rt_value rt_substr3(rt_ctx *cx, rt_value a, rt_value offset, rt_value count) {
 // moved into the string; -1 if nowhere. Bytes are compared: a match can
 // only begin at a character, since the first byte of one is never a later
 // byte of another.
-static rt_value find(const rt_str *s, const rt_str *t, int64_t position) {
+static rt_value find(rt_ctx *cx, const rt_str *s, const rt_str *t, int64_t position) {
     if (position < 0) position = 0;
     if (position > (int64_t)s->chars) position = (int64_t)s->chars;
-    for (uint64_t at = offset_of(s, (uint64_t)position); at + t->len <= s->len; at++) {
-        if (memcmp(s->bytes + at, t->bytes, t->len) == 0) return rt_int((int64_t)chars_in(s, at));
+    for (uint64_t at = offset_of(cx, s, (uint64_t)position); at + t->len <= s->len; at++) {
+        if (memcmp(s->bytes + at, t->bytes, t->len) == 0) return rt_int((int64_t)chars_in(cx, s, at));
     }
     return rt_int(-1);
 }
@@ -1105,7 +1270,7 @@ rt_value rt_index2(rt_ctx *cx, rt_value a, rt_value b) {
     scratch x, y;
     const rt_str *s = to_str(cx, a, &x);
     const rt_str *t = to_str(cx, b, &y);
-    return find(s, t, 0);
+    return find(cx, s, t, 0);
 }
 
 rt_value rt_index3(rt_ctx *cx, rt_value a, rt_value b, rt_value position) {
@@ -1114,7 +1279,7 @@ rt_value rt_index3(rt_ctx *cx, rt_value a, rt_value b, rt_value position) {
     scratch x, y;
     const rt_str *s = to_str(cx, a, &x);
     const rt_str *t = to_str(cx, b, &y);
-    return find(s, t, whole_number(cx, numeric(cx, position)));
+    return find(cx, s, t, whole_number(cx, numeric(cx, position)));
 }
 
 // ---- truth and comparison
@@ -1133,7 +1298,7 @@ int rt_is_true(rt_ctx *cx, rt_value v) {
         return !(s->len == 0 || (s->len == 1 && s->bytes[0] == '0'));
     }
     // A reference is true (D112).
-    case RT_TAG_AREF: case RT_TAG_HREF: case RT_TAG_SREF: return 1;
+    case RT_TAG_AREF: case RT_TAG_HREF: case RT_TAG_SREF: case RT_TAG_CODE: case RT_TAG_OBJ: case RT_TAG_GLOB: return 1;
     default: rt_fault(cx, "not a value");
     }
 }
@@ -1145,7 +1310,7 @@ int rt_is_false(rt_ctx *cx, rt_value v) {
 // One of the kinds of value a scalar holds: a number, a string, undef, a
 // boolean, a reference; no container, and nothing absent.
 static int a_scalar(uint64_t tag) {
-    return (tag >= RT_TAG_INT && tag <= RT_TAG_BOOL) || tag == RT_TAG_AREF || tag == RT_TAG_HREF || tag == RT_TAG_SREF;
+    return (tag >= RT_TAG_INT && tag <= RT_TAG_BOOL) || rt_ref_tag(tag);
 }
 
 int rt_is_undef(rt_ctx *cx, rt_value v) {
@@ -1202,7 +1367,7 @@ static int compare_strings(rt_ctx *cx, rt_value a, rt_value b) {
 // container (D112, T241); a reference beside anything else is a fault, by
 // the operands in order.
 static int is_ref(rt_value v) {
-    return v.tag == RT_TAG_AREF || v.tag == RT_TAG_HREF || v.tag == RT_TAG_SREF;
+    return rt_ref_tag(v.tag);
 }
 
 rt_value rt_num_eq(rt_ctx *cx, rt_value a, rt_value b) {
@@ -1285,7 +1450,7 @@ rt_value rt_array_new(rt_ctx *cx) {
     rt_block *block = block_new(cx, sizeof(rt_block) + sizeof(rt_array));
     block->marked = IS_ARRAY;
     rt_array *a = (rt_array *)(block + 1);
-    a->count = a->room = a->slots = a->gone = 0;
+    a->count = a->room = a->slots = a->gone = a->front = 0;
     a->items = NULL;
     a->index = NULL;
     a->dead = 0;
@@ -1301,6 +1466,15 @@ rt_value rt_array_new(rt_ctx *cx) {
 // collector may not have been shown.
 static void reserve(rt_ctx *cx, rt_array *a, uint64_t count) {
     if (count <= a->room) return;
+    // The room `shift` left at the front is used first (D327): the values
+    // moved down to the start of the allocation, which `realloc` needs.
+    if (a->front != 0) {
+        if (a->count != 0) memmove(a->items - a->front, a->items, a->count * sizeof(rt_value));
+        a->items -= a->front;
+        a->room += a->front;
+        a->front = 0;
+        if (count <= a->room) return;
+    }
     if (count > ARRAY_MAX) rt_fault(cx, "array too long");
     uint64_t room = a->room < 8 ? 8 : a->room * 2;
     if (room < count) room = count;
@@ -1528,8 +1702,23 @@ rt_value rt_unshift(rt_ctx *cx, rt_value array, rt_value list) {
     rt_array *a = changing(cx, array);
     rt_array *from = array_of(cx, list);
     uint64_t more = from->count;
-    reserve(cx, a, a->count + more);
-    shift_values(a, more, 0, a->count);
+    // Into the room before the values (D327). When there is not enough, as
+    // much again as the array holds is made there, as perl's av_unshift
+    // does, so that a run of unshifts moves the values a few times in all
+    // and not once each.
+    if (more > a->front) {
+        uint64_t slide = a->count;
+        if (a->count + more > ARRAY_MAX) slide = 0;
+        else if (slide > ARRAY_MAX - a->count - more) slide = ARRAY_MAX - a->count - more;
+        reserve(cx, a, a->count + more + slide);
+        shift_values(a, more + slide, 0, a->count);
+        a->items += more + slide;
+        a->room -= more + slide;
+        a->front += more + slide;
+    }
+    a->items -= more;
+    a->room += more;
+    a->front -= more;
     for (uint64_t n = 0; n < more; n++) a->items[n] = from->items[n];
     a->count += more;
     return rt_count(cx, array);
@@ -1544,8 +1733,17 @@ rt_value rt_shift(rt_ctx *cx, rt_value array) {
     rt_array *a = changing(cx, array);
     if (a->count == 0) return rt_undef();
     rt_value first = a->items[0];
+    // The start moved along, and nothing else (D327, T792): a queue drained
+    // with shift takes time in its length, and not in its square.
     a->count -= 1;
-    shift_values(a, 0, 1, a->count);
+    a->items += 1;
+    a->room -= 1;
+    a->front += 1;
+    if (a->count == 0) {
+        a->items -= a->front;
+        a->room += a->front;
+        a->front = 0;
+    }
     return first;
 }
 
@@ -1701,3 +1899,9 @@ void rt_internal(rt_ctx *cx, const char *what) {
 #include "unwind.c"
 #include "format.c"
 #include "strfn.c"
+#include "obj.c"
+#include "more16d.c"
+#include "num.c"
+#include "io.c"
+#include "file.c"
+#include "regex.c"

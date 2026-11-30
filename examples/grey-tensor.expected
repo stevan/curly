@@ -1,0 +1,979 @@
+# 000-tensor/010-access.t
+# at method - accessing 1D tensor elements
+ok 1 - at(0) returns first element: '1'
+ok 2 - at(1) returns second element: '2'
+ok 3 - at(2) returns third element: '3'
+ok 4 - at(3) returns fourth element: '4'
+ok 5 - at(4) returns fifth element: '5'
+# at method - accessing 2D tensor elements
+ok 6 - at(0,0) returns first element: '1'
+ok 7 - at(0,1) returns second element: '2'
+ok 8 - at(0,2) returns third element: '3'
+ok 9 - at(1,0) returns fourth element: '4'
+ok 10 - at(1,1) returns fifth element: '5'
+ok 11 - at(1,2) returns sixth element: '6'
+# at method - accessing 3D tensor elements
+ok 12 - at(0,0,0) returns first element: '1'
+ok 13 - at(0,0,1) returns second element: '2'
+ok 14 - at(0,1,0) returns third element: '3'
+ok 15 - at(0,1,1) returns fourth element: '4'
+ok 16 - at(1,0,0) returns fifth element: '5'
+ok 17 - at(1,0,1) returns sixth element: '6'
+ok 18 - at(1,1,0) returns seventh element: '7'
+ok 19 - at(1,1,1) returns eighth element: '8'
+# at method - accessing 4D tensor elements
+ok 20 - at(0,0,0,0) returns first element: '1'
+ok 21 - at(0,0,0,1) returns second element: '2'
+ok 22 - at(1,1,1,1) returns last element: '16'
+ok 23 - at(1,0,1,0) returns expected element: '11'
+# at method - with floating point numbers
+ok 24 - at(0,0) works with floating point: '1.5'
+ok 25 - at(0,1) works with floating point: '2.5'
+ok 26 - at(1,0) works with floating point: '3.5'
+ok 27 - at(1,1) works with floating point: '4.5'
+# at method - edge cases and error conditions
+ok 28 - at(3) on size-3 tensor should cause error: Tensor index out of bounds: Index 3 is outside valid range [0, 2]
+ok 29 - at(-1) should cause error: Tensor index out of bounds: Index -1 is outside valid range [0, 2]
+ok 30 - at(2,0) on 2x2 tensor should cause error: Tensor index out of bounds: Index 4 is outside valid range [0, 3]
+not ok 31 - at(0,2) on 2x2 tensor should cause error: no error
+# dim_at method - accessing 1D tensor elements
+ok 32 - dim_at(0) returns element at index 0: ['1']
+ok 33 - dim_at(2) returns element at index 2: ['3']
+# dim_at method - accessing 2D tensor slices
+ok 34 - dim_at(0) returns first row: ['1', '2', '3']
+ok 35 - dim_at(1) returns second row: ['4', '5', '6']
+# dim_at method - accessing 3D tensor slices
+ok 36 - dim_at(0) returns first plane: ['1', '2', '3', '4']
+ok 37 - dim_at(1) returns second plane: ['5', '6', '7', '8']
+ok 38 - dim_at(0,0) returns first row of first plane: ['1', '2']
+# to_list method - converting tensor to flat list
+ok 39 - to_list on 1D tensor: ['1', '2', '3']
+ok 40 - to_list on 2D tensor: ['1', '2', '3', '4']
+ok 41 - to_list on 3D tensor: ['1', '2', '3', '4', '5', '6', '7', '8']
+# index method - coordinate to flat index conversion
+ok 42 - index(0,0) returns 0: '0'
+ok 43 - index(0,1) returns 1: '1'
+ok 44 - index(0,2) returns 2: '2'
+ok 45 - index(1,0) returns 4: '4'
+ok 46 - index(2,3) returns 11: '11'
+ok 47 - index(0,0,0) returns 0: '0'
+ok 48 - index(0,0,1) returns 1: '1'
+ok 49 - index(0,1,0) returns 4: '4'
+ok 50 - index(1,0,0) returns 12: '12'
+# index method - error conditions
+ok 51 - index with wrong number of coordinates should error: The number of indicies must match the rank got(1) expected(2) at examples/grey-tensor.pl line 125.
+ok 52 - index with too many coordinates should error: The number of indicies must match the rank got(3) expected(2) at examples/grey-tensor.pl line 125.
+# rank method - tensor dimensionality
+ok 53 - 1D tensor has rank 1: '1'
+ok 54 - 2D tensor has rank 2: '2'
+ok 55 - 3D tensor has rank 3: '3'
+ok 56 - 4D tensor has rank 4: '4'
+# size method - total element count
+ok 57 - 1D tensor size is 5: '5'
+ok 58 - 2D tensor size is 12 (3*4): '12'
+ok 59 - 3D tensor size is 24 (2*3*4): '24'
+ok 60 - 4D tensor size is 16 (2*2*2*2): '16'
+# shape method - dimension sizes
+ok 61 - 1D tensor shape is [5]: ['5']
+ok 62 - 2D tensor shape is [3, 4]: ['3', '4']
+ok 63 - 3D tensor shape is [2, 3, 4]: ['2', '3', '4']
+# strides method - stride values
+ok 64 - 2D tensor strides are [4, 1]: ['4', '1']
+ok 65 - 3D tensor strides are [12, 4, 1]: ['12', '4', '1']
+# 000-tensor/020-constructors.t
+# initialize method - 1D tensor with scalar initial value
+ok 66 - initialize returns a Tensor isa Tensor: Tensor
+ok 67 - tensor has rank 1: '1'
+ok 68 - tensor has size 5: '5'
+ok 69 - element at 0 is 0: '0'
+ok 70 - element at 1 is 0: '0'
+ok 71 - element at 2 is 0: '0'
+ok 72 - element at 3 is 0: '0'
+ok 73 - element at 4 is 0: '0'
+# initialize method - 1D tensor with array initial values
+ok 74 - initialize returns a Tensor isa Tensor: Tensor
+ok 75 - tensor has rank 1: '1'
+ok 76 - tensor has size 5: '5'
+ok 77 - element at 0 is 1: '1'
+ok 78 - element at 1 is 2: '2'
+ok 79 - element at 2 is 3: '3'
+ok 80 - element at 3 is 4: '4'
+ok 81 - element at 4 is 5: '5'
+# initialize method - 2D tensor with scalar initial value
+ok 82 - initialize returns a Tensor isa Tensor: Tensor
+ok 83 - tensor has rank 2: '2'
+ok 84 - tensor has size 12 (3*4): '12'
+ok 85 - tensor has shape [3, 4]: ['3', '4']
+ok 86 - element at (0,0) is 7: '7'
+ok 87 - element at (0,1) is 7: '7'
+ok 88 - element at (0,2) is 7: '7'
+ok 89 - element at (0,3) is 7: '7'
+ok 90 - element at (1,0) is 7: '7'
+ok 91 - element at (1,1) is 7: '7'
+ok 92 - element at (1,2) is 7: '7'
+ok 93 - element at (1,3) is 7: '7'
+ok 94 - element at (2,0) is 7: '7'
+ok 95 - element at (2,1) is 7: '7'
+ok 96 - element at (2,2) is 7: '7'
+ok 97 - element at (2,3) is 7: '7'
+# initialize method - 2D tensor with array initial values
+ok 98 - initialize returns a Tensor isa Tensor: Tensor
+ok 99 - tensor has rank 2: '2'
+ok 100 - tensor has size 6 (2*3): '6'
+ok 101 - element at (0,0) is 1: '1'
+ok 102 - element at (0,1) is 2: '2'
+ok 103 - element at (0,2) is 3: '3'
+ok 104 - element at (1,0) is 4: '4'
+ok 105 - element at (1,1) is 5: '5'
+ok 106 - element at (1,2) is 6: '6'
+# initialize method - 3D tensor with scalar initial value
+ok 107 - initialize returns a Tensor isa Tensor: Tensor
+ok 108 - tensor has rank 3: '3'
+ok 109 - tensor has size 24 (2*3*4): '24'
+ok 110 - tensor has shape [2, 3, 4]: ['2', '3', '4']
+ok 111 - element at (0,0,0) is 1: '1'
+ok 112 - element at (0,0,1) is 1: '1'
+ok 113 - element at (0,0,2) is 1: '1'
+ok 114 - element at (0,0,3) is 1: '1'
+ok 115 - element at (0,1,0) is 1: '1'
+ok 116 - element at (0,1,1) is 1: '1'
+ok 117 - element at (0,1,2) is 1: '1'
+ok 118 - element at (0,1,3) is 1: '1'
+ok 119 - element at (0,2,0) is 1: '1'
+ok 120 - element at (0,2,1) is 1: '1'
+ok 121 - element at (0,2,2) is 1: '1'
+ok 122 - element at (0,2,3) is 1: '1'
+ok 123 - element at (1,0,0) is 1: '1'
+ok 124 - element at (1,0,1) is 1: '1'
+ok 125 - element at (1,0,2) is 1: '1'
+ok 126 - element at (1,0,3) is 1: '1'
+ok 127 - element at (1,1,0) is 1: '1'
+ok 128 - element at (1,1,1) is 1: '1'
+ok 129 - element at (1,1,2) is 1: '1'
+ok 130 - element at (1,1,3) is 1: '1'
+ok 131 - element at (1,2,0) is 1: '1'
+ok 132 - element at (1,2,1) is 1: '1'
+ok 133 - element at (1,2,2) is 1: '1'
+ok 134 - element at (1,2,3) is 1: '1'
+# initialize method - 3D tensor with array initial values
+ok 135 - initialize returns a Tensor isa Tensor: Tensor
+ok 136 - tensor has rank 3: '3'
+ok 137 - tensor has size 8 (2*2*2): '8'
+ok 138 - element at (0,0,0) is 1: '1'
+ok 139 - element at (0,0,1) is 2: '2'
+ok 140 - element at (0,1,0) is 3: '3'
+ok 141 - element at (0,1,1) is 4: '4'
+ok 142 - element at (1,0,0) is 5: '5'
+ok 143 - element at (1,0,1) is 6: '6'
+ok 144 - element at (1,1,0) is 7: '7'
+ok 145 - element at (1,1,1) is 8: '8'
+# initialize method - with floating point values
+ok 146 - initialize returns a Tensor isa Tensor: Tensor
+ok 147 - element at (0,0) is 3.14: '3.14'
+ok 148 - element at (0,1) is 3.14: '3.14'
+ok 149 - element at (1,0) is 3.14: '3.14'
+ok 150 - element at (1,1) is 3.14: '3.14'
+ok 151 - element at 0 is 1.5: '1.5'
+ok 152 - element at 1 is 2.5: '2.5'
+ok 153 - element at 2 is 3.5: '3.5'
+# initialize method - with negative values
+ok 154 - element at (0,0) is -5: '-5'
+ok 155 - element at (0,1) is -5: '-5'
+ok 156 - element at (1,0) is -5: '-5'
+ok 157 - element at (1,1) is -5: '-5'
+ok 158 - element at 0 is -1: '-1'
+ok 159 - element at 1 is -2: '-2'
+ok 160 - element at 2 is -3: '-3'
+# construct method - 1D tensor with generator function
+ok 161 - construct returns a Tensor isa Tensor: Tensor
+ok 162 - tensor has rank 1: '1'
+ok 163 - tensor has size 5: '5'
+ok 164 - element at 0 is 0 (0*2): '0'
+ok 165 - element at 1 is 2 (1*2): '2'
+ok 166 - element at 2 is 4 (2*2): '4'
+ok 167 - element at 3 is 6 (3*2): '6'
+ok 168 - element at 4 is 8 (4*2): '8'
+# construct method - 2D tensor with generator function
+ok 169 - construct returns a Tensor isa Tensor: Tensor
+ok 170 - tensor has rank 2: '2'
+ok 171 - tensor has size 9 (3*3): '9'
+ok 172 - element at (0,0) is 0: '0'
+ok 173 - element at (0,1) is 1: '1'
+ok 174 - element at (0,2) is 2: '2'
+ok 175 - element at (1,0) is 1: '1'
+ok 176 - element at (1,1) is 2: '2'
+ok 177 - element at (1,2) is 3: '3'
+ok 178 - element at (2,0) is 2: '2'
+ok 179 - element at (2,1) is 3: '3'
+ok 180 - element at (2,2) is 4: '4'
+# construct method - 2D tensor with multiplication function
+ok 181 - construct returns a Tensor isa Tensor: Tensor
+ok 182 - element at (0,0) is 0: '0'
+ok 183 - element at (0,1) is 0: '0'
+ok 184 - element at (1,1) is 1: '1'
+ok 185 - element at (2,2) is 4: '4'
+ok 186 - element at (2,1) is 2: '2'
+# construct method - 3D tensor with generator function
+ok 187 - construct returns a Tensor isa Tensor: Tensor
+ok 188 - tensor has rank 3: '3'
+ok 189 - tensor has size 8 (2*2*2): '8'
+ok 190 - element at (0,0,0) is defined: true
+ok 191 - element at (0,0,1) is defined: true
+ok 192 - element at (1,1,1) is defined: true
+# ones method - creating tensor filled with 1s
+ok 193 - ones returns a Tensor isa Tensor: Tensor
+ok 194 - 1D tensor has size 5: '5'
+ok 195 - element at 0 is 1: '1'
+ok 196 - element at 1 is 1: '1'
+ok 197 - element at 2 is 1: '1'
+ok 198 - element at 3 is 1: '1'
+ok 199 - element at 4 is 1: '1'
+ok 200 - ones returns a Tensor isa Tensor: Tensor
+ok 201 - 2D tensor has size 6: '6'
+ok 202 - element at (0,0) is 1: '1'
+ok 203 - element at (0,1) is 1: '1'
+ok 204 - element at (0,2) is 1: '1'
+ok 205 - element at (1,0) is 1: '1'
+ok 206 - element at (1,1) is 1: '1'
+ok 207 - element at (1,2) is 1: '1'
+ok 208 - ones returns a Tensor isa Tensor: Tensor
+ok 209 - 3D tensor has size 8: '8'
+ok 210 - element at (0,0,0) is 1: '1'
+ok 211 - element at (0,0,1) is 1: '1'
+ok 212 - element at (0,1,0) is 1: '1'
+ok 213 - element at (0,1,1) is 1: '1'
+ok 214 - element at (1,0,0) is 1: '1'
+ok 215 - element at (1,0,1) is 1: '1'
+ok 216 - element at (1,1,0) is 1: '1'
+ok 217 - element at (1,1,1) is 1: '1'
+# zeros method - creating tensor filled with 0s
+ok 218 - zeros returns a Tensor isa Tensor: Tensor
+ok 219 - 1D tensor has size 5: '5'
+ok 220 - element at 0 is 0: '0'
+ok 221 - element at 1 is 0: '0'
+ok 222 - element at 2 is 0: '0'
+ok 223 - element at 3 is 0: '0'
+ok 224 - element at 4 is 0: '0'
+ok 225 - zeros returns a Tensor isa Tensor: Tensor
+ok 226 - 2D tensor has size 12: '12'
+ok 227 - element at (0,0) is 0: '0'
+ok 228 - element at (0,1) is 0: '0'
+ok 229 - element at (0,2) is 0: '0'
+ok 230 - element at (0,3) is 0: '0'
+ok 231 - element at (1,0) is 0: '0'
+ok 232 - element at (1,1) is 0: '0'
+ok 233 - element at (1,2) is 0: '0'
+ok 234 - element at (1,3) is 0: '0'
+ok 235 - element at (2,0) is 0: '0'
+ok 236 - element at (2,1) is 0: '0'
+ok 237 - element at (2,2) is 0: '0'
+ok 238 - element at (2,3) is 0: '0'
+# sequence method - creating tensor with sequential values
+ok 239 - sequence returns a Tensor isa Tensor: Tensor
+ok 240 - 1D tensor has size 5: '5'
+ok 241 - element at 0 is 1: '1'
+ok 242 - element at 1 is 2: '2'
+ok 243 - element at 2 is 3: '3'
+ok 244 - element at 3 is 4: '4'
+ok 245 - element at 4 is 5: '5'
+ok 246 - sequence returns a Tensor isa Tensor: Tensor
+ok 247 - 2D tensor has size 6: '6'
+ok 248 - element at (0,0) is 10: '10'
+ok 249 - element at (0,1) is 11: '11'
+ok 250 - element at (0,2) is 12: '12'
+ok 251 - element at (1,0) is 13: '13'
+ok 252 - element at (1,1) is 14: '14'
+ok 253 - element at (1,2) is 15: '15'
+ok 254 - sequence returns a Tensor isa Tensor: Tensor
+ok 255 - 3D tensor has size 8: '8'
+ok 256 - element at (0,0,0) is 0: '0'
+ok 257 - element at (1,1,1) is 7: '7'
+# constructor edge cases
+ok 258 - single element tensor: '42'
+ok 259 - large tensor has correct size: '1000'
+ok 260 - large tensor element access works: '0'
+# 000-tensor/030-math.t
+# add method - tensor addition with scalar
+ok 261 - add returns a Tensor isa Tensor: Tensor
+ok 262 - result has same size as input: '3'
+ok 263 - element at 0 is 11 (1+10): '11'
+ok 264 - element at 1 is 12 (2+10): '12'
+ok 265 - element at 2 is 13 (3+10): '13'
+# add method - tensor addition with tensor
+ok 266 - add returns a Tensor isa Tensor: Tensor
+ok 267 - result has same size as inputs: '3'
+ok 268 - element at 0 is 5 (1+4): '5'
+ok 269 - element at 1 is 7 (2+5): '7'
+ok 270 - element at 2 is 9 (3+6): '9'
+# add method - 2D tensor addition
+ok 271 - element at (0,0) is 6 (1+5): '6'
+ok 272 - element at (0,1) is 8 (2+6): '8'
+ok 273 - element at (1,0) is 10 (3+7): '10'
+ok 274 - element at (1,1) is 12 (4+8): '12'
+# sub method - tensor subtraction with scalar
+ok 275 - sub returns a Tensor isa Tensor: Tensor
+ok 276 - element at 0 is 5 (10-5): '5'
+ok 277 - element at 1 is 15 (20-5): '15'
+ok 278 - element at 2 is 25 (30-5): '25'
+# sub method - tensor subtraction with tensor
+ok 279 - sub returns a Tensor isa Tensor: Tensor
+ok 280 - element at 0 is 9 (10-1): '9'
+ok 281 - element at 1 is 18 (20-2): '18'
+ok 282 - element at 2 is 27 (30-3): '27'
+# mul method - tensor multiplication with scalar
+ok 283 - mul returns a Tensor isa Tensor: Tensor
+ok 284 - element at 0 is 5 (1*5): '5'
+ok 285 - element at 1 is 10 (2*5): '10'
+ok 286 - element at 2 is 15 (3*5): '15'
+# mul method - element-wise tensor multiplication
+ok 287 - mul returns a Tensor isa Tensor: Tensor
+ok 288 - element at 0 is 2 (1*2): '2'
+ok 289 - element at 1 is 6 (2*3): '6'
+ok 290 - element at 2 is 12 (3*4): '12'
+# div method - tensor division with scalar
+ok 291 - div returns a Tensor isa Tensor: Tensor
+ok 292 - element at 0 is 1 (10/10): '1'
+ok 293 - element at 1 is 2 (20/10): '2'
+ok 294 - element at 2 is 3 (30/10): '3'
+# div method - element-wise tensor division
+ok 295 - div returns a Tensor isa Tensor: Tensor
+ok 296 - element at 0 is 5 (10/2): '5'
+ok 297 - element at 1 is 5 (20/4): '5'
+ok 298 - element at 2 is 6 (30/5): '6'
+# mod method - tensor modulo with scalar
+ok 299 - mod returns a Tensor isa Tensor: Tensor
+ok 300 - element at 0 is 1 (10%3): '1'
+ok 301 - element at 1 is 2 (11%3): '2'
+ok 302 - element at 2 is 0 (12%3): '0'
+# mod method - element-wise tensor modulo
+ok 303 - mod returns a Tensor isa Tensor: Tensor
+ok 304 - element at 0 is 1 (10%3): '1'
+ok 305 - element at 1 is 3 (11%4): '3'
+ok 306 - element at 2 is 2 (12%5): '2'
+# pow method - tensor power with scalar
+ok 307 - pow returns a Tensor isa Tensor: Tensor
+ok 308 - element at 0 is 4 (2**2): '4'
+ok 309 - element at 1 is 9 (3**2): '9'
+ok 310 - element at 2 is 16 (4**2): '16'
+# pow method - element-wise tensor power
+ok 311 - pow returns a Tensor isa Tensor: Tensor
+ok 312 - element at 0 is 8 (2**3): '8'
+ok 313 - element at 1 is 9 (3**2): '9'
+ok 314 - element at 2 is 4 (4**1): '4'
+# neg method - tensor negation
+ok 315 - neg returns a Tensor isa Tensor: Tensor
+ok 316 - element at 0 is -1: '-1'
+ok 317 - element at 1 is 2: '2'
+ok 318 - element at 2 is -3: '-3'
+# abs method - tensor absolute value
+ok 319 - abs returns a Tensor isa Tensor: Tensor
+ok 320 - element at 0 is 5: '5'
+ok 321 - element at 1 is 0: '0'
+ok 322 - element at 2 is 5: '5'
+# 000-tensor/030-validation.t
+# Tensor data size validation
+ok 323 - Tensor with matching data size works isa Tensor: Tensor
+ok 324 - throws error for mismatched size: 'Invalid data size for Tensor: Expected 4 elements, got 3
+'
+ok 325 - error shows expected vs actual: 'Invalid data size for Tensor: Expected 4 elements, got 3
+'
+# Tensor index bounds checking
+ok 326 - index 0 is valid: '1'
+ok 327 - index 3 is valid: '4'
+ok 328 - throws error for negative index: 'Tensor index out of bounds: Index -1 is outside valid range [0, 3]
+'
+ok 329 - error shows the invalid index: 'Tensor index out of bounds: Index -1 is outside valid range [0, 3]
+'
+ok 330 - throws error for index >= size: 'Tensor index out of bounds: Index 4 is outside valid range [0, 3]
+'
+ok 331 - error shows valid range: 'Tensor index out of bounds: Index 4 is outside valid range [0, 3]
+'
+# Tensor slice bounds checking
+ok 332 - valid slice works: ['1', '3', '5']
+ok 333 - throws error for out of bounds slice: 'Tensor index out of bounds: Index 10 is outside valid range [0, 4]
+'
+ok 334 - error identifies the bad index: 'Tensor index out of bounds: Index 10 is outside valid range [0, 4]
+'
+# 000-tensor/040-comparisons.t
+# eq method - tensor equality with scalar
+ok 335 - eq returns a Tensor isa Tensor: Tensor
+ok 336 - element at 0 is 0 (1 == 2 is false): '0'
+ok 337 - element at 1 is 1 (2 == 2 is true): '1'
+ok 338 - element at 2 is 0 (3 == 2 is false): '0'
+# eq method - element-wise tensor equality
+ok 339 - eq returns a Tensor isa Tensor: Tensor
+ok 340 - element at 0 is 1 (1 == 1 is true): '1'
+ok 341 - element at 1 is 0 (2 == 5 is false): '0'
+ok 342 - element at 2 is 1 (3 == 3 is true): '1'
+# ne method - tensor inequality with scalar
+ok 343 - ne returns a Tensor isa Tensor: Tensor
+ok 344 - element at 0 is 1 (1 != 2 is true): '1'
+ok 345 - element at 1 is 0 (2 != 2 is false): '0'
+ok 346 - element at 2 is 1 (3 != 2 is true): '1'
+# ne method - element-wise tensor inequality
+ok 347 - ne returns a Tensor isa Tensor: Tensor
+ok 348 - element at 0 is 0 (1 != 1 is false): '0'
+ok 349 - element at 1 is 1 (2 != 5 is true): '1'
+ok 350 - element at 2 is 0 (3 != 3 is false): '0'
+# lt method - tensor less than with scalar
+ok 351 - lt returns a Tensor isa Tensor: Tensor
+ok 352 - element at 0 is 1 (1 < 2 is true): '1'
+ok 353 - element at 1 is 0 (2 < 2 is false): '0'
+ok 354 - element at 2 is 0 (3 < 2 is false): '0'
+# lt method - element-wise tensor less than
+ok 355 - lt returns a Tensor isa Tensor: Tensor
+ok 356 - element at 0 is 1 (1 < 2 is true): '1'
+ok 357 - element at 1 is 0 (5 < 4 is false): '0'
+ok 358 - element at 2 is 0 (3 < 3 is false): '0'
+# le method - tensor less than or equal with scalar
+ok 359 - le returns a Tensor isa Tensor: Tensor
+ok 360 - element at 0 is 1 (1 <= 2 is true): '1'
+ok 361 - element at 1 is 1 (2 <= 2 is true): '1'
+ok 362 - element at 2 is 0 (3 <= 2 is false): '0'
+# le method - element-wise tensor less than or equal
+ok 363 - le returns a Tensor isa Tensor: Tensor
+ok 364 - element at 0 is 1 (1 <= 2 is true): '1'
+ok 365 - element at 1 is 0 (5 <= 4 is false): '0'
+ok 366 - element at 2 is 1 (3 <= 3 is true): '1'
+# gt method - tensor greater than with scalar
+ok 367 - gt returns a Tensor isa Tensor: Tensor
+ok 368 - element at 0 is 0 (1 > 2 is false): '0'
+ok 369 - element at 1 is 0 (2 > 2 is false): '0'
+ok 370 - element at 2 is 1 (3 > 2 is true): '1'
+# gt method - element-wise tensor greater than
+ok 371 - gt returns a Tensor isa Tensor: Tensor
+ok 372 - element at 0 is 0 (1 > 2 is false): '0'
+ok 373 - element at 1 is 1 (5 > 4 is true): '1'
+ok 374 - element at 2 is 0 (3 > 3 is false): '0'
+# ge method - tensor greater than or equal with scalar
+ok 375 - ge returns a Tensor isa Tensor: Tensor
+ok 376 - element at 0 is 0 (1 >= 2 is false): '0'
+ok 377 - element at 1 is 1 (2 >= 2 is true): '1'
+ok 378 - element at 2 is 1 (3 >= 2 is true): '1'
+# ge method - element-wise tensor greater than or equal
+ok 379 - ge returns a Tensor isa Tensor: Tensor
+ok 380 - element at 0 is 0 (1 >= 2 is false): '0'
+ok 381 - element at 1 is 1 (5 >= 4 is true): '1'
+ok 382 - element at 2 is 1 (3 >= 3 is true): '1'
+# cmp method - tensor three-way comparison with scalar
+ok 383 - cmp returns a Tensor isa Tensor: Tensor
+ok 384 - element at 0 is -1 (1 <=> 2): '-1'
+ok 385 - element at 1 is 0 (2 <=> 2): '0'
+ok 386 - element at 2 is 1 (3 <=> 2): '1'
+# cmp method - element-wise tensor three-way comparison
+ok 387 - cmp returns a Tensor isa Tensor: Tensor
+ok 388 - element at 0 is -1 (1 <=> 2): '-1'
+ok 389 - element at 1 is 1 (5 <=> 4): '1'
+ok 390 - element at 2 is 0 (3 <=> 3): '0'
+# 000-tensor/050-logical-math.t
+# not method - logical NOT on tensor
+ok 391 - not returns a Tensor isa Tensor: Tensor
+ok 392 - element at 0 is 1 (!0 is true): '1'
+ok 393 - element at 1 is 0 (!1 is false): '0'
+ok 394 - element at 2 is 0 (!2 is false): '0'
+# and method - logical AND with scalar
+ok 395 - and returns a Tensor isa Tensor: Tensor
+ok 396 - element at 0 is 0 (0 && 1 is false): '0'
+ok 397 - element at 1 is 1 (1 && 1 is true): '1'
+ok 398 - element at 2 is 1 (2 && 1 is true): '1'
+# and method - logical AND with scalar zero
+ok 399 - and returns a Tensor isa Tensor: Tensor
+ok 400 - element at 0 is 0 (0 && 0 is false): '0'
+ok 401 - element at 1 is 0 (1 && 0 is false): '0'
+ok 402 - element at 2 is 0 (2 && 0 is false): '0'
+# and method - element-wise logical AND
+ok 403 - and returns a Tensor isa Tensor: Tensor
+ok 404 - element at 0 is 0 (0 && 0 is false): '0'
+ok 405 - element at 1 is 0 (0 && 1 is false): '0'
+ok 406 - element at 2 is 0 (1 && 0 is false): '0'
+ok 407 - element at 3 is 1 (2 && 3 is true): '1'
+# or method - logical OR with scalar
+ok 408 - or returns a Tensor isa Tensor: Tensor
+ok 409 - element at 0 is 0 (0 || 0 is false): '0'
+ok 410 - element at 1 is 1 (1 || 0 is true): '1'
+ok 411 - element at 2 is 1 (2 || 0 is true): '1'
+# or method - logical OR with scalar non-zero
+ok 412 - or returns a Tensor isa Tensor: Tensor
+ok 413 - element at 0 is 1 (0 || 1 is true): '1'
+ok 414 - element at 1 is 1 (1 || 1 is true): '1'
+ok 415 - element at 2 is 1 (2 || 1 is true): '1'
+# or method - element-wise logical OR
+ok 416 - or returns a Tensor isa Tensor: Tensor
+ok 417 - element at 0 is 0 (0 || 0 is false): '0'
+ok 418 - element at 1 is 1 (0 || 1 is true): '1'
+ok 419 - element at 2 is 1 (1 || 0 is true): '1'
+ok 420 - element at 3 is 1 (2 || 3 is true): '1'
+# logical operations - 3D tensors
+ok 421 - AND at (0,0,0): '0'
+ok 422 - AND at (0,0,1): '0'
+ok 423 - AND at (0,1,1): '1'
+ok 424 - OR at (0,0,0): '0'
+ok 425 - OR at (0,0,1): '1'
+ok 426 - OR at (0,1,0): '1'
+# 000-tensor/060-numerical.t
+# trunc method - truncate to integer part
+ok 427 - trunc returns a Tensor isa Tensor: Tensor
+ok 428 - trunc(1.2) is 1: '1'
+ok 429 - trunc(1.7) is 1: '1'
+ok 430 - trunc(-2.3) is -2: '-2'
+ok 431 - trunc(-2.9) is -2: '-2'
+ok 432 - trunc(0.5) is 0: '0'
+# trunc method - with integer values
+ok 433 - trunc(1) is 1: '1'
+ok 434 - trunc(2) is 2: '2'
+ok 435 - trunc(3) is 3: '3'
+# fract method - fractional part
+ok 436 - fract returns a Tensor isa Tensor: Tensor
+ok 437 - fract(1.2) is approximately -0.2: true
+ok 438 - fract(1.7) is approximately -0.7: true
+ok 439 - fract(-2.3) is approximately 0.3: true
+ok 440 - fract(-2.9) is approximately 0.9: true
+ok 441 - fract(0.5) is approximately -0.5: true
+# fract method - with integer values
+ok 442 - fract(1) is 0: '0'
+ok 443 - fract(2) is 0: '0'
+ok 444 - fract(3) is 0: '0'
+# round_down method - floor function
+ok 445 - round_down returns a Tensor isa Tensor: Tensor
+ok 446 - round_down(1.2) is 1: '1'
+ok 447 - round_down(1.7) is 1: '1'
+ok 448 - round_down(-2.3) is -3: '-3'
+ok 449 - round_down(-2.9) is -3: '-3'
+ok 450 - round_down(0.5) is 0: '0'
+# round_down method - with integer values
+ok 451 - round_down(1) is 1: '1'
+ok 452 - round_down(2) is 2: '2'
+ok 453 - round_down(3) is 3: '3'
+# round_up method - ceiling function
+ok 454 - round_up returns a Tensor isa Tensor: Tensor
+ok 455 - round_up(1.2) is 2: '2'
+ok 456 - round_up(1.7) is 2: '2'
+ok 457 - round_up(-2.3) is -2: '-2'
+ok 458 - round_up(-2.9) is -2: '-2'
+ok 459 - round_up(0.5) is 1: '1'
+# round_up method - with integer values
+ok 460 - round_up(1) is 1: '1'
+ok 461 - round_up(2) is 2: '2'
+ok 462 - round_up(3) is 3: '3'
+# clamp method - restricting values to range
+ok 463 - clamp returns a Tensor isa Tensor: Tensor
+ok 464 - clamp(-5, 0, 10) is 0: '0'
+ok 465 - clamp(0, 0, 10) is 0: '0'
+ok 466 - clamp(5, 0, 10) is 5: '5'
+ok 467 - clamp(10, 0, 10) is 10: '10'
+ok 468 - clamp(15, 0, 10) is 10: '10'
+# clamp method - with floating point bounds
+ok 469 - clamp(-1.5, 1.0, 5.0) is 1.0: '1'
+ok 470 - clamp(0.5, 1.0, 5.0) is 1.0: '1'
+ok 471 - clamp(2.5, 1.0, 5.0) is 2.5: '2.5'
+ok 472 - clamp(4.5, 1.0, 5.0) is 4.5: '4.5'
+ok 473 - clamp(6.5, 1.0, 5.0) is 5.0: '5'
+# clamp method - negative range
+ok 474 - clamp(-10, -5, 5) is -5: '-5'
+ok 475 - clamp(-5, -5, 5) is -5: '-5'
+ok 476 - clamp(0, -5, 5) is 0: '0'
+ok 477 - clamp(5, -5, 5) is 5: '5'
+ok 478 - clamp(10, -5, 5) is 5: '5'
+# min method - element-wise minimum with scalar
+ok 479 - min returns a Tensor isa Tensor: Tensor
+ok 480 - min(1, 3) is 1: '1'
+ok 481 - min(2, 3) is 2: '2'
+ok 482 - min(3, 3) is 3: '3'
+ok 483 - min(4, 3) is 3: '3'
+ok 484 - min(5, 3) is 3: '3'
+# min method - element-wise minimum with tensor
+ok 485 - min returns a Tensor isa Tensor: Tensor
+ok 486 - min(1, 3) is 1: '1'
+ok 487 - min(5, 2) is 2: '2'
+ok 488 - min(3, 4) is 3: '3'
+ok 489 - min(7, 6) is 6: '6'
+ok 490 - min(2, 8) is 2: '2'
+# min method - with negative numbers
+ok 491 - min(-5, -3) is -5: '-5'
+ok 492 - min(-2, -4) is -4: '-4'
+ok 493 - min(0, 1) is 0: '0'
+ok 494 - min(2, 3) is 2: '2'
+ok 495 - min(5, 4) is 4: '4'
+# max method - element-wise maximum with scalar
+ok 496 - max returns a Tensor isa Tensor: Tensor
+ok 497 - max(1, 3) is 3: '3'
+ok 498 - max(2, 3) is 3: '3'
+ok 499 - max(3, 3) is 3: '3'
+ok 500 - max(4, 3) is 4: '4'
+ok 501 - max(5, 3) is 5: '5'
+# max method - element-wise maximum with tensor
+ok 502 - max returns a Tensor isa Tensor: Tensor
+ok 503 - max(1, 3) is 3: '3'
+ok 504 - max(5, 2) is 5: '5'
+ok 505 - max(3, 4) is 4: '4'
+ok 506 - max(7, 6) is 7: '7'
+ok 507 - max(2, 8) is 8: '8'
+# max method - with negative numbers
+ok 508 - max(-5, -3) is -3: '-3'
+ok 509 - max(-2, -4) is -2: '-2'
+ok 510 - max(0, 1) is 1: '1'
+ok 511 - max(2, 3) is 3: '3'
+ok 512 - max(5, 4) is 5: '5'
+# numerical operations - 2D tensors
+ok 513 - trunc at (0,0): '1'
+ok 514 - trunc at (0,1): '-2'
+ok 515 - trunc at (1,0): '3'
+ok 516 - trunc at (1,1): '-4'
+ok 517 - round_up at (0,0): '2'
+ok 518 - round_up at (0,1): '-2'
+ok 519 - round_up at (1,0): '4'
+ok 520 - round_up at (1,1): '-4'
+ok 521 - clamp at (0,0): '1.7'
+ok 522 - clamp at (0,1): '0'
+ok 523 - clamp at (1,0): '3'
+ok 524 - clamp at (1,1): '0'
+# numerical operations - 3D tensors
+ok 525 - trunc at (0,0,0): '1'
+ok 526 - trunc at (1,1,1): '8'
+ok 527 - round_down at (0,0,0): '1'
+ok 528 - round_down at (1,1,1): '8'
+ok 529 - clamp at (0,0,0): '3'
+ok 530 - clamp at (0,1,1): '4.5'
+ok 531 - clamp at (1,1,1): '7'
+# combining min and max operations
+ok 532 - max(-10, -3) is -3: '-3'
+ok 533 - max(-5, -3) is -3: '-3'
+ok 534 - max(0, -3) is 0: '0'
+ok 535 - min(0, 3) is 0: '0'
+ok 536 - min(5, 3) is 3: '3'
+ok 537 - min(10, 3) is 3: '3'
+ok 538 - bounded value at 0: '-3'
+ok 539 - bounded value at 2: '0'
+ok 540 - bounded value at 4: '3'
+# 000-tensor/070-reductions.t
+# sum method - 1D tensor sum
+ok 541 - sum of [1,2,3,4,5] is 15: '15'
+# sum method - 1D tensor with zeros
+ok 542 - sum of zeros is 0: '0'
+# sum method - 1D tensor with negative numbers
+ok 543 - sum of [-2,-1,0,1,2] is 0: '0'
+# sum method - 1D tensor with floating point numbers
+ok 544 - sum of [1.5,2.5,3.5,4.5] is 12.0: '12'
+# sum method - 2D tensor sum
+ok 545 - sum of 2x3 tensor is 21: '21'
+# sum method - 2D tensor with negatives
+ok 546 - sum of [1,-2,3,-4] is -2: '-2'
+# sum method - 3D tensor sum
+ok 547 - sum of 2x2x2 tensor [1..8] is 36: '36'
+# sum method - large tensor
+ok 548 - sum of 10x10 ones tensor is 100: '100'
+# min_value method - 1D tensor minimum
+ok 549 - minimum of [5,2,8,1,6] is 1: '1'
+# min_value method - 1D tensor with negative numbers
+ok 550 - minimum of [5,-2,8,-10,6] is -10: '-10'
+# min_value method - 1D tensor with all same values
+ok 551 - minimum of all 7s is 7: '7'
+# min_value method - 1D tensor with floating point numbers
+ok 552 - minimum of floating point values is 0.9: '0.9'
+# min_value method - 2D tensor minimum
+ok 553 - minimum of 2x3 tensor is 1: '1'
+# min_value method - 2D tensor with negatives
+ok 554 - minimum of [5,-3,2,-7] is -7: '-7'
+# min_value method - 3D tensor minimum
+ok 555 - minimum of 3D tensor is 1: '1'
+# max_value method - 1D tensor maximum
+ok 556 - maximum of [5,2,8,1,6] is 8: '8'
+# max_value method - 1D tensor with negative numbers
+ok 557 - maximum of all negatives is -1: '-1'
+# max_value method - 1D tensor with all same values
+ok 558 - maximum of all 7s is 7: '7'
+# max_value method - 1D tensor with floating point numbers
+ok 559 - maximum of floating point values is 3.7: '3.7'
+# max_value method - 2D tensor maximum
+ok 560 - maximum of 2x3 tensor is 9: '9'
+# max_value method - 2D tensor with negatives and positives
+ok 561 - maximum of [5,-3,2,-7] is 5: '5'
+# max_value method - 3D tensor maximum
+ok 562 - maximum of 3D tensor is 9: '9'
+# reductions on constructed tensors
+ok 563 - sum of [0,1,4,9,16] is 30: '30'
+ok 564 - min of squares is 0: '0'
+ok 565 - max of squares is 16: '16'
+# reductions on sequence tensors
+ok 566 - sum of sequence [1..10] is 55: '55'
+ok 567 - min of sequence is 1: '1'
+ok 568 - max of sequence is 10: '10'
+# reductions on single element tensor
+ok 569 - sum of single element is 42: '42'
+ok 570 - min of single element is 42: '42'
+ok 571 - max of single element is 42: '42'
+# reductions on large tensors
+ok 572 - sum of [1..100] is 5050: '5050'
+ok 573 - min of [1..100] is 1: '1'
+ok 574 - max of [1..100] is 100: '100'
+# 010-core/010-reduce_data_array.t
+# reduce_data_array method - basic reduction operations
+ok 575 - reduce_data_array with addition gives sum (10): '10'
+ok 576 - reduce_data_array with multiplication gives product (24): '24'
+ok 577 - reduce_data_array with max gives maximum (4): '4'
+ok 578 - reduce_data_array with min gives minimum (1): '1'
+# reduce_data_array method - with different initial values
+ok 579 - reduce_data_array with initial 0: '9'
+ok 580 - reduce_data_array with initial 10: '19'
+ok 581 - reduce_data_array with initial -5: '4'
+ok 582 - reduce_data_array product with initial 1: '24'
+ok 583 - reduce_data_array product with initial 2: '48'
+# reduce_data_array method - with floating point numbers
+ok 584 - reduce_data_array with floating point numbers: '7.5'
+ok 585 - reduce_data_array product with floating point numbers: '13.125'
+# reduce_data_array method - edge cases
+ok 586 - reduce_data_array single element: '42'
+ok 587 - reduce_data_array empty vector returns initial: '100'
+ok 588 - reduce_data_array zeros gives 0: '0'
+# reduce_data_array method - custom reduction operations
+ok 589 - reduce_data_array with multiplication gives 1*2*3*4 = 24: '24'
+ok 590 - reduce_data_array with concatenation gives "1234": '1234'
+ok 591 - reduce_data_array to find maximum gives 4: '4'
+ok 592 - reduce_data_array to find minimum gives 1: '1'
+# reduce_data_array method - with different initial values
+ok 593 - reduce_data_array with initial 0 gives sum 14: '14'
+ok 594 - reduce_data_array with initial 10 gives sum 24: '24'
+ok 595 - reduce_data_array with initial 1 gives product 120: '120'
+ok 596 - reduce_data_array with initial 2 gives product 240: '240'
+# reduce_data_array method - edge cases
+ok 597 - reduce_data_array on single element works correctly: '42'
+ok 598 - reduce_data_array on zero vector works correctly: '0'
+ok 599 - reduce_data_array with floating point works correctly: '12'
+# reduce method - custom reduction operations
+ok 600 - reduce with multiplication gives 1*2*3*4 = 24: '24'
+ok 601 - reduce with concatenation gives "1234": '1234'
+ok 602 - reduce to find maximum gives 4: '4'
+ok 603 - reduce to find minimum gives 1: '1'
+# reduce method - with different initial values
+ok 604 - reduce with initial 0 gives sum 14: '14'
+ok 605 - reduce with initial 10 gives sum 24: '24'
+ok 606 - reduce with initial 1 gives product 120: '120'
+ok 607 - reduce with initial 2 gives product 240: '240'
+# reduce method - edge cases
+ok 608 - reduce on single element works correctly: '42'
+ok 609 - reduce on zero matrix works correctly: '0'
+ok 610 - reduce with floating point works correctly: '12'
+# 010-core/020-ops.t
+# unary_op method - basic unary operations
+ok 611 - unary_op returns a Vector isa Vector: Vector
+ok 612 - result has correct size: '3'
+ok 613 - first element negated: '-1'
+ok 614 - second element negated: '-2'
+ok 615 - third element negated: '-3'
+ok 616 - unary_op returns a Vector isa Vector: Vector
+ok 617 - first element squared (1): '1'
+ok 618 - second element squared (4): '4'
+ok 619 - third element squared (9): '9'
+ok 620 - absolute value of -1 is 1: '1'
+ok 621 - absolute value of 2 is 2: '2'
+ok 622 - absolute value of -3 is 3: '3'
+# unary_op method - with floating point operations
+ok 623 - doubled first element: '3'
+ok 624 - doubled second element: '5'
+ok 625 - doubled third element: '7'
+ok 626 - square root of 4 is 2: '2'
+ok 627 - square root of 9 is 3: '3'
+ok 628 - square root of 16 is 4: '4'
+# binary_op method - with scalar values
+ok 629 - binary_op returns a Vector isa Vector: Vector
+ok 630 - result has correct size: '3'
+ok 631 - first element + 5 = 6: '6'
+ok 632 - second element + 5 = 7: '7'
+ok 633 - third element + 5 = 8: '8'
+ok 634 - first element * 2 = 2: '2'
+ok 635 - second element * 2 = 4: '4'
+ok 636 - third element * 2 = 6: '6'
+ok 637 - first element / 2 = 0.5: '0.5'
+ok 638 - second element / 2 = 1: '1'
+ok 639 - third element / 2 = 1.5: '1.5'
+# binary_op method - with another vector
+ok 640 - binary_op returns a Vector isa Vector: Vector
+ok 641 - result has correct size: '3'
+ok 642 - first elements: 1 + 4 = 5: '5'
+ok 643 - second elements: 2 + 5 = 7: '7'
+ok 644 - third elements: 3 + 6 = 9: '9'
+ok 645 - first elements: 1 * 4 = 4: '4'
+ok 646 - second elements: 2 * 5 = 10: '10'
+ok 647 - third elements: 3 * 6 = 18: '18'
+ok 648 - first elements: 4 - 1 = 3: '3'
+ok 649 - second elements: 5 - 2 = 3: '3'
+ok 650 - third elements: 6 - 3 = 3: '3'
+# binary_op method - with negative numbers
+ok 651 - first elements: -1 + 4 = 3: '3'
+ok 652 - second elements: 2 + (-5) = -3: '-3'
+ok 653 - third elements: -3 + 6 = 3: '3'
+ok 654 - first elements: -1 * 4 = -4: '-4'
+ok 655 - second elements: 2 * (-5) = -10: '-10'
+ok 656 - third elements: -3 * 6 = -18: '-18'
+# binary_op method - with floating point numbers
+ok 657 - first elements: 1.5 + 2.0 = 3.5: '3.5'
+ok 658 - second elements: 2.5 + 3.0 = 5.5: '5.5'
+ok 659 - first elements: 1.5 / 2.0 = 0.75: '0.75'
+ok 660 - second elements: 2.5 / 3.0 ~~ 0.833: '0.833333333333333'
+# binary_op method - edge cases
+ok 661 - adding zero vector preserves original: '1'
+ok 662 - adding zero vector preserves original: '2'
+ok 663 - adding zero vector preserves original: '3'
+ok 664 - multiplying by 0 gives 0: '0'
+ok 665 - multiplying by 0 gives 0: '0'
+ok 666 - multiplying by 0 gives 0: '0'
+# 010-core/120-ops.t
+# unary_op method - basic unary operations
+ok 667 - unary_op returns a Matrix isa Matrix: Matrix
+ok 668 - result has correct number of rows: '2'
+ok 669 - result has correct number of columns: '2'
+ok 670 - element at (0,0) negated: '-1'
+ok 671 - element at (0,1) negated: '-2'
+ok 672 - element at (1,0) negated: '-3'
+ok 673 - element at (1,1) negated: '-4'
+ok 674 - unary_op returns a Matrix isa Matrix: Matrix
+ok 675 - element at (0,0) squared (1): '1'
+ok 676 - element at (0,1) squared (4): '4'
+ok 677 - element at (1,0) squared (9): '9'
+ok 678 - element at (1,1) squared (16): '16'
+ok 679 - absolute value of -1 is 1: '1'
+ok 680 - absolute value of 2 is 2: '2'
+ok 681 - absolute value of -3 is 3: '3'
+ok 682 - absolute value of 4 is 4: '4'
+# unary_op method - with floating point operations
+ok 683 - doubled element at (0,0): '3'
+ok 684 - doubled element at (0,1): '5'
+ok 685 - doubled element at (1,0): '7'
+ok 686 - doubled element at (1,1): '9'
+ok 687 - square root of 4 is 2: '2'
+ok 688 - square root of 9 is 3: '3'
+ok 689 - square root of 16 is 4: '4'
+ok 690 - square root of 25 is 5: '5'
+# unary_op method - with larger matrices
+ok 691 - unary_op returns a Matrix isa Matrix: Matrix
+ok 692 - result has correct number of rows: '3'
+ok 693 - result has correct number of columns: '3'
+ok 694 - element at (0,0) negated: '-1'
+ok 695 - element at (0,1) negated: '-2'
+ok 696 - element at (0,2) negated: '-3'
+ok 697 - element at (1,0) negated: '-4'
+ok 698 - element at (1,1) negated: '-5'
+ok 699 - element at (1,2) negated: '-6'
+ok 700 - element at (2,0) negated: '-7'
+ok 701 - element at (2,1) negated: '-8'
+ok 702 - element at (2,2) negated: '-9'
+ok 703 - element at (0,0) squared: '1'
+ok 704 - element at (0,1) squared: '4'
+ok 705 - element at (0,2) squared: '9'
+ok 706 - element at (1,0) squared: '16'
+ok 707 - element at (1,1) squared: '25'
+ok 708 - element at (1,2) squared: '36'
+ok 709 - element at (2,0) squared: '49'
+ok 710 - element at (2,1) squared: '64'
+ok 711 - element at (2,2) squared: '81'
+# binary_op method - with scalar values
+ok 712 - binary_op returns a Matrix isa Matrix: Matrix
+ok 713 - result has correct number of rows: '2'
+ok 714 - result has correct number of columns: '2'
+ok 715 - element at (0,0) + 5 = 6: '6'
+ok 716 - element at (0,1) + 5 = 7: '7'
+ok 717 - element at (1,0) + 5 = 8: '8'
+ok 718 - element at (1,1) + 5 = 9: '9'
+ok 719 - element at (0,0) * 2 = 2: '2'
+ok 720 - element at (0,1) * 2 = 4: '4'
+ok 721 - element at (1,0) * 2 = 6: '6'
+ok 722 - element at (1,1) * 2 = 8: '8'
+ok 723 - element at (0,0) / 2 = 0.5: '0.5'
+ok 724 - element at (0,1) / 2 = 1: '1'
+ok 725 - element at (1,0) / 2 = 1.5: '1.5'
+ok 726 - element at (1,1) / 2 = 2: '2'
+# binary_op method - with vector
+ok 727 - binary_op returns a Matrix isa Matrix: Matrix
+ok 728 - result has correct number of rows: '2'
+ok 729 - result has correct number of columns: '2'
+ok 730 - element at (0,0) + vector[0] = 6: '6'
+ok 731 - element at (0,1) + vector[1] = 8: '8'
+ok 732 - element at (1,0) + vector[0] = 8: '8'
+ok 733 - element at (1,1) + vector[1] = 10: '10'
+ok 734 - element at (0,0) * vector[0] = 5: '5'
+ok 735 - element at (0,1) * vector[1] = 12: '12'
+ok 736 - element at (1,0) * vector[0] = 15: '15'
+ok 737 - element at (1,1) * vector[1] = 24: '24'
+ok 738 - element at (0,0) - vector[0] = -4: '-4'
+ok 739 - element at (0,1) - vector[1] = -4: '-4'
+ok 740 - element at (1,0) - vector[0] = -2: '-2'
+ok 741 - element at (1,1) - vector[1] = -2: '-2'
+# binary_op method - with another matrix
+ok 742 - binary_op returns a Matrix isa Matrix: Matrix
+ok 743 - result has correct number of rows: '2'
+ok 744 - result has correct number of columns: '2'
+ok 745 - element at (0,0): 1 + 5 = 6: '6'
+ok 746 - element at (0,1): 2 + 6 = 8: '8'
+ok 747 - element at (1,0): 3 + 7 = 10: '10'
+ok 748 - element at (1,1): 4 + 8 = 12: '12'
+ok 749 - element at (0,0): 1 * 5 = 5: '5'
+ok 750 - element at (0,1): 2 * 6 = 12: '12'
+ok 751 - element at (1,0): 3 * 7 = 21: '21'
+ok 752 - element at (1,1): 4 * 8 = 32: '32'
+ok 753 - element at (0,0): 1 - 5 = -4: '-4'
+ok 754 - element at (0,1): 2 - 6 = -4: '-4'
+ok 755 - element at (1,0): 3 - 7 = -4: '-4'
+ok 756 - element at (1,1): 4 - 8 = -4: '-4'
+# binary_op method - with negative numbers
+ok 757 - element at (0,0): -1 + 3 = 2: '2'
+ok 758 - element at (0,1): 2 + (-4) = -2: '-2'
+ok 759 - element at (1,0): -3 + 5 = 2: '2'
+ok 760 - element at (1,1): 4 + (-6) = -2: '-2'
+ok 761 - element at (0,0): -1 * 3 = -3: '-3'
+ok 762 - element at (0,1): 2 * (-4) = -8: '-8'
+ok 763 - element at (1,0): -3 * 5 = -15: '-15'
+ok 764 - element at (1,1): 4 * (-6) = -24: '-24'
+# binary_op method - with floating point numbers
+ok 765 - element at (0,0): 1.5 + 2.0 = 3.5: '3.5'
+ok 766 - element at (0,1): 2.5 + 3.0 = 5.5: '5.5'
+ok 767 - element at (1,0): 3.5 + 4.0 = 7.5: '7.5'
+ok 768 - element at (1,1): 4.5 + 5.0 = 9.5: '9.5'
+ok 769 - element at (0,0): 1.5 / 2.0 = 0.75: '0.75'
+ok 770 - element at (0,1): 2.5 / 3.0 ~~ 0.833: '0.833333333333333'
+ok 771 - element at (1,0): 3.5 / 4.0 = 0.875: '0.875'
+ok 772 - element at (1,1): 4.5 / 5.0 = 0.9: '0.9'
+# binary_op method - with scalar zero
+ok 773 - adding zero preserves original at (0,0): '1'
+ok 774 - adding zero preserves original at (0,1): '2'
+ok 775 - adding zero preserves original at (1,0): '3'
+ok 776 - adding zero preserves original at (1,1): '4'
+ok 777 - multiplying by zero gives 0 at (0,0): '0'
+ok 778 - multiplying by zero gives 0 at (0,1): '0'
+ok 779 - multiplying by zero gives 0 at (1,0): '0'
+ok 780 - multiplying by zero gives 0 at (1,1): '0'
+# binary_op method - with zero matrix
+ok 781 - adding zero matrix preserves original at (0,0): '1'
+ok 782 - adding zero matrix preserves original at (0,1): '2'
+ok 783 - adding zero matrix preserves original at (1,0): '3'
+ok 784 - adding zero matrix preserves original at (1,1): '4'
+ok 785 - multiplying by zero matrix gives 0 at (0,0): '0'
+ok 786 - multiplying by zero matrix gives 0 at (0,1): '0'
+ok 787 - multiplying by zero matrix gives 0 at (1,0): '0'
+ok 788 - multiplying by zero matrix gives 0 at (1,1): '0'
+# binary_op method - with larger matrices
+ok 789 - binary_op returns a Matrix isa Matrix: Matrix
+ok 790 - result has correct number of rows: '3'
+ok 791 - result has correct number of columns: '3'
+ok 792 - element at (0,0) added correctly: '3'
+ok 793 - element at (0,1) added correctly: '5'
+ok 794 - element at (0,2) added correctly: '7'
+ok 795 - element at (1,0) added correctly: '9'
+ok 796 - element at (1,1) added correctly: '11'
+ok 797 - element at (1,2) added correctly: '13'
+ok 798 - element at (2,0) added correctly: '15'
+ok 799 - element at (2,1) added correctly: '17'
+ok 800 - element at (2,2) added correctly: '19'
+ok 801 - element at (0,0) multiplied correctly: '2'
+ok 802 - element at (0,1) multiplied correctly: '6'
+ok 803 - element at (0,2) multiplied correctly: '12'
+ok 804 - element at (1,0) multiplied correctly: '20'
+ok 805 - element at (1,1) multiplied correctly: '30'
+ok 806 - element at (1,2) multiplied correctly: '42'
+ok 807 - element at (2,0) multiplied correctly: '56'
+ok 808 - element at (2,1) multiplied correctly: '72'
+ok 809 - element at (2,2) multiplied correctly: '90'
+# binary_op method - edge cases
+ok 810 - single element matrix addition works: '44'
+ok 811 - single element matrix scalar multiplication works: '126'
+ok 812 - binary_op with mismatched vector size should not die: lived
+1..812

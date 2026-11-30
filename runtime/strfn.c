@@ -1,27 +1,13 @@
 // `ucfirst`, `lcfirst`, `rindex`, and what `chomp` and `chop` make of a
 // variable (step 16c; D129 to D131), which rt.c includes.
 
-// A copy of a string, its first byte changed if it is an ASCII letter of
-// the case `from`. A first character past ASCII is a fault: perl's
-// `ucfirst` is titlecase by its tables.
-static rt_value change_first(rt_ctx *cx, rt_value a, char from, char to, const char *fault) {
-    scratch x;
-    const rt_str *s = to_str(cx, a, &x);
-    if (s->len > 0 && (unsigned char)s->bytes[0] >= 0x80) rt_fault(cx, fault);
-    char *bytes;
-    const rt_str *changed = str_new(cx, s->len, s->chars, &bytes);
-    alive(cx, s);
-    if (s->len > 0) memcpy(bytes, s->bytes, s->len);
-    if (s->len > 0 && bytes[0] >= from && bytes[0] <= from + 25) bytes[0] = (char)(bytes[0] - from + to);
-    return rt_string(changed);
-}
-
+// Past ASCII by perl's own tables since step 16d (D257), in more16d.c.
 rt_value rt_ucfirst(rt_ctx *cx, rt_value a) {
-    return change_first(cx, a, 'a', 'A', "ucfirst of a character past ASCII");
+    return case_string(cx, a, 2);
 }
 
 rt_value rt_lcfirst(rt_ctx *cx, rt_value a) {
-    return change_first(cx, a, 'A', 'a', "lcfirst of a character past ASCII");
+    return case_string(cx, a, 3);
 }
 
 // `rindex`: where `t` last begins in `s`, ending at or before the
@@ -45,9 +31,10 @@ static rt_value rfind(rt_ctx *cx, rt_value a, rt_value b, int has_position, rt_v
     if (last < 0) return rt_int(-1);
     // Bytes are compared, at the start of a character only, from the last
     // place it may begin, backwards.
-    for (int64_t at = (int64_t)offset_of(s, (uint64_t)last); at >= 0; at--) {
+    for (int64_t at = (int64_t)offset_of(cx, s, (uint64_t)last); at >= 0; at--) {
         if (continues(s->bytes[at])) continue;
-        if (memcmp(s->bytes + at, t->bytes, t->len) == 0) return rt_int((int64_t)chars_in(s, (uint64_t)at));
+        if ((uint64_t)at + t->len > s->len) continue;
+        if (memcmp(s->bytes + at, t->bytes, t->len) == 0) return rt_int((int64_t)chars_in(cx, s, (uint64_t)at));
     }
     return rt_int(-1);
 }
@@ -67,7 +54,7 @@ rt_value rt_rindex3(rt_ctx *cx, rt_value a, rt_value b, rt_value position) {
 rt_value rt_chomp(rt_ctx *cx, rt_value a) {
     if (a.tag == RT_TAG_UNDEF) rt_fault(cx, "undef where a string is wanted");
     if (a.tag != RT_TAG_STR) {
-        if (a.tag != RT_TAG_INT && a.tag != RT_TAG_NUM && a.tag != RT_TAG_BOOL && a.tag != RT_TAG_AREF && a.tag != RT_TAG_HREF && a.tag != RT_TAG_SREF) rt_fault(cx, "not a value");
+        if (a.tag != RT_TAG_INT && a.tag != RT_TAG_NUM && a.tag != RT_TAG_BOOL && !rt_ref_tag(a.tag)) rt_fault(cx, "not a value");
         return a;
     }
     const rt_str *s = alive(cx, a.as.s);
@@ -85,7 +72,7 @@ rt_value rt_chop(rt_ctx *cx, rt_value a) {
     scratch x;
     const rt_str *s = to_str(cx, a, &x);
     uint64_t chars = s->chars > 0 ? s->chars - 1 : 0;
-    uint64_t len = offset_of(s, chars);
+    uint64_t len = offset_of(cx, s, chars);
     char *bytes;
     const rt_str *less = str_new(cx, len, chars, &bytes);
     alive(cx, s);

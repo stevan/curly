@@ -112,7 +112,8 @@ test('a string in double quotes: the escapes (D43)', () => {
     at('"\\q"', '\\q is not an escape in the language', 2);
     at('"ab\\8"', '\\8 is not an escape in the language', 4);
     at('"\\c["', '\\c is not an escape in the language', 2);
-    at('"\\Ux"', '\\U is not an escape in the language', 2);
+    at('"\\Fx"', '\\F, the fold case, is not in the language: lc says it for most strings, and perl folds some characters to more than one (D256)', 2);
+    at('"x\\E"', '\\E with no \\U, \\L or \\Q before it to end: perl warns that it is useless', 3);
     at('"\\N{LATIN SMALL LETTER A}"', '\\N{...} is not an escape in the language', 2);
     at('"\\x"', '\\x: \\x takes two hex digits, or any number in braces: \\x0A, \\x{263A}', 2);
     at('"\\x4"', '\\x4: \\x takes two hex digits, or any number in braces: \\x0A, \\x{263A}', 2);
@@ -354,16 +355,20 @@ test("the longest of perl's operators is the token, in the language or not (T27)
     assert.deepEqual(lex('$x---$y').map(t => t.text), ['$x', '--', '-', '$y', '']);
     assert.deepEqual(lex('$x||=1 $x//=1 $x&&=1 $x.=1 $x%=1').map(t => t.text),
         ['$x', '||=', '1', '$x', '//=', '1', '$x', '&&=', '1', '$x', '.=', '1', '$x', '%=', '1', '']);
-    refused('say 1 << 2;', "'<<' is not in the language yet", 1, 7);
+    // The bit operators (step 22b) are tokens of their own, the longest.
+    assert.deepEqual(lex('1<<2 7<<=2 7|=2 1&2 1&&2 ~1 3>>=1').map(t => t.text), ['1', '<<', '2', '7', '<<=', '2', '7', '|=', '2', '1', '&', '2', '1', '&&', '2', '~', '1', '3', '>>=', '1', '']);
+    refused('say 6 &.5;', "'&.' is perl's string bitwise operator, which is cut (D204): the bit operators here are numeric", 1, 7);
     refused('say 1 ^^ 2;', "'^^' is not in the language yet", 1, 7);
     refused('say 1 ~~ 2;', "'~~' is not in the language yet", 1, 7);
-    refused('say 1 =~ 2;', "'=~' is not in the language yet", 1, 7);
-    refused('say 1 !~ 2;', "'!~' is not in the language yet", 1, 7);
-    refused('say 1 -> 2;', "after '->' comes '[' or '{', hard against it: $r->[0], $r->{k}", 1, 7);
-    refused('say 7 <<= 2;', "'<<=' is not in the language yet", 1, 7);
-    refused('say 7 |= 2;', "'|=' is not in the language yet", 1, 7);
+    // `=~` and `!~` are in since step 19, and a slash where a value may
+    // begin is a pattern, after a value a division.
+    assert.deepEqual(lex('$s =~ /a\\/b/i; 1 / 2; $s !~ m{x}').map(t => [t.kind, t.text]),
+        [['var', '$s'], ['op', '=~'], ['match', '/a\\/b/i'], [';', ';'], ['int', '1'], ['op', '/'], ['int', '2'], [';', ';'], ['var', '$s'], ['op', '!~'], ['match', 'm{x}'], ['eof', '']]);
+    refused('say 1 =~ m!x!;', "m!...: a pattern's delimiters are '/' and, after m, a bracket hard against it (D227, T541): m{...}", 1, 10);
+    refused('$s =~ s/a/b/;', 's/// is not in the language yet (step 20)', 1, 7);
+    refused('say 1 -> 2;', "after '->' comes '[', '{', '(' or a method's name, hard against it: $r->[0], $r->{k}, $f->(...), $o->m", 1, 7);
     refused('say 1 ... 5;', "'...' is not in the language yet", 1, 7);
-    refused('say 1 & 2;', "'&' is not in the language yet", 1, 7);
+    refused('say 1 |.= 2;', "'|.=' is perl's string bitwise operator, which is cut (D204): the bit operators here are numeric", 1, 7);
     // With a blank between them they are two, as they are to perl.
     assert.deepEqual(lex('- - + +').map(t => t.text), ['-', '-', '+', '+', '']);
 });
@@ -387,7 +392,7 @@ test('a variable is a dollar and a name, hard against it (D55)', () => {
     const message = "after '$' comes a name: a letter or '_', then letters, digits and '_'";
     refused('say $ x;', message, 1, 5);
     refused('say ${x};', 'a word alone in ${ ... } is the name of a variable, to perl (${x} is $x): D114 refuses it; name a variable, ${ $r }', 1, 6);
-    refused('say $1;', message, 1, 5);
+    refused('say $1;', '$1, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)', 1, 5);
     refused('say $$;', message, 1, 5);
     refused('say $', message, 1, 5);
     // perl's own. `$_` is a token since step 10b, and an element of
@@ -466,8 +471,8 @@ test('a character past ASCII, wherever it stands', () => {
     refused('\nsay é;', needs('U+00E9'), 2, 5);
     refused('# \u{1F600}', needs('U+1F600'), 1, 3);
     refused('say "é";', needs('U+00E9'), 1, 6);
-    // A byte order mark.
-    refused('﻿use v5.42;', needs('U+FEFF'), 1, 1);
+    // A byte order mark is skipped at offset 0 (D322), and refused anywhere else.
+    refused('use v5.42;\n﻿say 1;', needs('U+FEFF'), 2, 1);
     // Half of a pair, which no file that is UTF-8 holds.
     refused('use utf8;\n"\ud800"', 'U+D800 is not a character', 2, 2);
 });
@@ -572,7 +577,9 @@ test('a brace where a value may begin is a new hash; where a statement may, a bl
     assert.deepEqual(marks('say ref {};'), ['h', 'h']);
     // After a new hash, as after any value, `x` repeats and `%` divides.
     assert.deepEqual(lex('my $x = [1] x 2; my $y = {} % 3;').filter(t => t.kind === 'op').map(t => t.text), ['=', 'x', '=', '%']);
-    refused('$r->foo;', "'->' and a name: a method call, and classes are not in the language yet (step 17)", 1, 3);
+    // A method call (step 17a): an arrow, and the name a plain word.
+    assert.deepEqual(lex('$r->foo;').map(t => t.kind), ['var', 'op', 'word', ';', 'eof']);
+    refused('$r->$m;', "'->' and a variable: a method chosen by what a variable holds is not in the language yet", 1, 3);
     refused('say @$r;', '@$ before a name is cut (D108): an array through a reference is written $r->@* or @{ $r }', 1, 5);
     refused('say $$r[0];', '$$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* or ${ $r }', 1, 5);
 });

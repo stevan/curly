@@ -47,7 +47,7 @@ if (!back.equals(bytes)) {
 // the last build's would pass for a program that no longer compiles.
 let c: string;
 try {
-    const program = parse(lex(text));
+    const program = parse(lex(text), src);
     // The passes in D29's order: names, then the rules, then the C.
     const names = resolve(program);
     check(program, names);
@@ -58,7 +58,7 @@ try {
     // The passes walk the tree by recursion, and Node's stack holds a few
     // thousand levels: brackets that deep, or an expression of that many
     // terms. Not a refusal (the program may be fine), but not a mystery.
-    if (e instanceof RangeError) { console.error(`curlyc: ${src} nests too deeply for the compiler: an expression of thousands of terms, or of brackets`); process.exit(2); }
+    if (e instanceof RangeError && /call stack/i.test(e.message)) { console.error(`curlyc: ${src} nests too deeply for the compiler: an expression of thousands of terms, or of brackets`); process.exit(2); }
     console.error(`curlyc: internal error: ${(e as Error).stack}`); process.exit(2);
 }
 

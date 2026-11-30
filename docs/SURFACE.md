@@ -20,7 +20,7 @@ What a row can say:
 - **Cut**: refused, and not planned. Reopening one is a proposal.
 - **New**: perl doesn't have it; an exception to D2.
 
-Steps 0 to 5 are built, 6 is being built, and nothing after them, so "In" is a plan and
+Steps 0 to 16, 16d, 17a, 19, 21a, 21b, and 22a to 22c are built; 17b, 17c, 18, 20, 21c and 23 onward are not, so "In" is a plan for those and
 not a fact; [`LANGUAGE.md`](LANGUAGE.md) is what works.
 [`TRAPS.md`](TRAPS.md) has the programs that show why a row says
 what it does.
@@ -33,11 +33,12 @@ comparison: *in*, *out*, or *n/a*.
 | Construct | Here | Step | Chalk | Note |
 |---|---|---|---|---|
 | `use v5.42;` first | In, required | 0 | in | D16 |
-| `use utf8`, `use experimental '...'` | In | 3, 17 | in | D16. On a line before the first character past ASCII, a comment's included (T73) |
+| `use utf8` | In | 3 | in | D16. On a line before the first character past ASCII, a comment's included (T73) |
+| `use experimental 'class';`, with the pragmas | In | 17 | in | D16: perl 5.42 compiles `class` under it alone; any other feature named is refused |
 | A line that starts `#!`, the first or any other | Cut | | | D33: perl takes switches from it when it is line 1, and a `# line 1` comment makes any line that (T72). After code on its line: a comment |
 | A version literal hard against a comment, `use v5.42#c` | Cut | | | perl then asks for a module called `v5` (T75) |
 | A comment that is a line directive, `# line 100 "file"` | Cut | | | D147, T74, T311: it changes the line and file a `die` reports. A line whose first character is `#`, then blanks, `line`, blanks and a digit |
-| A carriage return, a form feed, any other control character; ^D or ^Z | Cut | | | perl takes the first two for white space, and ends the program at either of the last. Windows line endings are converted first |
+| A carriage return, a form feed, any other control character; ^D or ^Z | Cut | | | perl takes the first two for white space, and ends the program at either of the last. Windows line endings are refused like any other carriage return; nothing converts them |
 | `use Module;` of the program's own | Later | 18 | in | Compile time only |
 | `use Module qw(names)`, `Exporter` | Later | 18 | in | To be proposed |
 | `no strict`, `no warnings`, `use integer`, `use bytes` | Cut | | | D16 |
@@ -50,27 +51,30 @@ comparison: *in*, *out*, or *n/a*.
 | `Name::f($x)`, a sub of another package | In | 18 | in | |
 | `package Name { }`, `__PACKAGE__`, imports | Later | 18 | | |
 | `BEGIN`, `END`, `INIT`, `CHECK`, `UNITCHECK` | Cut | | in | D20; `BEGIN` as evaluation is parked |
-| `__DATA__`, `__END__`, POD | Cut; POD later | 16 | out | POD is a comment, when someone wants it |
+| `__DATA__`, `__END__`, POD | In | 16d | | D255: POD where a statement may begin (not after the block of a `do`, `map`, `grep` or `sort`, nor in a `for`'s brackets: T674), from `=` and a letter (T673) to a line `=cut` (T666: `=cut` alone begins it), a comment; a `# line N` in it refused (T667); `__END__` and `__DATA__` end the program there; `<DATA>` is out (D20) |
 | `my $x`, `my @a`, `my %h`, `my (...)` | In | 5, 9, 12 | in | D56: `my $x` at the head of a statement, or in the test of an `if`; a name is ASCII (D55) |
 | `my` under a statement modifier, right of `&&`, `\|\|`, `//`, in a branch of `? :`, or anywhere else inside an expression | Cut | | | D21, D56: perl keeps the old value, or may not reach it (T30) |
 | A second `my` of a name in one scope | Cut | | | D15: perl warns |
 | A variable with no `my` in sight | Cut | | | perl doesn't compile it, under `use v5.42` |
 | `${name}`, `$ name` | Cut | | | D55: perl warns of the first where it could be a block (T114) |
-| A variable first after `say`, `print`, `substr(` or `index(`, a blank, and what could begin a value: `say $x -1;` | Cut | | | D56, T111, T125: a file handle, to perl, which dies or doesn't compile |
+| A variable first after `say`, `print`, `substr(` or `index(`, or after `die`, `warn`, `join`, `reverse` or `sprintf`, a blank, and a sign, a dot, a slash, a star, a percent or a less-than hard against what follows: `say $x -1;` | Cut | | | D56, D286, T111, T125, T696: a file handle, to perl, which dies or doesn't compile. Before a quote, a digit, a variable or a word, after `say`, `print` and `printf`, it is the handle written to (21b, D278) |
 | `$x =- $y`: a sign hard after `=`, and a blank after the sign | Cut | | | D56, T127: perl warns `Reversed -= operator` |
 | A name of more than 251 characters | Cut | | | D55, T126: `Identifier too long` |
 | A statement that only has a value, `$x + 1;`; two joined by a word operator, `$x = 1 and $y = 2;` | Cut | | | D56: perl warns of each (T114) |
-| `state` | In | 14 | in | |
+| `EXPR or die LIST;`, `EXPR or return ...;`, `or last`, `or next`, and `and` likewise | In | 16 census | | D260 (amends D56, D146): `STATEMENT unless EXPR;` written the other way round; a `my` on the left is the statement's; a list assignment on the left (T670) and a modifier after refused |
+| `undef $x;`, `undef @a;`, `undef %h;`, `undef $a[0];`, through a reference | In | 16 census | | D252: the assignment it is, a statement; a slice refused (T661), its value refused |
+| `state` | Later | | in | D160: no probe of the census needs it, and it is one variable per closure value; proposed when something wants it (T369) |
 | `our`, package variables, `$Pkg::x` | Cut | | in | D19 |
 | `local` | Cut | | in | D17; parked |
 | `sub name (signature) { }` | In | 8 | in | D72. At the top level of the file; not named for anything perl knows (D21, T28), nor `v` and digits (T136); called before or after it is written |
-| A sub with no signature, `sub name { }` | In | 8, 14, 17 | out | D105: any number of arguments, each worked out, none seen. Anonymous subs at 14, methods at 17 |
+| A sub with no signature, `sub name { }` | In | 8, 14, 17 | out | D105: any number of arguments, each worked out, none seen. Anonymous subs from 14, methods at 17 |
 | `@_`, `$_[N]`, `shift` or `pop` with no array | Cut | | out | D17: a sub names its arguments in a signature |
 | Defaults in a signature, slurpy `@rest`, `%opts` | In | 8, 10, 12 | in | Defaults are in (D72). `@rest`, or `@` alone, is the last parameter, with no default (T182), a copy, filled at its turn (T191, D87); `%opts` so, from step 12b |
 | Prototypes, `&` calls, `goto &sub` | Cut | | out | D21 |
-| `my sub`, anonymous `sub`, closures | In | 14 | in | |
-| `__SUB__` | In | 14 | | |
-| `__FILE__`, `__LINE__` | In | 16 | | |
+| Anonymous `sub (...) { }` and `sub { }`, closures | In | 14 | in | D161: where a value may begin; a sub's body by step 8's rules, D105 with no signature; it uses the variables in scope, not copies (T360), new each time its `my` is reached; a new reference each time it is reached if it uses an outside variable, else one for the run (T363). `$_`, `$a`, `$b` are not seen in one (T362); `last` and `next` do not leave one (D165, T365); `my $f = sub { $f->() }` is refused (T376) |
+| `my sub` | Later | | | D160: no probe needs it; a `my sub` cannot call itself by name (T369) |
+| `__SUB__` | In | 14 | | D166: in a sub with no name, its own reference, in a `map`, `grep` or `sort` block inside one too; refused anywhere else |
+| `__FILE__`, `__LINE__` | In | 16d | | D255: the token's own line (T665); the path compiled, printable ASCII |
 | `sub f;`, a forward declaration | Cut | | | Nothing needs one (D21) |
 | `no warnings 'recursion';`, with the pragmas | In | 8 | | D67: it changes nothing here, and keeps perl quiet past 100 calls deep |
 | Recursion past the implementation's limit | Fault | 8 | | D68: `recursion too deep`; perl has no limit |
@@ -81,7 +85,7 @@ comparison: *in*, *out*, or *n/a*.
 | A call, `name(args)`; one comma after the last argument | In | 8 | | D21, D72. An argument that is a variable is read as the sub takes it (T1) |
 | A call without brackets; `f(1,,2)`; a blank between a call's name and its bracket first after `say` or `print`; a minus hard against a one-letter name | Cut | | | D21, T137, T136, T135 |
 | Too few or too many arguments | Fault | 8 | | D13: perl dies, after the arguments have run |
-| A sub in a block, a loop or a sub; two subs of one name; a call of a sub the program doesn't have | Cut | | | T31, D72; a sub in a block comes back with closures (14) |
+| A named sub in a block, a loop or a sub; two subs of one name; a call of a sub the program doesn't have | Cut | | | T31, D72, D165: a sub with no name says it (14) |
 | A parameter named twice; a `my` of a parameter's name in the body | Cut | | | T141: perl warns |
 | `my $x = $x`: the right side sees the outer `$x` | In | 5 | | T58 |
 | `my` in a condition, `if ((my $n = f()) > 3)` | In | 5 | | |
@@ -107,8 +111,9 @@ comparison: *in*, *out*, or *n/a*.
 | `for (LIST) { }`, `foreach (LIST) { }`, `STATEMENT for LIST;` | In | 10 | in | `foreach` with `$_` for its variable (D17, D80, D77). Under the modifier: what may stand before `if`, less `last`, `next`, `return` (T191) and a second modifier (T192); `for () { }` is refused (T192) |
 | `$_` | In | 10 | in | Read-only (D17); seen in the block or statement of the `for`, `map` or `grep` that gives it, and not in a sub they call (T180, T15); not declared (`my $_`); always written (D85); `$_[0]` is refused (T192) |
 | `map { } LIST`, `grep { } LIST` | In | 10 | in | D84, D85, D87. A block and a list, no brackets of their own, no comma after the block; the list is copied, its arrays frozen, D77 for its scalars, T177's fault past the end; where one value is wanted, the count; list-shaped after `return` (D18); as statements too. In the block: no `return` (T174), no `last` or `next` to a loop outside it (T59); it ends in an expression, or a `say` (`true`, as D70); not a string or a number and a comma first, nor `{`, nor empty (T175, T192) |
-| `foreach` over `($p, $q)` naming variables | In | 9 | in | D77: copies; refused when the block, or a sub it calls, can change a scalar named anywhere in the list, the end of a range too (T13, T162, T172) |
-| A closure over, or `\` of, a loop variable or `$_` | Later | 14 | in | D17: perl keeps the alias after the loop |
+| `foreach` over `($p, $q)` naming variables | In | 9 | in | D77: copies; refused when the block, or a sub it calls, can change a scalar named anywhere in the list (T13, T162); not for a list that is one range, whose ends perl works out once (D259, T172) |
+| A closure over a loop variable | In | 14 | in | D162: a copy, and every array and hash the loop froze stays frozen for good from the moment the sub is made (T11, T361); refused when the loop's list names a scalar variable anywhere, or reads through a reference to a scalar (D166, T371); still read-only in every sub written in the loop (T372); over a loop over one range, allowed whatever its ends name (D259, T669) |
+| `\` of a loop variable or `$_`; a closure over `$_`, `$a`, `$b` | Cut | | | D110 (T12); D162 (T362): to perl the second is the global, read when the sub runs |
 | `foreach my ($k, $v) (%h)` | Later | 12 | | 5.36's; to be proposed |
 | `last`, `next`, labels | In | 6 | in | D61, D62. Statements, not expressions (T120); only inside a loop of the same sub, as written; a label is on a loop, in capitals, and is checked as the program compiles |
 | `last` or `next` with no label, straight inside a bare block | Cut | | | D59, T32: it leaves only the block, to perl |
@@ -122,19 +127,25 @@ comparison: *in*, *out*, or *n/a*.
 | Ending a sub in `if`, `unless`, a loop, a block, a statement with a modifier or `try`, and using its value | Fault | 8 | | D18, T145: perl returns the condition, or the `try`'s value |
 | `wantarray` | Cut | | in | D18 |
 | `die`, `try`, `catch` | In | 15 | in | D141 to D143: perl's message byte for byte, `catch ($e)` always, `return`, `last` and `next` as anywhere; a fault is not caught (D13). `die` never tested or a left operand, and `X or die` as a statement refused (D146); a message with a line in it not in a statement over several lines or a `while`'s test (D150); an uncaught `die` after an underflow faults (D151) |
-| `finally`, `defer` | Later | 21 | out | D144, T313: perl 5.42 warns that `finally` is experimental, and has no `defer` without `use feature`; with files |
+| `finally`, `defer` | Later | | out | D144, T313, D221: perl 5.42 warns that `finally` is experimental, and has no `defer` without `use feature`; step 21 found nothing that needs them |
 | `eval BLOCK`, `$@` | Cut | | out | D20: `try` |
 | `eval STRING` | Cut | | out | D20 |
-| `do BLOCK` | Later | 5 | | Small; when wanted |
-| `do BLOCK while COND` | Later | | | D58: left out at step 6, for the step that takes `do BLOCK`. It runs the block first, and is not a loop to perl: `last` in it leaves the loop round it (T64) |
+| `do BLOCK` as a value | Later | | | Machinery: a block in the middle of an expression (the census's reading, 5 of 14 freed) |
+| `do BLOCK while COND`, `until` | In | 16 census | | D253 (amends D58): the block, then the test; no loop to perl (T64), so no `last` or `next` with no label in it and no label on it (T662); a `my` or a `die` in its test refused (T663) |
 | `...` as a statement | In | 15 | | D145: `die "Unimplemented"`; alone, with no modifier, as perl has it (T315) |
 | `given`, `when`, smartmatch | Cut | | | Not on under `use v5.42` either |
-| `exit` | In | 21 | | |
+| `exit;`, `exit EXPR;`, `exit(EXPR);` | In | 21a | | D217, T506, T507: a statement, with an `if` or `unless`; its argument a named unary operator's, an operator after it refused; the status the low eight bits of a whole number; no `try` catches it. As a value: Cut |
 | `say;`, `print;` with no argument | Cut | | | D85: `$_` is always written |
 | A builtin's brackets and then an operator, `say (1 + 2) * 3;` | Cut | | | D21, T25: perl prints 3 |
 | `say (...)` after one space, not ending on its line, or with a bracket in a string or a comment that perl's count of them trips on | Cut | | | T76, T100: perl warns. `say(...)`, hard against, may run over lines |
-| `(LIST) x N`, a list repeated, where a list is wanted | In | 9 | | D80, T101. After `return` and as a sub's last statement too, from step 10 (T143); a comma list on the left of `x` where one value is wanted: Cut (T168) |
-| `print STDERR ...`, `say STDERR ...` | In | 15 | | 15b, with `warn`: `STDERR` and a list not in brackets of its own (T320); no other handle |
+| `(LIST) x N`, a list repeated, where a list is wanted | In | 9 | | D80, T101. After `return` and as a sub's last statement too, from step 10 (T143); a comma list on the left of `x` where one value is wanted: Cut (T168); in a branch of `? :` or after a logical operator, a count of 1, or one perl folds as it compiles: Cut (D247, T603: perl 5.42 loses its place) |
+| `print STDERR ...`, `say STDERR ...` | In | 15 | | 15b, with `warn`: `STDERR` and a list not in brackets of its own (T320) |
+| `print STDOUT ...`, `say STDOUT ...`, `printf STDOUT ...`, `printf STDERR ...` | In | 21a | | D218, T500: a handle beside STDERR; `printf` to either formats. A handle in brackets, `printf(STDOUT ...)`: Cut |
+| `<STDIN>` | In | 21a | | D211, T502, T508: a line or undef where one value is wanted, every line left where a list is; bytes as characters, UTF-8 under `use open` with every malformation a fault; once a line is read, a `die`'s message names it (T516). An element assigned one whose place reads or calls: Cut (D213) |
+| `while (my $l = <STDIN>)`, `while ($x = <STDIN>)` | In | 21a | | D212, T501: tested with `defined`. A readline, or `=` of one, as the test of `until`, a C-style `for`, a modifier, and `while (<STDIN>)`: Cut |
+| `eof(STDIN)` | In | 21a | | D214; `eof()` and `eof` alone: Cut (T509) |
+| `readline`, `<>`, `<<>>`, `<FH>`, a glob `<*.c>` | Cut | | | D211, T513 |
+| `chomp(my $x = EXPR)`, `chomp($x = EXPR)` | In | 21a | | D219, T512 |
 | `1;` ending a module | In | 18 | | Not needed under `use v5.42`; harmless |
 
 ## Operators
@@ -156,7 +167,7 @@ Precedence and associativity are `perlop`'s. Chalk's
 | An unbracketed `!` on the left of a comparison, `!$x == $y` | Cut | | D50, T115: perl 5.42 warns of a precedence problem |
 | `and`, `or`, `xor` after `say`'s argument; a word operator bare in a list of arguments; an operator that binds tighter than `not` after `not (...)` | Cut | | D51: perl reads each another way (T106, T107, T109) |
 | `?:` | In | 4 | Not as an lvalue |
-| `= += -= *= /= %= **= .= x= &&= \|\|= //=` | In | 5 | D56. The left side is a variable, bare. On undef, `+=`, `-=`, `.=`, `\|\|=`, `//=` and `++` are perl's, silently; `*=`, `/=`, `**=`, `%=`, `x=` fault (perl warns). `&= \|= ^= <<= >>=` come with their operators |
+| `= += -= *= /= %= **= .= x= &&= \|\|= //=` | In | 5 | D56. The left side is a variable, bare. On undef, `+=`, `-=`, `.=`, `\|\|=`, `//=` and `++` are perl's, silently; `*=`, `/=`, `**=`, `%=`, `x=` fault (perl warns). `&= \|= ^= <<= >>=` are in from step 22: on undef `\|=` and `^=` are perl's, silently, and the other three fault (T477) |
 | An assignment to anything but a variable: `($x) = 5`, `($x = 5) = 7`, `(1 ? $x : $y) = 8` | Cut | | D17, D56: values flow, places don't; the first is a list assignment (step 9) |
 | `++ --` | In | 5 | D52: by what the variable holds. A string is stepped as its number and is then a Num; one that isn't a number faults (perl's string increment is cut; its `--` gives -1 in silence); a fault where perl has two answers (T113), and on a Num of 2^53 or more, where perl warns `Lost precision` (T130) |
 | A variable changed in the statement that reads it: `$x + ($x = 5)` | In | 5 | D14: read when its operator runs, as in perl (T110) |
@@ -168,38 +179,41 @@ Precedence and associativity are `perlop`'s. Chalk's
 | The comma operator in scalar position, `my $x = (4, 5, 6)` | Cut | | perl warns (D15). In the slots of a C-style `for`: In, step 6 |
 | `-bareword` | Cut | | perl gives the string `-foo`, even under strict (T69) |
 | `^^`, `^^=` | Later | 4 | New in perl 5.40 and 5.42 |
-| `..` in list context | In | 9 | D80. Whole numbers, each end cut toward zero; a string or an undef for either end faults (T154: perl's string ranges are string increment); where one value is wanted it is perl's flip-flop, and refused (T151) |
+| `..` in list context | In | 9 | D80. Whole numbers, each end cut toward zero; a string or an undef for either end faults (T154: perl's string ranges are string increment); where one value is wanted it is perl's flip-flop, and refused (T151); given back by a sub to a call that wants nothing, a fault, as `(LIST) x N` and `reverse` are there (D245, T600) |
 | `..` and `...` in scalar context (flip-flop) | Cut | | |
 | `x` on a list, `(1, 2) x 3` | Later | 10 | |
-| `& \| ^ ~ << >>` | In | 22 | Numeric, as under `use v5.42`; a non-number faults |
-| `&. \|. ^. ~.`, the string bit operators | Cut | | |
+| `& \| ^ ~ << >>` | In | 22 | D204. Numeric, as under `use v5.42`: each operand a whole number by `substr`'s rule, as its 64 bits; perl's unsigned answer, a fault from 2^63 (T474); a shift by a negative count the other way, by 64 or more 0 (T476) |
+| `&. \|. ^. ~.`, the string bit operators | Cut | | D204, T46: refused by name |
 | `isa` | In | 17 | |
-| `=~`, `!~` | In | 19 | |
-| `[ LIST ]`, `{ LIST }`, `\@a`, `\%h` | In | 13a | D110, D113: `{` where a value may begin is a hash; an odd list for `{ }` faults (T244) |
+| `=~`, `!~` | In | 19 | D234, D235 |
+| `[ LIST ]`, `{ LIST }`, `\@a`, `\%h` | In | 13a | D110, D113: `{` where a value may begin is a hash; an odd list for `{ }` faults (T244); D76 holds for the items (D302, T733) |
 | `\$x` (a `my` scalar, a parameter or a catch's variable) | In | 13c | D110: the variable lives in a cell, a new one each time its `my` is reached (T240), a file's from the start (T255); not a loop's variable, `$_`, `$a` or `$b` (D17, T12) |
 | `\` on a loop's variable, `$_`, `$a`, `$b`, on `->$*` or `${ }` | Cut | | D110 |
-| `sub { }` | In | 14 | |
+| `sub { }` | In | 14 | | D161: a reference to a sub; `ref` gives `CODE`; true, defined, `==` by identity, D112's fault anywhere else |
 | `\` on an element, a slice, a list, a value, a call or `my` | Cut | | D110 (T239) |
 | `->[ ]`, `->{ }` | In | 13a | D107: reading through undef or what is not there faults; storing makes it (T248, D114) |
 | `->@*`, `->%*`, `->$#*`, `@{ }`, `%{ }`, `$#{ }` | In | 13b | D108: wherever `@a`, `%h`, `$#a` stand; a word alone, or `{` first, in the braces is refused (D114, T254); a subscript after a postfix form too (perl does not compile it) |
 | `->$*`, `${ }` | In | 13c | D108: wherever a scalar variable stands, read, assigned, stepped, a target of a list assignment; reading through undef faults, a store makes it (D107, T248); a word alone, or `{` first, in the braces is refused (D114); nothing may be subscripted or arrowed after either (perl takes an arrow: a builder's default) |
-| `->( )` | In | 14 | |
+| `->( )` | In | 14 | | D163, D164, D166: its arguments, then what stands before the arrow, then the call (T370); by a call's rules (the count a fault, the context handed on, D18's fault naming `an anonymous sub`); undef `undef where a reference is wanted`, anything else not a sub's `not a reference to a sub`; to every walk a call of any sub a reference can be to (D163) |
 | `@$x`, `%$x`, `$$x`, `$$x[0]`, `$#$x`: dereference without braces | Cut | | D108 (T246): the arrow or braces say it |
 | A subscript after braces, `${$r}[0]`, `@{$r}[0]`, `@{$r}{...}`, `%{$h}{...}`, a blank between too | Cut | | D108: the arrow says it (T343) |
 | Arrows left out between subscripts, `$a[1][0]`, `$r->[0]{k}` | In | 13a | Not after a variable: `$r[0]` is an element of `@r` |
-| `$f->()()` | In | 14 | |
+| `$f->()()`, `$h{f}(...)`, `$a[0](...)`, `$f->()[0]` | In | 14 | | The arrow left out after a subscript or a call through a reference (T367); not after a call by name or brackets, `f()()`, `(...)(...)` (T374), and not with a blank before the bracket, nor `{` hard after a call (builder's defaults) |
 | A list slice `(LIST)[i]` | In | 9 | A subscript after one is refused |
 | Postfix slices `->@[...]`, `->@{...}` | In | 13b | D108: read, the one target of a list assignment (D100), `delete` of a hash's; a slice of one is allowed (perl does not warn of it) |
 | Key-and-value slices `%h{...}`, `%a[...]`, `->%[...]`, `->%{...}` | Cut | | D108, D104 |
-| `\&name`, `defined &name` | Later | 14 | |
-| `->&name(...)`, how a lexical method is called | Later | 17 | New in 5.42; not one of the `&` calls D21 cuts |
-| `&$f()`, `&{$f}()`, `->&*` | Cut | | D21 |
+| `\&name` | In | 14 | | One reference for the run (T368); refused before `->`, `(`, `[` or `{`, which perl calls (T373); `(\&name)->(...)` says it |
+| `defined &name` | Cut | | | D21: every sub is known as the program compiles |
+| `->&name(...)`, how a lexical method is called | In | 17 | New in 5.42; not one of the `&` calls D21 cuts |
+| `&$f()`, `&{$f}()`, `->&*`, `&name` | Cut | | D21, D165 |
+| `$f(...)` | Cut | | Not perl's (a file handle to perl, which dies) |
 | A string as a name (symbolic reference) | Cut | | strict refs: perl dies too |
-| File tests, `-e` and the rest | Later | 21 | |
+| File tests, `-e` and the rest | Later | 21c | |
 | `==` and `!=` between two references | In | 13a | D112: identity (T241) |
 | A reference where a number is wanted: arithmetic, `< <= > >= <=>`, `==` beside a non-reference, `++`, an index, a count | Fault | 13a | D112: perl takes the address (T241, T42) |
 | A reference as a string: `.`, `say`, a string, a key, `eq`, `length`, `join`, `sort` with no block | Fault | 13a | D112 |
 | A block that begins with a word, a string or a number and a comma; `{` first after `say` or `print`, or in their brackets | Cut | | D113 (T243, T254): `+{ ... }` says a hash |
+| `{` first in a hash's key, `$h{{ ... }}`, or first in the brackets hard after `sort`, `say`, `print`, `printf`, `sort(({ ... }), 1)`, unless a word, a whole number or a string and a comma begin it | Cut | | D304, T736: perl guesses, and does not compile the rest; `+{ ... }` |
 
 ## Data
 
@@ -212,7 +226,8 @@ Precedence and associativity are `perlop`'s. Chalk's
 | An identifier past ASCII, with `use utf8` | In | 5 | Until there are names: a character past ASCII outside a string or a comment is refused |
 | `'...'`, `"..."` with escapes | In | 3 | D43. `\n \t \r \f \b \a \e \0`, `\\ \" \$ \@`, `\xHH`, `\x{...}`, octal, `\o{...}`, `\N{U+...}`, a backslash before a punctuation mark. A character is a Unicode scalar value (D42) |
 | `\q` and other unknown escapes; `\x` with fewer than two digits; `\x{}`; an octal escape cut short by `8` or `9`; a backslash before a tab or a newline | Cut | | D43: perl warns, or makes a NUL in silence (T86, T95) |
-| `\c`, `\N{name}`, `\U \L \u \l \Q \E \F` | Later | 16 | D43: with interpolation |
+| `\U \L \Q \E \u \l` | In | 16d | D256: a run of `\U`, `\L` or `\Q` to `\E` or the end, none in another; `\u`, `\l` over the rest of the string, first in a run too; `\E` with nothing open refused (perl warns) |
+| `\c`, `\N{name}`, `\F` | Cut | | D43; `\F` D256: perl folds `ß` to `ss` |
 | A `$` or `@` in double quotes that begins no shape below: with a blank after it, at the end, `$1`, `$$`, `$&`, `@-`, `@_` | Cut | | D92, T34, T200, T204: a backslash says the character. perl's own variables come with the steps that have them, or not at all |
 | Interpolation: `"$x"`, `"${x}"`, `"@a"`, `"@{a}"`, `"$a[I]"`, `"@a[I, J .. K]"`, `"$#a"`, `"$#{a}"` | In | 11a | D91 to D95. One value, a Str, made where it stands (T196). I is a whole number or a scalar variable (D91). An undef is a fault (D48) |
 | An expression as an index in a string, `"$a[$i + 1]"` | Cut | | D91: take it into a `my`. perl reads a string's pieces late (T197) |
@@ -229,14 +244,15 @@ Precedence and associativity are `perlop`'s. Chalk's
 | `q/.../`, `q!...!`, any delimiter but a bracket; `q (x)`; `<< "END"`, `<<""`, two heredocs on a line | Cut | | D121, D123: one spelling |
 | `true`, `false`, `undef`, `defined` | In | 4 | D47: a boolean is 1 or 0 as a number, `"1"` or `""` as a string. D48: an undef where a number or a string is wanted faults; bare `undef` only where perl can't take what follows for its argument (T105) |
 | Arrays: `my @a`, lists that flatten, `$a[i]`, negative index, `$#a`, `scalar(@a)` | In | 9 | D80. A read past either end is undef and makes nothing; a store past the end grows the array, before the start faults; `@a[one index]`, `$a[0][0]`, `length(@a)`, `defined(@a)`: Cut (T167, T168) |
+| `scalar @a`, `scalar %h`, `scalar keys %h`, `scalar $r->@*` without brackets | In | 16 census | D250: an operator that binds tighter after the array or hash refused, `write scalar(...)` |
 | List assignment, `my ($p, $q) = @x`, swaps, an element as a target | In | 9 | D80. The right side, then every target's index, then the stores (T158) |
 | `my $n = () = ...`, a list assignment's count as a number | Cut | | |
 | A list assignment as a value, `if ((my @r = f()))`, `my $n = () = ...` | Cut | | D78: a statement. perl gives the count of the right side |
 | An array where one value is wanted, `"x" . @a`, `-@a`, `if (@a)`, `@a \|\| LIST` | In | 9 | Its count, as in perl (T21, T150) |
-| Assigning to `$#a` | Cut | | |
-| Slices `@a[...]`, `(LIST)[...]`; `@h{...}` | In | 9, 12b | As values (D80); a slice of an empty list is empty (T164); a key that is not there is undef and makes nothing; where one value is wanted: Cut, but `(LIST)[N]` (T151); by one index or key: Cut (T167, T221) |
+| Assigning to `$#a`, `$#{ $r }`, `$r->$#*`: `$#a = N;` | In | 16 census | D251: a statement, with `=`; N cut toward zero, a fault below -1 (T660); a change to the array for D76, D77 and the freeze; its value, `+=` and `++` refused |
+| Slices `@a[...]`, `(LIST)[...]`; `@h{...}` | In | 9, 12b | As values (D80); a slice of an empty list is empty (T164); a key that is not there is undef and makes nothing; where one value is wanted: Cut, but `(LIST)[N]` (T151), N one value, which a match or a readline is not (D322, T783, T784); by one index or key: Cut (T167, T221) |
 | A slice on the left, `@a[...] = LIST`, `@h{...} = LIST` | In | 12b | D100: the one target of a list assignment. The right side, every index or key, then the stores; an undef for each target the list does not reach (T228). Among other targets, and `@h{...} OP= ...`: Cut |
-| `%h{...}`, `%a[...]`, slices of keys and values | Later | | D104: not proposed |
+| `%h{...}`, `%a[...]`, slices of keys and values | Cut | | D104, D108: as the Operators row says |
 | Hashes: `my %h`, `%h = LIST`, `$h{k}`, `exists`, `delete`, `keys`, `values` | In | 12a | Insertion order (D27), the one place a program may print what perl does not. A key is a string, made as `.` makes one; an undef key, and an odd list: Fault (T219). A read makes nothing, a store makes the key. `exists`, `delete`, `keys`, `values` before an operator that binds tighter, without brackets: Cut (T220, T225). `$h{a}{b}`, `$h{1, 2}`, `$h {a}`, `length(%h)`, `defined(%h)`: Cut |
 | A word alone in a hash's braces, `$h{name}`, across the end of a line; `-word` there or before `=>` | Cut | | D102: `true` is the key 1 to perl there, `v65` is `A` (T223) |
 | A hash where one value is wanted, `if (%h)`, `my $n = %h`, `keys %h` and `values %h` there | In | 12a | How many keys (T219) |
@@ -252,17 +268,18 @@ Precedence and associativity are `perlop`'s. Chalk's
 | Reading through undef or a missing key (`$h->{a}{b}`), `exists` and `delete` through one | Fault | 13a | D107: perl creates `$h->{a}` (T231, T233) |
 | Reading a whole container through undef, in a `foreach`, a `map`, `keys`, `pop`, `shift`, `->$#*` or a slice | Fault | 13b | D107 (T232): perl makes it in silence there, and dies everywhere else a read stands |
 | `defined` or `length` of a whole container through a reference | Cut | | As of `@a` (T256) |
-| `$r->$#* = N`, `++` of it | Cut | | As `$#a = N` |
+| `$r->$#* = N`, `++` of it | In; `++` Cut | 16 census | D251, as `$#a = N` |
 | `ref` | In | 13a, 13c | D112: ARRAY, HASH, SCALAR, or REF when the scalar holds a reference; else the empty string (T242) |
 | Reading the scalar through undef, `defined $$r` and a loop's list too | Fault | 13c | D107: perl makes `$r` in silence there (T350), and dies everywhere else a read stands |
-| `reftype`, `blessed`, `refaddr` | In | 17 | Imported by `use v5.42`; `refaddr`'s number is unspecified |
+| `reftype`, `blessed`, `refaddr` | In | 17, D324 | Imported by `use v5.42`; each a named unary operator; `refaddr`'s number is where the runtime keeps the thing, undef for no reference, and agrees with `==` (built at D324; until then refused) |
 | A later part changing what a reference reaches, read through by an earlier part | Cut | | D109, D114 (T235, T236, T249): refused, in every walk over names |
+| An index or key of a chain changing what holds the container before it, `$v->{f()}` with `f` assigning `$v` | Cut | | D246 (T602): perl reads or stores a freed container; refused |
 | `weaken`, `unweaken`, `is_weak`, `is_tainted` | Cut | | D26; all imported by `use v5.42`, so the names are still taken (D21) |
 | Typeglobs, `*name`, filehandles as barewords | Cut | | Except `STDIN`, `STDOUT`, `STDERR` |
 | `=>` quoting the word on its left, `q`, `y`, `s`, `if` and a sub's name included | In | 12a | T214. The word and its `=>` on one line: across a line, Cut (D102, T224) |
 | A number as a hash key, `(1.0 => "a")` | In | 12a | The key is the number as a string, `1` (T63); `010` is refused as a literal, as everywhere |
 | `qw` with commas in it | Cut | | perl warns (D15) |
-| `keys`, `values`, `exists`, `delete` on an array; `$#a = N` | Later | | |
+| `keys`, `values`, `exists`, `delete` on an array | Later | | The census's reading, (d): Stevan's |
 | `$\|`, `$?`, `$.`, `$^O`, `$0` | Later | 21 | `$\|` first; the rest when wanted |
 | `%SIG`, `@INC`, `%INC`, `$^W`, `` $` ``, `$'`, `@-`, `@+` | Cut | | |
 
@@ -276,30 +293,45 @@ Opal's notation, `docs/BUILTINS.md`.
 | `say`, `print` to stdout | In | 0, 3 |
 | `length`, `uc`, `lc`, `ord`, `chr`, with brackets or as named unary operators (D41); `substr` (reading, 2 or 3 arguments) and `index` (2 or 3), in brackets | In | 3 |
 | `sprintf`, `printf` to stdout | In | 16b | D124 to D128, D131. The format a literal; fifteen conversions, five flags, widths, precisions, stars; the count checked; a value past what perl converts exactly, or a negative zero to `%e %f %g`, a fault (T265, T267, T282) |
-| A format that is not a literal (T22); `%i %D %U %O %F %a %n %p %v`, `%2$s`, size letters; a width on `%c` (T277); `printf` to a handle | Cut; the handle Later | 21 | D124, D125, D131 |
+| A format that is not a literal (T22); `%i %D %U %O %F %a %n %p %v`, `%2$s`, size letters; a width on `%c` (T277) | Cut | | D124, D125, D131; `printf` to STDOUT and STDERR is in since 21a (D218) |
 | `ucfirst`, `lcfirst`, `rindex`, `chomp` and `chop` of a variable | In | 16c |
-| `substr` with 4 arguments, `reverse` of a string where one value is wanted | Later | 16d | D120 |
-| `uc`, `lc` of a character past ASCII (T45, until perl's tables are in) | Fault | 3 |
+| `substr` with 4 arguments, `scalar reverse LIST` | In | 16d | D254: a statement on a scalar variable, its value refused; D258: the list joined and reversed, an empty list a fault (T672); `reverse` where one value is wanted by context alone stays Cut (T23) |
+| `uc`, `lc`, `ucfirst`, `lcfirst`, `quotemeta` past ASCII | In | 16d | D257: perl's own tables, generated from perl 5.42; `uc` of a U+0345 before a combining mark, another U+0345 among them, a fault (T664, T675) |
 | `chr` of a surrogate, of a number past U+10FFFF or below zero; printing a noncharacter | Fault | 3 |
 | `substr` and `index` without brackets; a sign after a named unary operator that perl calls ambiguous, `length - 5` | Cut | |
-| `substr` on the left of `=`, `vec`, `pos`, `lc` and friends without an argument | Cut | |
+| `substr` on the left of `=` or under `\`, `vec`, `pos`, `lc` and friends without an argument | Cut | | D254 for `substr` |
 | `join(SEP, LIST)`, `reverse(LIST)`, with brackets or without | In | 10 | D84, D87. `join`'s separator is one value, made a string always (T190), and for D76 the first item of its list (T186); `reverse` is a list, names what its list names (T185), and is refused where one value is wanted (T178); neither alone as a statement, and no `[` after their brackets |
 | `push`, `pop`, `shift`, `unshift`, `splice`, `scalar`; `reverse`, `sort`, `map`, `grep`, `join` | In | 9; 10 | D80. `pop` and `shift` in brackets unless the array ends the expression, and never without an array (T152); `splice` in brackets, as a list or a statement |
-| A later part of an expression or a list that can change what an earlier part names: an element, a slice, an array, `$#a`, a variable that is an item of a list | Cut | | D76 (T149, T157): perl reads it after the change. By one walk over the whole program |
+| A later part of an expression or a list that can change what an earlier part names: an element, a slice, an array, `$#a`, a variable that is an item of a list | Cut | | D76 (T149, T157): perl reads it after the change. By one walk over the whole program. A match or a readline among a call's arguments makes them one list, so a scalar there is an item read late (D322, T782) |
 | `say LIST`, `print LIST` | In | 9 | Each value, nothing between; every value is looked at before any is written |
 | `sort` with `$a` and `$b` (see the rows below) | In | 10 |
 | `any`, `all` (experimental in 5.42, and not in the bundle) | Later | 10 |
 | `map EXPR, LIST`, `grep EXPR, LIST` | Cut | | D85: a block always |
-| `sort LIST`, `sort { } LIST`, `reverse sort ...` | In | 10 | D82, D83, D87. By string with no block; with one, `$a` and `$b`, read-only and the block's alone. **perl's own merge, ported: every comparison is perl's, in perl's order** (T3, T173), and stable (T4). The block's value: a whole number, a fault outside 32 bits (T173). The list is copied, its arrays frozen, D77, T188's fault past the end. Refused where one value is wanted (D84); list-shaped after `return`. A lone value is looked at for the four blocks perl throws away (T190) |
-| `sort NAME LIST`, `sort NAME(...)`, `sort $f LIST`, a word or a scalar first after `sort`; `sort(...)` with brackets of its own | Cut | | T29, T189, T190, D21: perl takes the first for a sub to compare by |
+| `sort LIST`, `sort { } LIST`, `reverse sort ...` | In | 10 | D82, D83, D87. By string with no block; with one, `$a` and `$b`, read-only and the block's alone. **perl's own merge, ported: every comparison is perl's, in perl's order** (T3, T173), and stable (T4). The block's value: a whole number, a fault outside 32 bits (T173). The list is copied, its arrays frozen, D77, T188's fault past the end. Refused where one value is wanted (D84); list-shaped after `return`. A lone value is looked at for the four blocks perl throws away (T190). Given back to a call that wants nothing, skipped, as perl skips it: the list worked out, the block never run (D245, T601) |
+| `sort NAME LIST`, `sort NAME(...)`, `sort $f LIST`, a word or a scalar first after `sort` or in its brackets; `sort (...)` with a blank | Cut | | T29, T189, T190, T671, D21: perl takes the first for a sub to compare by |
+| `sort(LIST)`, `sort({ } LIST)`, the bracket hard against the word | In | 16 census | D262 (amends D89) |
 | `@a = sort { } @a` with an undef in `@a` | Fault | 10 | T187, D87: perl sorts in place and drops what was never stored |
 | `ceil`, `floor`, `trim`, `indexed` (imported by `use v5.42`), `fc` | Later | 16, 22 |
-| `abs`, `int`, `sqrt`, `sin`, `cos`, `atan2`, `exp`, `log`, `hex`, `oct` | In | 22 |
-| `rand`, `srand`, `time`, `localtime`, `gmtime`, `sleep` | Later | 22 |
-| `split`, `m//`, `s///`, `tr///`, `qr//`, `quotemeta` | In | 19, 20 |
+| `abs`, `int`, `sqrt`, `sin`, `cos`, `atan2`, `exp`, `log`, `hex`, `oct` | In | 22 | D201 to D203, D207. Named unary operators but `atan2`, in brackets. `int` and `abs` an Int where perl gives an integer (T470, T471); the rest a Num; `sqrt` below zero, `log` of zero or below, a negative zero to `atan2` faults (T481, T484); `hex` and `oct` take what perl takes in silence (T473) |
+| `rand`, `srand`, `time` | In | 22c | D205 to D207. perl's drand48, ported (T480); `srand`'s argument an Int of 0 or more, a whole Num below 10^15, or digits (T479); `time` the clock, or `CURLY_TIME` (the virtual clock of every test) |
+| `localtime`, `gmtime`, `sleep`, `times`, `use integer` | Later | 22d | D200 |
+| `split`, `m//`, `s///`, `tr///`, `qr//` | In | 19, 20 |
 | `die`, `warn` | In | 15 | D142, D148: list operators; `warn` is `true`. One reference alone is thrown as itself; uncaught, among several values, or in a `warn`, D112's fault |
-| `open` with three arguments, `close`, `readline` and `<$fh>`, `eof`, `print {$fh}`, `binmode`, `opendir` and the directory calls, `unlink`, `rename`, `mkdir`, `stat` | Later | 21 |
-| `@ARGV`, `%ENV`, `$0`, `$!` in a message | Later | 21 |
+| `open(my $fh, MODE, PATH)`, three arguments, `'<'`, `'>'` or `'>>'`; `open(...) or die LIST;` | In | 21b | D270, D271, D274, D290, D275, D285, D287, T685, T686, T688, T694, T698, T699: 1 or undef; the name one value by how it is written, worked out after the handle is made, and refused when it can change the variable; the variable holds a handle either way, and one it held is opened again; only plain files, a name with no NUL and no character past ASCII |
+| `open` with two arguments, a bareword handle, a mode with a layer or a `+`, a mode worked out, a pipe | Cut | | D270, T690 |
+| `close($fh)`, `close $fh;` | In | 21b | D277, D283: 1; of a handle that is not open, a fault (perl: false, in silence, T687) |
+| `<$fh>`, `eof($fh)` | In | 21b | D281: `<STDIN>`'s rules, word for word; a read or `eof` of a handle that is closed or open for writing is a fault (D277). `<$h{fh}>`, anything but one scalar variable in the angle brackets: Cut (a glob, T693) |
+| `print $fh LIST`, `say`, `printf`; `print { EXPR } LIST` | In | 21b | D278, D287, T683, T684, T697: the handle worked out before the list, which may not change what gave it (refused); a write to a handle that is closed or open for reading is a fault (D277). `print $fh (...)`, `print $fh \\...`, `print($fh ...)`: Cut |
+| A file handle as a value | In | 21b | D271: a reference, `ref` gives `GLOB`; D112's faults where a number or a string is wanted |
+| A file open twice, one of the two for writing | Fault | 21b | D276, T692: perl holds back what is written |
+| A `die` or `warn` with no newline while a file's handle that has given a line is open | Fault | 21b | D279, T682: perl names the handle while it lives |
+| An uncaught `die`'s exit status | In | 21b | D272, T680, T681: perl's errno when it is not 0 (25 after an `open` that worked, 2 after one of a file that is not there, 0 after a read met the end), else 255 |
+| `binmode`, `seek`, `tell`, `fileno`, `truncate`, `read`, `getc`, `select`, `$/`, `$.`, `$,`, `$\\` | Cut | | D270 |
+| `opendir` and the directory calls, `unlink`, `rename`, `mkdir`, `stat` | Later | 21c |
+| `@ARGV` | In | 21a | D215, T503: an array, filled as the program starts, each argument its bytes; `my @ARGV`: Cut (T505) |
+| `%ENV` | In | 21a | D216, T503, T504: a hash, filled as the program starts, read-only (a change faults); `my %ENV`: Cut (T505) |
+| `$0` | Cut | | T510: the path perl was given |
+| `$!` | In | 21b | D273, D284, T689, T695: a string, the system's words, in a string or alone on the right of `=` to a scalar variable, read only while the last `open` failed (else a fault); `$! = ...`, `${!}`, `%!`, `@!`, a subscript after it in a string: Cut |
 | `system`, backticks, `exec`, `fork`, `wait`, `kill` | Later | a library, when proposed. D152: with a pipe, the one way to a C library the implementation does not ship |
 | Sockets, `getpw*` and the system databases, `select` on handles, `ioctl`, `fcntl` | Later | a library, if ever |
 | `pack`, `unpack` | Later | with bytes |
@@ -316,20 +348,28 @@ that names it.
 
 | Construct | Here | Step |
 |---|---|---|
-| Literals, classes, `.`, anchors (`^ $ \A \z \Z \b`), `\d \w \s`, `* + ? {n,m}` greedy and lazy, groups, `(?:...)`, alternation, captures, backreferences | In | 19 |
-| `\d` and `\w` match Unicode digits and letters; `$` matches before a final newline | In | 19 |
-| `m{...}`, `s{...}{...}` and other delimiters | In | 19, 20 |
-| The empty pattern, `$s =~ //` | Cut | |
-| Lookaround, possessive quantifiers, POSIX classes, `(?i)`, the flags `/a /u /n /p` | Later | 19 |
-| `/i /m /s /x /g` | In | 19, 20 |
-| A match in list context returning its captures | In | 19 |
+| Literals, classes, `.`, anchors (`^ $ \A \z \Z \b \B`), `\d \w \s`, `* + ? {n,m}` greedy and lazy, groups, `(?:...)`, alternation, captures, backreferences `\1` to `\9` | In | 19 (D226) |
+| `\d`, `\w` and `\s` match perl's characters, Unicode's for every string; `$` matches before a final newline | In | 19 (D226) |
+| `/.../`, and `m` with a bracket hard against it | In | 19 (D227) |
+| Other delimiters, `m!...!`, `m\|...\|` | Cut | D227 |
+| The empty pattern, `$s =~ //` | Cut | D227 |
+| A pattern alone matching `$_` | Cut: `$_ =~ /.../` | D234 |
+| A quantifier on what can match the empty string; a capturing group inside a repeated group, but the repeated group itself | Cut | D231 |
+| `**` after a pattern, a `!~` match on the left of a match; `\x` and one hex digit, a count with a leading zero, a class shaped like a POSIX class without its brackets, a negated class of no character, `$#` and `\N{U+...}` before a blank in a class under `/x` | Cut: perl reads, warns of or dies at each | D239 |
+| A lazy quantifier with a character past U+00FF; a count of a string inside a group repeated at least twice, `(?:ab{2}){2}` | Cut while perl 5.42 answers them wrongly (T569, T570) | D239 |
+| Lookaround, possessive quantifiers, POSIX classes, `(?i)` and `(?...)` but `(?:...)`, `\h \v \R \N \X \K \G`, the flags `/a /u /l /n /p /xx` | Later | 19 |
+| `/m /s /x` | In | 19 |
+| `/i` | In, ASCII's: a pattern under it holds no character past ASCII, and matching a string that holds one is a fault | 19 (D230) |
+| `/g` where a list is wanted | In | 19 (D233) |
+| A match where one value is wanted, a boolean; where a list is, its captures | In | 19 (D235) |
+| More steps of the matcher in one match than ten million and four for each instruction of the pattern at each byte of the string, which only a pattern with a backreference comes to (or one too large to remember its way through) | Fault | D232, D240, D244 |
 | Named captures, `%+` | Later | 20 |
-| `$1`, `$2`, `$&` | Later | 19; their dynamic scope is the cost |
+| `$1`, `$2`, `$&`, `@-`, `@+` | Cut: a match where a list is wanted gives its captures | D228 |
 | `s///`, `s///g`, `s///r`, `tr///`, `split` | In | 20 |
 | `qr//` and interpolating one into a pattern | Later | 20 |
-| A string interpolated as a pattern | Cut | |
-| `while ($s =~ /x/g)`, a `/g` match in scalar position | Later | 20 |
-| `s///e`, `(?{ })`, `pos`, `\G`, recursion, backtracking verbs | Cut | |
+| A variable in a pattern; a string interpolated as a pattern | Cut | D229 |
+| `while ($s =~ /x/g)`, a `/g` match where one value is wanted, `pos`, `\G` | Cut | D233 |
+| `s///e`, `(?{ })`, recursion, backtracking verbs | Cut | |
 | Unicode properties, `\p{...}` | Later | when proposed |
 
 ## Classes
@@ -338,25 +378,53 @@ that names it.
 
 | Construct | Here | Step |
 |---|---|---|
-| `class Name { }`, `class Name;` | In | 17 |
+| `class Name { }` | In | 17 |
+| `class Name;`, with no block | Later | | D174 |
+| A `my`, a statement or a `use` in a class's block | Cut | | D171, T408, T411: a class's block holds `field`, `method`, `my method`, `ADJUST` and `sub` |
+| `sub NAME (...) { }` in a class's block: a class method | In | 17a, D323 | A sub of the class, called with the class's name first; it sees no field, no `$self`, no `__CLASS__`; named as a method may be and as a top-level sub may be (T785 to T788); a name is a method or a class method in the whole program |
+| `NAME->m(...)`, `__CLASS__->m(...)` in a method, `$c->m(...)` and `$c->new(...)` on a class method's first parameter | In | D323 | The first found as the program compiles, the others as it runs among the classes at or below the one written in, a parent's class method too (T789, T790); the first parameter read-only; a class with no such class method a fault |
+| A class method called on an object, `$obj->m`; a method on a class's name, `P->m`; `$c->SUPER::m`; `my $d = $c; $d->new` | Cut | | D323, D173: perl hands the object over, dies, or names a class by what a value holds |
 | `field $x`, `field @a`, `field %h`, defaults | In | 17 |
 | `:param`, `:reader` | In | 17 |
-| `:writer` | Later | 17 |
+| `:writer` | In | 17 | D174 |
 | `method name (signature) { }`, `$self`, lexical methods | In | 17 |
 | `ADJUST` | In | 17 |
 | `:isa(Parent)` | In | 17 |
 | `Name->new(k => v)`, `$obj->method(...)` | In | 17 |
+| `Name->new` given an odd count, an unknown name, a required one missing, or a name twice | Fault | 17 | D178, D187, T402 to T404, T435: found before any of the construction runs; perl warns, dies late, or lets the last win |
+| The order of construction: every field of every class from the root down, then every `ADJUST`, each argument copied at its field's turn | In | 17 | T400, T427, D187: perl's, for 17a; taken up again at 17c |
 | `$obj->$name(...)`, a method chosen by a string; a class named by a string | Later | 17 |
 | `$obj->m` and `Name->new` without brackets | In | 17 |
+| `$obj->m (...)`, a blank before a method's bracket | Cut | | the builder's default (17a), as for a call through a reference |
+| `->&name` of a `my method`, on `$self`, below its declaration | In | 17 | D178, T424 |
+| `->&name` on anything but `$self`, above its `my method`, in the my method itself, or of a public method | Cut | | D178, T424; D300, T730: perl does not see a `my method` in its own body |
+| `method hook { }`, empty and with no signature, called where a list is wanted | Fault | 17 | D301, T731: perl gives the object and the arguments back; for nothing or one value it runs |
+| A method, a reader or a writer named `_` or `SIG`; `sub A::f` | Cut | | D300, T732, T734: perl keeps the two names in `main`; a sub has a plain name |
+| `substr` of two or three arguments among a call's arguments or in a list, before what changes its string | Cut | | D303, T735: a place to perl, read late |
+| `field $x //= E` or `||= E` with no `:param` | Cut | | the builder's default (17a): perl takes it as `=` |
+| An attribute with a blank after its colon or in its brackets, empty brackets, an attribute twice | Cut | | D178, T434 |
 | A method named for a builtin, `method keys` | In | 17 |
 | `$self->SUPER::m()` | In | 17 |
+| `$self->next::method()`, `Name::m($obj)`, `method m;` with no block | Cut | | T417, T411, T419 (17b takes `method m;` in a role) |
+| `$obj->new`, `ref($self)->new` | Cut | | D173: `Name->new`, and `__CLASS__->new` in a method |
+| `$obj->isa(...)`, `->can`, `->DOES`, `->VERSION`; a method of those names or `new`, `DESTROY`, `AUTOLOAD`, `import`, `unimport` | Cut | | D19, T409, T416: `isa`, the operator |
+| An assignment to `$self`; `$self` as a parameter, a `my` or a field; `\$self` | Cut | | D175, D178, T413, T430, T432 |
+| A bare call of the program's sub in a class, `helper(1)` | Cut | | D178, T422: perl looks it up in the class's package |
+| `main::NAME(ARGS)` in a class | In | 17 | D178, T422 |
+| A method, reader or writer named for an import of `use v5.42`, a special block, or a class | Cut | | D178, T423, T425 |
+| A class's name with a part that does not begin with a capital letter, or that perl already holds | Cut | | D178, T426 |
+| A class named `Object`, `Role` or `Class`, or one after `isa` | Cut | | D177, T415: held back until step 28 |
 | `method name { }` with no signature | In | 17 | D105 |
 | A parent's field read in a subclass; `:isa` of a class the program doesn't define | Cut | |
-| `class Name VERSION`, `:param(name)`, `:reader(name)`, `sub` inside a class, `my method` | Later | 17 |
-| `__CLASS__`, `isa`, `ref($obj)` | In | 17 |
+| `:param(name)`, `:reader(name)`, `my method` | In | 17 | |
+| `class Name VERSION`, `:isa(Name VERSION)` | Later | | D174 |
+| `__CLASS__`, `isa`, `ref($obj)`, `blessed`, `reftype` | In | 17 | D176: an object's class's name, and `OBJECT` |
 | `DESTROY`, `AUTOLOAD`, `can` to fetch code, `bless`, `@ISA`, overloading | Cut | |
-| `role`, `:does` (perl 5.42 has neither; Stevan wants them in the object system from the start, so step 17's proposal takes them up: `PLAN.md`) | New | 17 or 27 |
-| A metaobject protocol | New | 28 |
+| `role`, `:does` (perl 5.42 has neither; refereed by a perl with Stevan's roles, D181) | New | 17 |
+| `class Object`, `role Role`, `class Class`: every class and role an instance of one, made by the runtime (D182) | New | 17 |
+| An instance that is a scalar, an array, a hash..., and a construction protocol a class can hook (D180) | New | 17 |
+| `DEMOLISH` (D184) | Later | |
+| A metaobject protocol: introspection while the program runs; no change to a class while it runs, and wrapping or replacing a method only as the program compiles (D183) | New | 28 |
 
 ## What the erasure removes
 

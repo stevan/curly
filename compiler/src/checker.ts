@@ -2,10 +2,11 @@
 // (D29): a tree perl would accept and the language doesn't. It returns
 // nothing; a tree that comes through is a program.
 import { refuse } from './errors.ts';
-import { BASED_MAX, DECIMAL_MAX_LENGTH, INT_MAX, PRAGMAS, VERSION, infixOp, prefixOp } from './names.ts';
-import type { Chain, Deref, Expr, Invoke, My, Pragma, Program, Sderef, Stmt, Sub, Var } from './ast.ts';
+import { BASED_MAX, DECIMAL_MAX_LENGTH, INT_MAX, PRAGMAS, VERSION, infixOp, isEffect, isVolatile, prefixOp } from './names.ts';
+import type { CallRef, Chain, Class, Deref, Expr, Invoke, My, Pragma, Program, Sderef, Stmt, Sub, Var } from './ast.ts';
 import type { Resolution } from './resolver.ts';
-import { handsOn } from './shapes.ts';
+import { behind, handsOn, isCall, listy, loneRange, readsLine, shaped } from './shapes.ts';
+import type { Call } from './shapes.ts';
 import { checkFormat } from './format.ts';
 import type { Gives } from './shapes.ts';
 
@@ -57,7 +58,7 @@ const derefParts = (d: Deref | Sderef): Expr[] =>
 const derefBase = (d: Deref | Sderef): Expr => (d.head.kind === 'chain' ? chainBase(d.head) : d.head);
 // Whether a builtin through a reference makes what it goes through, as
 // perl does: `push`, `unshift` and `splice` (T248).
-const makesWhole = (e: Expr): boolean => e.kind === 'arrayop' && e.deref !== undefined && (e.op === 'push' || e.op === 'unshift' || e.op === 'splice');
+const makesWhole = (e: Expr): boolean => e.kind === 'arrayop' && e.deref !== undefined && (e.op === 'push' || e.op === 'unshift' || e.op === 'splice' || e.op === '$#=');
 
 // The expressions an expression is made of, in the order they are worked
 // out.
@@ -72,9 +73,25 @@ const parts = (e: Expr): readonly Expr[] =>
     : e.kind === 'hashop' && e.deref !== undefined ? [...(e.keys ?? []), e.deref]
     : e.kind === 'slice' && e.deref !== undefined ? [...e.indexes, e.deref]
     : e.kind === 'unary' ? [e.operand]
+    // `<$fh>` reads its variable where it stands (step 21b).
+    : e.kind === 'readline' ? (e.handle === undefined ? [] : [e.handle])
     : e.kind === 'binary' ? [e.left, e.right]
     : e.kind === 'ternary' ? [e.test, e.then, e.else]
     : e.kind === 'apply' || e.kind === 'invoke' || e.kind === 'arrayop' || e.kind === 'listop' ? e.args
+    // A match works its subject out once, and makes copies (step 19).
+    : e.kind === 'match' ? [e.subject]
+    // A call through a reference works out its arguments, then what stands
+    // before the arrow (step 14; T370, D166). A sub with no name is a
+    // value, made where it stands: its body is its own function's.
+    : e.kind === 'callref' ? [...e.args, e.head]
+    // A method call works out its invocant, then its arguments (T405,
+    // T429); `new` its arguments; `isa` its left side (step 17a).
+    : e.kind === 'methcall' ? [e.invocant, ...e.args]
+    // A class method's call its arguments, its class's name read first
+    // (D323).
+    : e.kind === 'classcall' ? e.args
+    : e.kind === 'new' ? e.args
+    : e.kind === 'isa' ? [e.left]
     : e.kind === 'assign' ? [e.value, e.target]
     : e.kind === 'step' ? [e.target]
     : e.kind === 'elem' ? [e.index]
@@ -135,13 +152,25 @@ const plain = (e: Expr): Expr => (e.kind === 'unary' && prefixOp(e.op)?.rt === u
 // does, with no folder of its own.
 const folds = (e: Expr): boolean =>
     e.kind === 'var' || e.kind === 'my' || e.kind === 'assign' || e.kind === 'step' || e.kind === 'invoke' || e.kind === 'interp' ? false
+    // (A line read, step 21a: perl does not warn of `if (my $l = <STDIN>)`.)
+    : e.kind === 'readline' || e.kind === 'stdineof' ? false
+    // (A sub's reference, and a call through one: perl does not warn of
+    // `if (my $f = sub { 1 })`, step 14.)
+    : e.kind === 'anonsub' || e.kind === 'subref' || e.kind === 'cursub' || e.kind === 'callref' ? false
+    // (An object, and what is asked of one, step 17a.)
+    : e.kind === 'methcall' || e.kind === 'classcall' || e.kind === 'new' || e.kind === 'curclass' || e.kind === 'isa' ? false
     // (A new container, and a reference, are made as the program runs:
     // perl does not warn of `if (my $r = [1])`.)
     : e.kind === 'chain' || e.kind === 'anon' || e.kind === 'ref' || e.kind === 'deref' || e.kind === 'sderef' ? false
     // (An array, an element, and what works on one are no constants.)
     : e.kind === 'array' || e.kind === 'myarray' || e.kind === 'elem' || e.kind === 'lastindex' || e.kind === 'arrayop' || e.kind === 'hashop' || e.kind === 'listassign' ? false
     : e.kind === 'slice' && e.name !== undefined ? false
+    // (A match is worked out as the program runs: step 19.)
+    : e.kind === 'match' ? false
     : e.kind === 'ternary' ? folds(e.test)
+    // (`rand`, `srand` and `time` are worked out as the program runs, and
+    // perl does not warn of `if ($x = rand(1))`, T482.)
+    : e.kind === 'apply' && isVolatile(e.name) ? false
     : e.kind === 'binary' && infixOp(e.op)?.when ? folds(e.left)
     : parts(e).every(folds);
 
@@ -177,22 +206,28 @@ const NUMERIC_STRING = /^[ \t\n\r\f\v]*[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[
 const isRange = (e: Expr): boolean => e.kind === 'binary' && infixOp(e.op)?.range === true;
 const isRepeat = (e: Expr): boolean => e.kind === 'binary' && infixOp(e.op)?.list === true && (e.left.kind === 'list' || e.left.bracketed === true);
 
-// What is a list where a list is wanted: more values than one, or fewer.
-// (A slice of a list with no values is none, whatever its indexes: T164.)
-const listy = (in_: Expr): boolean => {
-    const e = plain(in_);
-    return e.kind === 'array' || e.kind === 'myarray' || (e.kind === 'deref' && !e.last) || e.kind === 'list' || isRange(e) || isRepeat(e)
-        || e.kind === 'slice'
-        || (e.kind === 'arrayop' && e.op === 'splice')
-        || (e.kind === 'listop' && e.op === 'reverse')
-        || (e.kind === 'hashop' && (e.op === 'keys' || e.op === 'values' || e.keys !== undefined))
-        || e.kind === 'binder' || e.kind === 'sort'
-        || (e.kind === 'ternary' && (listy(e.then) || listy(e.else)))
-        || (e.kind === 'binary' && infixOp(e.op)?.when !== undefined && listy(e.right));
-};
+// Whether a call is of a sub that gives a list back (D18); one through a
+// reference is of any sub a reference can be to (D163).
+// A method call is of any method of its name (D172); `new` gives one value.
+const gives = (w: World): Gives => call => (call.kind === 'invoke' ? w.names.lists[w.names.calls.get(call)!] === true
+    : call.kind === 'callref' ? w.names.targets.some(t => w.names.lists[t] === true)
+    : call.kind === 'new' ? false
+    : calleeTargets(w, call).some(t => w.names.lists[t] === true));
 
-// Whether a call is of a sub that gives a list back (D18).
-const gives = (w: World): Gives => call => w.names.lists[w.names.calls.get(call)!] === true;
+// Every function a call may run (D163, D172, D178).
+const calleeTargets = (w: World, e: Call): readonly number[] =>
+    e.kind === 'invoke' ? [w.names.calls.get(e)!] : e.kind === 'callref' ? w.names.targets : w.names.targetsOf.get(e)!;
+
+// What a call can change (D69), and what its defaults can (T144): of the
+// sub it calls, or for a call through a reference of any sub a reference
+// can be to (step 14; D163).
+// (`new`'s defaults are its fields' defaults, the functions of the
+// classes' fields, which copy each argument at its field's turn: D178.)
+const calleeChanges = (w: World, e: Call): ReadonlySet<number> => new Set(calleeTargets(w, e).flatMap(t => [...w.changed[t]!]));
+const calleeDefaults = (w: World, e: Call): ReadonlySet<number> =>
+    e.kind === 'new' ? new Set(calleeTargets(w, e).filter(t => w.names.subs[t - 1]!.method?.how === 'init').flatMap(t => [...w.changed[t]!]))
+    : new Set(calleeTargets(w, e).flatMap(t => [...w.defaults[t]!]));
+const callName = (e: Call): string => (e.kind === 'invoke' ? e.name : e.kind === 'callref' ? 'a sub through a reference' : e.kind === 'new' ? `${e.cls ?? '__CLASS__'}->new` : e.kind === 'classcall' ? `${e.cls ?? '__CLASS__'}->${e.name}` : `the method ${e.name}`);
 
 // A declaration that is named or changed, and what references reach with
 // it when its reference is taken anywhere (D109).
@@ -256,7 +291,7 @@ const changesItself = (w: World, e: Expr, direct = false): number[] => {
 // and the subs it calls (D69).
 const changeSet = (w: World, e: Expr, into = new Set<number>()): Set<number> => {
     changesItself(w, e).forEach(id => addId(w, into, id));
-    if (e.kind === 'invoke') w.changed[w.names.calls.get(e)!]!.forEach(id => into.add(id));
+    if (isCall(e)) calleeChanges(w, e).forEach(id => into.add(id));
     parts(e).forEach(p => changeSet(w, p, into));
     return into;
 };
@@ -317,6 +352,14 @@ const named = (w: World, in_: Expr, scalars: boolean, into = new Set<number>()):
     // copies what its block gives.
     else if (e.kind === 'binder' && e.op === 'grep') e.items.forEach(x => named(w, x, true, into));
     else if (e.kind === 'sort') e.items.forEach(x => named(w, x, true, into));
+    // `substr` of two or three arguments is a place to perl wherever it
+    // may be assigned to or handed on: the list of a `for`, a `map` or a
+    // `grep`, the arguments of `sprintf` and `printf`, and of a call
+    // (`lateSubstr`). There perl reads the string when the piece is read,
+    // and here it is read where it stands (T735, D303): so it names its
+    // string wherever a scalar would be named, which is a little more
+    // than perl needs.
+    else if (scalars && e.kind === 'apply' && e.name === 'substr' && e.args.length < 4) named(w, e.args[0]!, true, into);
     return into;
 };
 
@@ -351,6 +394,45 @@ const checkMaking = (w: World, target: Chain | Deref | Sderef, value: Expr, scal
     }
 };
 
+// D247: a list repeated by 1, or by a count perl folds, where a `? :`
+// or a logical operator passes it, through brackets and the items of a
+// list (T603).
+const checkPassedRepeat = (in_: Expr): void => {
+    const e = plain(in_);
+    if (e.kind === 'list') return e.items.forEach(checkPassedRepeat);
+    if (e.kind !== 'binary' || !isRepeat(e)) return;
+    const count = plain(e.right);
+    const written = (count.kind === 'int' && count.value !== 1n) || count.kind === 'num' || count.kind === 'str';
+    if (!written && folds(count)) {
+        refuse('a list repeated by 1, or by a count perl works out as it compiles, in a branch of ? : or after a logical operator: perl 5.42 loses its place there (D247); write the list once, or the count as a number', e.right.pos);
+    }
+};
+
+// D246: perl takes each container of a chain before it works out the
+// index or key after it, and holds no count on it while it does: an index
+// that lets go of the container (an assignment to the variable the chain
+// starts from, to the array or hash whose element it starts from, or
+// through a reference to what holds it) leaves perl reading undef from a
+// freed container or dying, `Modification of a read-only value attempted`,
+// where the language would read or store what it took (T602). So an index
+// or key may not change the variable or the array the chain starts from,
+// nor, past the first container or from an element, what references reach.
+const checkHops = (w: World, c: Chain): void => {
+    const hops: Chain[] = [];
+    for (let x: Expr = c; x.kind === 'chain'; x = x.head) hops.unshift(x);
+    const base = hops[0]!.head;
+    hops.forEach((hop, k) => {
+        const held = new Set<number>();
+        if (base.kind === 'var' || base.kind === 'elem') addId(w, held, w.names.of.get(base)!);
+        if (k >= 1 || base.kind === 'elem') held.add(REACH);
+        for (const id of changeSet(w, hop.index)) {
+            if (held.has(id)) {
+                refuse(`this ${hop.hash ? 'key' : 'index'} can change ${sigil(w, id)}, which holds the container it is ${hop.hash ? 'a key' : 'an index'} of: perl takes the container first, and reads or stores a freed one when the ${hop.hash ? 'key' : 'index'} lets go of it (D246); take the ${hop.hash ? 'key' : 'index'} into a my first`, hop.index.pos);
+            }
+        }
+    });
+};
+
 // D76: of parts worked out in this order, a later one may not change what
 // an earlier one names. `also` is what else runs after them all (a sub's
 // defaults, for its arguments).
@@ -363,8 +445,22 @@ const checkOrder = (w: World, what: string, sequence: readonly Expr[], scalars: 
             for (const id of changeSet(w, part)) if (seen.has(id)) refused(id, part);
         }
         named(w, part, scalars, seen);
+        if (also) lateSubstr(w, part, seen);
     }
     if (also) for (const id of also.changes) if (seen.has(id)) refused(id, also.at);
+};
+// `substr` of two or three arguments among a call's arguments is the
+// piece of the string itself to perl, a place: it is read when the sub
+// copies it into its parameter, after every argument is worked out and
+// the defaults before its turn have run (T735, D303). Here it is the
+// value where it stands, so it names what its string does.
+const lateSubstr = (w: World, in_: Expr, into: Set<number>): void => {
+    const e = plain(in_);
+    if (e.kind === 'apply' && e.name === 'substr' && e.args.length < 4) named(w, e.args[0]!, true, into);
+    else if (e.kind === 'ternary') { lateSubstr(w, e.then, into); lateSubstr(w, e.else, into); }
+    else if (e.kind === 'binary' && infixOp(e.op)?.when) { lateSubstr(w, e.left, into); lateSubstr(w, e.right, into); }
+    else if (e.kind === 'list') e.items.forEach(x => lateSubstr(w, x, into));
+    else if (e.kind === 'slice' && e.items !== undefined) e.items.forEach(x => lateSubstr(w, x, into));
 };
 
 // Where one value is wanted: what may not stand there (T151, T68, T168).
@@ -383,6 +479,8 @@ const checkOneValue = (w: World, e: Expr): void => {
     if (isRange(e)) refuse("a range where one value is wanted: '..' is another operator to perl there", e.pos);
     if (e.kind === 'binary' && isRepeat(e) && e.left.kind === 'list') refuse(`a list on the left of '${e.op}' where one value is wanted: perl repeats its last value`, e.left.pos);
     if (e.kind === 'arrayop' && e.op === 'splice') refuse('splice where one value is wanted: perl gives the last element it removed; assign it to an array', e.pos);
+    // `pos` is cut (D233, T543).
+    if (e.kind === 'match' && e.regex.global) refuse('a match under /g where one value is wanted: perl goes on from where the last one left off (pos), which is cut (D233, T543); take the matches as a list', e.pos);
 };
 
 // What an expression's parts are, each with where it stands.
@@ -396,7 +494,15 @@ const children = (e: Expr, ctx: Ctx): [Expr, Ctx][] => {
         return [[e.left, 'scalar'], [e.right, 'scalar']];
     case 'ternary': return [[e.test, 'scalar'], [e.then, ctx], [e.else, ctx]];
     case 'apply': return all(e.args, 'scalar');
+    case 'match': return [[e.subject, 'scalar']];
     case 'invoke': return all(e.args, 'list');
+    // Step 14 (a sub with no name is checked as a sub, by `checkExpr`).
+    case 'callref': return [...all(e.args, 'list'), [e.head, 'scalar']];
+    // Step 17a.
+    case 'methcall': return [[e.invocant, 'scalar'], ...all(e.args, 'list')];
+    case 'classcall': return all(e.args, 'list');
+    case 'new': return all(e.args, 'list');
+    case 'isa': return [[e.left, 'scalar']];
     case 'assign': return [[e.value, e.target.kind === 'array' || e.target.kind === 'myarray' || e.target.kind === 'deref' ? 'list' : 'scalar'], [e.target, 'list']];
     case 'step': return [[e.target, 'scalar']];
     case 'elem': return [[e.index, 'scalar']];
@@ -412,7 +518,7 @@ const children = (e: Expr, ctx: Ctx): [Expr, Ctx][] => {
     case 'interp': return all(e.parts, 'list');
     case 'list': return all(e.items, 'list');
     case 'slice': return [...all(e.indexes, 'list'), ...all(e.items ?? [], 'list'), ...all(e.deref !== undefined ? [e.deref] : [], 'list')];
-    case 'arrayop': return [...all(e.deref !== undefined ? [e.deref] : [], 'list'), ...(e.op === 'splice' ? [...all(e.args.slice(0, 2), 'scalar'), ...all(e.args.slice(2), 'list')] : all(e.args, 'list'))];
+    case 'arrayop': return [...all(e.deref !== undefined ? [e.deref] : [], 'list'), ...(e.op === '$#=' ? all(e.args, 'scalar') : e.op === 'splice' ? [...all(e.args.slice(0, 2), 'scalar'), ...all(e.args.slice(2), 'list')] : all(e.args, 'list'))];
     // `join`'s separator is one value (T182).
     // A block's statements are checked as statements, by `checkExpr`.
     case 'binder': return [];
@@ -424,8 +530,8 @@ const children = (e: Expr, ctx: Ctx): [Expr, Ctx][] => {
 };
 
 // The calls of the program's subs in an expression, and its variables.
-const invokes = (e: Expr, into: Invoke[] = []): Invoke[] => {
-    if (e.kind === 'invoke') into.push(e);
+const invokes = (e: Expr, into: Call[] = []): Call[] => {
+    if (isCall(e)) into.push(e);
     parts(e).forEach(p => invokes(p, into));
     return into;
 };
@@ -505,9 +611,9 @@ const checkConcat = (w: World, e: Expr): void => {
             }
         }
         for (const call of invokes(piece)) {
-            for (const id of w.changed[w.names.calls.get(call)!]!) {
+            for (const id of calleeChanges(w, call)) {
                 if (readIds.has(id)) {
-                    refuse(`a later piece of a concatenation calls ${call.name}, which can change ${sigil(w, id)}, which an earlier piece reads: perl joins the pieces as one operation and reads each late; make the call a statement of its own`, call.pos);
+                    refuse(`a later piece of a concatenation calls ${callName(call)}, which can change ${sigil(w, id)}, which an earlier piece reads: perl joins the pieces as one operation and reads each late; make the call a statement of its own`, call.pos);
                 }
             }
         }
@@ -576,8 +682,61 @@ const notTested = (e: Expr): void => {
 // that may not be worked out.
 // `ctx`: where it stands. `root`: it is a statement's own expression, where
 // an assignment of a list or to an array may stand (D78).
+// perl reads a line into an element after working out which element
+// (T508-order), against D80's order: so working that out may not read a
+// line or call a sub (D213).
+const lineTested = (where: string): string => `a line assigned ${where}: perl warns that the line can be "0", and wants it tested with defined (D222, T518); assign the line in a statement of its own, and test it with defined(...)`;
+// (And what opens, closes or asks of a file, step 21b.)
+const fileCall = (e: Expr): boolean => e.kind === 'apply' && (e.name.startsWith('open ') || e.name === 'close');
+// `$!` is perl's own variable, and perl reads a variable when the operator
+// it is an operand of runs (D14): `say $!, f();` says what `f` left there
+// (step 21b; T695). A value here is made where it stands. So `$!` stands
+// where the two are one: in a string, which is made where it stands
+// (T196), and alone on the right of `=` to a scalar variable. The ones
+// that stand so are noted as their string or their assignment is checked.
+const errnoRead = new WeakSet<Expr>();
+const isErrno = (e: Expr): boolean => e.kind === 'apply' && e.name === '$!';
+const noteErrno = (e: Expr): void => {
+    if (e.kind === 'interp') e.parts.filter(isErrno).forEach(x => errnoRead.add(x));
+    if (e.kind === 'assign' && e.op === '=' && (e.target.kind === 'var' || e.target.kind === 'my') && isErrno(e.value)) errnoRead.add(e.value);
+};
+// How the readline of a test is written, for a message: `<STDIN>`, or
+// `<$fh>` (step 21b).
+const lineOf = (test: Expr): string => {
+    const e = behind(test);
+    const read = e.kind === 'assign' ? behind(e.value) : e;
+    return read.kind === 'readline' && read.handle !== undefined ? `<$${read.handle.name}>` : '<STDIN>';
+};
+const readsOutside = (e: Expr): boolean => e.kind === 'readline' || e.kind === 'stdineof' || e.kind === 'invoke' || e.kind === 'callref' || fileCall(e) || (e.kind === 'apply' && e.name === 'eof handle')
+    || parts(e).some(readsOutside);
+// `open(...)`, `close(...)`, and either before `or die LIST` or `|| die
+// LIST`: a statement, done for what it does (step 21b; D274).
+const fileStatement = (e: Expr): boolean => fileCall(e) || (e.kind === 'binary' && (e.op === 'or' || e.op === '||') && fileCall(e.left) && isDie(e.right));
+
 const checkExpr = (w: World, e: Expr, my: boolean, ctx: Ctx = 'scalar', root = false): void => {
     checkLiteral(e);
+    noteErrno(e);
+    if (isErrno(e) && !errnoRead.has(e)) {
+        refuse('$! outside a string: perl reads its own variable when the operator it is an operand of runs, which may be after something else has changed it (D284, T695); write it in a string, "$!", or take it into a variable first, my $why = $!;', e.pos);
+    }
+    if (e.kind === 'assign' && e.op === '=' && behind(e.value).kind === 'readline' && (e.target.kind === 'elem' || e.target.kind === 'chain' || e.target.kind === 'sderef')
+        && parts(e.target).some(readsOutside)) {
+        refuse('a line read into an element whose index, key or reference reads a line or calls a sub: perl works the element out first and then reads, against the order of every other assignment (D213, T508); take the index into a my first', e.pos);
+    }
+    // perl folds a constant test away as it compiles, and what is left is
+    // read as if it had stood alone: a line assigned to an element is read
+    // after the element is worked out, and a loop's test is tested with
+    // `defined` (T519, T520). `folds` says yes to a little more than perl
+    // folds, and nothing is lost by refusing all of it (D222).
+    if ((e.kind === 'binary' && infixOp(e.op)?.when !== undefined && folds(e.left) && readsLine(e.right) !== undefined)
+        || (e.kind === 'ternary' && folds(e.test) && (readsLine(e.then) !== undefined || readsLine(e.else) !== undefined))) {
+        refuse(`a line read beside a constant ${e.kind === 'ternary' ? 'test' : `on the left of '${e.op}'`}: perl folds the constant away as it compiles and reads the line as if it stood alone, in another order or tested with defined (D222, T519); take the constant out`, e.pos);
+    }
+    // perl warns `Value of <HANDLE> construct can be "0"; test with
+    // defined()` where a line assigned is the left operand of `&&` or
+    // `||` (T518, D222); `//` is refused with them, which perl is silent
+    // about, for want of a reason to tell them apart.
+    if (e.kind === 'binary' && infixOp(e.op)?.when !== undefined && readsLine(e.left) === 'assigned') refuse(lineTested(`on the left of '${e.op}'`), behind(e.left).pos);
     if (e.kind === 'binary' && isDie(e.left)) refuse(`a die on the left of '${e.op}': perl warns of a precedence problem, and a die is never worth anything`, plain(e.left).pos);
     if (e.kind === 'ternary') notTested(e.test);
     checkConcat(w, e);
@@ -606,15 +765,47 @@ const checkExpr = (w: World, e: Expr, my: boolean, ctx: Ctx = 'scalar', root = f
             refuse(`${index.text} as an index is not a number: perl warns of it as it compiles`, index.pos);
         }
     }
-    const of = e.kind === 'apply' ? plain(e.args[0]!) : undefined;
+    // To perl what follows `open`'s mode is a list: `open($fh, '<', @names)`
+    // opens the file the array's one element names, and dies of two; a
+    // line read there reads every line (step 21b; T694). Here it is one
+    // value, so what is a list by how it is written is refused. (A call
+    // that gives a list is D18's fault, as the program runs.)
+    if (e.kind === 'apply' && e.name.startsWith('open ') && e.name !== 'open handle' && shaped(e.args[1]!, () => false)) {
+        refuse("open's third argument is one value, the file's name: perl takes a list there, each of its values an argument of its own (T694); take the name into a my first", e.args[1]!.pos);
+    }
+    // perl has the handle in its hand before the name is worked out, and
+    // nothing holds it there but the variable: a name that assigns the
+    // variable frees the handle, and perl opens what is no more (T698,
+    // D287). Refused, for a `my` too, which a sub written below may assign.
+    if (e.kind === 'apply' && e.name.startsWith('open ') && e.name !== 'open handle') {
+        const target = (e.args[0] as Expr & { kind: 'assign' }).target;
+        const held = new Set<number>();
+        addId(w, held, w.names.of.get(target)!);
+        for (const id of changeSet(w, e.args[1]!)) {
+            if (held.has(id)) refuse(`open's third argument can change ${sigil(w, id)}, the variable the file is opened in: perl has taken the handle by then, and opens one that nothing holds (T698, D287); take the name into a my first`, e.args[1]!.pos);
+        }
+    }
+    const of = e.kind === 'apply' && e.args.length > 0 ? plain(e.args[0]!) : undefined;
     // (And of the whole container through a reference, T256.)
     if (e.kind === 'apply' && (e.name === 'length' || e.name === 'defined') && (of?.kind === 'array' || (of?.kind === 'deref' && !of.last))) {
         refuse(`${e.name} of ${of.hash ? 'a hash' : 'an array'}: perl ${e.name === 'length' ? 'warns, and means the length of its count' : 'refuses it'}; scalar(${of.hash ? '%h' : '@a'}) is how many it holds`, e.pos);
     }
+    if (e.kind === 'chain') checkHops(w, e);
+    // D247: perl 5.42 folds away a list repeated by the integer 1 as it
+    // compiles, and where a `? :` or a logical operator may jump past it
+    // the program goes on at the wrong op: garbage, or out of memory
+    // (T603). So there a list's count may not be 1, nor what perl works
+    // out as it compiles, which this does not: a number written out,
+    // other than the integer 1, or a string, is the count.
+    if (e.kind === 'ternary') { checkPassedRepeat(e.then); checkPassedRepeat(e.else); }
+    if (e.kind === 'binary' && infixOp(e.op)?.when) checkPassedRepeat(e.right);
     // D76, for what this node works out in order.
     if (e.kind === 'binary' && !infixOp(e.op)?.when) checkOrder(w, `'${e.op}'`, [e.left, e.right], ctx === 'list' && isRepeat(e));
     if (e.kind === 'apply') checkOrder(w, e.name, e.args, false);
     if (e.kind === 'list') checkOrder(w, 'this list', e.items, true);
+    // (`[ LIST ]` and `{ LIST }` copy their items as the container is
+    // made, after every one is worked out: T733, D302.)
+    if (e.kind === 'anon') checkOrder(w, e.hash ? 'this { ... }' : 'this [ ... ]', e.items, true);
     if (e.kind === 'slice') checkOrder(w, 'this slice', [...e.indexes, ...(e.items ?? []), ...(e.deref !== undefined ? [e.deref] : [])], true);
     // (Through a reference the container comes first: step 13b.)
     if (e.kind === 'arrayop') checkOrder(w, e.op, [...(e.deref !== undefined ? [e.deref] : []), ...e.args], true);
@@ -647,12 +838,31 @@ const checkExpr = (w: World, e: Expr, my: boolean, ctx: Ctx = 'scalar', root = f
         checkExpr(w, last.expr, true, e.op === 'grep' ? 'scalar' : 'list');
     }
     if (e.kind === 'invoke') {
-        const callee = w.names.calls.get(e)!;
         // The arguments are copied into a list when one of them is a
         // list; otherwise a scalar variable is handed over as a place, and
         // read late, as perl reads it (D73).
-        checkOrder(w, `the arguments of ${e.name}`, e.args, e.args.some(a => listy(a) || handsOn(a, gives(w))), { changes: w.defaults[callee]!, at: e });
+        checkOrder(w, `the arguments of ${e.name}`, e.args, e.args.some(a => listy(a) || handsOn(a, gives(w))), { changes: calleeDefaults(w, e), at: e });
     }
+    // Step 14: through a reference the same, what stands before the arrow
+    // the last part (T370, D166), and the defaults of any sub a reference
+    // can be to after them all (D163).
+    if (e.kind === 'callref') {
+        checkOrder(w, 'a call through a reference', [...e.args, e.head], e.args.some(a => listy(a) || handsOn(a, gives(w))), { changes: calleeDefaults(w, e), at: e });
+    }
+    // Step 17a: the invocant is the first part (T429), and the methods'
+    // defaults run after them all; `new`'s arguments are places, read at
+    // their fields' turns, after the defaults above them (T427, D178).
+    if (e.kind === 'methcall') {
+        checkOrder(w, `the call of the method ${e.name}`, [e.invocant, ...e.args], e.args.some(a => listy(a) || handsOn(a, gives(w))), { changes: calleeDefaults(w, e), at: e });
+    }
+    // D323: a class method's call as a method's, its class's name first.
+    if (e.kind === 'classcall') {
+        checkOrder(w, `the call of the class method ${e.name}`, e.args, e.args.some(a => listy(a) || handsOn(a, gives(w))), { changes: calleeDefaults(w, e), at: e });
+    }
+    if (e.kind === 'new') {
+        checkOrder(w, `the arguments of ${e.cls ?? '__CLASS__'}->new`, e.args, e.args.some(a => listy(a) || handsOn(a, gives(w))), { changes: calleeDefaults(w, e), at: e });
+    }
+    if (e.kind === 'anonsub') checkSub(w, e.sub);
     // The scalar through a reference (step 13c) is stored to as an element
     // through one is, its head's parts for the index.
     if (e.kind === 'assign' && (e.target.kind === 'elem' || e.target.kind === 'chain' || e.target.kind === 'sderef')) {
@@ -801,7 +1011,7 @@ const checkPragma = (p: Pragma): void => {
 // what could be a statement, and a `my` in the first part only (D60).
 const checkPart = (w: World, e: Expr, first: boolean): void => {
     // A call is something done, as it is where it is a statement (D72).
-    if (e.kind !== 'assign' && e.kind !== 'step' && e.kind !== 'my' && e.kind !== 'invoke' && !(e.kind === 'arrayop' && e.op !== 'scalar' && e.op !== 'splice') && !(e.kind === 'hashop' && e.op === 'delete')) {
+    if (e.kind !== 'assign' && e.kind !== 'step' && e.kind !== 'my' && !isCall(e) && !(e.kind === 'arrayop' && e.op !== 'scalar' && e.op !== 'splice') && !(e.kind === 'hashop' && e.op === 'delete')) {
         refuse('this part of the for only has a value, and nothing is done with it: perl warns that it is useless', e.pos);
     }
     const my = e.kind === 'my' ? e : e.kind === 'assign' && e.target.kind === 'my' ? e.target : undefined;
@@ -818,7 +1028,7 @@ const checkPart = (w: World, e: Expr, first: boolean): void => {
 // T180), and here the list is a copy: so nothing the block does may change
 // a scalar its list names, anywhere in it (T162). An array it names is
 // frozen as the program runs.
-const bound = (w: World, what: string, binder: string, items: readonly Expr[], body: readonly Stmt[]): void => {
+const bound = (w: World, what: string, binder: string, items: readonly Expr[], body: readonly Stmt[], lone = false): void => {
     checkOrder(w, what, items, true);
     items.forEach(e => checkExpr(w, e, false, 'list'));
     const scalars = new Map<number, Expr>();
@@ -839,10 +1049,12 @@ const bound = (w: World, what: string, binder: string, items: readonly Expr[], b
             if (scalars.has(id)) refused(id, e);
             if (scalars.has(CELLS) && w.names.taken.has(id) && !w.names.isArray[id]) refused(CELLS, e);
         }
-        if (e.kind === 'invoke') for (const id of w.changed[w.names.calls.get(e)!]!) if (scalars.has(id)) refused(id, e);
+        if (isCall(e)) for (const id of calleeChanges(w, e)) if (scalars.has(id)) refused(id, e);
         parts(e).forEach(guard);
     };
-    if (scalars.size > 0) body.forEach(b => expressions(b, guard));
+    // A loop's lone range has its ends worked out once, before the loop
+    // (step 16d, D259; T172): nothing the block stores to changes it.
+    if (scalars.size > 0 && !lone) body.forEach(b => expressions(b, guard));
 };
 
 // A statement below the top of the file. `modified`: it stands before an
@@ -853,7 +1065,22 @@ const checkStmt = (w: World, s: Stmt, modified = false, last = false): void => {
     case 'use': return refuse(`'use ${s.version};' here: the version is the first statement, and is said once`, s.pos);
     case 'pragma': return refuse(`'${said(s.name)}' goes at the top, after 'use ${VERSION};' and before anything else`, s.pos);
     case 'call':
-        if (s.name === 'printf') checkFormat(s.args, 'printf', s.pos);
+        // (After a file handle, the format is the second item: step 21b.)
+        if (s.name === 'printf') checkFormat(s.to ? s.args.slice(1) : s.args, 'printf', s.pos);
+        // perl has the handle in its hand before the list is worked out, and
+        // counts no reference for it: an item that changes what gave the
+        // handle may drop its last one, and perl then writes to a handle
+        // that is no more, `print() on unopened filehandle` (step 21b's
+        // independent review; T697, D287). What gives it is named as an
+        // item of a list is, and no item may change that.
+        if (s.to) {
+            const held = named(w, (s.args[0] as Expr & { kind: 'apply' }).args[0]!, true);
+            for (const item of s.args.slice(1)) {
+                for (const id of changeSet(w, item)) {
+                    if (held.has(id)) refuse(`${s.name}'s list can change ${sigil(w, id)}, which gives the file handle written to: perl has taken the handle by then, and writes to one that nothing may hold any more (T697, D287); take the handle into a my of its own first`, item.pos);
+                }
+            }
+        }
         checkOrder(w, `${s.name}'s list`, s.args, true);
         return s.args.forEach(a => checkExpr(w, a, false, 'list'));
     case 'do':
@@ -862,7 +1089,7 @@ const checkStmt = (w: World, s: Stmt, modified = false, last = false): void => {
         // A call is a statement. And a value alone is one where it is
         // the last of a sub, with no modifier: it is the sub's value
         // (D72, T140), a list to perl (T143).
-        const does = s.expr.kind === 'assign' || s.expr.kind === 'step' || s.expr.kind === 'my' || s.expr.kind === 'invoke'
+        const does = s.expr.kind === 'assign' || s.expr.kind === 'step' || s.expr.kind === 'my' || isCall(s.expr)
             || s.expr.kind === 'myarray' || s.expr.kind === 'listassign' || (s.expr.kind === 'list' && s.expr.my === true)
             || (s.expr.kind === 'arrayop' && s.expr.op !== 'scalar')
             || (s.expr.kind === 'hashop' && s.expr.op === 'delete')
@@ -870,7 +1097,10 @@ const checkStmt = (w: World, s: Stmt, modified = false, last = false): void => {
             // does not warn of it (D87).
             || s.expr.kind === 'binder'
             // `die` and `warn` are done for what they do (step 15).
-            || (s.expr.kind === 'listop' && (s.expr.op === 'die' || s.expr.op === 'warn'));
+            || (s.expr.kind === 'listop' && (s.expr.op === 'die' || s.expr.op === 'warn'))
+            // `rand(...)` and `srand(...)`: perl is silent of them (T483).
+            || (s.expr.kind === 'apply' && isEffect(s.expr.name))
+            || fileStatement(s.expr);
         // (perl is silent about `exists $h{k};` and `keys %h;`, which
         // sets `each`'s place back: nothing, here.)
         if (!does && !last && s.expr.kind === 'hashop') refuse('this statement only has a value, and nothing is done with it', s.pos);
@@ -887,6 +1117,7 @@ const checkStmt = (w: World, s: Stmt, modified = false, last = false): void => {
         // it: its own, and no other.
         if (s.expr.kind === 'my' || s.expr.kind === 'myarray' || (s.expr.kind === 'list' && s.expr.my)) return;
         if (s.expr.kind === 'assign' && (head.kind === 'my' || head.kind === 'myarray')) {
+            noteErrno(s.expr);
             checkConcat(w, s.expr);
             return checkExpr(w, s.expr.value, false, head.kind === 'myarray' ? 'list' : 'scalar');
         }
@@ -894,25 +1125,53 @@ const checkStmt = (w: World, s: Stmt, modified = false, last = false): void => {
             // (Its targets are declarations, or checked as targets.)
             return checkExpr(w, s.expr, false, 'list', true);
         }
+        // The `my` of `open(my $fh, ...)` is the statement's own (D274).
+        if (fileStatement(s.expr)) {
+            const call = s.expr.kind === 'binary' ? s.expr.left : s.expr;
+            const opened = call.kind === 'apply' ? call.args[0] : undefined;
+            if (modified && opened?.kind === 'assign' && opened.target.kind === 'my') {
+                refuse('my under a modifier: when the test fails, perl leaves in the variable what it last held; declare it in a statement of its own', opened.target.pos);
+            }
+            return checkExpr(w, s.expr, true, 'scalar', true);
+        }
         return checkExpr(w, s.expr, false, 'list', true);
     case 'block': return s.body.forEach(b => checkStmt(w, b));
     case 'if':
+        // (An `if` or an `unless` with nothing after its one block is
+        // `TEST && BLOCK` to perl, which warns of a line assigned there;
+        // with an `else` or an `elsif`, and in an `elsif`'s test, it does
+        // not: T518.)
+        if (s.arms.length === 1 && s.otherwise === undefined && readsLine(s.arms[0]!.test) === 'assigned') {
+            refuse(lineTested(`in the test of an ${s.arms[0]!.negate ? 'unless' : 'if'} with no else`), s.arms[0]!.test.pos);
+        }
         for (const arm of s.arms) {
             notTested(arm.test);
             tested(arm.test);
-            checkExpr(w, arm.test, !s.modifier);
+            checkExpr(w, arm.test, !s.modifier || s.joined === true);
             arm.body.forEach(b => checkStmt(w, b, s.modifier === true));
         }
         return s.otherwise?.forEach(b => checkStmt(w, b));
     // A loop's test is a test as an `if`'s is (D53, D62), and a `my` under
     // a `while` modifier is as one under `if` (T119).
-    case 'while':
+    case 'while': {
+        // perl tests a line read, or one assigned, with `defined` in a
+        // loop's test (T501): the language in `while (... = <STDIN>) { }`,
+        // and nowhere else (D212).
+        const reads = readsLine(s.test);
+        if (reads === 'bare') refuse(`a ${lineOf(s.test)} alone in a loop's test: perl stores each line in its global $_, which is not in the language (D212, T511); write while (my $line = ${lineOf(s.test)}) { ... }`, s.test.pos);
+        if (reads !== undefined && (s.modifier || s.negate)) {
+            refuse(`a line read in the test of ${s.negate ? 'until' : 'a while modifier'}: perl tests it with defined in some of these shapes and not others (D212, T501); write while (my $line = ${lineOf(s.test)}) { ... }`, s.test.pos);
+        }
+    }
         notTested(s.test);
         tested(s.test);
         checkExpr(w, s.test, !s.modifier);
         return s.body.forEach(b => checkStmt(w, b, s.modifier === true));
     case 'for':
         s.first.forEach(e => checkPart(w, e, true));
+        if (s.test && readsLine(s.test) !== undefined) {
+            refuse(`a line read in the test of a for (;;): perl tests it with defined there (D212, T501); write while (my $line = ${lineOf(s.test)}) { ... }`, s.test.pos);
+        }
         if (s.test) {
             notTested(s.test);
             tested(s.test);
@@ -921,9 +1180,24 @@ const checkStmt = (w: World, s: Stmt, modified = false, last = false): void => {
         s.each.forEach(e => checkPart(w, e, false));
         return s.body.forEach(b => checkStmt(w, b));
     // A loop over a list (D17, D77, D80).
-    case 'foreach':
-        bound(w, "the loop's list", 'the loop', s.items, s.body);
+    case 'foreach': {
+        const lone = loneRange(s.items);
+        bound(w, "the loop's list", 'the loop', s.items, s.body, lone);
+        // A sub with no name that takes the loop's variable takes a copy,
+        // and freezes for good what the loop froze (D162): so the list may
+        // name no scalar variable, which is no container and has no freeze,
+        // through any shape (T371, D166).
+        const v = w.names.of.get(s.var)!;
+        // Over a lone range the variable is a new number each time round,
+        // never a scalar of the list's (D259; T669).
+        if (w.names.captured.has(v) && !lone) {
+            const scalar = s.items.flatMap(e => namesScalar(e)).at(0);
+            if (scalar !== undefined) {
+                refuse(`a sub with no name takes $${s.var.name}, the variable of a loop whose list names ${scalar}: to perl the sub has the scalar itself, and sees whatever is stored to it later (D166); take the value into a my in the block first, my $y = $${s.var.name};`, w.names.capturedAt.get(v)!);
+            }
+        }
         return s.body.forEach(b => checkStmt(w, b, s.modifier === true));
+    }
     // Which loop it is for is the resolver's to say.
     case 'jump': return;
     // A `try`'s blocks are blocks (D143).
@@ -933,10 +1207,19 @@ const checkStmt = (w: World, s: Stmt, modified = false, last = false): void => {
     // A list, to a call that wants one (D18): the fault for a call that
     // wants one value is the runtime's.
     case 'return': return s.value === undefined ? undefined : checkExpr(w, s.value, false, 'list');
-    // The parser lets a sub stand at the top level only.
+    // One value, a whole number (step 21a, D217).
+    case 'exit': return s.value === undefined ? undefined : checkExpr(w, s.value, false, 'scalar');
+    // The parser lets a sub stand at the top level only, and a class.
     case 'sub': throw new Error('a sub below the top level');
+    case 'class': throw new Error('a class below the top level');
     }
 };
+
+// The scalar variables an expression names anywhere, and the scalars it
+// reads through a reference (step 14; T371): what a loop's list must not
+// hold when a sub takes its variable.
+const namesScalar = (e: Expr): string[] =>
+    [...(e.kind === 'var' ? [`$${e.name}`] : e.kind === 'sderef' ? ['a scalar through a reference'] : []), ...parts(e).flatMap(namesScalar)];
 
 // Every expression a statement holds, a test and a loop's list too, down
 // through its blocks.
@@ -944,7 +1227,7 @@ const expressions = (s: Stmt, f: (e: Expr) => void): void => {
     switch (s.kind) {
     case 'call': return s.args.forEach(f);
     case 'do': return f(s.expr);
-    case 'return': return s.value === undefined ? undefined : f(s.value);
+    case 'return': case 'exit': return s.value === undefined ? undefined : f(s.value);
     case 'block': return s.body.forEach(b => expressions(b, f));
     case 'if':
         for (const arm of s.arms) {
@@ -965,6 +1248,15 @@ const expressions = (s: Stmt, f: (e: Expr) => void): void => {
     case 'try':
         s.body.forEach(b => expressions(b, f));
         return s.handler.forEach(b => expressions(b, f));
+    // Step 17a: the fields' defaults, and every sub of the class, its
+    // parameters' defaults too.
+    case 'class':
+        s.init.body.forEach(b => expressions(b, f));
+        return s.body.forEach(b => {
+            if (b.kind !== 'sub') return;
+            b.params.forEach(p => p.default && f(p.default));
+            b.body.forEach(t => expressions(t, f));
+        });
     default: return;
     }
 };
@@ -976,12 +1268,20 @@ const checkReadOnly = (program: Program, names: Resolution): void => {
     const w: World = { names, changed: [], defaults: [] };
     const guard = (e: Expr): void => {
         for (const id of changesItself(w, e, true)) {
+            if (variables.has(id) && names.selfOf.includes(id)) refuse('$self is read-only (D175, T413): perl lets a method assign it, and the object is lost to the rest of the method', e.pos);
+            if (variables.has(id) && names.classParams.has(id)) refuse(`$${names.names[id]} is read-only: a class method's first parameter names the class it is called on (D323); perl lets it be assigned, and a call on it then reaches another class or none`, e.pos);
             if (variables.has(id)) refuse(['_', 'a', 'b'].includes(names.names[id]!) ? `$${names.names[id]} is read-only: in perl, changing it changes the list's own element; take the value into a my`
                 : `$${names.names[id]} is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my`, e.pos);
         }
         parts(e).forEach(guard);
     };
     program.body.forEach(s => expressions(s, guard));
+    // And every sub with no name, its defaults too: a loop's variable it
+    // takes is still the loop's (T372, D166).
+    names.subs.filter(s => s.anon).forEach(s => {
+        s.params.forEach(p => p.default && guard(p.default));
+        s.body.forEach(b => expressions(b, guard));
+    });
 };
 
 // A sub (D72): its parameters, and its body, whose last statement may be
@@ -996,6 +1296,21 @@ const checkSub = (w: World, s: Sub): void => {
     s.body.forEach((b, n) => checkStmt(w, b, false, n === s.body.length - 1));
 };
 
+// A class (step 17a): each field's default, one value for a scalar's and
+// a list for an array's or a hash's; and every sub of it, as a sub.
+const checkClass = (w: World, c: Class): void => {
+    for (const b of c.body) {
+        if (b.kind === 'sub') {
+            checkSub(w, b);
+            continue;
+        }
+        if (b.default === undefined) continue;
+        const scalar = b.var.kind === 'my';
+        checkConcat(w, { kind: 'assign', op: '=', target: b.var, value: b.default, pos: b.pos });
+        checkExpr(w, b.default, false, scalar ? 'scalar' : 'list');
+    }
+};
+
 // The file variables each sub can change: its own assignments and steps,
 // in its body and its defaults, and those of the subs it calls, and so on
 // until nothing is added.
@@ -1004,24 +1319,30 @@ const changedBy = (names: Resolution): ReadonlySet<number>[] => {
     const callees: Set<number>[] = [new Set()];
     const expr = (e: Expr, fn: number): void => {
         for (const id of changesItself({ names, changed: [], defaults: [] }, e)) {
-            // What references reach is everyone's (D109).
-            if (id === REACH || id === CELLS || names.owner[id] === 0) own[fn]!.add(id);
+            // What references reach is everyone's (D109). And what is not
+            // the sub's own: a file variable, or for a sub with no name what
+            // it captured (step 14; D163).
+            if (id === REACH || id === CELLS || names.owner[id] !== fn) own[fn]!.add(id);
             // (A store to a sub's own scalar is to one made since the call
             // began, which nothing before the call has read through: so it
             // changes nothing a reference reached before, step 13c. An
             // array keeps 13a's rule.)
-            const own_ = names.owner[id] !== 0 && !names.isArray[id];
+            const own_ = names.owner[id] === fn && !names.isArray[id];
             if (names.taken.has(id) && !own_) own[fn]!.add(REACH);
             if (names.taken.has(id) && !names.isArray[id] && !own_) own[fn]!.add(CELLS);
         }
         if (e.kind === 'invoke') callees[fn]!.add(names.calls.get(e)!);
+        if (e.kind === 'callref') names.targets.forEach(t => callees[fn]!.add(t));
+        // A method call, of every method of its name; `new`, of its fields'
+        // defaults and `ADJUST` blocks (D172, D178).
+        if (e.kind === 'methcall' || e.kind === 'classcall' || e.kind === 'new') names.targetsOf.get(e)!.forEach(t => callees[fn]!.add(t));
         parts(e).forEach(p => expr(p, fn));
     };
     const stmt = (s: Stmt, fn: number): void => {
         switch (s.kind) {
         case 'call': return s.args.forEach(a => expr(a, fn));
         case 'do': return expr(s.expr, fn);
-        case 'return': return s.value === undefined ? undefined : expr(s.value, fn);
+        case 'return': case 'exit': return s.value === undefined ? undefined : expr(s.value, fn);
         case 'block': return s.body.forEach(b => stmt(b, fn));
         case 'if':
             for (const arm of s.arms) {
@@ -1071,10 +1392,10 @@ export const check = (program: Program, names: Resolution): void => {
     // What a sub's defaults can change, by themselves and through the
     // subs they call: file variables and arrays.
     const partial: World = { names, changed, defaults: [] };
-    const defaults = [new Set<number>(), ...names.subs.map(sub => {
+    const defaults = [new Set<number>(), ...names.subs.map((sub, n) => {
         const set = new Set<number>();
         for (const p of sub.params) {
-            if (p.default) for (const id of changeSet(partial, p.default)) if (id === REACH || id === CELLS || names.owner[id] === 0) set.add(id);
+            if (p.default) for (const id of changeSet(partial, p.default)) if (id === REACH || id === CELLS || names.owner[id] !== n + 1) set.add(id);
         }
         return set;
     })];
@@ -1096,6 +1417,12 @@ export const check = (program: Program, names: Resolution): void => {
         } else if (stmt.kind === 'sub') {
             pragmas = false;
             checkSub(w, stmt);
+        } else if (stmt.kind === 'class') {
+            pragmas = false;
+            // perl 5.42 compiles `class` under `use experimental 'class'`
+            // alone (step 17a).
+            if (!seen.has('experimental')) refuse(`class needs use experimental 'class'; at the top, with the pragmas: perl 5.42 does not compile it without`, stmt.pos);
+            checkClass(w, stmt);
         } else {
             pragmas = false;
             checkStmt(w, stmt);

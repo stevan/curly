@@ -1,0 +1,2 @@
+t/6906-merge19-pattern-backtracking-verb.pl:6:20: (*VERB): perl's backtracking verbs are cut
+exit: 1
