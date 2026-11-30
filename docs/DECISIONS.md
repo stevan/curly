@@ -3716,3 +3716,30 @@ fifty times slower: later, if the noise is a problem); timing the
 program's C at `-O1` (not what a user gets). The first run found `.=`
 copying its string every time, so that its time grows as the square of
 the string's length or worse (T785).
+
+**D324. A long result of `.=` is made in a buffer with room after it,
+and the next `.=` to it writes there.** *(Stevan asked for the fix,
+2026-11-30; the design is the builder's, his to overturn.)* T785: `.=`
+copied its whole string every time, so a loop of appends took time in
+the square of the string's length (80,000 appends, 3.1 seconds, against
+perl's hundredth; a million, hours). Now a result of 64 bytes or more is
+a header over a buffer of twice its length; a `.=` to a string that ends
+where its buffer's bytes end, with room enough, writes the new bytes
+there and makes a header of the longer length over the same bytes, and
+any other copies into a new buffer. A string is still never changed
+(D24): the older value keeps its own length, the bytes below it are
+never written again, and a second `.=` to the older one copies, since it
+would write over the newer one's. No program can tell, but by its time.
+What it costs: a string's bytes are no longer followed by a NUL, so the
+numeric read copies its text before `strtod` (which read on into a
+longer string's digits: `"0" x 70 . "1.5"`, then `.= "7"`, read the
+first as `1.57` and faulted); the collector marks a buffer through each
+header of it; and memory is about twice perl's for a string built this
+way. Measured (`make bench`): `bench/append.pl` from past its timeout at
+a million appends to 0.23 seconds (perl's 0.06), its growth with the
+size 1.06 against perl's 0.94. Rejected: a rope (every reader of a
+string would walk pieces); changing the string in place when nothing
+else holds it (there is no count of who holds a string, D26); the
+buffer for every `.` (a short concatenation would pay for room it never
+uses, and `$s = $s . $t` is rarer than `.=`); a buffer under 64 bytes
+(a copy that small costs what a header does).

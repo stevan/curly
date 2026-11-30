@@ -162,7 +162,10 @@ Four ideas do the cleaning, and `SURFACE.md` applies them:
 - A string is immutable, a sequence of Unicode scalar values (D24,
   D42), held as UTF-8 with its length in characters beside its length
   in bytes. A program that prints a character past ASCII says `use
-  open ':std', ':encoding(UTF-8)';` (D39).
+  open ':std', ':encoding(UTF-8)';` (D39). A long result of `.=` sits
+  in a buffer with room after it, which the next `.=` to it fills, so
+  a loop of appends takes the time perl's does; the older value keeps
+  its length, and a string's bytes are not followed by a NUL (D324).
 - A string where a number is wanted is a number if it is written as
   one of the shapes perl takes in silence, and faults otherwise (D40).
   perl settles what a string is worth at its first use as a number and

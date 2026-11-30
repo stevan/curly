@@ -70,8 +70,10 @@ typedef struct rt_array {
 // program ran, and is the collector's. A scratch string is a number as a
 // string, on the C stack for as long as one operation runs, and never
 // what a runtime function returns. A dead one was a heap string, and was
-// collected: nothing may read it.
-enum { RT_STR_CONSTANT = 0, RT_STR_HEAP = 1, RT_STR_SCRATCH = 2, RT_STR_DEAD = 3 };
+// collected: nothing may read it. A slice is a result of `.=`, whose bytes
+// are in a buffer that later appends to it may extend (D324), and are not
+// followed by a NUL.
+enum { RT_STR_CONSTANT = 0, RT_STR_HEAP = 1, RT_STR_SCRATCH = 2, RT_STR_DEAD = 3, RT_STR_SLICE = 4 };
 
 typedef struct rt_str {
     uint64_t len;
@@ -201,7 +203,8 @@ typedef struct rt_ctx {
     // which say which string it is, and then character `cursor_k` begins at
     // byte `cursor_at`. It holds no reference and is no root: a string is
     // freed only in a collection, which moves the generation, and a string
-    // never changes (D24), so while all three match it is the same string.
+    // never changes (D24), so while all three match it is the same string
+    // (two strings of one buffer with one length have the same bytes, D324).
     // When they don't, it is not used.
     const char *cursor_bytes;
     uint64_t cursor_len;

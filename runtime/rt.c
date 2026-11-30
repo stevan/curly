@@ -51,6 +51,36 @@ typedef struct rt_block {
 
 #define REACHED ((uint64_t)1)
 #define IS_ARRAY ((uint64_t)2)
+#define IS_BUFFER ((uint64_t)4)
+
+// A string `.=` made (D324): its header is followed by the block that
+// holds its bytes, its owner, which it keeps alive. The owner is a buffer:
+// this header again (its own owner), then its room, then the bytes. Every
+// string of one buffer begins at the buffer's first byte, and the bytes
+// below `used` are never written again; past it is room for the next
+// append.
+typedef struct {
+    uint64_t used;
+    uint64_t room;
+} rt_room;
+
+static rt_block **owner_of(const rt_str *s) {
+    return (rt_block **)(s + 1);
+}
+
+static rt_room *room_of(rt_block *buffer) {
+    return (rt_room *)((char *)(buffer + 1) + sizeof(rt_str) + sizeof(rt_block *));
+}
+
+static const rt_str *slice_new(rt_block *block, rt_block *owner, const char *bytes, uint64_t len, uint64_t chars) {
+    rt_str *s = (rt_str *)(block + 1);
+    s->len = len;
+    s->chars = chars;
+    s->bytes = bytes;
+    s->where = RT_STR_SLICE;
+    *owner_of(s) = owner;
+    return s;
+}
 
 // An array's values are storage of its own, which grows; it is counted
 // with the block against the cap.
@@ -159,6 +189,10 @@ static void mark(rt_ctx *cx, rt_value v) {
     case RT_TAG_STR:
         if (v.as.s->where == RT_STR_DEAD) rt_internal(cx, "a slot holds a string that was collected");
         if (v.as.s->where == RT_STR_HEAP) ((rt_block *)v.as.s - 1)->marked |= REACHED;
+        if (v.as.s->where == RT_STR_SLICE) {
+            ((rt_block *)v.as.s - 1)->marked |= REACHED;
+            (*owner_of(v.as.s))->marked |= REACHED;
+        }
         return;
     case RT_TAG_ARRAY: case RT_TAG_HASH: case RT_TAG_AREF: case RT_TAG_HREF: case RT_TAG_CELL: case RT_TAG_SREF: case RT_TAG_CODE: case RT_TAG_OBJ: case RT_TAG_GLOB:
         mark_container(cx, v.as.a);
@@ -221,8 +255,10 @@ void rt_collect(rt_ctx *cx) {
             a->count = a->room = a->slots = 0;
             a->dead = 1;
         } else {
+            // A buffer's bytes are poisoned with it; a header of one has none.
             rt_str *s = (rt_str *)(block + 1);
-            memset((char *)(s + 1), '~', s->len);
+            if (block->marked & IS_BUFFER) memset((char *)(room_of(block) + 1), '~', room_of(block)->used);
+            else if (s->where != RT_STR_SLICE) memset((char *)(s + 1), '~', s->len);
             s->where = RT_STR_DEAD;
         }
         if (cx->poison) {
@@ -611,17 +647,27 @@ static number from_string(rt_ctx *cx, const rt_str *s) {
         return v;
     }
     // The C library reads a decimal as perl does, to the nearest double
-    // (docs/briefs/step2-literals.py). The text from `start` to `stop` is
-    // all it can take: a blank or the string's last NUL comes next.
+    // (docs/briefs/step2-literals.py). It is given a copy of the text from
+    // `start` to `stop`, ended by a NUL: what follows a string's bytes may
+    // be a longer string's (D324), and `strtod` would read on into it.
+    uint64_t n = (uint64_t)(stop - start);
+    char small[128];
+    char *text = n < sizeof small ? small : malloc(n + 1);
+    if (text == NULL) rt_fault(cx, "out of memory");
+    memcpy(text, start, n);
+    text[n] = '\0';
     char *read_to;
     errno = 0;
-    double x = strtod(start, &read_to);
-    if (read_to != stop) rt_fault(cx, "not a numeric string");
+    double x = strtod(text, &read_to);
+    int range = errno == ERANGE;
+    int read_all = read_to == text + n;
+    if (text != small) free(text);
+    if (!read_all) rt_fault(cx, "not a numeric string");
     // perl's own read of it sets errno, which an uncaught `die` exits
     // with (T319, D151): noted, for `rt_throw`.
     int nonzero = 0;
     for (const char *d = first; d < stop && *d != 'e' && *d != 'E'; d++) nonzero |= *d >= '1' && *d <= '9';
-    if (errno == ERANGE || (x != 0.0 && fpclassify(x) == FP_SUBNORMAL) || (x == 0.0 && nonzero)) cx->underflowed = 1;
+    if (range || (x != 0.0 && fpclassify(x) == FP_SUBNORMAL) || (x == 0.0 && nonzero)) cx->underflowed = 1;
     if (isinf(x)) rt_fault(cx, "float overflow");
     int whole = x == trunc(x);
     if (exponent && whole && fabs(x) < TWO_53) {
@@ -1032,8 +1078,58 @@ static int below_zero(number v) {
     return v.is_int ? v.i < 0 : v.n < 0.0;
 }
 
+// `.=` (D324, T785). perl grows the string where it is, so a loop of
+// appends takes time in proportion to what it appends; a copy at every
+// `.=` takes time in proportion to the square of it. A string is never
+// changed (D24), and still a long result of `.=` is made in a buffer with
+// room after it: the next `.=` to that string writes into the room and
+// makes only a new header, of the longer length, over the same bytes. The
+// string it began from keeps its own length, and so its own value. Only a
+// string that ends where the buffer's bytes end may be appended to there:
+// a second `.=` to the shorter one would write over what the longer one
+// holds, so it copies into a buffer of its own. A string's bytes are
+// therefore not followed by a NUL (`numeric` copies before `strtod`).
+//
+// Under SMALLEST bytes a result is an ordinary string, so that a short
+// append costs what it did; the room is as much again as the result, so
+// the copies of a loop of appends come to about twice its length.
+#define SMALLEST 64
+
 rt_value rt_concat_to(rt_ctx *cx, rt_value a, rt_value b) {
-    return rt_concat(cx, a.tag == RT_TAG_UNDEF ? rt_string(&STR_FALSE) : a, b);
+    if (a.tag == RT_TAG_UNDEF) a = rt_string(&STR_FALSE);
+    scratch x, y;
+    const rt_str *s = to_str(cx, a, &x);
+    const rt_str *t = to_str(cx, b, &y);
+    uint64_t len = s->len + t->len;
+    if (len < SMALLEST) return rt_concat(cx, a, b);
+    if (s->where == RT_STR_SLICE) {
+        rt_block *owner = *owner_of(s);
+        rt_room *r = room_of(owner);
+        if (s->len == r->used && r->room - r->used >= t->len) {
+            // One allocation, of the new header; the buffer is reached
+            // through `s`, which is still in its caller's slot.
+            rt_block *block = block_new(cx, sizeof(rt_block) + sizeof(rt_str) + sizeof(rt_block *));
+            alive(cx, s);
+            alive(cx, t);
+            char *bytes = (char *)(r + 1);
+            memcpy(bytes + r->used, t->bytes, t->len);
+            r->used += t->len;
+            return rt_string(slice_new(block, owner, bytes, len, s->chars + t->chars));
+        }
+    }
+    // A new buffer, its header in the same block: one allocation.
+    uint64_t room = 2 * len;
+    rt_block *block = block_new(cx, sizeof(rt_block) + sizeof(rt_str) + sizeof(rt_block *) + sizeof(rt_room) + room);
+    block->marked |= IS_BUFFER;
+    alive(cx, s);
+    alive(cx, t);
+    rt_room *r = room_of(block);
+    r->room = room;
+    r->used = len;
+    char *bytes = (char *)(r + 1);
+    memcpy(bytes, s->bytes, s->len);
+    memcpy(bytes + s->len, t->bytes, t->len);
+    return rt_string(slice_new(block, block, bytes, len, s->chars + t->chars));
 }
 
 // (An operand is read after the allocation, which may have been a
