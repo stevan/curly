@@ -30,6 +30,9 @@
 #               held to perl's output, and timed (D325); not part of make
 #               test. BENCH="calls hash" runs some; BENCH_ARGS="--quick"
 #               runs each once at its smallest size
+# make grey-bench  write bench/grey-*.pl, grey-static's ports as
+#               benchmarks, from bench/grey/ and the examples' classes
+#               (tools/grey-bench.py); make test checks they are current
 # make clean    remove build/
 #
 # The compiler emits C and the driver links it with cc (D3), so a binary
@@ -72,6 +75,9 @@ census:
 # Real time, so never part of make test (D325): build/bench/results.json.
 bench:
 	@python3 tools/bench.py $(BENCH_ARGS) $(BENCH)
+
+grey-bench:
+	@python3 tools/grey-bench.py
 
 models:
 	@python3 t/checks.py models --write
@@ -122,7 +128,7 @@ clean:
 index:
 	@python3 tools/index.py
 
-.PHONY: test unit golden golden-clang sanitize checks oracle census bench models doctor commits hooks check decisions index clean
+.PHONY: test unit golden golden-clang sanitize checks oracle census bench grey-bench models doctor commits hooks check decisions index clean
 
 # make exe SRC=examples/a.pl [NAME=n]: build each program of SRC (blank
 # separated, no blanks inside a path) to build/exe/NAME, NAME being the

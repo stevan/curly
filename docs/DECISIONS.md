@@ -3819,6 +3819,22 @@ fifty times slower: later, if the noise is a problem); timing the
 program's C at `-O1` (not what a user gets). The first run found `.=`
 copying its string every time, so that its time grows as the square of
 the string's length or worse (T791).
+*Amended (Stevan, 2026-11-30, asked for benchmarks of grey-static's
+ports and chose Flow's scaling through its executors, two networks and
+the classes generated; the kind and the check are the builder's, his to
+overturn):* a
+third kind, `# bench: port`, with a geometric mean of its own, for
+programs made of grey-static's classes running a scenario. Each
+`bench/grey-NAME.pl` is made by `tools/grey-bench.py` from
+`bench/grey/NAME.pl` and the classes of the example it names, and `make
+test` checks that it is (`t/checks.py grey-bench`), so that the classes
+are `examples/`'s and do not drift. Rejected: copying the classes by hand
+(three more copies to keep in step); a harness that joins the parts when
+it runs (a benchmark would no longer be a program perl runs as it is);
+benchmarks of the timers and promises of `ScheduledExecutor` (Stevan
+asked how Flow scales through its executors; and `_get_next_timer`
+greps every timer at each call, so many timers waiting is the library's
+square in either language, not the language's).
 
 **D326. A long result of `.=` is made in a buffer with room after it,
 and the next `.=` to it writes there.** *(Stevan asked for the fix,

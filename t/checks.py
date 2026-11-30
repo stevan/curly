@@ -61,6 +61,11 @@ models` write what perl and the models say.
             from the lists and decisions that exist, in the section they
             belong to; and every decision of the log is cited in it or
             listed as saying nothing there.
+  grey-bench  Every bench/grey-NAME.pl is what tools/grey-bench.py makes
+            now from bench/grey/NAME.pl and the classes of the example it
+            names, and none is left without its scenario: a benchmark of
+            grey-static's ports whose classes drifted from the examples'
+            fails here (make grey-bench writes them).
   doctor    Each tool's version, and a failure for one the project can't
             use: perl that isn't 5.42 with 64-bit integers and doubles,
             Node before 22.18, no cc, no clang (make doctor).
@@ -1036,6 +1041,16 @@ def check_differences():
           f'{len(decided)} decisions accounted for')
     return bad
 
+# ---- bench/grey-*.pl, made from bench/grey/ and the examples' classes
+
+def check_grey_bench():
+    r = subprocess.run([sys.executable, 'tools/grey-bench.py', '--check'], capture_output=True, text=True)
+    print(f'grey-bench: bench/grey-*.pl against bench/grey/ and the examples')
+    bad = [l for l in r.stdout.splitlines() if l.startswith('grey-bench: ')]
+    if r.returncode != 0 and not bad:
+        bad = [f'grey-bench: tools/grey-bench.py --check exited {r.returncode}: {r.stderr.strip()[:300]}']
+    return bad
+
 def main(argv):
     os.chdir(ROOT)
     # One runtime for every program the checks compile, built by the
@@ -1069,8 +1084,10 @@ def main_(argv):
         bad = check_census()
     elif what == 'differences':
         bad = check_differences()
+    elif what == 'grey-bench':
+        bad = check_grey_bench()
     elif what == 'all':
-        bad = check_models() + check_tests() + check_oracle() + check_census() + check_differences()
+        bad = check_models() + check_tests() + check_oracle() + check_census() + check_differences() + check_grey_bench()
     else:
         sys.exit(__doc__)
     for b in bad:
