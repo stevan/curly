@@ -798,8 +798,11 @@ composition is, and what the roles perl does (T808, T811).
   `ADJUST`s with the class's own first and each role before its
   sub-roles. One walk for both is WRONG for every program whose roles
   have both.
-- **A role reached by two paths is composed once** (`17b-diamond`):
-  copying it per path doubles its fields and runs its defaults twice.
+- **A role reached by two paths** (T813, T814; found by the review, and
+  what this bullet said first, "composed once", was wrong): the roles
+  perl composes it once a path, its fields doubled and its code run
+  twice, and the method that wins through it moves with the order of
+  `:does`. **Open**: below, "What the review of 17b found".
 - **A role a parent already does is composed again** (T802), with two
   copies of its fields: refused (D333), where agreeing would run every
   default and `ADJUST` twice.
@@ -824,9 +827,11 @@ composition is, and what the roles perl does (T808, T811).
   parent does, `:does(R, R)`, a parameter's name twice in what a class is
   made of, a `:param` field reached by two paths); composition's errors
   (required, method and field conflicts), reported together; and a new
-  class node whose body has each role's fields and subs copied in, each
-  marked with the role it came from. The resolver then sees a class, as
-  at 17a, and every walk stays as it is. Nothing is mutated: the pass
+  class node whose body has each role's fields and subs copied in, deep
+  (every node new, T819), each marked with the role it came from. Every
+  role is also read once where it stands, whatever does it (D335, T815,
+  T816), so its names are its place's. The resolver then sees a class,
+  as at 17a, and every walk stays as it is. Nothing is mutated: the pass
   makes new nodes, its positions the role's, so a fault in a role's
   method names the role's line, as perl does.
 - **The resolver**: a field is seen by the code of its own origin alone
@@ -861,6 +866,45 @@ composition is, and what the roles perl does (T808, T811).
   roles perl will meet (done with the decisions).
 - **LANGUAGE.md**: roles, at the build.
 - **The census**: no probe has a role, perl 5.42 having none.
+
+##### What the review of 17b found
+
+A reader who did not write the proposal, given it, the decisions and
+the roles perl (`briefs/step17b-review/FINDINGS.md`, 16 findings, 51
+programs, each a row of `briefs/claims17.py`, all rerun as said), found
+**six ways to be WRONG**, one ambiguity WRONG if built the cheap way,
+and nine lesser things: T813 to T826. **D335** answers findings 3 to 16,
+the builder's defaults for Stevan to confirm (a role read where it
+stands; no name of a role's for anything else; a class's reader or
+writer beside a role's method a conflict; a role over its sub-roles;
+deep copies; the guard and the parent check by origin and in full).
+
+**Open, for Stevan: a role reached by two paths** (findings 1 and 2,
+T813, T814). D332(a) said such a role is composed once, which is what
+the algebra says and not what the roles perl does: it composes it once a
+path, so a diamond, or a role named beside one of its own sub-roles,
+doubles the shared role's fields and runs its defaults and `ADJUST`s
+twice (`B.f L.f B.f R.f C.f C.adj L.adj B.adj R.adj B.adj`), and with
+methods alone the winner moves with the order of `:does` (`L` for
+`:does(L, R)`, `B` for `:does(R, L)`, when L overrides B's method and R
+does not). So composing once is WRONG, and agreeing means two copies of
+state with the methods bound to the last. The options:
+
+- **(a) Refuse a role a class reaches by two paths**, through two roles
+  or through a role and one of its sub-roles, as D333 refuses one a
+  parent already does (T802). Never WRONG and one rule; it loses the
+  diamond, which the algebra means roles to have (a role required by
+  two others, an interface done twice). **Recommended for 17b**, with
+  (c) the way to take the diamond back, at step 27 if not before.
+- **(b) Refuse only the diamonds that can show the doubling**: a shared
+  role with a field or an `ADJUST` (its own or a sub-role's), or one
+  with a method that a role on one of the paths overrides. Agrees with
+  perl elsewhere (`17b-diamond`), but is a rule of three parts over a
+  behaviour that is a bug, each part needing its programs.
+- **(c) Mend the branch**: the roles perl composes a role once however
+  many paths reach it, as the algebra has it, and the patch in
+  `tools/perl-roles/` is made again; then 17b agrees with it. The fix
+  is in perl's `class.c`, in Stevan's code, and changes the referee.
 
 #### 17a, as built, and its independent review
 

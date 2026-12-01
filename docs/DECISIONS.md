@@ -2652,7 +2652,14 @@ fields before its own and a role's sub-roles' before the role's, in the
 order `:does` names them; then every class's `ADJUST`s, root first, a
 class's own before its roles' and a role's before its sub-roles'. A role
 reached by two paths is composed once (the algebra's identity: a method
-or field is the same when it comes from the same role). (b) **A role's
+or field is the same when it comes from the same role). **That sentence
+is wrong about the roles perl, and is open again** (the review of 17b,
+T813, T814): it composes such a role once a path, its fields doubled and
+its defaults and `ADJUST`s run twice, and through a diamond the method
+that wins moves with the order of `:does`. The claim rested on
+`17b-diamond`, a probe with methods alone, which cannot show either.
+What 17b does with a diamond is Stevan's to decide (`PLAN.md`, step 17,
+"What the review of 17b found"). (b) **A role's
 code is compiled once for each class that does it**: its methods,
 readers, writers, `my method`s, fields' defaults and `ADJUST`s are
 functions of that class, its fields at fixed places in that class's
@@ -2734,6 +2741,36 @@ building the branch as it is (D186's reason: a role program's every
 other construct refereed by a perl that is not 5.42); skipping the
 role tests where the roles perl is missing (a check that skips is
 trusted when it proved nothing).
+
+**D335. What is done about the review of step 17b.** *(Default: the
+builder's, 2026-12-01, on the review's findings 3 to 16, T815 to T826,
+for Stevan to confirm; each agrees with the roles perl, or refuses or
+faults where it does not. Findings 1 and 2, T813 and T814, the diamond,
+are not answered here: they reopen D332(a).)* **A role stands where it
+is written** (T815, T816): every role is read once in its own right,
+whether or not a class does it, its names resolved against the file as
+it stands at the role and in the role's own order, with the checks perl
+makes at a role's declaration (a field conflict among its sub-roles, or
+between it and one of them, T821); the copies into each class are deep,
+every node new, and change only the places of fields (T819, a `same`
+test). **Names** (T817): no sub, method, reader, writer, `my method` or
+class method is named as a role, nor `N` in `C` beside a role `C::N`,
+as T407 and T425 have it for a class. **Composition**: a role is
+composed over its sub-roles, its own method or reader winning and its
+own method resolving their conflicts (T820); a class's reader or writer
+beside a role's method, reader or writer of its name is refused, and a
+class's method wins over any of them (T818); a field conflicts with
+the class's or the role's direct roles' fields alone, every field being
+private to its origin (T821, agreed, `12`); a requirement is met by a
+method, a reader or a writer (T823, agreed for a writer) and never by a
+class method (refused, perl takes it); a role reads its own fields
+alone, a sub-role's too being refused (T824: perl reads undef); a role
+a parent does is found by every role each side does, sub-roles too
+(T825); `method m;` beside `method m { ... }` in one role is a method
+twice (T826). **The guard of D178, T430** takes the fields of the
+code's own origin, the class's or one role's (T822). **The tests**: the
+origin rule's two silent cases as `same` tests (finding 13), `does` of
+`ref $o`, `defined $o` and an array as faults written by hand (T826).
 
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**

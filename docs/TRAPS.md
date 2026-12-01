@@ -1219,6 +1219,30 @@ D186), each a row of `briefs/claims17.py`. D332 to D334 answer them.
 | T811 | A role's `$x` and a parent's `$x`; a role's `@x` and the class's `$x`; two roles' `$x` | `12`; `1`; `Field '$x' conflicts`: a field conflicts with one of the same sigil and name in the class or its other roles, not with a parent's | 17b | Agree, the conflict a refusal (D332) |
 | T812 | `:does(A,B)`, `:does( A, B )`, `:does(A ,B)`, a newline in it, `:does(A) :does(B)`, `:does(main::A)`, a role `r`; `:does(A B)`; `:does(A::)` | all taken alike; `Invalid version format`; `Can't locate A/.pm` | 17b | One spelling, `:does(A, B)`, once; a role's name obeys a class's (D178, D333) |
 
+## Found by the review of step 17b
+
+A reader who did not write the proposal, given it and the roles perl
+(`briefs/step17b-review/FINDINGS.md`, whose number each row gives).
+Every program is kept there and is a row of `briefs/claims17.py`
+(`R17b-...`). D335 answers each but T813 and T814, which are open.
+
+| | Program | the roles perl prints | Step | Way out |
+|---|---|---|---|---|
+| T813 | `role B` with a field and an `ADJUST` that log; `role L :does(B)`, `role R :does(B)`; `class C :does(L, R)`; and `class C :does(L, B)` (1) | `B.f L.f B.f R.f C.f C.adj L.adj B.adj R.adj B.adj`: a role reached by two paths is composed once a path, its fields doubled and its code run twice; only a written `:does(B, B)` is collapsed. D332(a) said once, from a probe with methods alone | 17b | Open (Stevan): refuse a role reached by two paths, or narrow it, or mend the branch |
+| T814 | `role B { method m { "B" } } role L :does(B) { method m { "L" } } role R :does(B) { }`, `class C :does(L, R)` and `:does(R, L)` (2) | `L` and `B`: through a diamond, which method wins depends on the order `:does` names the roles | 17b | Open, with T813 |
+| T815 | `role R { method m { $nope } } say "hi";`; a field named above its declaration; two sub-roles with a field of one name, and no class doing the role (3) | `Global symbol "$nope" requires explicit package name`; dies; `Role composition errors in "L"`: a role is compiled where it stands, whatever does it | 17b | Read every role once where it stands, with the checks perl makes there (D335) |
+| T816 | `role R { method m { $late } } my $late = 5; class C :does(R) { }` (4) | `Global symbol "$late" requires explicit package name`: a role's names are the role's place's, and its order its own | 17b | Resolve a role's names at the role, in its written order; the copies change only places (D335) |
+| T817 | `sub R { "Q" }` and `$o does R`; `method R` in a class doing R; a role's method `R`; `method N` in `C` beside a role `C::N`; a class method `R` (5) | `0`: `does R` calls the sub; `Cannot invoke method "R" on a non-instance`; `Too few arguments for subroutine 'Q::R'` | 17b | No sub, method, reader, writer, `my method` or class method named as a role, nor `N` in `C` beside a role `C::N` (D335; T407, T425) |
+| T818 | A class's `:writer` beside a role's `set_x`; a class's reader or writer beside a role's reader or writer; a role's writer beside the class's method (6) | `Method 'set_x' conflicts between "R"`, the same for the next two; `class` | 17b | Refuse a class's reader or writer beside a role's method, reader or writer of its name; a class's method over any of them (D335) |
+| T819 | One role at two offsets: `C :isa(P) :does(R)` and `D :does(R) { field $d }` (7) | `cpod`: each class reads its own copy's place | 17b | Copies are deep, every node new; a `same` test (D335) |
+| T820 | A role's method, or reader, over its sub-role's method or reader; a role's method resolving its sub-roles' conflict (8) | `L` in all four | 17b | Agree: a role is composed over its sub-roles, its own winning (D335) |
+| T821 | The class's `$x` beside its role's sub-role's `$x`; a role's `$x` beside its own sub-role's (9) | `12`; `Field '$x' conflicts`, at the role | 17b | Agree: a field conflicts with the class's or role's direct roles' alone (D335) |
+| T822 | A class's `my $x` beside a role's field `$x`; a role's `my $x` beside the class's field `$x` (10) | `6`; `5` | 17b | Agree: 17a's guard takes the fields of the code's own origin (D335) |
+| T823 | A required `v` and a parent's class method `sub v`; a required `x` and the class's writer `x` (11) | `sub`; `1`: a class method and a writer each meet a requirement | 17b | Refuse a class method there (D323's rule over a required name); agree on a writer (D335) |
+| T824 | `role B { field $b = 1; } role L :does(B) { method m { $b } }` (12) | an empty line, `Use of uninitialized value in say`: a sub-role's field read as undef, a bug of the branch's | 17b | Refuse: a role sees its own fields alone (D335) |
+| T825 | `P :does(B)`, `C :isa(P) :does(L)`, `L :does(B)`; and `P :does(L)`, `C :isa(P) :does(B)` (14) | `B.f B.f B.a B.a` both ways | 17b | T802's refusal compares every role each side does, sub-roles too (D335) |
+| T826 | `ref $o does R`, `defined $o does R`, `@a does R`; `method m;` beside `method m { ... }` in one role (15, 16) | `y`, `n`, `0`; `def` | 17b | Faults (D333: what `does` is handed is no object), each a test by hand; refuse the second, a method twice (D335) |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only

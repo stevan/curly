@@ -1,0 +1,3 @@
+Global symbol "$late" requires explicit package name (did you forget to declare "my $late"?) at 04-role-scope-late-my.pl line 2.
+:does attribute requires a role but "R" is not one at 04-role-scope-late-my.pl line 4.
+exit: 255

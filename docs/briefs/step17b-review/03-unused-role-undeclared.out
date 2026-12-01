@@ -1,0 +1,3 @@
+Global symbol "$nope" requires explicit package name (did you forget to declare "my $nope"?) at 03-unused-role-undeclared.pl line 2.
+Execution of 03-unused-role-undeclared.pl aborted due to compilation errors.
+exit: 255
