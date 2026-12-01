@@ -201,8 +201,10 @@ in `pmmc-labs/esoteric-language-workbench`.
 - **The roles perl** (D181, D186), for a program with a role in it
   and nothing else: `tools/perl-roles/build.sh [PREFIX]` (default
   `/opt/perl-5.42-roles`), about three minutes, or perlbrew with the
-  plugin (`tools/perl-roles/README.md`). Nothing runs it yet; 17b
-  names it `CURLY_PERL_ROLES`.
+  plugin (`tools/perl-roles/README.md`). The environment's setup script
+  builds it after 5.42 (D334), and names it `CURLY_PERL_ROLES`;
+  `claims.py`'s `roles` rows run under it, and from 17b the golden
+  tests with a role in them.
 - Python 3 for `t/checks.py` and the models.
 - `make doctor` checks the setup, and `t/run.sh t/000-say.pl` should
   end `1 tests, 0 failed`.

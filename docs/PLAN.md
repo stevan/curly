@@ -372,10 +372,9 @@ caught (D13), so no program can print it.
 
 The roles perl is a second oracle, named by `CURLY_PERL_ROLES` when a
 sub-step uses it, asked only of a program with a role in it, and not
-run by `make test` until 17b makes it so. It is not built by the
-environment's setup script yet: `build.sh` takes about three minutes
-on four cores, and a session that needs it builds it or has the
-script grow by it.
+run by `make test` until 17b makes it so. The environment's setup
+script builds it after 5.42 (D334, 2026-12-01; `build.sh` takes about
+three minutes on four cores), and names it `CURLY_PERL_ROLES`.
 
 **A first cut of the split** (D185; the proposal may change it):
 
