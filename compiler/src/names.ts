@@ -105,7 +105,10 @@ export type Name =
     | { kind: 'field' }
     | { kind: 'method' }
     | { kind: 'adjust' }
-    | { kind: 'curclass' };
+    | { kind: 'curclass' }
+    // Step 17b (D332, D333): `role NAME { ... }`, which the roles perl has
+    // and 5.42 does not (D181); `does`, its operator, is in PRECEDENCE.
+    | { kind: 'role' };
 
 export const NAMES: ReadonlyMap<string, Name> = new Map<string, Name>([
     ['use', { kind: 'use' }],
@@ -227,6 +230,7 @@ export const NAMES: ReadonlyMap<string, Name> = new Map<string, Name>([
     ['method', { kind: 'method' }],
     ['ADJUST', { kind: 'adjust' }],
     ['__CLASS__', { kind: 'curclass' }],
+    ['role', { kind: 'role' }],
 ]);
 
 // perl's string bitwise operators (`use v5.42` brings the feature that
@@ -306,6 +310,9 @@ export const PERL_OTHER: readonly string[] = [
     'is_tainted', 'trim', 'stringify', 'created_as_string', 'created_as_number', 'indexed', 'is_bool', 'export_lexically',
     'load_module',
     'import', 'unimport', 'CLONE', 'CLONE_SKIP',
+    // The roles perl's two words (D181, D333): its `sub does` is an
+    // ambiguous call, resolved as CORE::does (T806).
+    'role', 'does',
     'STDIN', 'STDOUT', 'STDERR', 'ARGV', 'ARGVOUT', 'DATA', 'ENV', 'INC',
 ];
 
@@ -343,8 +350,10 @@ export const PRAGMAS: ReadonlyMap<string, Pragma> = new Map<string, Pragma>([
 // 5.42.0, 2026-11-27: of the 299 words of the table above as a method's
 // name, these 25 and no others failed to be a method, declared and called
 // with brackets and without (and the first list works, but means more).
+// `does` is the roles perl's (D333, T806): a method of its name works
+// there, and the language keeps the word for the operator.
 export const METHOD_RESERVED: ReadonlySet<string> = new Set([
-    'new', 'isa', 'can', 'DOES', 'VERSION', 'DESTROY', 'AUTOLOAD', 'import', 'unimport', 'CLONE', 'CLONE_SKIP', 'ADJUST',
+    'new', 'isa', 'does', 'can', 'DOES', 'VERSION', 'DESTROY', 'AUTOLOAD', 'import', 'unimport', 'CLONE', 'CLONE_SKIP', 'ADJUST',
     'BEGIN', 'CHECK', 'END', 'INIT', 'UNITCHECK',
     'true', 'false', 'weaken', 'unweaken', 'is_weak', 'blessed', 'refaddr', 'reftype', 'ceil', 'floor', 'is_tainted', 'trim', 'indexed',
     'STDIN', 'STDOUT', 'STDERR', 'ARGV', 'ARGVOUT', 'ENV', 'INC', 'DATA',
@@ -434,8 +443,10 @@ export const PRECEDENCE: readonly Level[] = [
     // Step 22b (D204): the bit operators, numeric under `use v5.42`.
     { assoc: 'left', infix: [live('<<', 'rt_shl'), live('>>', 'rt_shr')] },
     { assoc: 'nonassoc', what: NAMED_UNARY },
-    // `EXPR isa NAME` (step 17a), NAME a class of the program's.
-    { assoc: 'nonassoc', infix: [{ op: 'isa', in: true }] },
+    // `EXPR isa NAME` (step 17a), NAME a class of the program's; `EXPR does
+    // NAME` (step 17b, D333), NAME a role of the program's, in the same
+    // row, as the roles perl has it (T810).
+    { assoc: 'nonassoc', infix: [{ op: 'isa', in: true }, { op: 'does', in: true }] },
     { assoc: 'chained', infix: [live('<', 'rt_num_lt'), live('>', 'rt_num_gt'), live('<=', 'rt_num_le'), live('>=', 'rt_num_ge'),
         live('lt', 'rt_str_lt'), live('gt', 'rt_str_gt'), live('le', 'rt_str_le'), live('ge', 'rt_str_ge')] },
     { assoc: 'chain/na', infix: [live('==', 'rt_num_eq'), live('!=', 'rt_num_ne'), live('eq', 'rt_str_eq'), live('ne', 'rt_str_ne'),

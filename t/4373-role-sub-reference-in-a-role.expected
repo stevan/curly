@@ -1,0 +1,2 @@
+t/4373-role-sub-reference-in-a-role.pl:8:21: \&helper in a role: perl takes the role's package's sub, \&R::helper (D178, T433); write \&main::helper
+exit: 1

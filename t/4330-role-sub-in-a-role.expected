@@ -1,0 +1,2 @@
+t/4330-role-sub-in-a-role.pl:5:10: sub in a role: the roles perl does not compose it into the classes that do the role, so a call of it there dies (T421, D333); a method says it
+exit: 1

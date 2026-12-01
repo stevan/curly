@@ -1,0 +1,2 @@
+t/4322-role-version.pl:5:8: role R and a version: not in the language yet (D174, D333)
+exit: 1

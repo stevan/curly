@@ -1,0 +1,2 @@
+09-my-of-a-role-fields-name.pl:3:40: $x declared in a class with a field $x: perl hides the field behind it, in silence (D178, T430); choose another name
+exit: 1 (curlyc)

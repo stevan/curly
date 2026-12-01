@@ -44,6 +44,11 @@ export type ClassInfo = {
     base: number; total: number; init: number; adjusts: number[];
     methods: Map<string, number>; lexicals: Map<string, { fn: number; item: number }>; table: Map<string, number>; slot: number;
     subs: Map<string, number>; classTable: Map<string, number>;
+    // Step 17b: `role`, the role's name when this is the class a role is
+    // read in where it stands (compose.ts), and `roleSlot` the file
+    // declaration whose slot holds the role, an instance of `Role` (D182);
+    // `does`, every role the class does, by the index of each role's class.
+    role?: string; roleSlot: number; does: number[];
 };
 
 // A class method's call (D323): the class methods it may reach, each with
@@ -140,6 +145,9 @@ export type Resolution = {
     // and class (-1 for none); and where each field is in an instance.
     classes: readonly ClassInfo[];
     classOf: ReadonlyMap<string, number>;
+    // Step 17b: each role's class (compose.ts), by the role's name; an
+    // `isa` with `does` names one in `isaOf`.
+    roleOf: ReadonlyMap<string, number>;
     methodIds: ReadonlyMap<string, number>;
     targetsOf: ReadonlyMap<Expr, readonly number[]>;
     newOf: ReadonlyMap<New, number>;
@@ -294,6 +302,7 @@ export const resolve = (program: Program): Resolution => {
     // may be used above its declaration (17-used-before).
     const classes: ClassInfo[] = [];
     const classOf = new Map<string, number>();
+    const roleOf = new Map<string, number>();
     const methodIds = new Map<string, number>();
     const fnClass: number[] = [-1, ...subs.map(() => -1)];
     const selfOf: (number | undefined)[] = [];
@@ -312,27 +321,32 @@ export const resolve = (program: Program): Resolution => {
     {
         let fnNext = named.length + 1;
         for (const c of classDecls) {
+            // (A role's class, compose.ts's, takes a role's name, and a
+            // role's name a class's rules: D333.)
+            const what = c.role ? 'role' : 'class';
             const parts = c.name.split('::');
-            if (parts.some(p => !/^[A-Z]/.test(p))) refuse(`class ${c.name}: every part of a class's name begins with a capital letter (D178): perl takes other names for its own words, its packages or a version (T426)`, c.named);
+            if (parts.some(p => !/^[A-Z]/.test(p))) refuse(`${what} ${c.name}: every part of a ${what}'s name begins with a capital letter (D178${c.role ? ', D333' : ''}): perl takes other names for its own words, its packages or a version (T426)`, c.named);
             const own = parts.find(p => PERL_WORDS.has(p) || NAMES.has(p) || METHOD_RESERVED.has(p));
-            if (own !== undefined) refuse(`class ${c.name}: ${own} is perl's own name (D178, T426)`, c.named);
-            if (HELD_PACKAGES.has(parts[0]!)) refuse(`class ${c.name}: perl holds the package ${parts[0]} by the end of the preamble, and a class of it is that package or one inside it (D178, T426)`, c.named);
-            if (CORE_CLASSES.has(c.name)) refuse(`class ${c.name}: Object, Role and Class are the runtime's own, held back until the metaobject protocol shows them (D177, T415)`, c.named);
+            if (own !== undefined) refuse(`${what} ${c.name}: ${own} is perl's own name (D178, T426)`, c.named);
+            if (HELD_PACKAGES.has(parts[0]!)) refuse(`${what} ${c.name}: perl holds the package ${parts[0]} by the end of the preamble, and a ${what} of it is that package or one inside it (D178, T426)`, c.named);
+            if (CORE_CLASSES.has(c.name)) refuse(`${what} ${c.name}: Object, Role and Class are the runtime's own, held back until the metaobject protocol shows them (D177, T415)`, c.named);
             if (classOf.has(c.name)) refuse(`class ${c.name} again: perl dies, "Cannot reopen existing class" (T409)`, c.named);
-            if (called.has(c.name)) refuse(`class ${c.name} and a sub of the same name: perl calls the sub, and takes what it gives for the class (T407)`, c.named);
+            if (called.has(c.name)) refuse(`${what} ${c.name} and a sub of the same name: perl calls the sub, and takes what it gives for the ${what}${c.role ? ' (T817, D335)' : ' (T407)'}`, c.named);
             let parent = -1;
             if (c.isa !== undefined) {
                 if (CORE_CLASSES.has(c.isa.name)) refuse(`:isa(${c.isa.name}): Object, Role and Class are held back (D177)`, c.isa.pos);
                 const found = classOf.get(c.isa.name);
+                if (found === undefined && roleOf.has(c.isa.name)) refuse(`:isa(${c.isa.name}): ${c.isa.name} is a role; perl dies "Class :isa attribute requires a class" (D333): :does takes a role`, c.isa.pos);
                 if (found === undefined) refuse(`:isa(${c.isa.name}): the parent is a class declared above this one; to perl any other is a module to load (T410)`, c.isa.pos);
                 parent = found!;
             }
             const base = parent < 0 ? 0 : classes[parent]!.total;
+            // (Each origin's fields once; compose.ts said so across them.)
             const ownFields = c.body.filter(b => b.kind === 'field');
             const keys = new Set<string>();
             for (const f of ownFields) {
                 const k = (f.var.kind === 'myarray' ? (f.var.hash ? '%' : '@') : '$') + f.var.name;
-                if (keys.has(k)) refuse(`field ${k} again in one class: perl warns that it masks the first`, f.var.pos);
+                if (keys.has(k)) refuse(`field ${k} again in one ${what}: perl warns that it masks the first`, f.var.pos);
                 keys.add(k);
             }
             const index = classes.length;
@@ -343,6 +357,7 @@ export const resolve = (program: Program): Resolution => {
                 params: ownFields.filter(f => f.param !== undefined).map(f => ({ name: f.param!.name, field: f, required: f.default === undefined })),
                 methods: new Map(), lexicals: new Map(), table: new Map(parent < 0 ? [] : classes[parent]!.table), slot: -1,
                 subs: new Map(), classTable: new Map(parent < 0 ? [] : classes[parent]!.classTable),
+                roleSlot: -1, does: [], ...(c.role ? { role: c.name } : {}),
             };
             // A parameter's name once along the chain (17-param-collide).
             const taken_ = new Set<string>();
@@ -351,6 +366,7 @@ export const resolve = (program: Program): Resolution => {
                 if (taken_.has(q.name)) refuse(`:param(${q.name}) where the name is a parameter of this class or a parent already: perl dies, "that name is already in use"`, q.field.param!.pos);
                 taken_.add(q.name);
             }
+            const origins = new Set<string>();
             for (const [k, b] of c.body.entries()) {
                 if (b.kind !== 'sub') continue;
                 const fn = fnNext++;
@@ -373,8 +389,14 @@ export const resolve = (program: Program): Resolution => {
                 // named for a builtin makes perl warn "Ambiguous call" at the
                 // builtin's every use in the class: D21, T28, D323.)
                 if (how === 'classsub' && (PERL_WORDS.has(name) || NAMES.has(name))) refuse(`${said}: a class method named for a word of perl's, which perl warns is an ambiguous call wherever the class uses the word (D21, T28, D323)`, b.named);
-                if (info.methods.has(name) || info.lexicals.has(name) || info.subs.has(name)) refuse(`${said} again in class ${c.name}: perl warns that it is redefined, and takes the last (T409)`, b.named);
-                if (how === 'lexical') info.lexicals.set(name, { fn, item: k });
+                // (A `my method` is its origin's, a role's or the class's own:
+                // two of one name from two roles are two, 17b-lexical.)
+                const origin = b.method!.origin ?? '';
+                if ((how !== 'lexical' && info.methods.has(name)) || info.lexicals.has(`${origin} ${name}`) || info.subs.has(name) || (how === 'lexical' && origins.has(`${origin} ${name}`)) || (how !== 'lexical' && how !== 'classsub' && info.lexicals.has(`${origin} ${name}`))) {
+                    refuse(`${said} again in ${what} ${c.name}${b.method!.origin ? ` (from role ${b.method!.origin})` : ''}: perl warns that it is redefined, and takes the last (T409)`, b.named);
+                }
+                if (how !== 'lexical' && how !== 'classsub') origins.add(`${origin} ${name}`);
+                if (how === 'lexical') info.lexicals.set(`${origin} ${name}`, { fn, item: k });
                 else if (how === 'classsub') {
                     info.subs.set(name, fn);
                     info.classTable.set(name, fn);
@@ -385,9 +407,15 @@ export const resolve = (program: Program): Resolution => {
                     if (!methodIds.has(name)) methodIds.set(name, methodIds.size);
                 }
             }
+            // The ADJUST blocks in the order they run (compose.ts): the
+            // class's own, then its roles', a role before its sub-roles (T799).
+            if (c.adjusts !== undefined) info.adjusts = c.adjusts.map(a => subs.indexOf(a) + 1);
             classes.push(info);
-            classOf.set(c.name, index);
+            if (c.role) roleOf.set(c.name, index);
+            else classOf.set(c.name, index);
         }
+        // Every role a class does (step 17b), by its class.
+        for (const info of classes) info.does = (info.decl.roles ?? []).map(r => roleOf.get(r)!);
         // A method named as a class is, or `N` of `C` beside a class `C::N`,
         // hides the class (T425): checked once every class is known.
         for (const info of classes) {
@@ -402,6 +430,11 @@ export const resolve = (program: Program): Resolution => {
                 if (classOf.has(b.name) || classOf.has(`${info.name}::${b.name}`)) {
                     refuse(`${b.method!.how === 'lexical' ? 'my method' : b.method!.how === 'reader' ? 'the reader' : b.method!.how === 'writer' ? 'the writer' : b.method!.how === 'classsub' ? 'sub' : 'method'} ${b.name} where a class is called ${classOf.has(b.name) ? b.name : `${info.name}::${b.name}`}: perl takes the class's name for a call of the method (D178, T425)`, b.named);
                 }
+                // And a role's name (step 17b, T817): perl calls the method
+                // at `does NAME`, or for the name, and dies or answers wrong.
+                if (roleOf.has(b.name) || roleOf.has(`${info.name}::${b.name}`)) {
+                    refuse(`${b.method!.how === 'lexical' ? 'my method' : b.method!.how === 'reader' ? 'the reader' : b.method!.how === 'writer' ? 'the writer' : b.method!.how === 'classsub' ? 'sub' : 'method'} ${b.name} where a role is called ${roleOf.has(b.name) ? b.name : `${info.name}::${b.name}`}: perl takes the role's name for a call of the method (T817, D335)`, b.named);
+                }
             }
         }
     }
@@ -411,6 +444,20 @@ export const resolve = (program: Program): Resolution => {
     // of its block being read.
     let inClass = -1;
     let inItem = -1;
+    // Step 17b: the role the function being read was copied from (D332),
+    // '' for the class's own; what it sees of the fields is its origin's.
+    let inOrigin = '';
+    // In a role's `my method`, or a sub with no name in one: the roles perl
+    // compiles its fields at their places in the role and never moves them,
+    // so in a class it reads another's (the review of the build, T827).
+    let inRoleLexical = false;
+    // While a field's default is read, the origin it is read for, and each
+    // origin's file variables its defaults have named (T828).
+    let readingDefault: string | undefined;
+    const fileRead = new Map<string, Set<string>>();
+    // The package perl looks a name up in, there: the role's (T433), or
+    // the class's.
+    const pkg = (): string => inOrigin || classes[inClass]!.name;
     // Whether the function being read is a class method, or a sub with no
     // name inside one (D323): it sees no field, no `$self`, no `__CLASS__`.
     let inClassSub = false;
@@ -422,9 +469,9 @@ export const resolve = (program: Program): Resolution => {
         if (inClass < 0 || inClassSub || d.name.startsWith(' ')) return;
         const k = (d.kind === 'myarray' ? (d.hash ? '%' : '@') : '$') + d.name;
         if (d.kind === 'my' && d.name === 'self') refuse('$self declared again in a class: perl hides the object behind it, in silence (D178, T430); choose another name', d.pos);
-        const fields = classes[inClass]!.decl.body.filter(b => b.kind === 'field');
+        const fields = classes[inClass]!.decl.body.filter((b): b is Field => b.kind === 'field' && (b.origin ?? '') === inOrigin);
         if (fields.some(f => (f.var.kind === 'myarray' ? (f.var.hash ? '%' : '@') : '$') + f.var.name === k)) {
-            refuse(`${k} declared in a class with a field ${k}: perl hides the field behind it, in silence (D178, T430); choose another name`, d.pos);
+            refuse(`${k} declared in a ${inOrigin ? `role, ${inOrigin},` : 'class'} with a field ${k}: perl hides the field behind it, in silence (D178, T430); choose another name`, d.pos);
         }
     };
 
@@ -527,7 +574,7 @@ export const resolve = (program: Program): Resolution => {
             e.args.forEach(a => walk(a, declared));
             return walk(e.head, declared);
         case 'subref': {
-            if (inClass >= 0 && !e.name.startsWith('main::')) return refuse(`\\&${e.name} in a class: perl takes the class's package's sub, \\&${classes[inClass]!.name}::${e.name} (D178, T422); write \\&main::${e.name}`, e.pos);
+            if (inClass >= 0 && !e.name.startsWith('main::')) return refuse(inOrigin ? `\\&${e.name} in a role: perl takes the role's package's sub, \\&${pkg()}::${e.name} (D178, T433); write \\&main::${e.name}` : `\\&${e.name} in a class: perl takes the class's package's sub, \\&${pkg()}::${e.name} (D178, T422); write \\&main::${e.name}`, e.pos);
             const found = called.get(e.name.replace(/^main::/, ''));
             if (found === undefined) return refuse(`\\&${e.name}: the program has no sub called ${e.name}`, e.pos);
             subrefs.set(e, found);
@@ -687,8 +734,8 @@ export const resolve = (program: Program): Resolution => {
             const self = e.invocant.kind === 'var' && e.invocant.name === 'self' && inClass >= 0;
             if (e.lexical) {
                 if (!self) return refuse(`->&${e.name}: a my method is called on $self alone (D178, T424): perl calls it on any object, of any class, with no dispatch`, e.pos);
-                const lexical = classes[inClass]!.lexicals.get(e.name);
-                if (lexical === undefined) return refuse(`->&${e.name}: class ${classes[inClass]!.name} has no my method called ${e.name}; perl calls the sub of that name in the class's package, with no dispatch (D178, T424)`, e.pos);
+                const lexical = classes[inClass]!.lexicals.get(`${inOrigin} ${e.name}`);
+                if (lexical === undefined) return refuse(`->&${e.name}: ${inOrigin ? `role ${inOrigin}` : `class ${classes[inClass]!.name}`} has no my method called ${e.name}; perl calls the sub of that name in the ${inOrigin ? 'role' : 'class'}'s package, with no dispatch (D178, T424)`, e.pos);
                 if (lexical.item > inItem) return refuse(`->&${e.name} above its my method: perl does not see it there, and dies (D178, T424); declare the my method first`, e.pos);
                 // (perl 5.42 does not see a `my method` in its own body either: T730.)
                 if (lexical.item === inItem) return refuse(`->&${e.name} in the my method ${e.name} itself: perl does not see a my method in its own body, and dies "Undefined subroutine" when the call is made (D300, T730); a method that calls itself is a method`, e.pos);
@@ -696,6 +743,7 @@ export const resolve = (program: Program): Resolution => {
                 return;
             }
             if (e.super) {
+                if (inOrigin) return refuse(`->SUPER::${e.name} in role ${inOrigin}: perl takes the parent of the role's package, which has none, and dies "Can't locate object method" (T433, D178)`, e.pos);
                 if (!self) return refuse(`->SUPER::${e.name} on what is not $self: perl takes the parent of the class it is written in whatever the object, and the language calls it on $self alone (D178, T431)`, e.pos);
                 const parent = classes[inClass]!.parent;
                 const fn = parent < 0 ? undefined : classes[parent]!.table.get(e.name);
@@ -718,6 +766,7 @@ export const resolve = (program: Program): Resolution => {
             }
             if (CORE_CLASSES.has(e.cls)) return refuse(`${e.cls}->${e.name}: Object, Role and Class are held back (D177)`, e.pos);
             const c = classOf.get(e.cls);
+            if (c === undefined && roleOf.has(e.cls)) return refuse(`${e.cls}->${e.name}: ${e.cls} is a role, which makes no object and is called on nothing; the roles perl dies (17b-role-call, D333)`, e.pos);
             if (c === undefined) return refuse(`${e.cls}->${e.name}: the program has no class called ${e.cls}`, e.pos);
             return classReach(e, c, e.name, true);
         }
@@ -749,6 +798,7 @@ export const resolve = (program: Program): Resolution => {
             }
             if (CORE_CLASSES.has(e.cls)) return refuse(`${e.cls}->new: Object, Role and Class are held back (D177)`, e.pos);
             const c = classOf.get(e.cls);
+            if (c === undefined && roleOf.has(e.cls)) return refuse(`${e.cls}->new: ${e.cls} is a role, which makes no object; the roles perl dies "Can't locate object method "new" via package "${e.cls}"" (17b-role-new, D333)`, e.pos);
             if (c === undefined) return refuse(`${e.cls}->new: the program has no class called ${e.cls}`, e.pos);
             newOf.set(e, c);
             targetsOf.set(e, runs(c));
@@ -760,9 +810,14 @@ export const resolve = (program: Program): Resolution => {
             return;
         case 'isa': {
             walk(e.left, declared);
-            if (CORE_CLASSES.has(e.cls)) return refuse(`isa ${e.cls}: Object, Role and Class are held back until the metaobject protocol shows them (D177, T415)`, e.pos);
-            const c = classOf.get(e.cls);
-            if (c === undefined) return refuse(`isa ${e.cls}: the program has no class called ${e.cls}; perl gives false for any other name (17-isa)`, e.pos);
+            const op = e.does ? 'does' : 'isa';
+            if (CORE_CLASSES.has(e.cls)) return refuse(`${op} ${e.cls}: Object, Role and Class are held back until the metaobject protocol shows them (D177, T415)`, e.pos);
+            // Step 17b (D333, T807): `isa` of a role and `does` of a class
+            // are false whatever the object.
+            const c = (e.does ? roleOf : classOf).get(e.cls);
+            if (c === undefined && e.does && classOf.has(e.cls)) return refuse(`does ${e.cls}: ${e.cls} is a class, which no object does; the roles perl gives false whatever the object (T807, D333): isa says it`, e.pos);
+            if (c === undefined && !e.does && roleOf.has(e.cls)) return refuse(`isa ${e.cls}: ${e.cls} is a role, which no object isa; the roles perl gives false whatever the object (T807, D333): does says it`, e.pos);
+            if (c === undefined) return refuse(`${op} ${e.cls}: the program has no ${e.does ? 'role' : 'class'} called ${e.cls}; perl gives false for any other name (${e.does ? 'T807' : '17-isa'})`, e.pos);
             isaOf.set(e, c);
             return;
         }
@@ -791,7 +846,7 @@ export const resolve = (program: Program): Resolution => {
             if (e.name.startsWith('main::') && e.name.slice(6).includes('::')) return refuse(`${e.name}(...): a sub of another package is not in the language`, e.pos);
             const bare = e.name.replace(/^main::/, '');
             if (inClass >= 0 && bare === e.name && classes[inClass]!.classTable.has(bare)) return refuse(`${e.name}(...) in a class: perl calls the class method ${classes[inClass]!.name}::${e.name} as a sub, with no class first (D178, D323); call it on the class, ${classes[inClass]!.name}->${e.name}(...)`, e.pos);
-            if (inClass >= 0 && bare === e.name && called.has(bare)) return refuse(`${e.name}(...) in a class: perl looks it up in the class's package, ${classes[inClass]!.name}::${e.name}, and dies there (D178, T422); write main::${e.name}(...)`, e.pos);
+            if (inClass >= 0 && bare === e.name && called.has(bare)) return refuse(`${e.name}(...) in a ${inOrigin ? 'role' : 'class'}: perl looks it up in the ${inOrigin ? 'role' : 'class'}'s package, ${pkg()}::${e.name}, and dies there (D178, ${inOrigin ? 'T433' : 'T422'}); write main::${e.name}(...)`, e.pos);
             const found = called.get(bare);
             if (found === undefined) return refuse(`the program has no sub called ${bare}`, e.pos);
             calls.set(e, found);
@@ -879,7 +934,7 @@ export const resolve = (program: Program): Resolution => {
     // sub is, with the fields above it in a scope round its own, and its
     // `$self` first, read-only (D175).
     const function_ = (s: Sub, number?: number, inside?: { cls: number; fields: Map<string, number>; item: number }): void => {
-        const outer = { fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, inClass, inItem, inClassSub, sites };
+        const outer = { fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, inClass, inItem, inClassSub, sites, inOrigin, inRoleLexical };
         sites = undefined;
         const lists = naming.splice(0);
         const chained = chains.splice(0);
@@ -895,6 +950,8 @@ export const resolve = (program: Program): Resolution => {
             hidden = new Set();
             inClass = inside.cls;
             inItem = inside.item;
+            inOrigin = s.method!.origin ?? '';
+            inRoleLexical = s.method!.how === 'lexical' && s.method!.origin !== undefined;
             inClassSub = s.method!.how === 'classsub';
             if (!inClassSub) declareSelf(s.method!.how === 'init' ? ' self' : 'self', s.pos);
         } else if (number === undefined) {
@@ -903,6 +960,8 @@ export const resolve = (program: Program): Resolution => {
             nest = [0, fn];
             inClass = -1;
             inItem = -1;
+            inOrigin = '';
+            inRoleLexical = false;
             inClassSub = false;
         } else {
             hidden = new Set(hidden);
@@ -944,7 +1003,7 @@ export const resolve = (program: Program): Resolution => {
         if (s.method?.how === 'init') fields(inside!);
         else s.body.forEach(statement);
         frames[fn] = variables;
-        ({ fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, inClass, inItem, inClassSub, sites } = outer);
+        ({ fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, inClass, inItem, inClassSub, sites, inOrigin, inRoleLexical } = outer);
         naming.push(...lists);
         chains.push(...chained);
     };
@@ -967,13 +1026,21 @@ export const resolve = (program: Program): Resolution => {
             const f = classes[k]!.classTable.get(name);
             return f === undefined ? [] : [{ cls: k, fn: f }];
         });
-        if (reach.length === 0) return refuse(`${shown}->${name}: ${literal ? `class ${classes[c]!.name} and its parents have` : `neither class ${classes[c]!.name} nor a class below it has`} no class method called ${name}, and perl dies "Can't locate object method" (D323)`, at);
+        // (A role's code is read where the role stands too, as a class of
+        // its own that has no class method: the review of the build.)
+        if (reach.length === 0 && classes[c]!.role !== undefined) return refuse(`${shown}->${name} in role ${classes[c]!.role}: a class method is a class's, and the language does not reach one from a role's code, which is read where the role stands, apart from the classes that do it (D323, D337); a method of the role, or of the class, says it`, at);
+        if (reach.length === 0) return refuse(`${shown}->${name}: ${literal ? `class ${classes[c]!.name} and its parents have` : `class ${classes[c]!.name} and the classes below it have`} no class method called ${name}, and perl dies "Can't locate object method" (D323)`, at);
         classCalls.set(e, literal ? { literal: c, reach } : { reach });
         targetsOf.set(e, [...new Set(reach.map(x => x.fn))]);
     };
 
     // A field seen in a class method (D323): perl does not compile it.
     const fieldGuard = (id: number, shown: string, at: Pos): void => {
+        if (inRoleLexical && fieldOf.has(id)) refuse(`the field ${shown} in a my method of role ${inOrigin}: the roles perl finds a role's field from a my method at the field's place in the role, which in a class is another's, and reads or changes that one (T827, D337); a method of the role says it`, at);
+        if (readingDefault !== undefined && !fieldOf.has(id) && owner[id] === 0) {
+            if (!fileRead.has(readingDefault)) fileRead.set(readingDefault, new Set());
+            fileRead.get(readingDefault)!.add(shown);
+        }
         if (inClassSub && fieldOf.has(id)) refuse(`the field ${shown} in a class method: it is called on a class, and has no object; perl does not compile it, "Field ${shown} is not accessible outside a method" (D323)`, at);
     };
 
@@ -995,14 +1062,32 @@ export const resolve = (program: Program): Resolution => {
     // slot is its place in an instance. What each item of the block sees is
     // kept, for the subs, which are read after.
     const seenBy = new Map<Sub, Map<string, number>>();
+    // Step 17b: what each item sees is its origin's fields alone, the
+    // class's own or one role's (D332, 17b-field-private), and a default is
+    // read as a sub of its origin would be (T433).
     const fields = (inside: { cls: number; fields: Map<string, number> }): void => {
         const info = classes[inside.cls]!;
+        const byOrigin = new Map<string, Map<string, number>>();
+        const seenIn = (o: string): Map<string, number> => {
+            if (!byOrigin.has(o)) byOrigin.set(o, new Map());
+            return byOrigin.get(o)!;
+        };
         for (const b of info.decl.body) {
+            const o = (b.kind === 'sub' ? b.method!.origin : b.origin) ?? '';
             if (b.kind === 'sub') {
-                seenBy.set(b, new Map(inside.fields));
+                seenBy.set(b, new Map(seenIn(o)));
                 continue;
             }
+            scopes[1] = new Map(seenIn(o));
+            inOrigin = o;
+            // A field named as a file variable that a default above it
+            // named: perl goes on reading the file's in every default below
+            // (T828, D337).
+            const shown = (b.var.kind === 'myarray' ? (b.var.hash ? '%' : '@') : '$') + b.var.name;
+            if (fileRead.get(o)?.has(shown)) refuse(`field ${shown}, named as a file variable that a field's default above it reads: perl goes on reading the file's ${shown} in every default below, and the field in the methods (T828, D337); give the field another name`, b.var.pos);
+            readingDefault = o;
             if (b.default !== undefined) whole(b.default);
+            readingDefault = undefined;
             const id = names.length;
             of.set(b.var, id);
             isArray.push(b.var.kind === 'myarray');
@@ -1013,9 +1098,9 @@ export const resolve = (program: Program): Resolution => {
             slots[id] = index;
             info.fields.push({ id, field: b, index });
             fieldOf.set(id, { cls: inside.cls, index });
-            inside.fields.set(key(b.var), id);
-            scopes[1]!.set(key(b.var), id);
+            seenIn(o).set(key(b.var), id);
         }
+        inOrigin = '';
     };
 
     // perl's `last` in a `map` block leaves the loop round the `map`, and
@@ -1030,7 +1115,7 @@ export const resolve = (program: Program): Resolution => {
         // Step 17a: a class's fields, then its subs, each seeing the fields
         // above it; its slot, a file declaration holding the class.
         case 'class': {
-            const c = classOf.get(s.name)!;
+            const c = (s.role ? roleOf : classOf).get(s.name)!;
             const info = classes[c]!;
             function_(s.init, info.init, { cls: c, fields: new Map(), item: -1 });
             for (const [k, b] of s.body.entries()) {
@@ -1176,6 +1261,20 @@ export const resolve = (program: Program): Resolution => {
         fileSlots.add(id);
         info.slot = id;
     }
+    // And each role's (step 17b): the role itself, an instance of `Role`
+    // (D182), which `does` looks for in a class's list.
+    for (const info of classes) {
+        if (info.role === undefined) continue;
+        const id = names.length;
+        names.push(` the role ${info.role}`);
+        isArray.push(false);
+        isHash.push(false);
+        owner[id] = 0;
+        slots[id] = file;
+        file += 1;
+        fileSlots.add(id);
+        info.roleSlot = id;
+    }
     // The one value of each sub with no name that uses nothing from outside
     // it, and of each named sub with a `\&name` (D161): a file variable's
     // slot, which the program fills as it starts.
@@ -1200,5 +1299,5 @@ export const resolve = (program: Program): Resolution => {
     frames[0] = file + variables;
     return { builtins, of, names, isArray, isHash, slots, owner, frames, file, fileIds: fileSlots, subs, calls, lists: listSubs(subs, calls, targets, targetsOf), loops, jumps, each, readonly, taken,
         anonOf, parents, captures, captured, constants, subrefs, targets, capturedAt, loopVars,
-        classes, classOf, methodIds, targetsOf, newOf, isaOf, selfOf, fnClass, fieldOf, classCalls, newVia, classParams: new Set(classParam.keys()), live };
+        classes, classOf, roleOf, methodIds, targetsOf, newOf, isaOf, selfOf, fnClass, fieldOf, classCalls, newVia, classParams: new Set(classParam.keys()), live };
 };

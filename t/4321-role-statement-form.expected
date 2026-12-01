@@ -1,0 +1,2 @@
+t/4321-role-statement-form.pl:5:7: role R; with no block: a role that runs to the end of the file is not in the language yet (D174, D333); role R { ... }
+exit: 1

@@ -78,6 +78,19 @@ class Class:
         return out
 
 
+class Role:
+    """A role (step 17b): its own fields' params, readers and methods, the
+    roles it does, and what it requires; every name made unique in the
+    program, so that no composition the generator writes conflicts."""
+    def __init__(self, name, does):
+        self.name = name
+        self.does = does         # role names, declared above
+        self.params = {}         # param name -> (field, kind, required)
+        self.methods = {}        # name -> (nparams, kind returned, changes fields, list)
+        self.readers = {}        # name -> kind
+        self.requires = []       # method names, each a method returning an int
+
+
 class Typed:
     def __init__(self, seed, risk=False):
         self.r = random.Random(seed)
@@ -91,6 +104,9 @@ class Typed:
         self.subs = {}              # name -> (nparams, kind, list-shaped)
         self.classes = {}
         self.order = []             # class names in order
+        self.roles = {}             # step 17b: role name -> Role
+        self.role_order = []
+        self.class_roles = {}       # class name -> every role it does, its parents' too
         self.where = 'top'          # 'top', 'sub', 'method:C', 'adjust:C', 'anon'
         self.loops = 0
         self.labels = []
@@ -1317,12 +1333,120 @@ class Typed:
         self.subs[name] = (kinds, kind, kind.startswith('list'))
         return [f'sub {name}({", ".join(params)}) {{\n', body, '}']
 
+    def role_closure(self, names):
+        """Every role a list of roles reaches, once each (D336)."""
+        out = []
+        def visit(r):
+            if r in out:
+                return
+            out.append(r)
+            for d in self.roles[r].does:
+                visit(d)
+        for r in names:
+            visit(r)
+        return out
+
+    def role_def(self, i):
+        """A role (step 17b; D332 to D337): fields of its own, read by its
+        own code alone; methods that change them; an ADJUST; sometimes a
+        required method its code calls; and `:does` of roles above it, so
+        that diamonds come. No `my method`, which may not name a field
+        (T827)."""
+        name = self.ch(['Counted', 'Named', 'Shown', 'Tally', 'Keyed', 'Ranked']) + str(i)
+        does = self.r.sample(self.role_order, self.r.randint(1, min(2, len(self.role_order)))) if self.role_order and self.p(0.5) else []
+        role = Role(name, does)
+        self.roles[name] = role
+        low = name.lower()
+        decls = []
+        self.push()
+        self.where = 'field'
+        self.calls_forbidden = False
+        self.mstack = set()
+        self.called = set()
+        for _ in range(self.r.randint(1, 3)):
+            fk = self.ch(['int', 'int', 'str'])
+            f = self.fresh('$rf')
+            attrs = ''
+            req = False
+            if self.p(0.5):
+                attrs += ' :param'
+                req = self.p(0.3)
+                role.params[f[1:]] = (f, fk, req)
+            if self.p(0.4):
+                attrs += ' :reader'
+                role.readers[f[1:]] = fk
+            default = '' if req else f' = {self.value(fk, 1)}'
+            decls.append([f'field {f}{attrs}{default};'])
+            self.declare(f, fk)
+        pseudo = Class(name, None)
+        self.where = 'method:' + name
+        if self.p(0.3):
+            need = f'{low}_need{self.fresh("")}'
+            role.requires.append(need)
+            decls.append([f'method {need};'])
+        for j in range(self.r.randint(1, 3)):
+            m = f'{low}_{self.ch(["get", "add", "show", "step", "bump"])}{j}'
+            np = self.r.randint(0, 2)
+            mk = self.ch(['int', 'int', 'str', 'str', 'list-int', 'none', 'bool'])
+            role.methods[m] = (np, mk, True, mk.startswith('list'))
+            self.push()
+            self.mstack = {m}
+            ps = []
+            for _ in range(np):
+                v = self.fresh('$q')
+                ps.append(v)
+                self.declare(v, 'int')
+            self.declare('$self', 'obj:' + name)
+            self.ro.add('$self')
+            stmts = []
+            for _ in range(self.r.randint(0, 3)):
+                st = self.method_body_stmt(pseudo)
+                if st:
+                    stmts.append(st)
+            if role.requires and self.p(0.6):
+                stmts.append([f'say("{m} needs ", $self->{self.ch(role.requires)});'])
+            if mk != 'none':
+                e = self.ret(mk, 2)
+                stmts.append([f'return {e};' if self.p(0.5) or mk.startswith('list') else f'{e}'])
+            self.pop()
+            sig = f'({", ".join(ps)})' if ps or self.p(0.5) else ''
+            decls.append([f'method {m}{sig} {{\n', blk(stmts), '}'])
+        if self.p(0.5):
+            self.where = 'adjust:' + name
+            self.push()
+            self.declare('$self', 'obj:' + name)
+            self.calls_forbidden = True
+            stmts = [st for st in (self.method_body_stmt(pseudo) for _ in range(self.r.randint(1, 2))) if st]
+            self.calls_forbidden = False
+            self.pop()
+            decls.append(['ADJUST {\n', blk(stmts), '}'])
+        self.pop()
+        self.where = 'top'
+        self.role_order.append(name)
+        head = f'role {name}{" :does(" + ", ".join(does) + ")" if does else ""} {{\n'
+        return [head, blk(decls), '}']
+
     def class_def(self, i):
         name = self.ch(['Pt', 'Item', 'Box', 'Node', 'Acc', 'Err', 'Lg', 'Shape'])
         if name in self.classes:
             name = name + str(i)
         parent = self.ch(self.order) if self.order and self.p(0.5) else None
         cls = Class(name, parent)
+        # Step 17b: roles, none its parent does (T802, T825); their
+        # methods, readers and parameters are the class's, and each
+        # requirement a method of the class's own, written below.
+        inherited = self.class_roles.get(parent, []) if parent else []
+        free = [r for r in self.role_order if not set(self.role_closure([r])) & set(inherited)]
+        mine = self.r.sample(free, self.r.randint(1, min(2, len(free)))) if free and self.p(0.6) else []
+        made_of = self.role_closure(mine)
+        self.class_roles[name] = inherited + made_of
+        needs = []
+        for r in made_of:
+            role = self.roles[r]
+            cls.params.update(role.params)
+            cls.methods.update(role.methods)
+            cls.readers.update(role.readers)
+            needs += [n for n in role.requires if n not in needs]
         if name.startswith('Err') or self.p(0.2):
             cls.params['msg'] = ('$msg', 'str', False)
         self.classes[name] = cls
@@ -1452,6 +1576,9 @@ class Typed:
                 decls.append([f'my method {m[1:]}{sig} {{\n', blk(stmts), '}'])
             else:
                 decls.append([f'method {m}{sig} {{\n', blk(stmts), '}'])
+        for need in needs:
+            cls.methods[need] = (0, 'int', False, False)
+            decls.append([f'method {need} {{ return {self.r.randint(0, 9)}; }}'])
         if self.p(0.5):
             self.where = 'adjust:' + name
             self.push()
@@ -1469,7 +1596,7 @@ class Typed:
         self.where = 'top'
         self.cur_class = None
         self.order.append(name)
-        head = f'class {name}{" :isa(" + parent + ")" if parent else ""} {{\n'
+        head = f'class {name}{" :isa(" + parent + ")" if parent else ""}{" :does(" + ", ".join(mine) + ")" if mine else ""} {{\n'
         return [head, blk(decls), '}']
 
     def method_body_stmt(self, cls):
@@ -1546,7 +1673,21 @@ class Typed:
                 self.declare(v, 'sri')
         subs = [self.sub_def(i) for i in range(self.r.randint(0, 3))]
         ncls = self.r.randint(0, 4) if self.p(0.7) else 0
-        classes = [self.class_def(i) for i in range(ncls)]
+        # Step 17b: in half the programs with classes, roles first.
+        roles = [self.role_def(i) for i in range(self.r.randint(1, 4))] if ncls and self.p(0.5) else []
+        classes = roles + [self.class_def(i) for i in range(ncls)]
+        # A role that requires a method and that no class does: a class of
+        # its own, which meets the requirement, since the language reads a
+        # role's code where it stands and its call of the required method
+        # must reach a method of that name (D172, D335).
+        done = {r for rs in self.class_roles.values() for r in rs}
+        for r in self.role_order:
+            needs = [n for x in self.role_closure([r]) for n in self.roles[x].requires]
+            if r in done or not needs:
+                continue
+            name = self.fresh('Uses')
+            classes.append([f'class {name} :does({r}) {{\n', blk([[f'method {n} {{ return 1; }}'] for n in dict.fromkeys(needs)]), '}'])
+            done.update(self.role_closure([r]))
         objdecls = []
         for c in self.order:
             if self.p(0.8):
@@ -1570,6 +1711,12 @@ class Typed:
             self.declare(v, 'aobj')
             self.aobj[v] = 'obj:' + c
         body = []
+        # `does` of each object and some roles (D333): 1 or an empty string.
+        if self.role_order:
+            for v, k in sorted(self.visible().items()):
+                if k.startswith('obj:') and v[0] == '$' and self.p(0.5):
+                    r = self.ch(self.role_order)
+                    body.append([f'say("{v[1:]} does {r} ", ({v} does {r}) ? 1 : 0);'])
         for _ in range(self.r.randint(5, 16)):
             s = self.stmt(3)
             if s:
@@ -1611,7 +1758,7 @@ class Typed:
                                                     ['method done { close($fh); return $n }']]), '}'])
         top['stmts'] = decls + subs + classes + objdecls + body + tail
         head = 'use v5.42;\n'
-        if self.order or self.has_log:
+        if self.order or self.has_log or self.role_order:
             head += "use experimental 'class';\n"
         if self.uses_rand:
             head += f'srand({self.r.randint(1, 1000)});\n'

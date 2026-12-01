@@ -1,0 +1,2 @@
+t/4357-role-does-a-variable.pl:8:18: after does comes a role's name, found '$n': a role named by what a value holds is not in the language (D333, T806)
+exit: 1

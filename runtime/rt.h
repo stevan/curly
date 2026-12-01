@@ -701,6 +701,13 @@ rt_code_fn rt_method(rt_ctx *cx, rt_value v, int64_t id, const char *name);
 rt_code_fn rt_class_maker(rt_ctx *cx, rt_value obj);
 rt_value rt_class_name(rt_ctx *cx, rt_value obj);
 rt_value rt_isa(rt_ctx *cx, rt_value v, rt_value cls);
+// Roles (step 17b; D332, D333): each an instance of `Role` (D182), made
+// as the program starts before the classes; `rt_class_does` puts one in a
+// class's list, every role it does, its roles' roles too; `rt_does` is
+// `EXPR does NAME`.
+rt_value rt_role_new(rt_ctx *cx, const rt_str *name);
+void rt_class_does(rt_ctx *cx, rt_value cls, rt_value role);
+rt_value rt_does(rt_ctx *cx, rt_value v, rt_value role);
 rt_value rt_blessed(rt_ctx *cx, rt_value v);
 rt_value rt_reftype(rt_ctx *cx, rt_value v);
 rt_value rt_refaddr(rt_ctx *cx, rt_value v);

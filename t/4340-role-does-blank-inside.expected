@@ -1,0 +1,2 @@
+t/4340-role-does-blank-inside.pl:6:16: :does(...) takes roles' names, the first hard against its bracket, :does(A, B); perl trims the blanks, and the language does not (T812)
+exit: 1

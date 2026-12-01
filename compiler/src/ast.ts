@@ -68,7 +68,9 @@ export type ClassCall = { kind: 'classcall'; cls?: string; name: string; args: r
 export type CurClass = { kind: 'curclass'; pos: Pos; bracketed?: true };
 
 // `EXPR isa NAME`, NAME a class of the program's (T52). `pos` is `isa`'s.
-export type Isa = { kind: 'isa'; left: Expr; cls: string; pos: Pos; bracketed?: true };
+// With `does`, `EXPR does NAME`, NAME a role of the program's (step 17b,
+// D333): the same row and the same rules, and `cls` the role's name.
+export type Isa = { kind: 'isa'; left: Expr; cls: string; pos: Pos; bracketed?: true; does?: true };
 
 // `<STDIN>` (step 21a; D211): the next line, or undef, where one value is
 // wanted, and every line that is left where a list is, as an array is its
@@ -313,19 +315,35 @@ export type Sub = { kind: 'sub'; name: string; params: readonly Param[]; body: r
 // `bare` is a method written with no signature (an empty one of those is
 // T731's).
 // `classsub` is a class method, a `sub` in a class's block (D323).
-export type Method = { cls: string; how: 'method' | 'lexical' | 'adjust' | 'reader' | 'writer' | 'init' | 'classsub'; field?: Field; bare?: true };
+// `required` is a role's `method NAME;` (step 17b), which compose.ts takes
+// out. `origin` is the role a sub was copied from into a class (D332), and
+// what it sees is that role's fields alone; none, the class's own.
+export type Method = { cls: string; how: 'method' | 'lexical' | 'adjust' | 'reader' | 'writer' | 'init' | 'classsub' | 'required'; field?: Field; bare?: true; origin?: string };
 
 // `field $x`, `field @a`, `field %h`, in a class's block (step 17a), with
 // its attributes and its default: `op` is `=`, `//=` or `||=`. `param` is
 // the name `new` takes it by.
 export type Attribute = { name: string; pos: Pos };
-export type Field = { kind: 'field'; var: My | MyArray; param?: Attribute; reader?: Attribute; writer?: Attribute; op?: string; default?: Expr; pos: Pos };
+// `origin`, as a sub's (step 17b): the role it was copied from.
+export type Field = { kind: 'field'; var: My | MyArray; param?: Attribute; reader?: Attribute; writer?: Attribute; op?: string; default?: Expr; pos: Pos; origin?: string };
 
 // `class NAME { ... }` and `class NAME :isa(PARENT) { ... }` (step 17a):
 // its block holds declarations alone (D171), the fields and the subs in
 // the order written, the readers and writers each after its field; `init`
 // is the sub of its fields.
-export type Class = { kind: 'class'; name: string; isa?: Attribute; body: readonly (Field | Sub)[]; init: Sub; pos: Pos; named: Pos };
+// Step 17b: `does`, its `:does(...)`, as written. compose.ts makes the
+// class the resolver reads (D332): its body each role's fields and subs
+// before its own, `roles` every role it does, and `adjusts` its ADJUST
+// blocks in the order they run, its own and then its roles'. A role is a
+// class of that pass's too, with `role` set, standing where the role is
+// written, so that its code is read there (D335, T815, T816); no program
+// can name it as a class.
+export type Class = { kind: 'class'; name: string; isa?: Attribute; does?: readonly Attribute[]; body: readonly (Field | Sub)[]; init: Sub; pos: Pos; named: Pos; role?: true; roles?: readonly string[]; adjusts?: readonly Sub[] };
+
+// `role NAME { ... }` and `role NAME :does(A, B) { ... }` (step 17b): a
+// class's block (D171) less `sub`, and `method NAME;`, a required method.
+// compose.ts takes every role out of the program.
+export type Role = { kind: 'role'; name: string; does?: readonly Attribute[]; body: readonly (Field | Sub)[]; pos: Pos; named: Pos };
 
 // `return;` and `return value;`.
 export type Return = { kind: 'return'; value?: Expr; pos: Pos };
@@ -336,7 +354,7 @@ export type Return = { kind: 'return'; value?: Expr; pos: Pos };
 export type Try = { kind: 'try'; body: readonly Stmt[]; var: My; handler: readonly Stmt[]; pos: Pos };
 
 export type Loop = While | For | Foreach;
-export type Stmt = Use | Pragma | Call | Do | Block | If | While | For | Foreach | Jump | Sub | Return | Try | Class | Exit;
+export type Stmt = Use | Pragma | Call | Do | Block | If | While | For | Foreach | Jump | Sub | Return | Try | Class | Role | Exit;
 
 // `end` is where the file ends, for a diagnostic about what isn't there.
 export type Program = { kind: 'program'; body: readonly Stmt[]; end: Pos };

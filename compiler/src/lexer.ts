@@ -68,7 +68,7 @@ export type Index =
 // The words after `print $x ` that are operators, or begin no value: with
 // one of them `$x` is no file handle to perl, but what is printed (T684;
 // toke.c's list, and the modifiers, which begin no list).
-const HANDLE_NOT = new Set(['x', 'eq', 'ne', 'lt', 'gt', 'le', 'ge', 'cmp', 'and', 'or', 'xor', 'if', 'unless', 'while', 'until', 'for', 'foreach', 'isa']);
+const HANDLE_NOT = new Set(['x', 'eq', 'ne', 'lt', 'gt', 'le', 'ge', 'cmp', 'and', 'or', 'xor', 'if', 'unless', 'while', 'until', 'for', 'foreach', 'isa', 'does']);
 
 export type Piece =
     | { kind: 'text'; value: string }
@@ -801,9 +801,9 @@ export const lex = (src: string): Token[] => {
             || (last?.kind === '}' && (last.subscript === true || last.anon === true || last.deref === true || last.sub === true))
             || (last?.kind === 'op' && WHOLE.has(last.text))
             || (last?.kind === 'word' && (NAMES.get(last.text)?.kind === 'constant' || NAMES.get(last.text)?.kind === 'cursub' || NAMES.get(last.text)?.kind === 'curclass' || NAMES.get(last.text)?.kind === 'term' || NAMES.get(last.text)?.kind === 'errno'))
-            // A class's name after `isa` (step 17a): an operator comes
-            // next.
-            || (last?.kind === 'word' && tokens.at(-2)?.kind === 'op' && tokens.at(-2)!.text === 'isa')
+            // A class's name after `isa` (step 17a), or a role's after
+            // `does` (step 17b): an operator comes next.
+            || (last?.kind === 'word' && tokens.at(-2)?.kind === 'op' && (tokens.at(-2)!.text === 'isa' || tokens.at(-2)!.text === 'does'))
             // A method's name after its arrow (step 17a): an operator comes
             // next, as perl has it, `$p->m - 1`.
             || (last?.kind === 'word' && isArrow(tokens.at(-2)));
@@ -824,7 +824,7 @@ export const lex = (src: string): Token[] => {
     const nameNext = (): boolean => {
         const [a, b, c] = [tokens.at(-1), tokens.at(-2), tokens.at(-3)];
         return isArrow(a) || (a?.kind === 'word' && a.text === 'method')
-            || (a?.kind === '(' && b?.kind === 'word' && ['param', 'reader', 'writer', 'isa'].includes(b.text) && c?.kind === ':');
+            || (a?.kind === '(' && b?.kind === 'word' && ['param', 'reader', 'writer', 'isa', 'does'].includes(b.text) && c?.kind === ':');
     };
 
     // Whether a brace that is no hash's key opens a new hash: where a value

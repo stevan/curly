@@ -1,0 +1,2 @@
+t/4381-role-writer-beside-a-role-method.pl:6:7: role composition in class C: the writer set_x of C beside the method set_x of role "R": the roles perl dies "Method 'set_x' conflicts", a reader or a writer of a class being no method of its own to composition (T804, T818, D335)
+exit: 1

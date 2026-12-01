@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { lex } from '../compiler/src/lexer.ts';
 import { parse } from '../compiler/src/parser.ts';
 import { check } from '../compiler/src/checker.ts';
+import { compose } from '../compiler/src/compose.ts';
 import { resolve } from '../compiler/src/resolver.ts';
 import { generate } from '../compiler/src/codegen.ts';
 import { CompileError } from '../compiler/src/errors.ts';
@@ -47,7 +48,8 @@ if (!back.equals(bytes)) {
 // the last build's would pass for a program that no longer compiles.
 let c: string;
 try {
-    const program = parse(lex(text), src);
+    // Roles composed into the classes that do them first (step 17b, D332).
+    const program = compose(parse(lex(text), src));
     // The passes in D29's order: names, then the rules, then the C.
     const names = resolve(program);
     check(program, names);

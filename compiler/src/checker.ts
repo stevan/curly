@@ -1212,6 +1212,7 @@ const checkStmt = (w: World, s: Stmt, modified = false, last = false): void => {
     // The parser lets a sub stand at the top level only, and a class.
     case 'sub': throw new Error('a sub below the top level');
     case 'class': throw new Error('a class below the top level');
+    case 'role': throw new Error('a role after compose');
     }
 };
 

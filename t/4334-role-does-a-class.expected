@@ -1,0 +1,2 @@
+t/4334-role-does-a-class.pl:6:15: :does(P): P is a class, and the roles perl dies ":does attribute requires a role" (D333)
+exit: 1

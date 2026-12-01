@@ -1,0 +1,2 @@
+t/4387-role-param-beside-a-role-param.pl:6:36: :param(x) where the name is a parameter of this class or a parent already: perl dies, "that name is already in use"
+exit: 1

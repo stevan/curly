@@ -1,0 +1,3 @@
+Global symbol "$x" requires explicit package name (did you forget to declare "my $x"?) at 03-unused-role-field-later.pl line 2.
+Execution of 03-unused-role-field-later.pl aborted due to compilation errors.
+exit: 255

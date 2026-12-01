@@ -1,0 +1,2 @@
+t/4366-role-role-method-call.pl:6:4: R->m: R is a role, which makes no object and is called on nothing; the roles perl dies (17b-role-call, D333)
+exit: 1

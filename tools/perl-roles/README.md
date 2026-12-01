@@ -104,6 +104,41 @@ bumps `Module::CoreList` for blead.
   among the keywords it does not test, as `class` is. **Both fail on
   the branch too.**
 
+**5. Curly's mending** (D336, 2026-12-01; `class.c`, `MANIFEST` and a
+new test, `t/role/role_diamond.t`). The branch composed a role reached
+by two paths once a path: each role, as it was sealed, took its
+sub-roles' fields, field initialisers, `ADJUST` blocks and methods into
+itself, so a class doing two roles that share a sub-role took the
+sub-role twice, its fields doubled and its defaults and `ADJUST`s run
+twice, and the method that won moved with the order of `:does`
+(`TRAPS.md` T813, T814; the review of 17b). Now:
+
+- a role keeps its own parts alone: its fields from 0, its own field
+  initialisers and `ADJUST` blocks; its sub-roles' methods go into its
+  stash only for `->can`;
+- a consumer walks every role it is made of once, by identity: fields
+  and their initialisers in post-order (a role's sub-roles before it),
+  `ADJUST` blocks in pre-order (a role before its sub-roles), each
+  role's own block placed where the first path reaches it and its code
+  cloned with that offset, so that a diamond gives `B.f L.f R.f C.f`,
+  then `C L B R`;
+- composition judges a slot by the role it comes from (an origin bit
+  per role, not per role named in `:does`), a role's own method or
+  reader winning over its sub-roles' and resolving their conflicts; a
+  method one path of a diamond overrides and the other does not is a
+  conflict, whatever the order of `:does`; and fields are checked over
+  every role a class is made of, so a class's field beside its role's
+  sub-role's is a conflict (it was not: Curly's D335 refuses it too);
+- a role of unit syntax (`role R;`) composed by a class before its
+  scope ends is sealed then, as a class's superclass is, and is not
+  sealed again when its scope ends.
+
+What it does not change: a role that a parent already does is composed
+again in the subclass (T802, T825), which Curly refuses; two roles'
+parameters of one name (T801), which Curly refuses; and the
+unresolved-conflict and requirement rules otherwise. The old
+composition function stays as the branch's fallback.
+
 The generated files are made again: `regen.pl` (`embed.h`,
 `proto.h`, `opcode.h`, `opnames.h`, `pp_proto.h`,
 `lib/B/Op_private.pm`), `regen_perly.pl` with bison 3.8.2
@@ -133,6 +168,25 @@ The generated files are made again: `regen.pl` (`embed.h`,
 - `patch -p1` and `patchperl` with the plugin make the same tree from
   the tarball.
 
+**Again with Curly's mending** (2026-12-01, the patch as it is now):
+
+- `t/role/` (11 files, the new `role_diamond.t` among them, which the
+  unmended perl fails at its first test) and perl's `t/class/`, with
+  the other files above: all pass.
+- perl's own suite, whole (`TEST_JOBS=4 make test_harness`): 2,931
+  files, 1,339,645 tests, all pass but `porting/authors.t` and test 43
+  of `porting/regen.t` (`lib/.gitignore`), which ran only because the
+  tree was a git repository, and pass (the first skipped) without its
+  `.git`, as the tarball has none.
+- `build.sh` from the tarball and the patch, into `/opt/perl-5.42-roles`.
+- Curly's oracle check with it as the oracle: all 3,270 golden tests
+  hold.
+- `claims.py`: its rows marked `roles` all hold under it (120); every
+  row run under it (`--perl`, 2,150) holds but six: `17-role` and
+  `17-does`, which are roles, and four of the argument count below
+  (`17-method-count`, `17a-writer-count`, `17a-reader-count`,
+  `R17-04-reader-hides-class`).
+
 ## Where it is not perl 5.42.0
 
 What blead's class layer fixed, which 5.42.0 gets wrong: an array
@@ -146,8 +200,11 @@ class P { method m($x) { $x } } P->new->m();
 
 dies `Too few arguments for subroutine 'P::m' (got 0; expected 1)`
 under 5.42.0 and `(got 1; expected 2)` under the roles perl, which
-counts `$self`. Curly faults a wrong count, and a fault is not caught
-(D13), so no program of Curly's can print it.
+counts `$self`, and so does a reader's or a writer's (`17a-reader-count`,
+`17a-writer-count`, and `R17-04-reader-hides-class`, where a reader is
+called as a class's name). Curly faults a wrong count, and a fault is not
+caught (D13), and refuses the last program (T425), so no program of
+Curly's can print any of them.
 
 ## Making it again
 
@@ -156,7 +213,8 @@ commit of the branch, in a clone of `stevan/perl5` with `Perl/perl5`'s
 `v5.42.0` tag fetched and enough history to reach it: a branch from
 `v5.42.0`, the four layers above by `git cherry-pick -x` (the
 restricted ones by `git show C -- FILES | git apply -3 --index`),
-the same mending, the generated files made again, and `git diff
+the same mending, Curly's mending of layer 5 (its `class.c` hunks
+taken from this patch), the generated files made again, and `git diff
 v5.42.0 > roles-5.42.0.patch`. Then `build.sh`, the tests above, and
 `claims.py --perl`.
 

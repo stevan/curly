@@ -1,0 +1,2 @@
+t/4375-role-required-my-method.pl:6:7: role composition in class C: method m, which a role requires, is a my method here, which meets no requirement: the roles perl dies "Method 'm' is required but not provided by "C"" (T809)
+exit: 1

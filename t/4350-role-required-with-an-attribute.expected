@@ -1,0 +1,2 @@
+t/4350-role-required-with-an-attribute.pl:5:19: after method m comes its signature or its block, found ':': an attribute is not in the language
+exit: 1

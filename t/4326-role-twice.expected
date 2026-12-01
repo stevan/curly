@@ -1,0 +1,2 @@
+t/4326-role-twice.pl:6:6: role R again: the roles perl dies "Cannot reopen existing role" (D333)
+exit: 1

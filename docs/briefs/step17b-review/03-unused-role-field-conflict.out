@@ -1,0 +1,3 @@
+Role composition errors in "L":
+  - Field '$x' conflicts between "A" and "B"
+exit: 255

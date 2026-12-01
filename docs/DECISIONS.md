@@ -2641,6 +2641,200 @@ of construction, which would refuse most `ADJUST`s that print and
 every default that reads a variable a default above it changes, and
 is better decided beside the protocol that may change the order.
 
+**D332. Roles (17b): composition flattens a role into each class that
+does it, a role's code compiled once for each such class, in the roles
+perl's order of construction.** *(User, 2026-12-01: "Yes, the
+construction order is fine. Go with your recommendations for 2, 3 and
+4", on the builder's questions after probing the roles perl, T799 to
+T812.)* (a) **The order is the roles perl's** (T799), within perl's two
+passes (D187): first every class's fields, root first, a class's roles'
+fields before its own and a role's sub-roles' before the role's, in the
+order `:does` names them; then every class's `ADJUST`s, root first, a
+class's own before its roles' and a role's before its sub-roles'. A role
+reached by two paths is composed once (the algebra's identity: a method
+or field is the same when it comes from the same role). **That sentence
+was wrong about the roles perl, and holds again since D336's mending**
+(the review of 17b, T813, T814): it composed such a role once a path,
+its fields doubled and its defaults and `ADJUST`s run twice, and through
+a diamond the method that won moved with the order of `:does`. The claim
+rested on `17b-diamond`, a probe with methods alone, which could show
+neither. Stevan chose to mend the branch (D336), and the mended perl
+composes it once, where the first path reaches it. (b) **A role's
+code is compiled once for each class that does it**: its methods,
+readers, writers, `my method`s, fields' defaults and `ADJUST`s are
+functions of that class, its fields at fixed places in that class's
+instance, after the parent's and before the class's own. So dispatch,
+the code generator and every walk stay as they are: a role's method is
+a method of each class that does it (D172), and `__CLASS__->new` in a
+role is the call of every class at or below one that does it (D178,
+T428). **What composition gives**, as the roles perl does: a class's
+own method over a role's, a role's over an inherited one (T808); a role's
+fields private to it, conflicting with a field of the same sigil and name
+in the class or another of its roles and never with a parent's (T811,
+`17b-field-private`); a required method (`method NAME;`) satisfied by
+the class's own method or reader, another of its roles', a parent's,
+or the role's own sub-role's, and not by a `my method` (T808, T809).
+Rejected: one copy of each role's code, finding its fields' places
+through the object's class as it runs (less C, but a lookup on every
+field a role touches, and the walks would ask which class's places
+apply); the two passes in one order through the roles, which the
+obvious build does (WRONG, T799).
+
+**D333. What 17b refuses or faults.** *(User, 2026-12-01, the same
+answer as D332: the builder's recommendations, each against a program
+run under the roles perl.)* Where the roles perl dies at construction,
+prints what a composition got wrong, or allows what is only a mistake,
+the language refuses at compile time, or faults:
+- **Bugs of the branch's, refused**: a `:param` field a class reaches
+  through two paths of roles (T800: perl dies `Required parameter 'x'
+  is missing for "B" constructor`; **withdrawn by D336**, whose mending
+  composes the role once, so that the program prints `7` and 17b agrees);
+  a parameter's name twice anywhere in
+  what a class is made of, its parents, their roles, its own fields and
+  its roles' (T801: perl dies at construction, where two classes of one
+  chain are a compile error to it).
+- **Allowed by perl, refused**: a class doing a role a parent already
+  does, which makes two copies of the role's fields and runs each
+  default and `ADJUST` twice (T802); `:does(R, R)`, and a method twice
+  in a role (T803).
+- **Composition's own errors, refusals**, all of a class's reported at
+  once as perl reports them (`17b-composition-errors`): a required
+  method not provided, a method in two roles that the class's own method
+  does not resolve (an inherited method or a reader of the class's does
+  not, T804, T808), a field in two of them, a class's reader beside a
+  role's method (T804).
+- **`EXPR does ROLE`**: ROLE a role of the program, by its name and
+  nothing else (`does $n` refused, T806); `does` of a class's name, of
+  a name that is no class or role, and `isa` of a role's name, refused,
+  being false whatever the object (T807); an object answers, undef is
+  false, and anything else is a fault (T805: perl takes a string as a
+  class's name, `"C" does R` true where `"C" isa C` is false). Its
+  operands bare beside `==`, `&&`, `? :` and what is looser, as `isa`'s
+  are (T810). `does` is no method's name, no sub's, and `->does` is
+  refused as `->DOES` is (T806, T416).
+- **The surface**: `role NAME { ... }` at the top level, its block
+  holding what a class's does (D171) less `sub` (a role's `sub` is not
+  composed, T421; D323's class methods are a class's alone) plus
+  `method NAME;`, a required method, with no signature or attribute
+  (T809; still refused in a class, T419); a role's name a class's by
+  D178 and D177, shared with the classes (`17b-names`); `:does(A, B)`,
+  once, with a comma and a blank between names and nothing else (T812,
+  T434), on a class or a role, each role declared above it (D20,
+  `17b-role-later`); no `:isa` on a role. Refused besides: `role NAME;`
+  and `role NAME VERSION` (as D174 has them for a class); `SUPER::` in
+  a role and a bare call of the program's sub there (T433, D178);
+  `R->m` and `R->new` of a role (`17b-role-call`, `17b-role-new`).
+Rejected: agreeing with the branch where it dies or runs twice (a
+program that relies on either is a bug of its own); taking `does` of a
+string as perl does (D173's reason: a class named by what a value
+holds).
+
+**D334. A program with a role in it is refereed by the roles perl, as
+a second oracle.** *(User, 2026-12-01, the same answer.)* A golden test
+whose source declares a `role` has its `.expected` written by
+`$CURLY_PERL_ROLES` (default `/opt/perl-5.42-roles/bin/perl`, made by
+`tools/perl-roles/build.sh`) in `make oracle`, and is held to it by the
+oracle check; every other test stays with `$CURLY_PERL`. `make doctor`
+fails without the roles perl, as it does without 5.42: the checks do
+not skip. `claims.py`'s `roles` rows already run under it. The
+environment's setup script builds it after 5.42 (about three minutes
+on four cores) and names it, so a session starts with both. Rejected:
+building the branch as it is (D186's reason: a role program's every
+other construct refereed by a perl that is not 5.42); skipping the
+role tests where the roles perl is missing (a check that skips is
+trusted when it proved nothing).
+
+**D335. What is done about the review of step 17b.** *(The builder's
+defaults, 2026-12-01, on the review's findings 3 to 16, T815 to T826;
+confirmed by Stevan the same day, all but one: "Go for the simpler
+version with #2, and your recommendations for 1, 3 and 4", #2 being
+the fields' conflicts, below. Findings 1 and 2, T813 and T814, the
+diamond, are D336's.)* **A role stands where it
+is written** (T815, T816): every role is read once in its own right,
+whether or not a class does it, its names resolved against the file as
+it stands at the role and in the role's own order, with the checks perl
+makes at a role's declaration (a field conflict among its sub-roles, or
+between it and one of them, T821); the copies into each class are deep,
+every node new, and change only the places of fields (T819, a `same`
+test). **Names** (T817): no sub, method, reader, writer, `my method` or
+class method is named as a role, nor `N` in `C` beside a role `C::N`,
+as T407 and T425 have it for a class. **Composition**: a role is
+composed over its sub-roles, its own method or reader winning and its
+own method resolving their conflicts (T820); a class's reader or writer
+beside a role's method, reader or writer of its name is refused, and a
+class's method wins over any of them (T818); **a field's name, with its
+sigil, is once in a class and every role it is made of**, its roles'
+roles too, and once in a role and every role below it: refused
+otherwise, the simpler rule Stevan chose, where perl checks a class
+against its direct roles alone (T821: the class's `$x` beside its
+role's sub-role's `$x` runs, `12`, and is refused here); a parent's
+fields stay apart, as at 17a (T811); a requirement is met by a
+method, a reader or a writer (T823, agreed for a writer) and never by a
+class method (refused, perl takes it); a role reads its own fields
+alone, a sub-role's too being refused (T824: perl reads undef); a role
+a parent does is found by every role each side does, sub-roles too
+(T825); `method m;` beside `method m { ... }` in one role is a method
+twice (T826). **The guard of D178, T430** takes the fields of the
+code's own origin, the class's or one role's (T822). **The tests**: the
+origin rule's two silent cases as `same` tests (finding 13), `does` of
+`ref $o`, `defined $o` and an array as faults written by hand (T826).
+
+**D336. A role reached by two paths: the branch is mended first, so
+that the roles perl composes it once, and 17b agrees with it.** *(User,
+2026-12-01, choosing "Fix the branch first" of the three options in
+`PLAN.md`, step 17, "What the review of 17b found": refuse every such
+role, refuse those that can show the doubling, or mend the branch.)*
+Answers T813 and T814, which reopened D332(a). The roles perl composes
+a role once a path today, doubling its fields and running its defaults
+and `ADJUST`s twice; the algebra says a role reached twice is the same
+role, once. So the referee is changed, in `class.c`, and
+`tools/perl-roles/roles-5.42.0.patch` made again, before 17b is built
+on it; where in the order of construction the one copy stands, and
+whether a method one path overrides and the other does not is then a
+conflict (the algebra's rule: the same only when from the same role),
+are the mending's to propose. **Where and how** (Stevan, the same day:
+"Put the fix in curly for now, the branch in stevan/perl5 is old and
+not being used", and "Your reading of 'composed once' is fine"): the
+mending is made in `tools/perl-roles/` alone; the one copy stands where
+the first path reaches it, in both passes (the diamond of T813 gives
+`B.f L.f R.f C.f`, then `C L B R`); and two methods of one name are the
+same only when they come from the same role, so where one path
+overrides the shared role's method and the other does not, that is a
+conflict, whatever the order of `:does` (T814). **As made** (the same
+day; `tools/perl-roles/README.md`, layer 5): a role keeps its own parts
+alone, and a consumer walks every role it is made of once by identity;
+slots are judged by the role they come from, over every role a class is
+made of, so a class's field beside its role's sub-role's is a conflict
+there as D335 has it here; and a role of unit syntax is sealed when a
+class composes it before its scope ends. perl's whole suite, the
+branch's `t/role/` and a new `role_diamond.t`, Curly's 3,270 golden
+tests as the oracle, and `claims.py` hold under it. Rejected: refusing every such role (one
+rule, never WRONG, but it loses the diamond roles are for); refusing
+those that can show the doubling (three parts, built around a bug).
+
+**D337. What is done about the review of step 17b's build.** *(The
+builder's defaults, 2026-12-01, each a refusal, which D2 always allows;
+confirmed by Stevan the same day: "D337 is confirmed, and for T827 I want
+the refusal". Of a role's code reaching no class method, (c): "this is
+fine, it should not know about the classes that do it".)* (a) **A role's `my method` may not name a field**, of
+its role or any (T827): the roles perl finds the field at its place in the
+role, which in a class that does the role after another role, below a
+parent with fields, or over a sub-role with fields is another field, and
+reads or changes that one; a sub with no name in such a `my method` too.
+Rejected (Stevan): mending the roles perl a second time, as D336 did,
+which would let a role's `my method` read its fields. (b)
+**A field may not be named as a file variable that a default above it, of
+its origin, names** (T828, 17a's as much as 17b's): perl goes on reading
+the file's variable in every default below, where the language read the
+field. (c) Four refusals the review found with untrue messages say what
+perl does now: `__CLASS__->m` of a class method in a role (the role is read
+where it stands, and reaches no class method), a class method beside a
+role's method of its name (the roles perl takes the role's method in
+silence), a reader or a writer beside a method of its name in one role
+(perl warns and takes the first), and a `my` beside a role's field. The first is the design and
+not a gap: a role knows nothing of the classes that do it, so its code
+calls no class method of theirs (Stevan).
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

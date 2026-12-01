@@ -1,0 +1,3 @@
+1
+fault: an array was changed while a foreach is over it at t/4318-fault-role-field-of-a-role-frozen.pl line 4.
+exit: 1

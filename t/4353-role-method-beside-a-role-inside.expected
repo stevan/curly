@@ -1,0 +1,2 @@
+t/4353-role-method-beside-a-role-inside.pl:6:18: method N where a role is called C::N: perl takes the role's name for a call of the method (T817, D335)
+exit: 1

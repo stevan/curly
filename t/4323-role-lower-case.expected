@@ -1,0 +1,2 @@
+t/4323-role-lower-case.pl:5:6: role r: every part of a role's name begins with a capital letter (D178, D333): perl takes other names for its own words, its packages or a version (T426)
+exit: 1

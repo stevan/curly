@@ -10,6 +10,32 @@ judge that runs more**: "The second run", below, says what changed, what
 the breakages showed, what it found and its totals; the sections after
 it are the first run's account, kept as written.
 
+## Roles (step 17b, 2026-12-01)
+
+**The typed generator writes roles** (D332 to D337): in half the programs
+that have classes, one to four roles before them, each with fields of its
+own (`:param`, `:reader`, defaults that read file variables and call subs),
+methods that change those fields, sometimes an `ADJUST`, sometimes a
+required method its code calls, and `:does` of roles above it, so that a
+role reached by two paths comes up. Each class may do one or two roles,
+never one its parent does already (T802, T825); their methods, readers and
+parameters are the class's in the generator's model, so the rest of the
+program calls them, and a class writes a method for each requirement. A
+role that requires a method and that no class does gets a class of its
+own, `UsesN`, since the language reads a role's code where it stands. Every
+role's name, field, parameter and method is unique in the program, so the
+generator writes no composition that conflicts; no role has a `my method`
+(T827). Each object is asked `does` of a role. **`run.py` asks the roles
+perl** (`$CURLY_PERL_ROLES`, D334) of a program that declares a role, as
+`t/checks.py` does.
+
+**The run**: 400 typed programs from seed 1 (`FUZZ_MODE=typed`), 121 of
+them with roles, 70 with `does`, 69 with a role that does a role: 398
+SAME, 2 UNJUDGED (runaways, perl's too), no WRONG and no CRASH. **Broken on
+purpose** (`breakages.py`, 12 and 13): the ADJUST blocks of a class's roles
+run in post-order, seen after 7 programs; `does` true of every object, seen
+after 3 (36 WRONG in the 400).
+
 ## The second run
 
 ### What changed

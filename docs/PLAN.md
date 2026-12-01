@@ -55,8 +55,8 @@ browser's Steps view.
 | 15 | `die`, `try`, `catch` | built |
 | 16 | Strings, the rest, and 16d | built |
 | 17a | Classes, as perl 5.42 has them, and class methods | built |
-| 17b | Roles | next |
-| 17c | Representations and the construction protocol | outlined |
+| 17b | Roles | built |
+| 17c | Representations and the construction protocol | next |
 | 18 | Modules | outlined |
 | 18b | Foreign functions (D329) | outlined |
 | 19 | Regexes: matching | built |
@@ -372,10 +372,9 @@ caught (D13), so no program can print it.
 
 The roles perl is a second oracle, named by `CURLY_PERL_ROLES` when a
 sub-step uses it, asked only of a program with a role in it, and not
-run by `make test` until 17b makes it so. It is not built by the
-environment's setup script yet: `build.sh` takes about three minutes
-on four cores, and a session that needs it builds it or has the
-script grow by it.
+run by `make test` until 17b makes it so. The environment's setup
+script builds it after 5.42 (D334, 2026-12-01; `build.sh` takes about
+three minutes on four cores), and names it `CURLY_PERL_ROLES`.
 
 **A first cut of the split** (D185; the proposal may change it):
 
@@ -590,19 +589,7 @@ The rows of T400 to T421; the ones that would print what perl doesn't:
 
 ##### 17b and 17c, in outline
 
-**17b, roles**, refereed by the roles perl (D181, D186): `role NAME {
-}` with what a class's block holds and `method NAME;` for a required
-method; `:does(ROLE, ...)` on a class or a role; composition by the
-algebra as the roles perl does it, its errors refusals here (missing,
-conflicting: `17b-required-missing`, `17b-conflict`, a field's too,
-`17b-field-conflict`); a class's own method over a role's
-(`17b-class-wins`); a role's fields private to it
-(`17b-field-private`); its `ADJUST` after the class's (T420); no `sub`
-in a role (T421); `EXPR does ROLE` (`17b-does`). A role is an instance
-of `Role` (D182). Its questions: whether a role's method that names a
-role's field is compiled once or once per class that does it; the
-test kind for a program the roles perl referees; whether `isa` of a
-role is refused (perl gives false).
+**17b, roles**: built, on D332 to D337 (below, "17b, as built").
 
 **17c, representations and the construction protocol** (D180): no
 perl has them, so the sub-step's first question is its referee. The
@@ -770,7 +757,11 @@ defaults for Stevan to confirm. They amend 17a as follows.
 
 #### 17a, as built, and its independent review
 
-Built. The account ("17a, as built", and "What the independent review found (17a)") is in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under step 17. 17b (roles) and 17c (representations) are not built and are above.
+Built. The account ("17a, as built", and "What the independent review found (17a)") is in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under step 17.
+
+#### 17b, as built
+
+Built (D332 to D337). The proposal, its review, the mending of the roles perl and the account ("17b, as built") are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under step 17. 17c (representations) is not built and is above.
 
 ### 18. Modules
 

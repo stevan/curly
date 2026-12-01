@@ -1,0 +1,3 @@
+Role composition errors in "C":
+  - Method 'x' conflicts between "R"
+exit: 255

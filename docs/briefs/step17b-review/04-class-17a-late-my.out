@@ -1,0 +1,3 @@
+Global symbol "$late" requires explicit package name (did you forget to declare "my $late"?) at 04-class-17a-late-my.pl line 2.
+Execution of 04-class-17a-late-my.pl aborted due to compilation errors.
+exit: 255

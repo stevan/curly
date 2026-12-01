@@ -1,0 +1,2 @@
+t/4367-role-field-private.pl:6:31: $x is not declared: my $x
+exit: 1

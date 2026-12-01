@@ -1,0 +1,3 @@
+Role composition errors in "C":
+  - Method 'm' conflicts between "B" and "L"
+exit: 255

@@ -1,0 +1,2 @@
+t/4386-role-role-field-beside-its-subrole.pl:6:25: field $x of role L beside the field $x of role B: a field's name is once in role L and every role it is made of (D335, T811, T821)
+exit: 1

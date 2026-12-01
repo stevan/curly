@@ -160,6 +160,45 @@ rt_value rt_isa(rt_ctx *cx, rt_value v, rt_value cls) {
     return rt_bool(0);
 }
 
+// A role (step 17b): an instance of `Role` (D182) with its name, and
+// nothing a program can call. Its code is the classes' that do it, copied
+// into each as the program compiled (D332).
+rt_value rt_role_new(rt_ctx *cx, const rt_str *name) {
+    return class_block(cx, cx->core[RT_CORE_ROLE], name, 0);
+}
+
+// One more role a class does, in the list its block holds, made at the
+// first. The class and the role are in the caller's slots, and the
+// collector moves nothing, so the block outlives the allocation.
+void rt_class_does(rt_ctx *cx, rt_value cls, rt_value role) {
+    instance_of(cx, role);
+    rt_array *a = instance_of(cx, cls);
+    if (a->items[CLASS_DOES].tag == RT_TAG_UNDEF) {
+        rt_value list = rt_array_new(cx);
+        a->items[CLASS_DOES] = list;
+    }
+    append(cx, a->items[CLASS_DOES].as.a, role);
+}
+
+// `EXPR does NAME` (D333): an object whose class, or a parent of it, does
+// the role, its roles' roles counted. undef is false, as perl has it; any
+// other value is a fault, where the roles perl takes a string for a
+// class's name and answers for that class (T805).
+rt_value rt_does(rt_ctx *cx, rt_value v, rt_value role) {
+    if (!a_scalar(v.tag)) rt_fault(cx, "not a value");
+    if (v.tag == RT_TAG_UNDEF) return rt_bool(0);
+    if (v.tag != RT_TAG_OBJ) rt_fault(cx, "does of what is no object: only an object, or undef, does a role");
+    rt_array *want = instance_of(cx, role);
+    for (rt_value c = instance_of(cx, v)->items[CLASS_OF]; c.tag == RT_TAG_OBJ; c = instance_of(cx, c)->items[CLASS_PARENT]) {
+        rt_value list = instance_of(cx, c)->items[CLASS_DOES];
+        if (list.tag == RT_TAG_UNDEF) continue;
+        for (uint64_t k = 0; k < list.as.a->count; k++) {
+            if (list.as.a->items[k].as.a == want) return rt_bool(1);
+        }
+    }
+    return rt_bool(0);
+}
+
 static const rt_str STR_OBJECT = { 6, 6, "OBJECT", RT_STR_CONSTANT };
 
 // `blessed`: an object's class's name, and undef for anything else.

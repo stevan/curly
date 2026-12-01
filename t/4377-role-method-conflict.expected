@@ -1,0 +1,2 @@
+t/4377-role-method-conflict.pl:7:7: role composition in class C: method m conflicts between roles "R1" and "R2": the roles perl dies "Method 'm' conflicts", and a method of C's own, not a reader or an inherited one, resolves it (17b-conflict, T808, T814)
+exit: 1

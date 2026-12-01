@@ -3071,10 +3071,99 @@ method or a class named by what a value holds, `$o->$name`, and
 `$class->new` on any variable but a class method's first parameter;
 `$class->SUPER::m`; `P::m($obj)`; `$o->A::m`;
 `next::method`; `isa`, `can`, `DOES` and `VERSION` as methods (the `isa`
-operator says the first); `method m;` with no block; `\$self`; `bless`,
-`@ISA` and `package` as classes. Not yet: `class NAME;` with no block, a
-class's version, roles (step 17b), and objects of other representations
-(step 17c).
+operator says the first); `method m;` with no block in a class (a role's
+says it); `\$self`; `bless`, `@ISA` and `package` as classes. Not yet:
+`class NAME;` with no block, a class's version, and objects of other
+representations (step 17c).
+
+## Roles
+
+perl 5.42 has no roles. A program with a role in it is refereed by perl
+5.42 with Stevan's roles, the roles perl (`tools/perl-roles/`), and
+prints what that perl prints. A role is a set of fields and methods that
+classes take in whole:
+
+    role Counter {
+        field $count :param = 0;
+        method bump { ++$count }
+        method count { $count }
+    }
+    class Clicker :does(Counter) {
+        field $label :param = "clicks";
+    }
+    my $c = Clicker->new(count => 10);
+    $c->bump;
+    say $c->count;                # 11
+
+**`role NAME { ... }`** stands at the top level, as a class does, and its
+block holds what a class's holds, `field`, `method`, `my method` and
+`ADJUST`, and one thing more: **`method NAME;`**, a method the role
+requires of whatever does it, its name alone, with no signature and no
+attribute. A `sub` is not in a role's block: the roles perl leaves it out
+of the classes that do the role. A role's name obeys a class's rules,
+every part beginning with a capital letter, and a role and a class never
+share a name; nothing else in the program may be named for a role, no
+sub, method, reader, writer or `my method`.
+
+**`:does(A, B)`** on a class or on a role names the roles it does, each
+declared above it, in one attribute, a comma and one blank between the
+names. A role that does roles gives what they give, its own methods over
+theirs. A role reached by two paths, two roles that share a sub-role or a
+role named beside its own sub-role, is taken once.
+
+**What a class takes.** Every field, method, reader, writer, `my method`
+and `ADJUST` of each role it does, and of their roles, as if written in
+the class, with one difference: a role's fields are seen by the role's
+own code alone, so the class's methods and the role's do not see each
+other's fields, and a `my` in one may take the name of a field of the
+other. A field's name, with its sigil, is once in a class and every role
+it is made of; a parameter's name is once among the class, its parents
+and all their roles. The class's own method is over a role's of the same
+name, and a role's is over one the class inherits. Two roles that give
+methods of one name are a conflict, which the class's own method of that
+name resolves, and nothing else does: not a reader or a writer of the
+class's, not an inherited method. A class's reader or writer beside a
+role's method of its name is a conflict too. Each required method must be
+met: by a method, a reader or a writer of the class, of a parent, or of
+another of the roles; a `my method` or a class method meets none. A
+class may not do a role that a parent of it does already, through any
+role. Each of these is refused as the program compiles, with what perl
+would have done.
+
+**The order of construction** is still perl's two passes: every field,
+then every `ADJUST`, class by class from the root. In the first, a class's
+roles' fields come before its own, and a role's roles' before the role's;
+in the second, a class's own `ADJUST` blocks come first, then its roles',
+a role's before its roles'. So the two passes go through the roles in
+opposite orders:
+
+    role Y { field $y = note("Y.f"); ADJUST { note("Y") } }
+    role X :does(Y) { field $x = note("X.f"); ADJUST { note("X") } }
+    class C :does(X) { field $c = note("C.f"); ADJUST { note("C") } }
+    C->new;                       # Y.f X.f C.f C X Y
+
+A role's code is read where the role is written, against the file as it
+stands there, whether or not a class does it: a `my` declared below a
+role is not seen in it. In a role, `SUPER::` is not in the language, and a
+call of the program's sub is written `main::NAME(...)`, as in a class.
+`__CLASS__` is the object's class, and `__CLASS__->new` makes another;
+a role knows nothing of the classes that do it, so its code calls no
+class method of theirs. A `my method` of a role names no field: the roles
+perl finds the field at its place in the role, which in a class is
+another's.
+
+**`EXPR does NAME`** is true of an object whose class, or a parent of it,
+does the role, through its roles' roles too; false of undef; and a fault
+for anything else, where the roles perl would take a string for a class's
+name. NAME is a role's name, as written; `does` of a class's name, and
+`isa` of a role's, are refused, being false whatever the object. `does`
+stands in `isa`'s row, with its rules: `$o does R ? 1 : 0` and
+`$o does R == 1` need no brackets, and `!$o does R` is refused. A role is
+no class: `R->new` and `R->m` are refused, and no object is of a role.
+
+Not in the language: `role NAME;` with no block and a role's version;
+`->does(...)` and `->DOES(...)` (the operator says it); a role named by
+what a value holds, `$o does $name`.
 
 ## die, try and catch
 

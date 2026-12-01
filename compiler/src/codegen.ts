@@ -1127,7 +1127,10 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
     case 'curclass': return temp(b, `rt_class_name(cx, ${selfValue(b.names, ownerFn(b))})`);
     case 'isa': {
         const left = genExpr(e.left, b);
-        return temp(b, `rt_isa(cx, ${left.c}, ${slotOfId(b.names, b.fn, b.names.classes[b.names.isaOf.get(e)!]!.slot)})`);
+        const named = b.names.classes[b.names.isaOf.get(e)!]!;
+        // `does` (step 17b, D333): the role, in its slot.
+        if (e.does) return temp(b, `rt_does(cx, ${left.c}, ${slotOfId(b.names, b.fn, named.roleSlot)})`);
+        return temp(b, `rt_isa(cx, ${left.c}, ${slotOfId(b.names, b.fn, named.slot)})`);
     }
     case 'binary': {
         const op = infixOp(e.op);
@@ -1449,6 +1452,8 @@ const genStmt = (s: Stmt, out: Out): string[] => {
     // A class is made as the program starts, and its functions are written
     // by `genSub`, `genInit` and `genNew` (step 17a).
     case 'class': return [];
+    // (compose.ts takes every role out: step 17b.)
+    case 'role': throw new Error('a role after compose');
     // `try { } catch ($e) { }` (step 15; D141). The runtime notes what is
     // open and the code `setjmp`s; a `die` puts it all back and comes back
     // here with 1. Every way out of the block closes the `try` on the way,
@@ -1714,12 +1719,21 @@ export const generate = (program: Program, names: Resolution, file: string): str
     // its parent, how many fields an instance has, its constructor, and
     // then its own methods, by their numbers; a parent's are its until
     // then.
+    // Each role first (step 17b): an instance of `Role` (D182), which a
+    // class that does it holds in its list, for `does`.
+    const roles = names.classes.flatMap(info => {
+        if (info.role === undefined) return [];
+        const name = info.role;
+        out.strings.push(`static const rt_str s${out.strings.length + 1} = { ${new TextEncoder().encode(name).length}, ${[...name].length}, ${cString(name)} };`);
+        return [`    f[${names.slots[info.roleSlot]}] = rt_role_new(cx, &s${out.strings.length});`];
+    });
     const made = names.classes.flatMap((info, c) => {
         const name = info.name;
         out.strings.push(`static const rt_str s${out.strings.length + 1} = { ${new TextEncoder().encode(name).length}, ${[...name].length}, ${cString(name)} };`);
         const at = `f[${names.slots[info.slot]}]`;
         return [`    ${at} = rt_class_new(cx, &s${out.strings.length}, ${info.parent < 0 ? 'rt_undef()' : `f[${names.slots[names.classes[info.parent]!.slot]}]`}, ${info.total}, new_${c}, ${names.methodIds.size});`,
-            ...[...info.methods].map(([m, fn]) => `    rt_class_method(cx, ${at}, ${names.methodIds.get(m)}, ${cFn(names, fn)});`)];
+            ...[...info.methods].map(([m, fn]) => `    rt_class_method(cx, ${at}, ${names.methodIds.get(m)}, ${cFn(names, fn)});`),
+            ...info.does.map(r => `    rt_class_does(cx, ${at}, f[${names.slots[names.classes[r]!.roleSlot]}]);`)];
     });
     const body = program.body.flatMap(s => genStmt(s, out));
     // A frame has a slot at least: C has no array of none.
@@ -1757,6 +1771,7 @@ export const generate = (program: Program, names: Resolution, file: string): str
         // The one value of each sub that has one (step 14; D161).
         ...[...names.constants].map(([n, id]) => `    f[${names.slots[id]}] = rt_code_new(cx, ${cFn(names, n)}, 0);`),
         ...(names.classes.length ? ['    rt_core(cx);'] : []),
+        ...roles,
         ...made,
         '    cx->shared = f;',
         ...indent(body),

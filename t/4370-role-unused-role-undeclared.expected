@@ -1,0 +1,2 @@
+t/4370-role-unused-role-undeclared.pl:5:21: $nope is not declared: my $nope
+exit: 1

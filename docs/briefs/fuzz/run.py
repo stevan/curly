@@ -38,6 +38,10 @@ import checks
 REPAIRS = 40
 LOUD_REPAIRS = 12
 PERL = os.environ.get('CURLY_PERL', 'perl')
+# The second oracle (D334): a program that declares a role is the roles
+# perl's, as t/checks.py has it.
+PERL_ROLES = os.environ.get('CURLY_PERL_ROLES', '/opt/perl-5.42-roles/bin/perl')
+ROLE = re.compile(r'^role\s+[A-Z]', re.M)
 OURS_LIMIT = 40
 PERL_LIMIT = 15
 SEEDS = ['1', '2']
@@ -176,7 +180,7 @@ def trial(path, exe, io, knobs, work, text, tally=None):
     seeds = SEEDS if HASHY.search(text) else SEEDS[:1]
     perl = []
     for sd in seeds:
-        perl.append(run([PERL, path] + args, dict(env, PERL_HASH_SEED=sd), PERL_LIMIT, stdin, fresh(os.path.join(work, 'perl' + sd))))
+        perl.append(run([PERL_ROLES if ROLE.search(text) else PERL, path] + args, dict(env, PERL_HASH_SEED=sd), PERL_LIMIT, stdin, fresh(os.path.join(work, 'perl' + sd))))
     perl_files = files(os.path.join(work, 'perl' + seeds[0]))
     # perl prints an address where the language faults (D112): the
     # address moves from run to run, and the fault comes first anyway

@@ -1,0 +1,2 @@
+t/4358-role-does-of-a-class.pl:7:9: does P: P is a class, which no object does; the roles perl gives false whatever the object (T807, D333): isa says it
+exit: 1

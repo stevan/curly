@@ -1,0 +1,2 @@
+t/4364-role-does-after-isa.pl:8:18: 'does' after 'isa': perl does not compile it
+exit: 1

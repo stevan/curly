@@ -1,0 +1,2 @@
+t/4393-role-class-method-from-a-role.pl:5:35: __CLASS__->build in role R: a class method is a class's, and the language does not reach one from a role's code, which is read where the role stands, apart from the classes that do it (D323, D337); a method of the role, or of the class, says it
+exit: 1

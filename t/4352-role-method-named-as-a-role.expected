@@ -1,0 +1,2 @@
+t/4352-role-method-named-as-a-role.pl:6:27: method R where a role is called R: perl takes the role's name for a call of the method (T817, D335)
+exit: 1

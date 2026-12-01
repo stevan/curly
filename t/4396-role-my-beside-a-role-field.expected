@@ -1,0 +1,2 @@
+t/4396-role-my-beside-a-role-field.pl:5:39: $x declared in a role, R, with a field $x: perl hides the field behind it, in silence (D178, T430); choose another name
+exit: 1

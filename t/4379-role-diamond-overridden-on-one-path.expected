@@ -1,0 +1,2 @@
+t/4379-role-diamond-overridden-on-one-path.pl:8:7: role composition in class C: method m conflicts between roles "L" and "B": the roles perl dies "Method 'm' conflicts", and a method of C's own, not a reader or an inherited one, resolves it (17b-conflict, T808, T814)
+exit: 1

@@ -1,0 +1,2 @@
+t/4346-role-isa-a-role.pl:6:14: :isa(R): R is a role; perl dies "Class :isa attribute requires a class" (D333): :does takes a role
+exit: 1

@@ -1,0 +1,2 @@
+Too few arguments for subroutine 'Q::R' (got 0; expected 1) at 05-class-method-named-as-role.pl line 4.
+exit: 255

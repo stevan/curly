@@ -1,0 +1,2 @@
+t/4344-role-does-empty.pl:5:14: :does() with nothing in its brackets: name a role (T434)
+exit: 1

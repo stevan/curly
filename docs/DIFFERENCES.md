@@ -241,7 +241,7 @@ is where the feel changes.
 | Code in a string: `"@{[ scalar(@a) ]}"`, `"${\ join(",", @a) }"`, and anything in `"@{ ... }"` but a scalar variable and its subscripts | Refused: work the value out first, into a `my`, and put that in the string | idiom | sometimes | strings | D111 |
 | `ref($self)->new`, `$obj->new`, and a class method called on an object, `$obj->make`; `my $c = $class; $c->new` | `__CLASS__->new(...)` in a method; a class method, `sub make($class, ...)`, is called on a class's name, `P->make(...)`, and calls `new` on its first parameter alone, `$class->new(...)` (a guess at how often: the census has 16 programs of `class`) | idiom | sometimes | objects | D173, D323 |
 | A `my` in a class's block, shared by its methods: `class P { my $count = 0; method inc { ++$count } }` | Refused: perl runs the block where it stands, so the `my` is undef until then. A file variable above the class, or a field, says it | idiom | sometimes | objects | D171 |
-| `$obj->isa("P")`, `$obj->can("m")`, `$obj->DOES(...)` | Refused: `$obj isa P` for the first; the rest are not in the language | idiom | sometimes | objects | D19, D178 |
+| `$obj->isa("P")`, `$obj->can("m")`, `$obj->DOES(...)`, and the roles perl's `$obj->does("R")` | Refused: `$obj isa P` and `$obj does R` for the first and the last; the rest are not in the language. `does` takes a role's name as written, and an object or undef: `"C" does R` is a fault, where the roles perl looks the string up as a class's name | idiom | sometimes | objects | D19, D178, D333 |
 | `$1`, `$2`, `$&` after a match: `if ($s =~ /(\d+)/) { say $1 }` | Not in: a match where a list is wanted gives its captures, `my ($n) = $s =~ /(\d+)/;` (a guess: most of the 190 census programs that wait at `=~` use `$1`) | idiom | often | strings | D228 |
 | A variable in a pattern: `$s =~ /^$prefix/`, `/\Q$x\E/` | Refused: a pattern is known when the program compiles; `index` finds a string | idiom | often | strings | D229 |
 | `while ($s =~ /(\w+)/g) { ... }`, `pos`, `\G`: a match that goes on from where the last left off | Refused: `/g` only where a list is wanted, `for my $w ($s =~ /(\w+)/g) { ... }` | idiom | sometimes | strings, loops | D233 |
@@ -585,7 +585,11 @@ full when its step is, and its rows join the sections above then.
   mistake that is only a warning: so a `:param` given twice to `new`
   is a fault, where perl lets the last win (D187), and the order of
   construction stays perl's two passes until 17c takes it up with the
-  construction protocol (D187).
+  construction protocol (D187). Roles are built (17b) and no loss,
+  perl 5.42 having none; what someone who knows the roles perl will meet
+  is a row above, and a role a parent already does, or a parameter's name
+  twice among a class's roles, refused where that perl runs code twice or
+  dies building the object.
 - **Regexes** (steps 19, 20). Perl's syntax and matching order, a
   subset, compiled. No `s///e`, no `(?{ })`, no string interpolated
   as a pattern. **How `s///` and a match read with `$_` read-only
@@ -606,7 +610,7 @@ decisions since retired.
 D1, D3, D4, D6, D7, D8, D9, D10, D11, D25, D28, D29, D30, D31, D32,
 D64, D71, D86, D90, D94, D96, D97, D98, D106, D140, D141, D149, D161, D164,
 D186, D170, D210, D220, D223, D282, D225, D226, D235, D237, D238, D241, D242,
-D324, D325, D326, D327, D328, D329.
+D324, D325, D326, D327, D328, D329, D332, D334, D335, D336, D337.
 
 ## What this leaves out
 

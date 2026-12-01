@@ -1,0 +1,2 @@
+t/4345-role-does-blank-after-colon.pl:6:11: an attribute is written hard against its colon, :does; perl takes ': does' too, and the language does not
+exit: 1

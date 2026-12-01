@@ -1,0 +1,2 @@
+t/4359-role-isa-of-a-role.pl:8:9: isa R: R is a role, which no object isa; the roles perl gives false whatever the object (T807, D333): does says it
+exit: 1
