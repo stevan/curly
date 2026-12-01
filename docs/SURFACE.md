@@ -393,7 +393,7 @@ that names it.
 | `:isa(Parent)` | In | 17 |
 | `Name->new(k => v)`, `$obj->method(...)` | In | 17 |
 | `Name->new` given an odd count, an unknown name, a required one missing, or a name twice | Fault | 17 | D178, D187, T402 to T404, T435: found before any of the construction runs; perl warns, dies late, or lets the last win |
-| The order of construction: every field of every class from the root down, then every `ADJUST`, each argument copied at its field's turn | In | 17 | T400, T427, D187: perl's, for 17a; taken up again at 17c |
+| The order of construction: every field of every class from the root down, then every `ADJUST`, each argument copied at its field's turn | In | 17 | T400, T427, D187: perl's, for 17a; kept, D340 leaving the construction protocol's hooks out |
 | `$obj->$name(...)`, a method chosen by a string; a class named by a string | Later | 17 |
 | `$obj->m` and `Name->new` without brackets | In | 17 |
 | `$obj->m (...)`, a blank before a method's bracket | Cut | | the builder's default (17a), as for a call through a reference |
@@ -429,7 +429,11 @@ that names it.
 | A sub, method, reader, writer or class method named as a role; a class's reader or writer beside a role's method, reader or writer; a role reading its sub-role's field | Cut | | D335, T817, T818, T824 |
 | A parameter's name twice in what a class is made of; a role a parent already does; `:does(R, R)`; a method twice in a role; a class's reader beside a role's method | Cut | | D333, T801 to T804: perl dies at construction, runs code twice, or takes it in silence (a `:param` reached through two paths is In since D336, T800) |
 | `class Object`, `role Role`, `class Class`: every class and role an instance of one, made by the runtime (D182) | New | 17 |
-| An instance that is a scalar, an array, a hash..., and a construction protocol a class can hook (D180) | New | 17 |
+| `class NAME :repr(SCALAR)`, `:repr(ARRAY)`, `:repr(HASH)`, `:repr(CODE)`: an instance that is a blessed scalar, array, hash or sub, its block a class's less `field` (D180). perl 5.42 has none: refereed by a translation to blessed packages (D338, `tools/repr-referee/`) | New | 17c | D339, D340, T829: the class is the referent's; `reftype` perl's (T835) |
+| A representation's `new`: a copy of the one value, the list or the pairs, or a new sub that calls the code given; then every `ADJUST`, root first | New | 17c | D340, T830: never the caller's own code blessed |
+| A representation's `new` given a wrong count, a key twice or an odd count of a hash's pairs, or not code for `CODE` | Fault | 17c | D340, T833: perl's hash assignment takes the last key in silence |
+| `:repr(STR)`, `:repr(INT)`, `:repr(NUM)` and any other name; `:repr` beside `:isa`; a class with a representation and one without `:isa` each other; `field` or `:does` in a class with a representation or its subclass | Cut | | D339: perl cannot tell a string's scalar from a number's (step 26's types can) |
+| `sub :isa(CLASS) (...) { }`, a sub made an instance; a class's hooks into construction (`BUILDARGS`, `CREATE`, `REPR`) | Cut | | D340, T834: perl refuses the first; the hooks wait for a program that needs one, as `DEMOLISH` (D184) |
 | `DEMOLISH` (D184) | Later | |
 | A metaobject protocol: introspection while the program runs; no change to a class while it runs, and wrapping or replacing a method only as the program compiles (D183) | New | 28 |
 

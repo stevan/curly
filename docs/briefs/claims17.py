@@ -447,3 +447,26 @@ STEP17 += [
     c('B17b-08-reader-and-method-in-one-role', 'TRAPS; briefs/step17b-build-review; D337', 'role R { field $x :reader = "reader"; method x { "method" } }\nclass C :does(R) { }\nsay C->new->x;', out='reader\n', err='^Method\\ x\\ redefined\\ at\\ claim\\.pl\\ line\\ 3\\.\\\n$', roles=True),
     c('B17b-09-my-of-a-role-fields-name', 'TRAPS; briefs/step17b-build-review; D337', 'role R { field $x = 1; method m ($y) { my $x = $y; $x } }\nclass C :does(R) { field $y = 2; method n { my $x = 5; $x + $y } }\nsay C->new->m(3), C->new->n;', out='37\n', roles=True),
 ]
+
+# ---- proposing step 17c, representations (PLAN 17, "17c, the proposal";
+# TRAPS T829 to T835). Each is plain perl 5.42: what a blessed reference
+# does, which the referee (tools/repr-referee/, D338) translates a class
+# with a representation into, and what perl's `class` refuses.
+STEP17 += [
+    c('T829', 'TRAPS; PLAN 17c', 'my $s = bless [1, 2], "Stack"; my $r = \\@$s; say ref $r; say $r == $s ? "same" : "diff"; my @c = @$s; say ref \\@c; my $h = bless {a => 1}, "R"; say ref \\%$h; my $t = bless \\(my $x = "m"), "E"; say ref \\$$t;', out='Stack\nsame\nARRAY\nR\nE\n'),
+    c('T830', 'TRAPS; PLAN 17c', 'my $f = sub { 42 }; my $s = bless $f, "Supplier"; say ref $f; my $c = bless $f, "Consumer"; say ref $s; say $s == $c ? "same" : "diff";', out='Supplier\nConsumer\nsame\n'),
+    c('T830-wrapped', 'TRAPS; PLAN 17c', 'my $f = sub ($x) { "f$x" }; my $s = do { my $g = $f; bless sub { goto &$g }, "Supplier" }; say ref $f; say $s->(1); say ref $s; say builtin::reftype $s;', out='CODE\nf1\nSupplier\nCODE\n'),
+    c('T831-sub', 'TRAPS; PLAN 17c', 'package C { sub keys { 1 } sub t { my %h = (a => 1); return keys %h } } say C::t();', out='a\n', err=r'^Ambiguous call resolved as CORE::keys\(\), qualify as such or use & at claim\.pl line 3\.\n$'),
+    c('T831-method', 'TRAPS; PLAN 17c', 'class C { method keys { 1 } method t { my %h = (a => 1); return keys %h } } say C->new->t;', out='a\n'),
+    c('T831-push', 'TRAPS; PLAN 17c', 'package C { sub push { 1 } sub t { my @a; push @a, 1; return @a } } say C::t();', out='1\n', err=r'^Ambiguous call resolved as CORE::push\(\), qualify as such or use & at claim\.pl line 3\.\n$'),
+    c('T831-own-body', 'TRAPS; PLAN 17c', 'package C { sub push ($s, @i) { push @$s, @i; return } } my $x = bless [], "C"; $x->push(1); say scalar @$x;', out='1\n'),
+    c('T832', 'TRAPS; PLAN 17c', 'class X :repr(ARRAY) { }', exit=255, err=r'^Unrecognized class attribute repr at claim\.pl line 3\.\n'),
+    c('T832-roles', 'TRAPS; PLAN 17c', 'class X :repr(ARRAY) { }', exit=255, err=r'^Unrecognized class attribute repr at claim\.pl line 3\.\n', roles=True),
+    c('T833-twice', 'TRAPS; PLAN 17c', 'my %h = (a => 1, a => 2); say $h{a}; say scalar keys %h;', out='2\n1\n'),
+    c('T833-odd', 'TRAPS; PLAN 17c', 'my %g = (1, 2, 3); say scalar keys %g;', out='2\n', err=r'^Odd number of elements in hash assignment at claim\.pl line 3\.\n$'),
+    c('T834', 'TRAPS; PLAN 17c', 'my $s = sub :isa(Supplier) () { 1 };', exit=2, err=r'^Invalid CODE attribute: isa\(Supplier\) at claim\.pl line 3\.\n'),
+    c('T835', 'TRAPS; PLAN 17c', 'class P { } say builtin::reftype(P->new); my $e = bless \\(my $s = "x"), "E"; say builtin::reftype $e; say "$e" =~ /^E=SCALAR\\(0x[0-9a-f]+\\)$/ ? "addr" : "no";', out='OBJECT\nSCALAR\naddr\n'),
+    c('T835-ref', 'TRAPS; PLAN 17c', 'my $e = bless \\(my $v = [1]), "E"; say builtin::reftype $e; $$e = 5; say builtin::reftype $e;', out='REF\nSCALAR\n'),
+    c('17c-copy', 'PLAN 17c', 'my @i = (1, 2); my $s = bless [@i], "S"; push @$s, 3; $s->[0] = 9; say "@i"; my %u = (a => 1); my $h = bless {%u}, "R"; $h->{a} = 2; say $u{a}; my $m = "x"; my $e = bless \\(my $c = $m), "E"; $$e = "y"; say $m;', out='1 2\n1\nx\n'),
+    c('17c-new-odd', 'PLAN 17c', 'class P { } P->new(1, 2, 3);', exit=255, err=r'^Odd number of arguments passed to "P" constructor at claim\.pl line 3\.\n'),
+]

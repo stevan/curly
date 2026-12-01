@@ -2835,6 +2835,84 @@ silence), a reader or a writer beside a method of its name in one role
 not a gap: a role knows nothing of the classes that do it, so its code
 calls no class method of theirs (Stevan).
 
+**D338. Representations (17c) are refereed by a translation: each class
+with a representation written as the package of blessed references it
+means, which perl 5.42 runs (`tools/repr-referee/`).** *(User,
+2026-12-01, taking the recommendation: "I agree with your
+recommendations for 1-8".)* It answers what D180 left to the step. perl
+5.42 refuses `:repr` (`Unrecognized class attribute repr`, and the roles
+perl too: T832), and erasing it leaves `$$self` to die, so it is an
+exception to D2 (D5). But Perl has had representations since 5.000, as
+a reference blessed into a package, and only `class` has no way to
+spell them: so `translate.pl` writes `class NAME :repr(R) { ... }` as
+`package NAME { ... }`, its `new` blessing a copy of its arguments (or
+a sub that calls the one given, D340) and running every `ADJUST` from
+the root down, each `method` a sub whose first argument is checked as
+perl's `method` checks it, installed once the program is compiled
+(T831); and every other line of the program as it is. **What a class
+with a representation means is that translation**, run by perl: perl
+does the dereferences, the `push`, the `keys` and the calls. It shares
+no code with the compiler (D7), refuses (exit 2) what it cannot
+translate exactly, and is held by its own tests: programs beside the
+blessed packages written by hand, which must print what those print
+(`check.sh`; three breakages of it go red). A test with `:repr` in it
+is refereed by it, as one with a role is by the roles perl (D334), and
+by the roles perl under it when it has both. Rejected: a patch to the
+roles perl's `class.c`, so that perl itself has `:repr` (the strongest
+referee, and weeks in perl's internals); a model in Python (a reading
+of Perl, where the translation leaves perl to do the work); erasing the
+attribute (perl's object is no array).
+
+**D339. What a representation is, and where it may be (17c).** *(User,
+2026-12-01, the same answer.)* (a) **Four, named as `reftype` names
+them**: `:repr(SCALAR)`, `:repr(ARRAY)`, `:repr(HASH)` and
+`:repr(CODE)`, so `reftype $o` prints what perl prints of the
+translation (`REF`, of a `SCALAR` one while it holds a reference, as of
+any scalar's reference: T835, T242). No `INT`, `NUM` or `STR`: perl cannot tell them apart, a
+blessed scalar being `SCALAR` whatever it holds, and to tell them apart
+is a type's work (step 26). (b) **On a root class only**: a subclass
+has its parent's representation, and naming one beside `:isa` is
+refused; a class with a representation and one without (perl's
+`OBJECT`) never `:isa` each other, either way. (c) **No `field`, and no
+`:does`, in a class with a representation**, or in its subclasses:
+there is no place for a field in a blessed array without inside-out
+machinery, and the roles perl composes roles into its own `class`
+alone, which the translation is not. Its block is otherwise a class's
+(D171): `method`, `my method`, `ADJUST`, and `sub` for class methods
+(D323). (d) **The class is the referent's, not the reference's** (T829):
+`\@$self` is the instance itself, `ref` gives the class and `==` says
+the same, while a copy, `[@$self]`, is a plain array. (e) An instance
+printed, or made a key, is D112's fault, as every reference is (perl
+writes `E=SCALAR(0x...)`, T835). Rejected: `INT`, `NUM` and `STR` as
+three (a check on every write, which is step 26's); a field in a
+representation's class; roles in one, for now.
+
+**D340. How an instance with a representation is made (17c).** *(User,
+2026-12-01, the same answer.)* (a) **`new` copies what it is given**,
+by the representation: `SCALAR` exactly one value (`\(my $v = $x)`);
+`ARRAY` any list (`[@_]`); `HASH` pairs (`{@_}`), where an odd count or
+a key given twice is a fault, as D187 has it for a `:param` given twice
+(perl lets the last win in silence, T833); `CODE` exactly one code
+reference, or an instance whose representation is `CODE`. Any other
+count, or a `CODE` given what is not code, is a fault. So writing to an
+instance writes to nothing of the caller's. (b) **`CODE` wraps the code
+given in a new sub that calls it** (`sub { goto &$f }`), so that every
+representation is a fresh value: blessing the code itself, as `bless
+$f` does, makes the caller's `$f` the object (`ref $f` is the class),
+and a second `new` with it moves the first object to another class
+(T830). (c) **Then every `ADJUST`, from the root class down**, each
+seeing `$self` made; `new` is called on a class's name alone (D173).
+(d) **The construction protocol's hooks** that D180 named, a
+`BUILDARGS`, `CREATE` and `REPR` a class could replace, **are left out
+until a program needs one**, as `DEMOLISH` is (D184): the fixed `new`
+above and `ADJUST` are the protocol. So D187(b)'s order for a class
+with fields stays perl's two passes, and is not open any more. (e)
+**`sub :isa(Supplier) () { ... }`**, sugar for `Supplier->new(sub ...)`,
+is cut: perl refuses it (`Invalid CODE attribute`, T834), and `:isa`
+already says "a subclass of". Rejected: blessing the code given in
+place (T830); a key given twice winning, as perl's hash assignment has
+it; the hooks now.
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

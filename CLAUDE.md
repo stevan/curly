@@ -32,9 +32,10 @@ after 18), 20 (`s///`, `split`, `tr`, `qr`),
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward
 (the prelude, types, the metaobject protocol, concurrency, tooling).
 
-**Next**: step 17c, representations and the construction protocol
-(D180), to be proposed in full, its referee first, and not started
-without Stevan (`docs/PLAN.md`, step 17).
+**Next**: step 17c, representations (D180), proposed in full and
+taken by Stevan (D338 to D340), its referee built
+(`tools/repr-referee/`): the adversarial review of the proposal and the
+referee, then the build (`docs/PLAN.md`, "17c, the proposal").
 
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).
@@ -227,6 +228,7 @@ in `pmmc-labs/esoteric-language-workbench`.
 | `compiler/src/regex.ts` | Step 19's pattern compiler: a pattern to the matcher's instructions and classes (D225 to D244) |
 | `exp/`, `tools/decisions/` | The workbench's: its experiments (`MODELS.md` cites them) and the decision-log browser |
 | `docs/briefs/fuzz/` | The differential fuzzer: `gen.py`, `run.py`, `front.ts`, `reduce.py`, `breakages.py`, `refusals.py` (D246's and D247's refusal tests), and `README.md`, how to run it, what it found and its totals |
+| `tools/repr-referee/` | The referee of representations (D338): `translate.pl` writes a program's `:repr` classes as blessed packages for perl to run; `check.sh` its own tests |
 | `tools/perl-roles/` | The roles perl (D181, D186): `roles-5.42.0.patch`, `build.sh`, a `Devel::PatchPerl` plugin, and `README.md`, what the patch is made of and how it was checked |
 | `docs/briefs/census-open/` | The census's open refusals read (2026-11-27) ... (full text in `docs/LAYOUT.md`) |
 | `t/census/import_more.py` | More probes for the census ... (full text in `docs/LAYOUT.md`) |

@@ -564,7 +564,11 @@ full when its step is, and its rows join the sections above then.
   5.42 has none: an exception to D2 (D5), refereed by a perl with
   Stevan's roles (D181). Instances that are a scalar or an array as
   well as a hash, with a construction protocol a class can hook
-  (D180); no `DEMOLISH` for now (D184); split into sub-steps (D185).
+  (D180), proposed at 17c as `:repr(SCALAR|ARRAY|HASH|CODE)` on a class
+  with no fields, `new` copying what it is given, and the hooks left out
+  (D338 to D340): no loss, perl's `class` having none, and to someone
+  who blesses references, the same objects under another spelling;
+  no `DEMOLISH` for now (D184); split into sub-steps (D185).
   A metaobject protocol (step 28) that looks at a class while the
   program runs and never changes it (D183). What a Perl programmer of
   `class` will meet at 17a: a class's block holds `field`, `method`,
@@ -610,7 +614,8 @@ decisions since retired.
 D1, D3, D4, D6, D7, D8, D9, D10, D11, D25, D28, D29, D30, D31, D32,
 D64, D71, D86, D90, D94, D96, D97, D98, D106, D140, D141, D149, D161, D164,
 D186, D170, D210, D220, D223, D282, D225, D226, D235, D237, D238, D241, D242,
-D324, D325, D326, D327, D328, D329, D332, D334, D335, D336, D337.
+D324, D325, D326, D327, D328, D329, D332, D334, D335, D336, D337,
+D338, D339, D340.
 
 ## What this leaves out
 

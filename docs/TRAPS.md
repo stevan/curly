@@ -1258,6 +1258,23 @@ field (09).
 | T827 | `role A { field $fa = "A's field"; } role B { field $fb = "B's field"; my method get { $fb } method via { $self->&get } } class C :does(A, B) { }`, `C->new->via`; the same below a parent with a field, and over a sub-role with one (1) | `A's field`: the roles perl compiles a role's `my method` with the field's place in the role and never moves it, so in a class it reads, or changes, another's (`changed / B's field / changed` below a parent). Its other subs are moved | 17b | Refuse a field named in a role's `my method`, or in a sub with no name in one (D337) |
 | T828 | `my $x = "file"; class C { field $p1 = $x; field $x = "field"; field $q1 = $x; ... }`; the same in a role (2) | `file file field`, and plain 5.42 the same: once a default has named the file's `$x`, every default below it reads the file's, though the field is declared between; the methods read the field | 17a, 17b | Refuse a field named as a file variable that a default above it, of its origin, names (D337) |
 
+## Found proposing step 17c
+
+Run 2026-12-01 under perl 5.42.0, each a row of `briefs/claims17.py`
+(T829 to T835, `17c-copy`, `17c-new-odd`): what a blessed reference does,
+which the referee of representations translates a class into (D338), and
+what perl's `class` refuses. D338 to D340 answer them.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T829 | `my $s = bless [1, 2], "Stack"; my $r = \@$s;`, `ref $r`, `$r == $s`; `ref \@c` of a copy `@c = @$s`; the same of a hash and a scalar | `Stack`, `same`, `ARRAY`, `R`, `E`: the class is the referent's, so a new reference to the instance's array is the instance | 17c | Agree (D339): the class goes on the block, not on a reference; a deref of an instance is still an array, a hash, a scalar |
+| T830 | `my $f = sub { 42 }; my $s = bless $f, "Supplier"; ref $f`; then `bless $f, "Consumer"`, `ref $s`, `$s == $c` | `Supplier`, `Consumer`, `same`: `bless` changes the caller's code, and a second class takes the first object too | 17c | Wrap (D340): the instance is a new sub that calls the one given, so `ref $f` stays `CODE` (`T830-wrapped`) |
+| T831 | `package C { sub keys { 1 } sub t { ... keys %h } }`; the same with `push`; `class C { method keys { 1 } method t { ... keys %h } }` | `Ambiguous call resolved as CORE::keys()` and `CORE::push()` on stderr, then the builtin's result; under `class`, no warning. Within the sub's own body, no warning either (`T831-own-body`) | 17c | The referee installs each method once the program is compiled (D338), so the translation warns where `class` does; the builtin is the builtin in both |
+| T832 | `class X :repr(ARRAY) { }`, under perl 5.42 and the roles perl | `Unrecognized class attribute repr` | 17c | A referee of its own (D338) |
+| T833 | `my %h = (a => 1, a => 2)`; `my %g = (1, 2, 3)` | `2`, and 1 key, in silence; `Odd number of elements in hash assignment`, a warning, and 2 keys | 17c | Both a fault in a `HASH` representation's `new` (D340), as a `:param` given twice is (D187) |
+| T834 | `my $s = sub :isa(Supplier) () { 1 };` | `Invalid CODE attribute: isa(Supplier)`, at compile time (exit 2) | 17c | Cut (D340): `Supplier->new(sub ...)` |
+| T835 | `reftype` of a `class` instance and of a blessed scalar; the scalar printed; a blessed scalar that holds a reference, then a number (`T835-ref`) | `OBJECT`, `SCALAR`, `E=SCALAR(0x...)`; `REF`, then `SCALAR` | 17c | `reftype` is perl's (D339): `SCALAR`, or `REF` while the scalar holds a reference, as of any scalar's reference (T242); printed, D112's fault, as any reference |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only
