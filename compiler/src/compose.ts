@@ -175,7 +175,7 @@ export const compose = (program: Program): Program => {
     // The class the resolver reads (D332): its roles' items, then its own;
     // `init` the defaults of every field, in that order; the ADJUST blocks,
     // its own then its roles' in pre-order.
-    const build = (base: Class | Role, name: string, ownItems: readonly Item[], post: readonly Role[], pre: readonly Role[], keep: (r: Role, s: Sub) => boolean, extra: { role?: true; isa?: Attribute; does?: readonly Attribute[] }, init?: Sub): Class => {
+    const build = (base: Class | Role, name: string, ownItems: readonly Item[], post: readonly Role[], pre: readonly Role[], keep: (r: Role, s: Sub) => boolean, extra: { role?: true; isa?: Attribute; repr?: Attribute; does?: readonly Attribute[] }, init?: Sub): Class => {
         const copies = new Map<string, Item[]>();
         for (const r of post) copies.set(r.name, copy(r, name, s => keep(r, s)));
         const body: Item[] = [...post.flatMap(r => copies.get(r.name)!), ...ownItems];
@@ -184,7 +184,7 @@ export const compose = (program: Program): Program => {
         const defaults: Stmt[] = body.flatMap(b => (b.kind === 'field' && b.default !== undefined ? [{ kind: 'do' as const, expr: b.default, pos: b.pos }] : []));
         const first: Sub = init ?? { kind: 'sub', name: ' init', params: [], body: [], pos: base.pos, named: base.named, end: base.pos, method: { cls: name, how: 'init' } };
         return {
-            kind: 'class', name, ...(extra.isa ? { isa: extra.isa } : {}), ...(extra.does ? { does: extra.does } : {}),
+            kind: 'class', name, ...(extra.isa ? { isa: extra.isa } : {}), ...(extra.repr ? { repr: extra.repr } : {}), ...(extra.does ? { does: extra.does } : {}),
             body, init: { ...first, body: defaults }, pos: base.pos, named: base.named,
             ...(extra.role ? { role: true as const } : {}), roles: pre.map(r => r.name), adjusts,
         };
@@ -254,7 +254,7 @@ export const compose = (program: Program): Program => {
             const mineSub = own.get(s.name);
             return !(mineSub !== undefined && mineSub.method!.how === 'method');
         };
-        const made = build(c, c.name, c.body, post, pre, keep, { ...(c.isa ? { isa: c.isa } : {}), ...(c.does ? { does: c.does } : {}) }, c.init);
+        const made = build(c, c.name, c.body, post, pre, keep, { ...(c.isa ? { isa: c.isa } : {}), ...(c.repr ? { repr: c.repr } : {}), ...(c.does ? { does: c.does } : {}) }, c.init);
         const names = new Set<string>();
         const subs = new Set<string>();
         for (const b of made.body) if (b.kind === 'sub' && isPublic(b)) names.add(b.name);

@@ -1,0 +1,12 @@
+a,b,c 1 none | a,b
+1 2 gone
+strict,x Strict
+strict,x,y Strict strict,x
+Config sees a,b
+Config sees x
+Strict for Strict
+Strict again
+Config sees strict,x,y
+Strict for Strict
+Strict again
+b=2,c=3

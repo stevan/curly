@@ -262,15 +262,15 @@ test('a program given a stack of less than 8 MB does not start (D68)', () => {
 // header, 32 of rt_str, 3 bytes and a NUL, 60.
 test('an array in a slot keeps what it holds, and one a slot lets go is freed with its storage', () => {
     assert.deepEqual(run('arrays', 'kept-through'), { status: 0, output: [
-        'made: 3 on the heap, 3 made, 0 collections, 344 bytes held',
-        'collected: 2 on the heap, 3 made, 1 collections, 284 bytes held',
+        'made: 3 on the heap, 3 made, 0 collections, 352 bytes held',
+        'collected: 2 on the heap, 3 made, 1 collections, 292 bytes held',
         'ab1',
         'and again: 0 on the heap, 3 made, 2 collections, 0 bytes held', ''].join('\n') });
 });
 
 test('an array in no slot is collected, and one used after that is an internal error', () => {
     assert.deepEqual(run('arrays', 'dropped', { CURLY_GC_POISON: '1' }), { status: 2, output:
-        'collected: 0 on the heap, 1 made, 1 collections, 96 bytes held\ninternal: an array was used after it was collected at arrays.pl line 1.\n' });
+        'collected: 0 on the heap, 1 made, 1 collections, 104 bytes held\ninternal: an array was used after it was collected at arrays.pl line 1.\n' });
 });
 
 test("an array's values count against the cap, and an array holds no array", () => {
@@ -373,12 +373,12 @@ test("the sort machine asks for perl's pairs, in perl's order", () => {
 // and its first index 8 slots of 4 bytes, 32; `ab1` is 60, as above.
 test('a hash in a slot keeps its keys and values, and one a slot lets go is freed with its storage and its index', () => {
     assert.deepEqual(run('hash', 'kept-through'), { status: 0, output: [
-        'made: 4 on the heap, 4 made, 0 collections, 436 bytes held',
-        'collected: 3 on the heap, 4 made, 1 collections, 376 bytes held',
+        'made: 4 on the heap, 4 made, 0 collections, 444 bytes held',
+        'collected: 3 on the heap, 4 made, 1 collections, 384 bytes held',
         'ab2',
         'and again: 0 on the heap, 4 made, 2 collections, 0 bytes held', ''].join('\n') });
     assert.deepEqual(run('hash', 'dropped', { CURLY_GC_POISON: '1' }), { status: 2, output:
-        'collected: 0 on the heap, 1 made, 1 collections, 96 bytes held\ninternal: a hash was used after it was collected at hash.pl line 1.\n' });
+        'collected: 0 on the heap, 1 made, 1 collections, 104 bytes held\ninternal: a hash was used after it was collected at hash.pl line 1.\n' });
 });
 
 test('a key is a string, however it was given, and is made one once, as it is stored', () => {
@@ -405,11 +405,12 @@ test('ten thousand keys are each found, the deleted ones alone are gone, and the
 });
 
 // 5,000 keys: storage for 16,384 values, 262,144 bytes; an index of 16,384
-// slots, 65,536; the hash, 96; and the keys, 56 bytes and their digits and
-// a NUL each, 303,890: 631,666 in all.
+// slots, 65,536; the hash, 104 (8 of them since step 17c's class word);
+// and the keys, 56 bytes and their digits and a NUL each, 303,890: 631,674
+// in all.
 test("a hash's pairs and its index count against the cap", () => {
-    assert.deepEqual(run('hash', 'storage', { CURLY_HEAP_CAP: '631665' }), { status: 1, output: 'storing\nfault: out of memory at hash.pl line 1.\n' });
-    assert.deepEqual(run('hash', 'storage', { CURLY_HEAP_CAP: '631666' }), { status: 0, output: 'storing\nstored\n' });
+    assert.deepEqual(run('hash', 'storage', { CURLY_HEAP_CAP: '631673' }), { status: 1, output: 'storing\nfault: out of memory at hash.pl line 1.\n' });
+    assert.deepEqual(run('hash', 'storage', { CURLY_HEAP_CAP: '631674' }), { status: 0, output: 'storing\nstored\n' });
     // Without the index it would fit in 566,130.
     assert.deepEqual(run('hash', 'storage', { CURLY_HEAP_CAP: '600000' }), { status: 1, output: 'storing\nfault: out of memory at hash.pl line 1.\n' });
 });

@@ -601,3 +601,32 @@ The actors wait for step 29.
 
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).
+
+## Step 17c: representations (2026-12-01)
+
+Proposed from Stevan's sketch and taken whole (D338 to D340); the
+referee, a translation of each class with `:repr` into the blessed
+packages it means, built first (`tools/repr-referee/`, 19 tests of its
+own); the proposal and the referee reviewed by a reader who wrote
+neither (`docs/briefs/step17c-review/`, 11 findings: the referee gave an
+empty method the value 1, T836; the proposal's `CODE` wrapper would have
+made `__SUB__` the object, T837; perl's `isa` of a reftype's name, which
+17a got WRONG for a class named `OBJECT`, T838), answered by D341 and
+confirmed by Stevan, its refusal of a class named as a reftype built
+first. Then the build: `rt_array`'s `blessed`, `rt_repr_new`, the class
+lookups of `obj.c` for both kinds of object, `rt_code`'s unwrapping of a
+`CODE` instance; `:repr` parsed, D339 refused, `genNew` for such a
+class; the referee in `t/checks.py`'s oracle and `make checks`. Found in
+building: `compose.ts` dropped `:repr` in a program with a role (T4791).
+Tests: 7 `same`, 8 `fault`, 16 `refused`; every class test under ASan
+and UBSan, 306, none failed. Every block is 8 bytes larger.
+
+## Step 17c: the independent review of the build (2026-12-01)
+
+A reader who wrote neither the build nor the referee
+(`docs/briefs/step17c-build-review/`, 9 findings, 26 programs of attacks
+that held) found no WRONG and no crash, sanitizer or collector finding.
+D342 mends what it found: the referee's reading of a `/` after a
+subscript, its modules and its `isa`; `check.sh`'s test with no words;
+three untrue messages (T840, T841); the oracle's pattern; a fault message
+that cut a character. `\@$self` stays refused (Stevan, D342(e)).

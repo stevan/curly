@@ -1,0 +1,2 @@
+t/4907-repr-field-in-subclass.pl:6:19: field in class B, a subclass of a class whose representation is ARRAY: an instance is the array itself, with no place for a field (D339)
+exit: 1

@@ -374,6 +374,19 @@ export const HELD_PACKAGES: ReadonlySet<string> = new Set([
 // until the metaobject protocol shows them (D177).
 export const CORE_CLASSES: ReadonlySet<string> = new Set(['Object', 'Role', 'Class']);
 
+// The representations an instance may have (step 17c; D339), each named
+// as `reftype` names it.
+export const REPRESENTATIONS: ReadonlyMap<string, number> = new Map([['SCALAR', 1], ['ARRAY', 2], ['HASH', 3], ['CODE', 4]]);
+
+// What perl 5.42's sv_reftype can give, and Regexp, the class of qr//:
+// perl's `isa` is true of such a name for any object whose referent has that
+// reftype, whatever its class (`$o isa OBJECT` of every 17a object), so no
+// class or role is named one (D341, T838).
+export const REFTYPE_NAMES: ReadonlySet<string> = new Set([
+    'SCALAR', 'REF', 'ARRAY', 'HASH', 'CODE', 'GLOB', 'LVALUE', 'FORMAT', 'IO', 'VSTRING',
+    'REGEXP', 'INVLIST', 'OBJECT', 'UNKNOWN', 'Regexp',
+]);
+
 // The largest Unicode scalar value, and the surrogates, which aren't any
 // (D42).
 export const isScalarValue = (n: number): boolean => n >= 0 && n <= 0x10FFFF && !(n >= 0xD800 && n <= 0xDFFF);

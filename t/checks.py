@@ -3,11 +3,15 @@
 than remembered. `make checks` runs them all; `make oracle` and `make
 models` write what perl and the models say.
 
+  referee   tools/repr-referee/check.sh: the referee of representations
+            held to its own tests (D338).
   oracle    perl 5.42 ($CURLY_PERL) is the source of every expected
             output that perl can give (D10), and this holds each golden
             test to it, by the test's kind; a test that declares a role
             (a line that begins `role` and a capital) is the roles perl's
-            ($CURLY_PERL_ROLES, D334) in every one of them:
+            ($CURLY_PERL_ROLES, D334) in every one of them, and one with
+            a class whose representation is named (`:repr(`) is run as
+            tools/repr-referee/translate.pl writes it (D338):
               same     perl compiles the file without a word and runs it
                        with nothing on stderr; under eight hash seeds, each
                        of the full 256 bits, its stdout and exit status
@@ -101,6 +105,18 @@ PERL = shutil.which(os.environ.get('CURLY_PERL', 'perl')) or os.environ.get('CUR
 # a test that declares a role and for nothing else.
 PERL_ROLES = os.environ.get('CURLY_PERL_ROLES', '/opt/perl-5.42-roles/bin/perl')
 ROLE_DECLARED = re.compile(r'^role\s+[A-Z]', re.M)
+
+# The referee of representations (D338): a test with a class whose
+# representation is named is translated by tools/repr-referee/translate.pl
+# into the blessed packages it means, and the oracle runs that.
+REPR_DECLARED = re.compile(r'^class\s+[A-Z][\w:]*[^{\n]*:repr\(', re.M)
+TRANSLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'repr-referee', 'translate.pl')
+
+def has_repr(path):
+    try:
+        return REPR_DECLARED.search(open(path, encoding='utf-8').read()) is not None
+    except (OSError, UnicodeDecodeError):
+        return False
 
 def oracle_for(path):
     """The perl that referees a test: the roles perl when it declares a
@@ -345,7 +361,26 @@ def run_perl(flags, path, hdr, seed, limit):
     env = {**program_environment(hdr), 'PERL_HASH_SEED': str(seed)}
     perl = shutil_which(oracle_for(path))
     with run_dir(path, hdr) as d:
-        return run_capped([perl, *flags, path, *words(hdr.get('args', ''))], env, printf_b(hdr.get('stdin', '')), limit, cwd=d)
+        if not has_repr(path):
+            return run_capped([perl, *flags, path, *words(hdr.get('args', ''))], env, printf_b(hdr.get('stdin', '')), limit, cwd=d)
+        # (D338: translated, by perl 5.42, outside the run's directory so
+        # that a test that lists it sees its own files; a `#line` keeps the
+        # test's path in every message. A translation refused is the run.)
+        import tempfile
+        t = subprocess.run([shutil_which(PERL), os.path.abspath(TRANSLATE), path], capture_output=True, cwd=d, timeout=limit)
+        if t.returncode != 0:
+            return subprocess.CompletedProcess([PERL, TRANSLATE, path], t.returncode, t.stdout, t.stderr)
+        with tempfile.NamedTemporaryFile(prefix='curly-repr-', suffix='.pl', delete=False) as f:
+            f.write(t.stdout)
+        try:
+            r = run_capped([perl, *flags, f.name, *words(hdr.get('args', ''))], env, printf_b(hdr.get('stdin', '')), limit, cwd=d)
+        finally:
+            os.unlink(f.name)
+        # (perl names the file it was given where no `#line` reaches, as
+        # `-c`'s `syntax OK` does: the test's path, as for any test.)
+        if r is not None:
+            r = subprocess.CompletedProcess(r.args, r.returncode, r.stdout.replace(f.name.encode(), path.encode()), r.stderr.replace(f.name.encode(), path.encode()))
+        return r
 
 def shutil_which(program):
     """The program by its whole path: it is run from another directory,
@@ -1187,6 +1222,17 @@ def check_grey_bench():
         bad = [f'grey-bench: tools/grey-bench.py --check exited {r.returncode}: {r.stderr.strip()[:300]}']
     return bad
 
+def check_referee():
+    """The referee of representations (D338) held to its own tests: each
+    program beside the blessed packages written by hand."""
+    env = {**os.environ, 'CURLY_PERL': PERL, 'CURLY_PERL_ROLES': PERL_ROLES}
+    r = subprocess.run(['sh', 'tools/repr-referee/check.sh'], capture_output=True, text=True, env=env)
+    last = (r.stdout.strip().splitlines() or [''])[-1]
+    print(f'referee: tools/repr-referee/check.sh, {last}')
+    if r.returncode == 0:
+        return []
+    return [f'referee: {l}' for l in r.stdout.splitlines() if l.startswith('FAIL')] or [f'referee: check.sh exited {r.returncode}: {r.stderr.strip()[:300]}']
+
 def main(argv):
     os.chdir(ROOT)
     # One runtime for every program the checks compile, built by the
@@ -1224,8 +1270,10 @@ def main_(argv):
         bad = check_grey_bench()
     elif what == 'steps':
         bad = check_steps()
+    elif what == 'referee':
+        bad = check_referee()
     elif what == 'all':
-        bad = check_models() + check_tests() + check_oracle() + check_census() + check_differences() + check_grey_bench() + check_steps()
+        bad = check_models() + check_tests() + check_referee() + check_oracle() + check_census() + check_differences() + check_grey_bench() + check_steps()
     else:
         sys.exit(__doc__)
     for b in bad:

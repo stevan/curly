@@ -30,6 +30,15 @@
 #define CLASS_TABLE 6
 
 #define UNDEF_OBJECT "undef where an object is wanted"
+
+// How many of a string's bytes a message shows, at most `max`, never
+// cutting a character in two (step 17c's build review, finding 9): a cut
+// before a byte that continues a character moves back to its start.
+static int shown(const rt_str *s, uint64_t max) {
+    uint64_t n = s->len > max ? max : s->len;
+    while (n > 0 && n < s->len && ((unsigned char)s->bytes[n] & 0xC0) == 0x80) n--;
+    return (int)n;
+}
 #define NOT_OBJECT "not an object"
 
 static rt_value fn_value(rt_code_fn fn) {
@@ -110,7 +119,28 @@ rt_value rt_object_new(rt_ctx *cx, rt_value cls) {
     return o;
 }
 
+// An instance with a representation (step 17c; D339): a reference whose
+// block holds its class.
+static int repr_instance(rt_value v) {
+    return (v.tag == RT_TAG_AREF || v.tag == RT_TAG_HREF || v.tag == RT_TAG_SREF || v.tag == RT_TAG_CODE)
+        && !v.as.a->dead && v.as.a->blessed != NULL;
+}
+
+// The class of an object, of either kind, as a value; undef for what is
+// no object.
+static rt_value class_value(rt_value v) {
+    if (v.tag == RT_TAG_OBJ) return v.as.a->items[CLASS_OF];
+    if (repr_instance(v)) {
+        rt_value c;
+        c.tag = RT_TAG_OBJ;
+        c.as.a = v.as.a->blessed;
+        return c;
+    }
+    return rt_undef();
+}
+
 static rt_array *class_of(rt_ctx *cx, rt_value obj) {
+    if (repr_instance(obj)) return instance_of(cx, class_value(obj));
     return instance_of(cx, instance_of(cx, obj)->items[CLASS_OF]);
 }
 
@@ -120,7 +150,7 @@ static rt_array *class_of(rt_ctx *cx, rt_value obj) {
 // 17-unblessed, 17-missing).
 rt_code_fn rt_method(rt_ctx *cx, rt_value v, int64_t id, const char *name) {
     if (v.tag == RT_TAG_UNDEF) rt_fault(cx, UNDEF_OBJECT);
-    if (v.tag != RT_TAG_OBJ) {
+    if (v.tag != RT_TAG_OBJ && !repr_instance(v)) {
         if (!a_scalar(v.tag)) rt_fault(cx, "not a value");
         rt_fault(cx, NOT_OBJECT);
     }
@@ -129,7 +159,7 @@ rt_code_fn rt_method(rt_ctx *cx, rt_value v, int64_t id, const char *name) {
     if (f.tag != RT_TAG_FN) {
         char what[600];
         const rt_str *cls = c->items[CLASS_NAME].as.s;
-        snprintf(what, sizeof what, "an object of %.*s has no method %.300s", (int)(cls->len > 250 ? 250 : cls->len), cls->bytes, name);
+        snprintf(what, sizeof what, "an object of %.*s has no method %.300s", shown(cls, 250), cls->bytes, name);
         rt_fault(cx, what);
     }
     return (rt_code_fn)(uintptr_t)f.as.bits;
@@ -152,9 +182,10 @@ rt_value rt_class_name(rt_ctx *cx, rt_value obj) {
 // else is false, as perl has it (17-isa).
 rt_value rt_isa(rt_ctx *cx, rt_value v, rt_value cls) {
     if (!a_scalar(v.tag)) rt_fault(cx, "not a value");
-    if (v.tag != RT_TAG_OBJ) return rt_bool(0);
+    rt_value of = class_value(v);
+    if (of.tag != RT_TAG_OBJ) return rt_bool(0);
     rt_array *want = instance_of(cx, cls);
-    for (rt_value c = instance_of(cx, v)->items[CLASS_OF]; c.tag == RT_TAG_OBJ; c = instance_of(cx, c)->items[CLASS_PARENT]) {
+    for (rt_value c = of; c.tag == RT_TAG_OBJ; c = instance_of(cx, c)->items[CLASS_PARENT]) {
         if (c.as.a == want) return rt_bool(1);
     }
     return rt_bool(0);
@@ -187,9 +218,10 @@ void rt_class_does(rt_ctx *cx, rt_value cls, rt_value role) {
 rt_value rt_does(rt_ctx *cx, rt_value v, rt_value role) {
     if (!a_scalar(v.tag)) rt_fault(cx, "not a value");
     if (v.tag == RT_TAG_UNDEF) return rt_bool(0);
-    if (v.tag != RT_TAG_OBJ) rt_fault(cx, "does of what is no object: only an object, or undef, does a role");
+    rt_value of = class_value(v);
+    if (of.tag != RT_TAG_OBJ) rt_fault(cx, "does of what is no object: only an object, or undef, does a role");
     rt_array *want = instance_of(cx, role);
-    for (rt_value c = instance_of(cx, v)->items[CLASS_OF]; c.tag == RT_TAG_OBJ; c = instance_of(cx, c)->items[CLASS_PARENT]) {
+    for (rt_value c = of; c.tag == RT_TAG_OBJ; c = instance_of(cx, c)->items[CLASS_PARENT]) {
         rt_value list = instance_of(cx, c)->items[CLASS_DOES];
         if (list.tag == RT_TAG_UNDEF) continue;
         for (uint64_t k = 0; k < list.as.a->count; k++) {
@@ -204,7 +236,7 @@ static const rt_str STR_OBJECT = { 6, 6, "OBJECT", RT_STR_CONSTANT };
 // `blessed`: an object's class's name, and undef for anything else.
 rt_value rt_blessed(rt_ctx *cx, rt_value v) {
     if (!a_scalar(v.tag)) rt_fault(cx, "not a value");
-    return v.tag == RT_TAG_OBJ ? rt_class_name(cx, v) : rt_undef();
+    return v.tag == RT_TAG_OBJ || repr_instance(v) ? rt_class_name(cx, v) : rt_undef();
 }
 
 // `reftype`: what a reference is, OBJECT for an object, and undef for
@@ -213,7 +245,9 @@ rt_value rt_blessed(rt_ctx *cx, rt_value v) {
 rt_value rt_reftype(rt_ctx *cx, rt_value v) {
     if (!a_scalar(v.tag)) rt_fault(cx, "not a value");
     if (v.tag == RT_TAG_OBJ) return rt_string(&STR_OBJECT);
-    if (rt_ref_tag(v.tag)) return rt_ref(cx, v);
+    // An instance with a representation is what its block is (T835):
+    // SCALAR, or REF while it holds a reference, ARRAY, HASH or CODE.
+    if (rt_ref_tag(v.tag)) return rt_reftype_of(cx, v);
     return rt_undef();
 }
 
@@ -250,7 +284,7 @@ void rt_new_args(rt_ctx *cx, const char *cls, int64_t argc, rt_value **argv, rt_
         for (int64_t k = 0; k < count; k++) {
             if (names[k]->len == s->len && memcmp(names[k]->bytes, s->bytes, s->len) == 0) found = k;
         }
-        int len = (int)(s->len > 200 ? 200 : s->len);
+        int len = shown(s, 200);
         if (found < 0) {
             snprintf(what, sizeof what, "%.300s->new was given %.*s, which is no parameter of %.300s", cls, len, s->bytes, cls);
             rt_fault(cx, what);
@@ -267,4 +301,66 @@ void rt_new_args(rt_ctx *cx, const char *cls, int64_t argc, rt_value **argv, rt_
             rt_fault(cx, what);
         }
     }
+}
+
+// An instance with a representation (step 17c; D339, D340, D341): a new
+// block of the kind, a copy of what `new` was given, its class its own.
+// `SCALAR` takes one value and `CODE` one code reference, held as given
+// (the innermost, for an instance of an instance, T837); `ARRAY` any list;
+// `HASH` keys and values by turns, each key once, with every hash's faults
+// besides. The faults of the count come before anything is made. The
+// block is put in `place`, a slot of the caller's, as it is made, so that
+// a key the hash allocates leaves it reached; the rest is storage.
+void rt_repr_new(rt_ctx *cx, rt_value *place, rt_value cls, int64_t kind, int64_t argc, rt_value **argv, rt_value *flat) {
+    rt_array *c = instance_of(cx, cls);
+    const rt_str *name = c->items[CLASS_NAME].as.s;
+    int len = shown(name, 250);
+    char what[700];
+#define ARG(n) (flat != NULL ? flat[(n)] : *argv[(n)])
+    if ((kind == RT_REPR_SCALAR || kind == RT_REPR_CODE) && argc != 1) {
+        snprintf(what, sizeof what, "%.*s->new takes one %s, not %lld (D340)", len, name->bytes,
+                 kind == RT_REPR_SCALAR ? "value, its SCALAR's" : "code reference, its CODE's", (long long)argc);
+        rt_fault(cx, what);
+    }
+    if (kind == RT_REPR_CODE && ARG(0).tag != RT_TAG_CODE) {
+        snprintf(what, sizeof what, "%.*s->new takes a code reference, its CODE's (D340)", len, name->bytes);
+        rt_fault(cx, what);
+    }
+    if (kind == RT_REPR_HASH && argc % 2 != 0) {
+        snprintf(what, sizeof what, "an odd number of arguments for %.*s->new: a HASH's are keys and values by turns (D340)", len, name->bytes);
+        rt_fault(cx, what);
+    }
+    rt_value b = rt_array_new(cx);
+    b.as.a->blessed = c;
+    switch (kind) {
+    case RT_REPR_SCALAR: b.tag = RT_TAG_SREF; break;
+    case RT_REPR_ARRAY: b.tag = RT_TAG_AREF; break;
+    case RT_REPR_HASH: b.tag = RT_TAG_HREF; break;
+    case RT_REPR_CODE: b.tag = RT_TAG_CODE; break;
+    default: rt_internal(cx, "a representation that is none of the four");
+    }
+    *place = b;
+    if (kind == RT_REPR_CODE) {
+        rt_value code = ARG(0);
+        if (code.as.a->blessed != NULL && code.as.a->count == 1 && code.as.a->items[0].tag == RT_TAG_CODE) code = code.as.a->items[0];
+        append(cx, b.as.a, code);
+        return;
+    }
+    if (kind == RT_REPR_HASH) {
+        rt_value h = b;
+        h.tag = RT_TAG_HASH;
+        for (int64_t n = 0; n + 1 < argc; n += 2) {
+            scratch number;
+            const rt_str *key = to_str(cx, ARG(n), &number);
+            if (hash_find(cx, h.as.a, key) >= 0) {
+                snprintf(what, sizeof what, "%.*s->new was given the key %.*s twice (D340)", len, name->bytes, shown(key, 200), key->bytes);
+                rt_fault(cx, what);
+            }
+            int64_t pair = hash_make(cx, h, ARG(n));
+            h.as.a->items[2 * pair + 1] = scalar(cx, ARG(n + 1));
+        }
+        return;
+    }
+    for (int64_t n = 0; n < argc; n++) append(cx, b.as.a, scalar(cx, ARG(n)));
+#undef ARG
 }

@@ -1258,6 +1258,52 @@ field (09).
 | T827 | `role A { field $fa = "A's field"; } role B { field $fb = "B's field"; my method get { $fb } method via { $self->&get } } class C :does(A, B) { }`, `C->new->via`; the same below a parent with a field, and over a sub-role with one (1) | `A's field`: the roles perl compiles a role's `my method` with the field's place in the role and never moves it, so in a class it reads, or changes, another's (`changed / B's field / changed` below a parent). Its other subs are moved | 17b | Refuse a field named in a role's `my method`, or in a sub with no name in one (D337) |
 | T828 | `my $x = "file"; class C { field $p1 = $x; field $x = "field"; field $q1 = $x; ... }`; the same in a role (2) | `file file field`, and plain 5.42 the same: once a default has named the file's `$x`, every default below it reads the file's, though the field is declared between; the methods read the field | 17a, 17b | Refuse a field named as a file variable that a default above it, of its origin, names (D337) |
 
+## Found proposing step 17c
+
+Run 2026-12-01 under perl 5.42.0, each a row of `briefs/claims17.py`
+(T829 to T835, `17c-copy`, `17c-new-odd`): what a blessed reference does,
+which the referee of representations translates a class into (D338), and
+what perl's `class` refuses. D338 to D340 answer them.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T829 | `my $s = bless [1, 2], "Stack"; my $r = \@$s;`, `ref $r`, `$r == $s`; `ref \@c` of a copy `@c = @$s`; the same of a hash and a scalar | `Stack`, `same`, `ARRAY`, `R`, `E`: the class is the referent's, so a new reference to the instance's array is the instance | 17c | Agree (D339): the class goes on the block, not on a reference; a deref of an instance is still an array, a hash, a scalar |
+| T830 | `my $f = sub { 42 }; my $s = bless $f, "Supplier"; ref $f`; then `bless $f, "Consumer"`, `ref $s`, `$s == $c` | `Supplier`, `Consumer`, `same`: `bless` changes the caller's code, and a second class takes the first object too | 17c | Wrap (D340): the instance is a new sub that calls the one given, so `ref $f` stays `CODE` (`T830-wrapped`) |
+| T831 | `package C { sub keys { 1 } sub t { ... keys %h } }`; the same with `push`; `class C { method keys { 1 } method t { ... keys %h } }` | `Ambiguous call resolved as CORE::keys()` and `CORE::push()` on stderr, then the builtin's result; under `class`, no warning. Within the sub's own body, no warning either (`T831-own-body`) | 17c | The referee installs each method once the program is compiled (D338), so the translation warns where `class` does; the builtin is the builtin in both |
+| T832 | `class X :repr(ARRAY) { }`, under perl 5.42 and the roles perl | `Unrecognized class attribute repr` | 17c | A referee of its own (D338) |
+| T833 | `my %h = (a => 1, a => 2)`; `my %g = (1, 2, 3)` | `2`, and 1 key, in silence; `Odd number of elements in hash assignment`, a warning, and 2 keys | 17c | Both a fault in a `HASH` representation's `new` (D340), as a `:param` given twice is (D187) |
+| T834 | `my $s = sub :isa(Supplier) () { 1 };` | `Invalid CODE attribute: isa(Supplier)`, at compile time (exit 2) | 17c | Cut (D340): `Supplier->new(sub ...)` |
+| T835 | `reftype` of a `class` instance and of a blessed scalar; the scalar printed; a blessed scalar that holds a reference, then a number (`T835-ref`) | `OBJECT`, `SCALAR`, `E=SCALAR(0x...)`; `REF`, then `SCALAR` | 17c | `reftype` is perl's (D339): `SCALAR`, or `REF` while the scalar holds a reference, as of any scalar's reference (T242); printed, D112's fault, as any reference |
+
+## Found by the review of step 17c's proposal
+
+A reader who did not write the proposal or the referee, given them and
+perl (`briefs/step17c-review/FINDINGS.md`, 11 findings, each program
+beside it; each statement a row of `briefs/claims17.py`). D341 answers
+them. Findings 4 to 9 were the referee's scanner and words, mended in
+`tools/repr-referee/` and tested there.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T836 | `method hook () { }` (and an empty `my method`, a body of `;`), its list counted and its one value tested (1) | `0`, `undef`, by the blessed package and perl's `class` alike; **the referee printed `1`, `defined: 1`**: its check of the instance was the body's last statement | 17c | The referee's mistake, mended (D341): its check gives back nothing |
+| T837 | `my $f; $f = sub { ref(__SUB__) . " " . (__SUB__ == $f ? "f" : "not f") }`, called itself, through a `CODE` instance, and through an instance of an instance (2) | `CODE f` three times: `goto &$f` leaves `$f` running, so `__SUB__` is the code given | 17c | Agree (D341): the instance holds the code given and a call through it calls that, with it as `self`; an instance of an instance holds the innermost code. A copy of the function and its captures would print `Supplier not f` |
+| T838 | A blessed array `isa ARRAY`, an unblessed one; a blessed scalar holding a reference `isa REF` and `isa SCALAR`; a blessed sub `isa CODE`; `class OBJECT { } class A { }`, `A->new isa OBJECT` and `isa main::OBJECT`; `ref(ARRAY->new)` of `class ARRAY` (3) | `y n y n y`; `yes no`; `ARRAY`: `isa` is true of a name that is the referent's reftype, whatever the class, and `ref` of a class named as one is that name. **17a prints `no` for `A->new isa OBJECT` today** | 17a, 17c | Refuse a class named as a reftype (D341), as D177 refuses `Object`; the refusal of `isa` of an unknown name no longer says perl gives false |
+| T839 | `my $k; my %h = ($k, 1)` (10) | warns `Use of uninitialized value $k in list assignment`, and the key is `""` | 17c | A `HASH` representation's keys have every hash's faults (D341): undef, or a reference (D112) |
+
+## Found by the review of step 17c's build
+
+A reader who did not write the build, given it, the decisions and perl
+(`briefs/step17c-build-review/FINDINGS.md`, 9 findings, its programs
+beside it, 26 of them attacks that held; each statement here a row of
+`briefs/claims17.py`). **It found no WRONG**, and no crash, sanitizer or
+collector finding; what it found were the referee's misreadings, untrue
+messages and holes in the checks. D342 answers them.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T840 | `my $r = [1, 2]`: `\$r->@*`, `\@{$r}`, `\$r->@[0, 1]` each into an array, counted; `\%$h`; `\@$s` of a blessed array (2) | `1`, `1`, `2`; the one reference is `$r` itself (`same`), and of a blessed array is the object (`1 Stack same`); only the slice is a list of a reference to each element (`SCALAR`) | 13b, 17c | Refused as before (D110), with a true message (D342): 13b said perl makes a list of a reference to each element, true of a slice alone. The whole forms stay refused (Stevan, D342(e)) |
+| T841 | `$r isa UNIVERSAL`, `$r isa main::Row` of a `Row`, `qr/x/ isa Regexp`, `[] isa UNIVERSAL`, `$r isa Nope` (3) | `1 1 1 0 0`: perl's `isa` is true of UNIVERSAL for every object, and of a class's name written with `main::` | 17a | Refused as before, with true messages (D342): no more "perl gives false for any other name"; `Regexp` is named the class of `qr//`, not a reftype |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only

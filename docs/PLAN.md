@@ -56,7 +56,7 @@ browser's Steps view.
 | 16 | Strings, the rest, and 16d | built |
 | 17a | Classes, as perl 5.42 has them, and class methods | built |
 | 17b | Roles | built |
-| 17c | Representations and the construction protocol | next |
+| 17c | Representations and the construction protocol | built |
 | 18 | Modules | outlined |
 | 18b | Foreign functions (D329) | outlined |
 | 19 | Regexes: matching | built |
@@ -384,7 +384,8 @@ three minutes on four cores), and names it `CURLY_PERL_ROLES`.
 - **17b, roles**: `role`, `:does`, composition by the algebra.
   Referee: the roles perl (D181, D186), built (`tools/perl-roles/`).
 - **17c, representations and the construction protocol** (D180).
-  Referee: to be proposed.
+  Referee: a translation to blessed packages, run by perl 5.42 (D338,
+  `tools/repr-referee/`).
 
 Step 27 keeps whatever of roles 17b does not take, and step 28 the
 API (D183).
@@ -591,13 +592,11 @@ The rows of T400 to T421; the ones that would print what perl doesn't:
 
 **17b, roles**: built, on D332 to D337 (below, "17b, as built").
 
-**17c, representations and the construction protocol** (D180): no
-perl has them, so the sub-step's first question is its referee. The
-options to weigh then: the instance made by `:repr(...)` or by a
-method of `p5-UNIVERSAL-Object`'s (`REPR`, `CREATE`), with `Cor`'s
-planned `:REPR` for its spelling; a patch to the roles perl, as roles
-had, so that perl referees it; or a model of its own (D5). Nothing of
-17c is proposed yet.
+**17c, representations and the construction protocol** (D180):
+built, on D338 to D341 (below, "17c, as built"). The options weighed for the referee were a translation to
+blessed packages (taken, D338), a patch to the roles perl, and a model
+of its own (D5); for the protocol, `p5-UNIVERSAL-Object`'s methods
+(`REPR`, `CREATE`), left out until a program needs one (D340).
 
 ##### In the runtime and the compiler, 17a
 
@@ -761,7 +760,11 @@ Built. The account ("17a, as built", and "What the independent review found (17a
 
 #### 17b, as built
 
-Built (D332 to D337). The proposal, its review, the mending of the roles perl and the account ("17b, as built") are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under step 17. 17c (representations) is not built and is above.
+Built (D332 to D337). The proposal, its review, the mending of the roles perl and the account ("17b, as built") are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under step 17.
+
+#### 17c, as built
+
+Built (D338 to D341). The proposal, its review and the account ("17c, as built") are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under step 17.
 
 ### 18. Modules
 

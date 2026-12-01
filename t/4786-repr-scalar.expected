@@ -1,0 +1,8 @@
+16 10
+1 16
+REF 3
+SCALAR 7 Box
+undef
+step 1 fine
+Failure: failed: step 2
+a Failure

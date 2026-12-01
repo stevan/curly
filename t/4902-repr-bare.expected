@@ -1,0 +1,2 @@
+t/4902-repr-bare.pl:5:12: :repr takes its representation in brackets, :repr(ARRAY) (D339)
+exit: 1

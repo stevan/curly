@@ -142,7 +142,17 @@ static const rt_str STR_GLOB = { 4, 4, "GLOB", RT_STR_CONSTANT };
 
 // A reference to a scalar is SCALAR, or REF when the scalar holds a
 // reference now (T242).
+static rt_value rt_reftype_of(rt_ctx *cx, rt_value v);
+
 rt_value rt_ref(rt_ctx *cx, rt_value v) {
+    // An instance with a representation (step 17c): its class's name.
+    if (rt_ref_tag(v.tag) && v.as.a->blessed != NULL) return rt_class_name(cx, v);
+    return rt_reftype_of(cx, v);
+}
+
+// What a reference is to, whatever its class: `ref` of a reference that is
+// no instance, and `reftype` of every reference.
+static rt_value rt_reftype_of(rt_ctx *cx, rt_value v) {
     if (v.tag == RT_TAG_AREF) return rt_string(&STR_ARRAY);
     if (v.tag == RT_TAG_HREF) return rt_string(&STR_HASH);
     if (v.tag == RT_TAG_SREF) return rt_string(is_ref(RT_CELL(v)) ? &STR_REF : &STR_SCALAR);
@@ -205,6 +215,11 @@ rt_value rt_code(rt_ctx *cx, rt_value v) {
         if (!a_scalar(v.tag)) rt_fault(cx, "not a value");
         rt_fault(cx, NOT_SUB);
     }
+    // A `CODE` instance (step 17c; D341, T837) holds the code it was given,
+    // and a call through it is a call of that code, which is then the
+    // reference the call was made through: `__SUB__` is it, as under perl's
+    // `goto &$f`.
+    if (v.as.a->blessed != NULL && !v.as.a->dead && v.as.a->count == 1 && v.as.a->items[0].tag == RT_TAG_CODE) v = v.as.a->items[0];
     if (v.as.a->dead || v.as.a->count == 0 || v.as.a->items[0].tag != RT_TAG_FN) rt_internal(cx, "a sub's reference that holds no sub");
     return v;
 }

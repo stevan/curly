@@ -225,6 +225,7 @@ void rt_collect(rt_ctx *cx) {
     while (cx->marking > 0) {
         rt_array *a = cx->marks[--cx->marking];
         for (uint64_t n = 0; n < a->count; n++) mark(cx, a->items[n]);
+        if (a->blessed != NULL) mark_container(cx, a->blessed);
     }
     // A handle nothing reached: its file is closed, what was written to
     // it written (step 21b, D276).
@@ -254,6 +255,7 @@ void rt_collect(rt_ctx *cx) {
             a->items = NULL;
             a->index = NULL;
             a->count = a->room = a->slots = a->front = 0;
+            a->blessed = NULL;
             a->dead = 1;
         } else {
             // A buffer's bytes are poisoned with it; a header of one has none.
@@ -1455,6 +1457,7 @@ rt_value rt_array_new(rt_ctx *cx) {
     a->index = NULL;
     a->dead = 0;
     a->frozen = 0;
+    a->blessed = NULL;
     rt_value v;
     v.tag = RT_TAG_ARRAY;
     v.as.a = a;

@@ -462,6 +462,7 @@ quiet has met few of them.
 | `/b+&(?:a{2}){2}/`, a count of a string inside a group repeated at least twice: perl 5.42 says no to strings it matches, a bug of its own; and a lazy quantifier with a character past U+00FF, where its answer goes by how it keeps the string | Refused, both: `(?:aa){2}` says the first | accident | rarely | strings | D239 |
 | `[aeiou.]`, a class with `:`, `=` or `.` and three letters in a row, or one of the three twice: perl warns of some, by likeness to `[:alpha:]` | Refused: write `\.` | accident | rarely | strings | D239 |
 | `!$x =~ /a/` is `(!$x) =~ /a/`; `@a =~ /x/` matches the count | Refused | accident | rarely | strings | D234 |
+| A class named `ARRAY`, `HASH`, `CODE`, `OBJECT`, `REF` or another name perl gives as a reftype | Refused: perl's `isa` is true of such a name for every instance of that reftype, and `ref` of the object is that name (a guess at how often: rarely, and by accident) | accident | rarely | objects | D341 |
 
 The thread through the last six rows: **in perl a value remembers
 what was done with it, and in Curly a value has no past.** `my $x =
@@ -558,13 +559,17 @@ full when its step is, and its rows join the sections above then.
 - **Numbers and time, 22d** (D200): `localtime`, `gmtime`, `sleep`,
   `times`, `use integer`, `ceil` and `floor`. 22a to 22c are built.
 - **Objects, the rest** (step 17; D19). 17a is built, and its rows
-  are in the sections above; what follows is 17b and 17c. `class` as 5.42 has it, on a core
+  are in the sections above; what follows is 17b and 17c, built too. `class` as 5.42 has it, on a core
   the runtime holds, `Object`, `Role` and `Class`, of which every
   class and role is an instance (D182). Roles are wanted, and perl
   5.42 has none: an exception to D2 (D5), refereed by a perl with
   Stevan's roles (D181). Instances that are a scalar or an array as
   well as a hash, with a construction protocol a class can hook
-  (D180); no `DEMOLISH` for now (D184); split into sub-steps (D185).
+  (D180), built at 17c as `:repr(SCALAR|ARRAY|HASH|CODE)` on a class
+  with no fields, `new` copying what it is given, and the hooks left out
+  (D338 to D341): no loss, perl's `class` having none, and to someone
+  who blesses references, the same objects under another spelling;
+  no `DEMOLISH` for now (D184); split into sub-steps (D185).
   A metaobject protocol (step 28) that looks at a class while the
   program runs and never changes it (D183). What a Perl programmer of
   `class` will meet at 17a: a class's block holds `field`, `method`,
@@ -584,8 +589,8 @@ full when its step is, and its rows join the sections above then.
   constructor that warns or guesses, a package that shows through, a
   mistake that is only a warning: so a `:param` given twice to `new`
   is a fault, where perl lets the last win (D187), and the order of
-  construction stays perl's two passes until 17c takes it up with the
-  construction protocol (D187). Roles are built (17b) and no loss,
+  construction stays perl's two passes, 17c leaving the construction
+  protocol's hooks out (D187, D340). Roles are built (17b) and no loss,
   perl 5.42 having none; what someone who knows the roles perl will meet
   is a row above, and a role a parent already does, or a parameter's name
   twice among a class's roles, refused where that perl runs code twice or
@@ -610,7 +615,8 @@ decisions since retired.
 D1, D3, D4, D6, D7, D8, D9, D10, D11, D25, D28, D29, D30, D31, D32,
 D64, D71, D86, D90, D94, D96, D97, D98, D106, D140, D141, D149, D161, D164,
 D186, D170, D210, D220, D223, D282, D225, D226, D235, D237, D238, D241, D242,
-D324, D325, D326, D327, D328, D329, D332, D334, D335, D336, D337.
+D324, D325, D326, D327, D328, D329, D332, D334, D335, D336, D337,
+D338, D339, D340, D342.
 
 ## What this leaves out
 

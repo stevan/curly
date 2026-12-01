@@ -1,0 +1,2 @@
+t/4909-repr-sub-isa.pl:5:13: after sub comes its signature or its block, found ':': a prototype or an attribute is not in the language (D165)
+exit: 1

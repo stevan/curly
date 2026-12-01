@@ -1,0 +1,2 @@
+t/4771-reftype-class-array.pl:5:7: class ARRAY: ARRAY is a name perl gives as a reftype, and its isa is true of it for any object of that reftype, whatever the class (D341, T838)
+exit: 1

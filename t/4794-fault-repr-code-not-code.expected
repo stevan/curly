@@ -1,0 +1,3 @@
+before
+fault: Supplier->new takes a code reference, its CODE's (D340) at t/4794-fault-repr-code-not-code.pl line 7.
+exit: 1

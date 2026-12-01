@@ -1,0 +1,2 @@
+t/4905-repr-isa-plain.pl:6:15: :repr(ARRAY) beside :isa: a representation is a root class's, and a subclass has its parent's (D339)
+exit: 1

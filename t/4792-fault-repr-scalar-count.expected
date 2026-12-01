@@ -1,0 +1,3 @@
+before
+fault: Box->new takes one value, its SCALAR's, not 2 (D340) at t/4792-fault-repr-scalar-count.pl line 7.
+exit: 1

@@ -1,0 +1,2 @@
+t/4906-repr-field.pl:5:23: field in class A, whose representation is HASH: an instance is the hash itself, with no place for a field (D339)
+exit: 1
