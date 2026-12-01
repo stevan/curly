@@ -1301,7 +1301,7 @@ messages and holes in the checks. D342 answers them.
 
 | | Program | perl prints | Step | Way out |
 |---|---|---|---|---|
-| T840 | `my $r = [1, 2]`: `\$r->@*`, `\@{$r}`, `\$r->@[0, 1]` each into an array, counted; `\%$h`; `\@$s` of a blessed array (2) | `1`, `1`, `2`; the one reference is `$r` itself (`same`), and of a blessed array is the object (`1 Stack same`); only the slice is a list of a reference to each element (`SCALAR`) | 13b, 17c | Refused as before (D110), with a true message (D342): 13b said perl makes a list of a reference to each element, true of a slice alone. Whether to take the whole forms in is Stevan's (D342) |
+| T840 | `my $r = [1, 2]`: `\$r->@*`, `\@{$r}`, `\$r->@[0, 1]` each into an array, counted; `\%$h`; `\@$s` of a blessed array (2) | `1`, `1`, `2`; the one reference is `$r` itself (`same`), and of a blessed array is the object (`1 Stack same`); only the slice is a list of a reference to each element (`SCALAR`) | 13b, 17c | Refused as before (D110), with a true message (D342): 13b said perl makes a list of a reference to each element, true of a slice alone. The whole forms stay refused (Stevan, D342(e)) |
 | T841 | `$r isa UNIVERSAL`, `$r isa main::Row` of a `Row`, `qr/x/ isa Regexp`, `[] isa UNIVERSAL`, `$r isa Nope` (3) | `1 1 1 0 0`: perl's `isa` is true of UNIVERSAL for every object, and of a class's name written with `main::` | 17a | Refused as before, with true messages (D342): no more "perl gives false for any other name"; `Regexp` is named the class of `qr//`, not a reftype |
 
 ## The checks themselves

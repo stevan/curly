@@ -629,4 +629,4 @@ that held) found no WRONG and no crash, sanitizer or collector finding.
 D342 mends what it found: the referee's reading of a `/` after a
 subscript, its modules and its `isa`; `check.sh`'s test with no words;
 three untrue messages (T840, T841); the oracle's pattern; a fault message
-that cut a character. Whether `\@$self` comes in is left to Stevan.
+that cut a character. `\@$self` stays refused (Stevan, D342(e)).

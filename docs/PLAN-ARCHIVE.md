@@ -7753,8 +7753,8 @@ pattern, loading modules a plain run has not, and calling a class's own
 makes the object itself; `isa UNIVERSAL`, true under perl; `:repr()`);
 the oracle missing `class Row:repr(...)`; `check.sh` passing a test with
 no words; and a fault message cutting a character in two. **D342**
-mends each (T840, T841, `t/4734`, `t/brace-division.pl`), and leaves to
-Stevan whether `\@$self` comes in.
+mends each (T840, T841, `t/4734`, `t/brace-division.pl`); `\@$self` stays
+refused (Stevan, D342(e)).
 
 ### 19, 20. Regexes
 

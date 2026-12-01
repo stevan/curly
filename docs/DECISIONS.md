@@ -2948,8 +2948,9 @@ made perl's (finding 9: faults all, so no `.expected` holds them; the
 README says so).
 
 **D342. What is done about the review of step 17c's build.** *(The
-builder's defaults, 2026-12-01, for Stevan to confirm; none changes what
-a program means.)* The review found no WRONG. (a) **The referee** reads a
+builder's defaults, 2026-12-01; none changes what a program means. Of
+the one question left to him, Stevan, the same day: "No, those should
+not be allowed.")* The review found no WRONG. (a) **The referee** reads a
 `/` after a subscript's `}` as division (`$self->{n} / 2`, finding 1, `t/brace-division.pl`); loads no module
 a plain run does not (finding 6: `Sub::Util` brought `List::Util`,
 `Exporter` and `XSLoader`); checks an instance with `UNIVERSAL::isa`, so
@@ -2964,10 +2965,10 @@ UNIVERSAL, and of `main::NAME`, for which the message says so), and
 representation. (c) **The oracle** finds `class Row:repr(ARRAY)`, with
 no blank before the colon (5). (d) **A fault message shows no half
 character** (9): `rt_new_args` and `rt_repr_new` cut a name or a key
-at a character's start, `t/4734`. Left to Stevan: **whether `\@$self`,
-`\%$self` and `\$r->@*` come in** (T840), as perl has them, the
-reference itself: the class on the block (D339) makes `ref` and `==`
-right already, and it would move a row of D110 from Cut to In.
+at a character's start, `t/4734`. (e) **`\@$self`, `\%$self` and
+`\$r->@*` stay refused** (T840, Stevan): perl gives the reference itself,
+which the program has already, and D110's row stays Cut. Rejected: taking
+them in, which the class on the block (D339) would have made right.
 
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
