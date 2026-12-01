@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The fuzzer broken on purpose (README.md here): twelve breakages of the
+"""The fuzzer broken on purpose (README.md here): fourteen breakages of the
 compiler and the runtime, each applied in turn, the fuzzer run from one
 seed until it finds a WRONG (or a CRASH), and the file put back.
 
@@ -87,6 +87,17 @@ BREAKAGES = [
         rt_file *f = file_to_read(cx, handle, "eof");
         if (at_end(f->f, &f->ended)) return;
         rt_list_add(cx, list, line);""")]),
+    # step 17b's (D332, D333)
+    ('the ADJUST blocks of a class\'s roles run a role after its sub-roles (compose.ts, T799)',
+     'compiler/src/compose.ts', [
+         ("const adjusts: Sub[] = [...ownItems.filter(isAdjust), ...pre.flatMap(",
+          "const adjusts: Sub[] = [...ownItems.filter(isAdjust), ...post.flatMap(")]),
+    ('does is true of every object (rt_does)',
+     'runtime/obj.c', [
+         ("""    rt_array *want = instance_of(cx, role);
+    for (rt_value c = instance_of(cx, v)->items[CLASS_OF];""", """    return rt_bool(1);
+    rt_array *want = instance_of(cx, role);
+    for (rt_value c = instance_of(cx, v)->items[CLASS_OF];""")]),
 ]
 
 

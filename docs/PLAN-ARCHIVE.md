@@ -7487,7 +7487,9 @@ perl) and T828 (a field default that named a file variable, 17a's too),
 both refused by D337, and four refusals whose messages were untrue, made
 true. Nothing crashed the compiler and no C failed to compile.
 
-**What it leaves**: roles are not in the fuzzer. By design (D337,
+**What it leaves**: nothing of its own; roles went into the fuzzer the
+same day (`briefs/fuzz/README.md`, "Roles": 400 programs, 121 with
+roles, none WRONG; two breakages, each seen). By design (D337,
 confirmed by Stevan): a role's `my method` names no field (T827), the
 roles perl not being mended for it, and a role's code calls no class
 method, a role knowing nothing of the classes that do it.
