@@ -19,11 +19,13 @@ for p in *.plain.pl; do
 done
 for f in refuse-*.pl; do
     n=$((n+1)); want=$(sed -n 's/^# refuse: //p' "$f")
+    if [ -z "$want" ]; then echo "FAIL $f: no words on a # refuse: line"; bad=$((bad+1)); continue; fi
     "$perl" "$here/translate.pl" "$f" > /dev/null 2> "$tmp/e"; st=$?
     if [ $st -ne 2 ] || ! grep -qF -- "$want" "$tmp/e"; then echo "FAIL $f (exit $st): $(cat "$tmp/e")"; bad=$((bad+1)); fi
 done
 for f in dies-*.pl; do
     n=$((n+1)); want=$(sed -n 's/^# dies: //p' "$f")
+    if [ -z "$want" ]; then echo "FAIL $f: no words on a # dies: line"; bad=$((bad+1)); continue; fi
     "$here/run.sh" "$f" > /dev/null 2> "$tmp/e"; st=$?
     if [ $st -ne 255 ] || ! grep -qF -- "$want" "$tmp/e"; then echo "FAIL $f (exit $st): $(cat "$tmp/e")"; bad=$((bad+1)); fi
 done

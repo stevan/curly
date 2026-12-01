@@ -30,6 +30,15 @@
 #define CLASS_TABLE 6
 
 #define UNDEF_OBJECT "undef where an object is wanted"
+
+// How many of a string's bytes a message shows, at most `max`, never
+// cutting a character in two (step 17c's build review, finding 9): a cut
+// before a byte that continues a character moves back to its start.
+static int shown(const rt_str *s, uint64_t max) {
+    uint64_t n = s->len > max ? max : s->len;
+    while (n > 0 && n < s->len && ((unsigned char)s->bytes[n] & 0xC0) == 0x80) n--;
+    return (int)n;
+}
 #define NOT_OBJECT "not an object"
 
 static rt_value fn_value(rt_code_fn fn) {
@@ -150,7 +159,7 @@ rt_code_fn rt_method(rt_ctx *cx, rt_value v, int64_t id, const char *name) {
     if (f.tag != RT_TAG_FN) {
         char what[600];
         const rt_str *cls = c->items[CLASS_NAME].as.s;
-        snprintf(what, sizeof what, "an object of %.*s has no method %.300s", (int)(cls->len > 250 ? 250 : cls->len), cls->bytes, name);
+        snprintf(what, sizeof what, "an object of %.*s has no method %.300s", shown(cls, 250), cls->bytes, name);
         rt_fault(cx, what);
     }
     return (rt_code_fn)(uintptr_t)f.as.bits;
@@ -275,7 +284,7 @@ void rt_new_args(rt_ctx *cx, const char *cls, int64_t argc, rt_value **argv, rt_
         for (int64_t k = 0; k < count; k++) {
             if (names[k]->len == s->len && memcmp(names[k]->bytes, s->bytes, s->len) == 0) found = k;
         }
-        int len = (int)(s->len > 200 ? 200 : s->len);
+        int len = shown(s, 200);
         if (found < 0) {
             snprintf(what, sizeof what, "%.300s->new was given %.*s, which is no parameter of %.300s", cls, len, s->bytes, cls);
             rt_fault(cx, what);
@@ -305,7 +314,7 @@ void rt_new_args(rt_ctx *cx, const char *cls, int64_t argc, rt_value **argv, rt_
 void rt_repr_new(rt_ctx *cx, rt_value *place, rt_value cls, int64_t kind, int64_t argc, rt_value **argv, rt_value *flat) {
     rt_array *c = instance_of(cx, cls);
     const rt_str *name = c->items[CLASS_NAME].as.s;
-    int len = (int)(name->len > 250 ? 250 : name->len);
+    int len = shown(name, 250);
     char what[700];
 #define ARG(n) (flat != NULL ? flat[(n)] : *argv[(n)])
     if ((kind == RT_REPR_SCALAR || kind == RT_REPR_CODE) && argc != 1) {
@@ -344,7 +353,7 @@ void rt_repr_new(rt_ctx *cx, rt_value *place, rt_value cls, int64_t kind, int64_
             scratch number;
             const rt_str *key = to_str(cx, ARG(n), &number);
             if (hash_find(cx, h.as.a, key) >= 0) {
-                snprintf(what, sizeof what, "%.*s->new was given the key %.*s twice (D340)", len, name->bytes, (int)(key->len > 200 ? 200 : key->len), key->bytes);
+                snprintf(what, sizeof what, "%.*s->new was given the key %.*s twice (D340)", len, name->bytes, shown(key, 200), key->bytes);
                 rt_fault(cx, what);
             }
             int64_t pair = hash_make(cx, h, ARG(n));

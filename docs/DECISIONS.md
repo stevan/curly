@@ -2947,6 +2947,28 @@ class should have); the referee's words for a count and a non-instance
 made perl's (finding 9: faults all, so no `.expected` holds them; the
 README says so).
 
+**D342. What is done about the review of step 17c's build.** *(The
+builder's defaults, 2026-12-01, for Stevan to confirm; none changes what
+a program means.)* The review found no WRONG. (a) **The referee** reads a
+`/` after a subscript's `}` as division (`$self->{n} / 2`, finding 1, `t/brace-division.pl`); loads no module
+a plain run does not (finding 6: `Sub::Util` brought `List::Util`,
+`Exporter` and `XSLoader`); checks an instance with `UNIVERSAL::isa`, so
+that a class's own `isa` is not called (8); and `check.sh` fails a
+`refuse-` or `dies-` test whose words are missing (7). (b) **Messages
+made true** (2 to 4, T840, T841): `\` before a whole dereference says
+perl gives the reference itself, and before a slice that it gives a
+reference to each element, where 13b said the second of both; `isa` of a
+name no class has no longer says perl gives false (it is true of
+UNIVERSAL, and of `main::NAME`, for which the message says so), and
+`isa Regexp` names the class of `qr//`; `:repr()` says to name the
+representation. (c) **The oracle** finds `class Row:repr(ARRAY)`, with
+no blank before the colon (5). (d) **A fault message shows no half
+character** (9): `rt_new_args` and `rt_repr_new` cut a name or a key
+at a character's start, `t/4734`. Left to Stevan: **whether `\@$self`,
+`\%$self` and `\$r->@*` come in** (T840), as perl has them, the
+reference itself: the class on the block (D339) makes `ref` and `==`
+right already, and it would move a row of D110 from Cut to In.
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

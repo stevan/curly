@@ -1220,15 +1220,19 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
             }
             const after = peek();
             const subscripted = after.kind === '[' || (after.kind === '{' && after.subscript === true) || (after.kind === 'op' && after.text.startsWith('->'));
-            // `\$r->@*` and `\@{ $r }` (step 13b): a list of a reference to
-            // each element, to perl.
+            // `\$r->@*` and `\@{ $r }` (step 13b): the reference itself, to
+            // perl, the one they are through (T840; 13b first said a list of
+            // a reference to each element, which is what a slice gives).
             // And `\$r->$*` and `\${ $r }` (step 13c): the reference itself
             // is the reference.
             if ((what.kind === 'var' && after.kind === 'op' && after.text === '->$*') || (what.kind === 'cast' && what.text === '$')) {
                 return refuse('\\ before a scalar through a reference: a reference to what a reference points at is cut (D110); the reference itself is the reference', t.pos);
             }
-            if ((what.kind === 'var' && after.kind === 'op' && (WHOLE_OPS.has(after.text) || after.text === '->@')) || what.kind === 'cast') {
-                return refuse('\\ before a dereference: perl makes a list of a reference to each element, which is cut (D110); the reference itself is the reference', t.pos);
+            if ((what.kind === 'var' && after.kind === 'op' && after.text === '->@') || (what.kind === 'cast' && subscripted)) {
+                return refuse('\\ before a slice: perl makes a list of a reference to each element, which is cut (D110)', t.pos);
+            }
+            if ((what.kind === 'var' && after.kind === 'op' && WHOLE_OPS.has(after.text)) || what.kind === 'cast') {
+                return refuse('\\ before a dereference of a whole array or hash: perl gives the reference itself, the one the dereference is through, and that is cut (D110, T840); the reference says it, without \\ and the dereference', t.pos);
             }
             if ((what.kind === 'array' || what.kind === 'hash') && !subscripted) {
                 return { kind: 'ref', of: what.kind === 'hash' ? { kind: 'array', name: what.name, hash: true, pos: what.pos } : { kind: 'array', name: what.name, pos: what.pos }, pos: t.pos };
@@ -2149,6 +2153,7 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
         if (!touching(i - 1)) refuse(`a blank between :${word.text} and its bracket: perl does not compile it (T434)`, peek().pos);
         const open = next();
         const arg = next();
+        if (arg.kind === ')' && word.text === 'repr') return refuse(':repr() with nothing in its brackets: name the representation, :repr(ARRAY) (D339)', open.pos);
         if (arg.kind === ')') return refuse(`:${word.text}() with nothing in its brackets: write :${word.text} for the field's own name (T434)`, open.pos);
         if (arg.kind !== 'word' || !touching(i - 2)) return refuse(`:${word.text}(...) takes a name hard against its brackets, :${word.text}(name)${arg.kind === 'word' ? '; perl trims the blanks, and the language does not (T434)' : `, found ${show(arg)}`}`, arg.pos);
         const close = next();

@@ -86,6 +86,12 @@ empty method the value 1, and refused ordinary programs it misread;
 `t/dies-new-on-instance.pl` came from it, and the first and the scanner's
 `$map / 2` go red with their mending undone.
 
+**The review of 17c's build** (`docs/briefs/step17c-build-review/`)
+found it reading `$self->{n} / 2` as a pattern (`t/brace-division.pl`),
+loading `List::Util` and its kin through `Sub::Util` (no longer used),
+calling a class's own `isa` in its check (now `UNIVERSAL::isa`), and
+`check.sh` passing a test with no words (now a failure) (D342).
+
 **Made to fail on purpose** (2026-12-01): `ADJUST`s run from the class
 up instead of the root down; the code given blessed in place instead of
 wrapped; `\@_` for `[@_]`; the scalar given held by reference. Each

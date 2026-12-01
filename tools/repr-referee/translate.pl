@@ -42,6 +42,11 @@ my $code = $src;
     my $n = length $src;
     my $i = 0;
     my $last = '';    # the last significant code character, for `/`
+    # Whether each open `{` is a subscript's or a dereference's (after a
+    # variable, `->`, `]`, `}` or a sigil), whose `}` ends a value, so that
+    # a `/` after it is division: `$self->{n} / 2` (step 17c's build
+    # review, finding 1).
+    my @braces;
     my $lastword = '';
     my $blank = sub ($from, $to) {    # [from, to)
         for my $k ($from .. $to - 1) {
@@ -133,6 +138,11 @@ my $code = $src;
                 next;
             }
         }
+        if ($c eq '{') {
+            my $prev = substr($src, 0, $i) =~ /(\S)\s*\z/ ? $1 : '';
+            push @braces, ($last eq 'v' || $prev =~ /[>\]}\$\@%]/) ? 1 : 0;
+        }
+        if ($c eq '}' && pop @braces) { $last = 'v'; $i++; next }
         $last = $c unless $c =~ /\s/;
         $i++;
     }
@@ -368,7 +378,6 @@ print <<'SUPPORT', qq{#line 1 "$file"\n}, $out;
 #line 1 "repr-referee support"
 package __REPR__ {
     use v5.42;
-    use Sub::Util ();
     my (%repr, %parent, %adjust);
     sub declare ($name, $own, $parent) {
         $repr{$name} = $own // $repr{$parent};
@@ -381,7 +390,9 @@ package __REPR__ {
     my @methods;
     sub method ($class, $name, $code) {
         die qq{Method $name redefined in "$class"\n} if grep { $_->[0] eq $class && $_->[1] eq $name } @methods;
-        push @methods, [$class, $name, Sub::Util::set_subname("${class}::$name", $code)];
+        # (Not named by Sub::Util: loading it would put List::Util, Exporter
+        # and XSLoader into a run that has none of them; build review 6.)
+        push @methods, [$class, $name, $code];
     }
     INIT {
         no strict 'refs';
@@ -390,7 +401,7 @@ package __REPR__ {
     sub check ($self, $class, $method) {
         die qq{Cannot invoke method "$method" on a non-instance\n} unless builtin::blessed $self;
         die sprintf(qq{Cannot invoke a method of "%s" on an instance of "%s"\n}, $class, ref $self)
-            unless $self isa $class;
+            unless UNIVERSAL::isa($self, $class);    # not `isa`, which calls a class's own isa (build review 8)
         return;    # an empty method's value is its last statement's: this, if it gave one
     }
     sub new {

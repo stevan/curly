@@ -109,7 +109,7 @@ ROLE_DECLARED = re.compile(r'^role\s+[A-Z]', re.M)
 # The referee of representations (D338): a test with a class whose
 # representation is named is translated by tools/repr-referee/translate.pl
 # into the blessed packages it means, and the oracle runs that.
-REPR_DECLARED = re.compile(r'^class\s+[A-Z][\w:]*\s[^{\n]*:repr\(', re.M)
+REPR_DECLARED = re.compile(r'^class\s+[A-Z][\w:]*[^{\n]*:repr\(', re.M)
 TRANSLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'repr-referee', 'translate.pl')
 
 def has_repr(path):

@@ -1,2 +1,2 @@
-t/2128-whole-reference-to-braces.pl:5:12: \ before a dereference: perl makes a list of a reference to each element, which is cut (D110); the reference itself is the reference
+t/2128-whole-reference-to-braces.pl:5:12: \ before a dereference of a whole array or hash: perl gives the reference itself, the one the dereference is through, and that is cut (D110, T840); the reference says it, without \ and the dereference
 exit: 1

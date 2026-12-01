@@ -1,2 +1,2 @@
-t/4360-role-does-unknown-name.pl:6:13: does Nope: the program has no role called Nope; perl gives false for any other name (T807)
+t/4360-role-does-unknown-name.pl:6:13: does Nope: the program has no role called Nope (T807)
 exit: 1

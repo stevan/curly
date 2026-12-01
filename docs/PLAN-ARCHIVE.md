@@ -7744,6 +7744,18 @@ the checks' part (the referee in the oracle) about as large as it.
   under ASan and UBSan, with the poison knob and without: 306, none
   failed.
 
+**Its independent review** (`briefs/step17c-build-review/`, a reader who
+wrote neither the build nor the referee, 9 findings and 26 programs of
+attacks that held) **found no WRONG**, and no crash, sanitizer or
+collector finding. It found the referee reading `$self->{n} / 2` as a
+pattern, loading modules a plain run has not, and calling a class's own
+`isa`; three refusals whose messages were untrue (`\@$self`, which perl
+makes the object itself; `isa UNIVERSAL`, true under perl; `:repr()`);
+the oracle missing `class Row:repr(...)`; `check.sh` passing a test with
+no words; and a fault message cutting a character in two. **D342**
+mends each (T840, T841, `t/4734`, `t/brace-division.pl`), and leaves to
+Stevan whether `\@$self` comes in.
+
 ### 19, 20. Regexes
 
 Referee: perl. Size: large, twice.

@@ -829,8 +829,11 @@ export const resolve = (program: Program): Resolution => {
             const c = (e.does ? roleOf : classOf).get(e.cls);
             if (c === undefined && e.does && classOf.has(e.cls)) return refuse(`does ${e.cls}: ${e.cls} is a class, which no object does; the roles perl gives false whatever the object (T807, D333): isa says it`, e.pos);
             if (c === undefined && !e.does && roleOf.has(e.cls)) return refuse(`isa ${e.cls}: ${e.cls} is a role, which no object isa; the roles perl gives false whatever the object (T807, D333): does says it`, e.pos);
+            if (c === undefined && e.cls === 'Regexp') return refuse(`${op} Regexp: Regexp is the class perl gives qr//, and its isa is true of every pattern (D341, T838)`, e.pos);
             if (c === undefined && REFTYPE_NAMES.has(e.cls)) return refuse(`${op} ${e.cls}: ${e.cls} is a name perl gives as a reftype, and its isa is true of it for any object of that reftype, whatever the class (D341, T838); ref or reftype says it`, e.pos);
-            if (c === undefined) return refuse(`${op} ${e.cls}: the program has no ${e.does ? 'role' : 'class'} called ${e.cls}; perl gives false for any other name (${e.does ? 'T807' : '17-isa'})`, e.pos);
+            // (perl's isa is true of UNIVERSAL for every object, and of a
+            // class's name written with main::: build review 3, T841.)
+            if (c === undefined) return refuse(`${op} ${e.cls}: the program has no ${e.does ? 'role' : 'class'} called ${e.cls}${e.cls === 'UNIVERSAL' ? ', and perl\'s isa is true of UNIVERSAL for every object' : e.cls.startsWith('main::') ? `; name it ${e.cls.slice(6)}, without main::` : ''} (${e.does ? 'T807' : '17-isa'}${e.cls === 'UNIVERSAL' || e.cls.startsWith('main::') ? ', T841' : ''})`, e.pos);
             isaOf.set(e, c);
             return;
         }

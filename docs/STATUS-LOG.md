@@ -620,3 +620,13 @@ class; the referee in `t/checks.py`'s oracle and `make checks`. Found in
 building: `compose.ts` dropped `:repr` in a program with a role (T4791).
 Tests: 7 `same`, 8 `fault`, 16 `refused`; every class test under ASan
 and UBSan, 306, none failed. Every block is 8 bytes larger.
+
+## Step 17c: the independent review of the build (2026-12-01)
+
+A reader who wrote neither the build nor the referee
+(`docs/briefs/step17c-build-review/`, 9 findings, 26 programs of attacks
+that held) found no WRONG and no crash, sanitizer or collector finding.
+D342 mends what it found: the referee's reading of a `/` after a
+subscript, its modules and its `isa`; `check.sh`'s test with no words;
+three untrue messages (T840, T841); the oracle's pattern; a fault message
+that cut a character. Whether `\@$self` comes in is left to Stevan.

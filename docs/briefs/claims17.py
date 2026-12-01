@@ -482,3 +482,11 @@ STEP17 += [
     c('T838-ref', 'TRAPS; briefs/step17c-review; D341', 'class ARRAY { } class REF { } say ref(ARRAY->new), " ", ref(REF->new);', out='ARRAY REF\n'),
     c('T839', 'TRAPS; briefs/step17c-review; D341', 'my $k; my %h = ($k, 1); say exists $h{""} ? "empty" : "no";', out='empty\n', err=r'^Use of uninitialized value \$k in list assignment at claim\.pl line 3\.\n$'),
 ]
+
+# ---- the review of step 17c's build (briefs/step17c-build-review/, each
+# row its finding's number; TRAPS T840, T841)
+STEP17 += [
+    c('T840', 'TRAPS; briefs/step17c-build-review; D342', 'my $r = [1, 2]; my @a = \\$r->@*; my @b = \\@{$r}; my @c = \\$r->@[0, 1]; say scalar(@a), scalar(@b), scalar(@c), " ", ($a[0] == $r ? "same" : "diff"), " ", ref $c[0]; my $h = {a => 1}; my @k = \\%$h; say scalar(@k), " ", ($k[0] == $h ? "same" : "diff");', out='112 same SCALAR\n1 same\n'),
+    c('T840-blessed', 'TRAPS; briefs/step17c-build-review; D342', 'my $s = bless [1, 2], "Stack"; my @r = \\@$s; say scalar(@r), " ", ref $r[0], " ", ($r[0] == $s ? "same" : "diff");', out='1 Stack same\n'),
+    c('T841', 'TRAPS; briefs/step17c-build-review; D342', 'class Row { } my $r = Row->new; say $r isa UNIVERSAL ? 1 : 0, $r isa main::Row ? 1 : 0, qr/x/ isa Regexp ? 1 : 0, [] isa UNIVERSAL ? 1 : 0, $r isa Nope ? 1 : 0;', out='11100\n'),
+]

@@ -1290,6 +1290,20 @@ them. Findings 4 to 9 were the referee's scanner and words, mended in
 | T838 | A blessed array `isa ARRAY`, an unblessed one; a blessed scalar holding a reference `isa REF` and `isa SCALAR`; a blessed sub `isa CODE`; `class OBJECT { } class A { }`, `A->new isa OBJECT` and `isa main::OBJECT`; `ref(ARRAY->new)` of `class ARRAY` (3) | `y n y n y`; `yes no`; `ARRAY`: `isa` is true of a name that is the referent's reftype, whatever the class, and `ref` of a class named as one is that name. **17a prints `no` for `A->new isa OBJECT` today** | 17a, 17c | Refuse a class named as a reftype (D341), as D177 refuses `Object`; the refusal of `isa` of an unknown name no longer says perl gives false |
 | T839 | `my $k; my %h = ($k, 1)` (10) | warns `Use of uninitialized value $k in list assignment`, and the key is `""` | 17c | A `HASH` representation's keys have every hash's faults (D341): undef, or a reference (D112) |
 
+## Found by the review of step 17c's build
+
+A reader who did not write the build, given it, the decisions and perl
+(`briefs/step17c-build-review/FINDINGS.md`, 9 findings, its programs
+beside it, 26 of them attacks that held; each statement here a row of
+`briefs/claims17.py`). **It found no WRONG**, and no crash, sanitizer or
+collector finding; what it found were the referee's misreadings, untrue
+messages and holes in the checks. D342 answers them.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T840 | `my $r = [1, 2]`: `\$r->@*`, `\@{$r}`, `\$r->@[0, 1]` each into an array, counted; `\%$h`; `\@$s` of a blessed array (2) | `1`, `1`, `2`; the one reference is `$r` itself (`same`), and of a blessed array is the object (`1 Stack same`); only the slice is a list of a reference to each element (`SCALAR`) | 13b, 17c | Refused as before (D110), with a true message (D342): 13b said perl makes a list of a reference to each element, true of a slice alone. Whether to take the whole forms in is Stevan's (D342) |
+| T841 | `$r isa UNIVERSAL`, `$r isa main::Row` of a `Row`, `qr/x/ isa Regexp`, `[] isa UNIVERSAL`, `$r isa Nope` (3) | `1 1 1 0 0`: perl's `isa` is true of UNIVERSAL for every object, and of a class's name written with `main::` | 17a | Refused as before, with true messages (D342): no more "perl gives false for any other name"; `Regexp` is named the class of `qr//`, not a reftype |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only
