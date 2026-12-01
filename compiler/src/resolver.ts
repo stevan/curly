@@ -24,7 +24,7 @@
 import { refuse } from './errors.ts';
 import type { AnonSub, Binder, CallRef, Class, ClassCall, Expr, Field, Foreach, Sort, Invoke, Isa, Jump, Loop, My, MyArray, New, Pos, Program, Stmt, Sub, SubRef } from './ast.ts';
 import { listSubs, loneRange } from './shapes.ts';
-import { CORE_CLASSES, HELD_PACKAGES, METHOD_RESERVED, NAMES, PERL_WORDS, isVersionString } from './names.ts';
+import { CORE_CLASSES, REFTYPE_NAMES, HELD_PACKAGES, METHOD_RESERVED, NAMES, PERL_WORDS, isVersionString } from './names.ts';
 
 // Step 17a. A class, as the program declares it (D170 to D178): `parent`
 // its index, -1 for none; `fields` its own, each with its declaration and
@@ -330,6 +330,7 @@ export const resolve = (program: Program): Resolution => {
             if (own !== undefined) refuse(`${what} ${c.name}: ${own} is perl's own name (D178, T426)`, c.named);
             if (HELD_PACKAGES.has(parts[0]!)) refuse(`${what} ${c.name}: perl holds the package ${parts[0]} by the end of the preamble, and a ${what} of it is that package or one inside it (D178, T426)`, c.named);
             if (CORE_CLASSES.has(c.name)) refuse(`${what} ${c.name}: Object, Role and Class are the runtime's own, held back until the metaobject protocol shows them (D177, T415)`, c.named);
+            if (REFTYPE_NAMES.has(c.name)) refuse(`${what} ${c.name}: ${c.name} is a name perl gives as a reftype, and its isa is true of it for any object of that reftype, whatever the class (D341, T838)`, c.named);
             if (classOf.has(c.name)) refuse(`class ${c.name} again: perl dies, "Cannot reopen existing class" (T409)`, c.named);
             if (called.has(c.name)) refuse(`${what} ${c.name} and a sub of the same name: perl calls the sub, and takes what it gives for the ${what}${c.role ? ' (T817, D335)' : ' (T407)'}`, c.named);
             let parent = -1;
@@ -817,6 +818,7 @@ export const resolve = (program: Program): Resolution => {
             const c = (e.does ? roleOf : classOf).get(e.cls);
             if (c === undefined && e.does && classOf.has(e.cls)) return refuse(`does ${e.cls}: ${e.cls} is a class, which no object does; the roles perl gives false whatever the object (T807, D333): isa says it`, e.pos);
             if (c === undefined && !e.does && roleOf.has(e.cls)) return refuse(`isa ${e.cls}: ${e.cls} is a role, which no object isa; the roles perl gives false whatever the object (T807, D333): does says it`, e.pos);
+            if (c === undefined && REFTYPE_NAMES.has(e.cls)) return refuse(`${op} ${e.cls}: ${e.cls} is a name perl gives as a reftype, and its isa is true of it for any object of that reftype, whatever the class (D341, T838); ref or reftype says it`, e.pos);
             if (c === undefined) return refuse(`${op} ${e.cls}: the program has no ${e.does ? 'role' : 'class'} called ${e.cls}; perl gives false for any other name (${e.does ? 'T807' : '17-isa'})`, e.pos);
             isaOf.set(e, c);
             return;

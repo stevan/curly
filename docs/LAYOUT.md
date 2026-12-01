@@ -33,6 +33,7 @@ The full Layout table that was in `CLAUDE.md`, moved here verbatim on 2026-11-29
 | `docs/briefs/step21b-refusals.py`, `step21b-mutations.py`, `step21b-review/` | Step 21b's refusals' table, its breakages, and its review: `errno.py` (perl's errno over every golden test perl runs, D272) and `hunt.py` (programs by rule and by chance, held to perl in directories of their own); and the independent review, `INDEPENDENT.md` and `reader/` (a driver that compares the files a run leaves too, and ten files of cases) |
 | `docs/briefs/step17a-review/` | The independent review of step 17a: `README.md`, its account; `reader/`, its driver (`drive.py`, `both.py`), its cases by hand (`cases*.py`, `hand.txt` with `quick.py`), its generator `gen9.py`, `substr-places.pl` (which lists make `substr` a place, asked of perl), and `tests.py`, the table tests 7000 on are written from |
 | `docs/briefs/step17b-refusals.py`, `step17b-review/`, `step17b-build-review/` | Step 17b's refusals' table (tests 4320 on), the review of its proposal (51 programs, each a `claims17.py` row), and the independent review of the build |
+| `docs/briefs/step17c-refusals.py`, `step17c-review/` | Step 17c's refusals' table (tests 4770 on; D341's class named as a reftype, built ahead of the step), and the review of its proposal and referee (11 findings, its programs beside `FINDINGS.md`) |
 | `build/` | Output (ignored) |
 
 `docs/PLAN.md` has what is still to come: `lib/`, `examples/`.

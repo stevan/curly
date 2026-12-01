@@ -2914,8 +2914,10 @@ place (T830); a key given twice winning, as perl's hash assignment has
 it; the hooks now.
 
 **D341. What is done about the review of step 17c's proposal.** *(The
-builder's defaults, 2026-12-01, for Stevan to confirm; each agrees with
-perl or refuses, which D2 always allows.)* (a) **The referee's mistakes
+builder's defaults, 2026-12-01, each agreeing with perl or refusing,
+which D2 always allows; confirmed by Stevan the same day: "I confirm".
+(c) built at once, before the rest of 17c, as it mends a WRONG of 17a:
+`t/4770` to `t/4775`, from `briefs/step17c-refusals.py`.)* (a) **The referee's mistakes
 are mended in it** (T836, findings 4 to 9): its check of an instance
 gives back nothing, so an empty method gives the empty list; a header
 or a signature over lines, `__CLASS__` in a default, a method named

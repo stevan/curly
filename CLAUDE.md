@@ -34,9 +34,9 @@ after 18), 20 (`s///`, `split`, `tr`, `qr`),
 
 **Next**: step 17c, representations (D180), proposed in full and
 taken by Stevan (D338 to D340), its referee built
-(`tools/repr-referee/`) and reviewed (D341, for Stevan to confirm; it
-found 17a WRONG for a class named `OBJECT`, T838): then the build
-(`docs/PLAN.md`, "17c, the proposal").
+(`tools/repr-referee/`) and reviewed (D341; its refusal of a class
+named as a reftype, which mends a WRONG of 17a, T838, is built): then
+the build (`docs/PLAN.md`, "17c, the proposal").
 
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).

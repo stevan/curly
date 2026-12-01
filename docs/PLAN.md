@@ -930,7 +930,7 @@ its programs beside it, each statement a row of `briefs/claims17.py`),
 found **one way the referee was WRONG, two ways the build would be**,
 and eight lesser things: T836 to T839, and findings 4 to 9 of the
 referee's scanner and words. **D341** answers them, the builder's
-defaults for Stevan to confirm:
+defaults, which Stevan confirmed the same day:
 
 - **The referee gave an empty method the value 1** (T836): its check of
   the instance was the body's last statement. Mended, with a test of
@@ -940,7 +940,9 @@ defaults for Stevan to confirm:
 - **`isa` of a reftype's name** (T838) is true under perl of any instance
   of that reftype, and **17a is WRONG today**: `class OBJECT { }`, then
   `A->new isa OBJECT` prints `no` where perl prints `yes`. Refused at the
-  class's name, for every name `sv_reftype` gives and `Regexp`.
+  class's name, for every name `sv_reftype` gives and `Regexp`: **built**
+  at once (`REFTYPE_NAMES` in `names.ts`; `t/4770` to `t/4775`, from
+  `briefs/step17c-refusals.py`).
 - **The referee's scanner** refused ordinary programs, never translating
   one wrongly (findings 4 to 7): mended, `t/scanner.pl`; it accepted
   `__CLASS__` in a sub within a method and `new` on an instance (8):
@@ -956,8 +958,7 @@ than through it, refused already (D110) or a copy.
 
 ##### Next
 
-Stevan's word on D341; then the build, 17a's refusal of a class named
-as a reftype first, since it mends a WRONG that is there now.
+The build of 17c, on D338 to D341 (D341(c) is built already).
 
 
 ### 18. Modules

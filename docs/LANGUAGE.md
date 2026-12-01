@@ -2886,7 +2886,12 @@ A class's name is a word, or words joined by `::`, each beginning with a
 capital letter; not `Object`, `Role` or `Class`, which the language
 holds for itself; not one of perl's own names or a package perl has loaded
 by the end of the pragmas (`Carp`, `IO`, `UNIVERSAL` and the rest); not
-the name of a sub of the program's; and declared once.
+a name perl gives as a reftype (`ARRAY`, `HASH`, `CODE`, `SCALAR`, `REF`,
+`OBJECT` and the rest), since perl's `isa` is true of such a name for
+any object of that reftype, whatever its class, so `$o isa OBJECT` is
+true of every object; not the name of a sub of the program's; and
+declared once. `$o isa ARRAY` is refused for the same reason: `ref` or
+`reftype` says it.
 
 **A class's block holds declarations, and nothing else**: `field`,
 `method`, `my method` and `ADJUST`. To perl a class's block is code that
