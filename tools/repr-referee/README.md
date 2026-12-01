@@ -47,13 +47,23 @@ class Stack :repr(ARRAY) {                 package Stack { BEGIN { __REPR__::dec
 A heredoc, POD, a `class` with a representation that is not at the top
 level or has no block, `:repr` beside `:isa`, a name other than the four,
 `field` or `:does` in such a class or a subclass of one, a `method` of a
-shape other than `method NAME (SIG) {` and `method NAME {`, `__CLASS__`
-outside a method or `ADJUST`, a `->&` call whose invocant is not a
-variable, and two rewrites over one place. The language refuses the
+shape other than `method NAME (SIG) {` and `method NAME {` (over lines
+or not), `__CLASS__` outside a method's signature or block or an
+`ADJUST`, or in a sub within one (perl's `class` refuses that too), a
+`->&` call whose invocant is not a variable, and two rewrites over one
+place. Its `new` dies for an instance as invocant (D173), and for an
+undef or reference key of a hash (D341). The language refuses the
 first set by D339; the rest are the scanner's limits, which a test's
 program can write around. Its scanner knows strings, comments, `$#`,
 the quote-like operators and a `/` after an operator; a program that
 fools it is refused by the bracket count or fails `check.sh`.
+
+## Its words
+
+The language faults where the referee dies, so its words reach no
+`.expected` (D341, finding 9 of the review): a signature's count
+includes `$self`, the non-instance message names no line, and the
+support code's own warnings name `repr-referee support`.
 
 ## Its tests
 
@@ -65,6 +75,13 @@ fools it is refused by the bracket count or fails `check.sh`.
 - each `t/refuse-*.pl` through `translate.pl`: exit 2, with the words of
   its `# refuse:` line;
 - each `t/dies-*.pl` through `run.sh`: exit 255, with its `# dies:` line.
+
+**The review of 17c** (`docs/briefs/step17c-review/`) found it gave an
+empty method the value 1, and refused ordinary programs it misread;
+`t/empty-method.pl`, `t/sub-through-code.pl`, `t/scanner.pl`,
+`t/refuse-class-in-sub.pl`, `t/dies-undef-key.pl` and
+`t/dies-new-on-instance.pl` came from it, and the first and the scanner's
+`$map / 2` go red with their mending undone.
 
 **Made to fail on purpose** (2026-12-01): `ADJUST`s run from the class
 up instead of the root down; the code given blessed in place instead of

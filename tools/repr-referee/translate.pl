@@ -79,7 +79,7 @@ my $code = $src;
             $i = $e;
             next;
         }
-        if ($c eq '$' && $rest =~ /^\$#(?:[{\$]|\w)/) { $i += 2; $last = '$'; next }
+        if ($c eq '$' && $rest =~ /^\$#(?:[{\$*]|\w)/) { $i += 2; $last = '$'; next }
         if ($c eq '$' && $rest =~ /^\$[\x27"`;,.\/\\!&\@0-9]/) { $i += 2; $last = 'v'; next }
         if ($c eq '"' || $c eq "'" || $c eq '`') {
             my $e = $part->($i);
@@ -97,6 +97,7 @@ my $code = $src;
             if ($w =~ /^(?:q|qq|qw|qr|m|s|tr|y)$/
                 && $before !~ /(?:[\$\@%&*]|->|::)\z/
                 && !($last eq 'w' && $lastword =~ /^(?:sub|method)$/)
+                && !($before =~ /\{\z/ && $after =~ /^\s*\}/)
                 && $after =~ /^(\s*)([^\w\s=,;)])/) {
                 my $at = $i + length($w) + length($1);
                 my $e = $part->($at);
@@ -115,13 +116,14 @@ my $code = $src;
                 next;
             }
             $i += length $w;
-            $last = 'w';
+            # `$map / 2`: a variable's name is no word before a `/`.
+            $last = $before =~ /(?:[\$\@%&]|->)\z/ ? 'v' : 'w';
             $lastword = $w;
             next;
         }
         if ($c eq '/') {
             my $regex = $last eq '' || $last =~ /^[(,=~!{};\[?:&|]$/
-                || ($last eq 'w' && $lastword =~ /^(?:split|grep|map|and|or|not|if|unless|while|until|return)$/);
+                || ($last eq 'w' && $lastword =~ /^(?:split|grep|map|and|or|not|if|unless|while|until|return|say|print|push|unshift|join)$/);
             if ($regex) {
                 my $e = $part->($i);
                 $e++ while $e < $n && substr($src, $e, 1) =~ /[a-z]/;
@@ -173,10 +175,13 @@ sub depth_at ($p) {
 my %REPRS = map { $_ => 1 } qw(SCALAR ARRAY HASH CODE);
 my %repr;      # a class's representation, its own or inherited
 my @edits;     # [position, length, replacement]
+# A replacement keeps the lines it replaces: what it has fewer of, it adds
+# at its end, so every line after it is where it was.
 sub edit ($at, $len, $with) {
-    refuse($at, "internal: a replacement over a newline")
-        if substr($src, $at, $len) =~ /\n/ || $with =~ /\n/;
-    push @edits, [$at, $len, $with];
+    my $had = () = substr($src, $at, $len) =~ /\n/g;
+    my $has = () = $with =~ /\n/g;
+    refuse($at, "internal: a replacement with more lines than it replaces") if $has > $had;
+    push @edits, [$at, $len, $with . ("\n" x ($had - $has))];
 }
 
 while ($code =~ /(?<![\$\@%&>:])\bclass\s+([A-Za-z_]\w*(?:::\w+)*)\b/g) {
@@ -236,9 +241,12 @@ while ($code =~ /(?<![\$\@%&>:])\bclass\s+([A-Za-z_]\w*(?:::\w+)*)\b/g) {
         push @inner, [$o, $match{$o}];
     }
     my $top = sub ($pos) { !grep { $pos > $_->[0] && $pos < $_->[1] } @inner };
+    my @sigs;    # [from, to) of each method's signature
     while ($seg =~ /\b(field|method|ADJUST|my\s+method|__CLASS__)\b/g) {
         my ($what, $pos) = ($1, $body_from + $-[0]);
+        next if substr($code, $body_from, $pos - $body_from) =~ /\b(?:method|sub)\s+\z/;
         if ($what eq '__CLASS__') {
+            next if grep { $pos >= $_->[0] && $pos < $_->[1] } @sigs;
             refuse($pos, "`__CLASS__` outside a method or ADJUST") if $top->($pos);
             next;
         }
@@ -262,7 +270,13 @@ while ($code =~ /(?<![\$\@%&>:])\bclass\s+([A-Za-z_]\w*(?:::\w+)*)\b/g) {
         my $sig;
         if (substr($code, $q, 1) eq '(') {
             my $e = parens($q);
+            push @sigs, [$q, $e];
             $sig = substr($src, $q + 1, $e - $q - 2);
+            # `__CLASS__` in a default is the instance's class, as in the body.
+            my $masked = substr($code, $q + 1, $e - $q - 2);
+            my @at;
+            push @at, $-[0] while $masked =~ /\b__CLASS__\b/g;
+            substr($sig, $_, length '__CLASS__') = '(ref $self)' for reverse @at;
             $q = $e;
             $q++ while substr($code, $q, 1) =~ /\s/;
         }
@@ -291,8 +305,20 @@ while ($code =~ /(?<![\$\@%&>:])\bclass\s+([A-Za-z_]\w*(?:::\w+)*)\b/g) {
 # class, and a lexical method's call `$x->&m(...)` is `m($x, ...)`.
 sub fix_body ($from, $to) {
     my $seg = substr($code, $from, $to - $from);
+    my @subs;    # the blocks of the subs within it
+    while ($seg =~ /\bsub\b/g) {
+        my $k = $from + $+[0];
+        $k++ while substr($code, $k, 1) =~ /\s/;
+        $k++ while substr($code, $k, 1) =~ /\w/;
+        $k++ while substr($code, $k, 1) =~ /\s/;
+        if (substr($code, $k, 1) eq '(') { $k = parens($k); $k++ while substr($code, $k, 1) =~ /\s/ }
+        push @subs, [$k, $match{$k}] if substr($code, $k, 1) eq '{';
+    }
     while ($seg =~ /\b__CLASS__\b/g) {
-        edit($from + $-[0], length '__CLASS__', '(ref $self)');
+        my $at = $from + $-[0];
+        refuse($at, "`__CLASS__` in a sub within a method or ADJUST (perl's class refuses it)")
+            if grep { $at > $_->[0] && $at < $_->[1] } @subs;
+        edit($at, length '__CLASS__', '(ref $self)');
     }
     # A chain from a variable, `$x->&a(A)->&b`, is `b(a($x, A))`.
     my $done = 0;
@@ -339,6 +365,7 @@ exit(print($out) ? 0 : 2) unless %repr;
 
 (my $file = $path) =~ s/"/\\"/g;
 print <<'SUPPORT', qq{#line 1 "$file"\n}, $out;
+#line 1 "repr-referee support"
 package __REPR__ {
     use v5.42;
     use Sub::Util ();
@@ -364,10 +391,11 @@ package __REPR__ {
         die qq{Cannot invoke method "$method" on a non-instance\n} unless builtin::blessed $self;
         die sprintf(qq{Cannot invoke a method of "%s" on an instance of "%s"\n}, $class, ref $self)
             unless $self isa $class;
+        return;    # an empty method's value is its last statement's: this, if it gave one
     }
     sub new {
         my $class = shift;
-        $class = ref $class if builtin::blessed $class;
+        die qq{new is called on a class's name (D173)\n} if ref $class;
         my $r = $repr{$class} // die qq{"$class" is no class with a representation\n};
         my $self;
         if ($r eq 'SCALAR') {
@@ -380,6 +408,8 @@ package __REPR__ {
             die qq{An odd number of values for "$class"\n} if @_ % 2;
             my %seen;
             for (my $i = 0; $i < @_; $i += 2) {
+                die qq{An undef key for "$class"\n} unless defined $_[$i];
+                die qq{A reference as a key for "$class"\n} if ref $_[$i];
                 die qq{"$_[$i]" twice for "$class"\n} if $seen{ $_[$i] }++;
             }
             $self = {@_};

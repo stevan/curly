@@ -1275,6 +1275,21 @@ what perl's `class` refuses. D338 to D340 answer them.
 | T834 | `my $s = sub :isa(Supplier) () { 1 };` | `Invalid CODE attribute: isa(Supplier)`, at compile time (exit 2) | 17c | Cut (D340): `Supplier->new(sub ...)` |
 | T835 | `reftype` of a `class` instance and of a blessed scalar; the scalar printed; a blessed scalar that holds a reference, then a number (`T835-ref`) | `OBJECT`, `SCALAR`, `E=SCALAR(0x...)`; `REF`, then `SCALAR` | 17c | `reftype` is perl's (D339): `SCALAR`, or `REF` while the scalar holds a reference, as of any scalar's reference (T242); printed, D112's fault, as any reference |
 
+## Found by the review of step 17c's proposal
+
+A reader who did not write the proposal or the referee, given them and
+perl (`briefs/step17c-review/FINDINGS.md`, 11 findings, each program
+beside it; each statement a row of `briefs/claims17.py`). D341 answers
+them. Findings 4 to 9 were the referee's scanner and words, mended in
+`tools/repr-referee/` and tested there.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T836 | `method hook () { }` (and an empty `my method`, a body of `;`), its list counted and its one value tested (1) | `0`, `undef`, by the blessed package and perl's `class` alike; **the referee printed `1`, `defined: 1`**: its check of the instance was the body's last statement | 17c | The referee's mistake, mended (D341): its check gives back nothing |
+| T837 | `my $f; $f = sub { ref(__SUB__) . " " . (__SUB__ == $f ? "f" : "not f") }`, called itself, through a `CODE` instance, and through an instance of an instance (2) | `CODE f` three times: `goto &$f` leaves `$f` running, so `__SUB__` is the code given | 17c | Agree (D341): the instance holds the code given and a call through it calls that, with it as `self`; an instance of an instance holds the innermost code. A copy of the function and its captures would print `Supplier not f` |
+| T838 | A blessed array `isa ARRAY`, an unblessed one; a blessed scalar holding a reference `isa REF` and `isa SCALAR`; a blessed sub `isa CODE`; `class OBJECT { } class A { }`, `A->new isa OBJECT` and `isa main::OBJECT`; `ref(ARRAY->new)` of `class ARRAY` (3) | `y n y n y`; `yes no`; `ARRAY`: `isa` is true of a name that is the referent's reftype, whatever the class, and `ref` of a class named as one is that name. **17a prints `no` for `A->new isa OBJECT` today** | 17a, 17c | Refuse a class named as a reftype (D341), as D177 refuses `Object`; the refusal of `isa` of an unknown name no longer says perl gives false |
+| T839 | `my $k; my %h = ($k, 1)` (10) | warns `Use of uninitialized value $k in list assignment`, and the key is `""` | 17c | A `HASH` representation's keys have every hash's faults (D341): undef, or a reference (D112) |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only

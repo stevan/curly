@@ -2913,6 +2913,38 @@ already says "a subclass of". Rejected: blessing the code given in
 place (T830); a key given twice winning, as perl's hash assignment has
 it; the hooks now.
 
+**D341. What is done about the review of step 17c's proposal.** *(The
+builder's defaults, 2026-12-01, for Stevan to confirm; each agrees with
+perl or refuses, which D2 always allows.)* (a) **The referee's mistakes
+are mended in it** (T836, findings 4 to 9): its check of an instance
+gives back nothing, so an empty method gives the empty list; a header
+or a signature over lines, `__CLASS__` in a default, a method named
+`field`, `$self->{y}`, `->$#*`, a variable named `$map` before `/` and
+a pattern after `say` are translated; `__CLASS__` in a sub within a
+method and `new` on an instance are refused or die, as perl's `class`
+and D173 have them; and each is a test of `check.sh`. (b) **A `CODE`
+instance holds the code it was given, and a call through it calls that
+code, with that code as the reference it was called through** (T837),
+so `__SUB__` is the code given, as under `goto &$f`; an instance made
+of an instance holds the innermost code. This replaces the proposal's
+copy of the function and its captures, which would print `Supplier
+not f`. (c) **A class may not be named as a reftype perl gives**
+(T838): `SCALAR`, `REF`, `ARRAY`, `HASH`, `CODE`, `GLOB`, `LVALUE`,
+`FORMAT`, `IO`, `VSTRING`, `REGEXP`, `INVLIST`, `OBJECT` and `UNKNOWN`
+(perl 5.42's `sv_reftype`), and `Regexp`, the class of `qr//`. perl's
+`isa` is true of such a name for any instance whose referent has that
+reftype, whatever its class, so `$o isa OBJECT` of any 17a object is
+true, where 17a prints false today: a WRONG of 17a as built, which this
+mends by refusal, as D177 refuses `Object`, `Role` and `Class`. The
+refusal of `isa` of a name no class has stops saying that perl gives
+false for it. (d) **A `HASH` representation's `new` gives its keys
+every hash's faults** (T839): an undef key, and a reference as a key
+(D112), besides D340's odd count and key twice. Rejected: agreeing with
+`isa`'s reftype rule (a reftype's test in every `isa`, for names no
+class should have); the referee's words for a count and a non-instance
+made perl's (finding 9: faults all, so no `.expected` holds them; the
+README says so).
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

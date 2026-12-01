@@ -15,7 +15,7 @@ package Counter {
     my sub bump ($self, $by) { $$self += $by; return $self }
     sub inc ($self) { bump($self, 1); return $$self }
     sub twice ($self) { bump(bump($self, 2), 3); return $$self }
-    sub again ($self) { return $self->new(100) }
+    sub again ($self) { return ref($self)->new(100) }
     sub class ($self) { return ref $self }
 }
 

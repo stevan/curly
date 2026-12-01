@@ -11,7 +11,7 @@ class Counter :repr(SCALAR) {
     my method bump ($by) { $$self += $by; return $self }
     method inc () { $self->&bump(1); return $$self }
     method twice () { $self->&bump(2)->&bump(3); return $$self }
-    method again () { return $self->new(100) }
+    method again () { return __CLASS__->new(100) }
     method class () { return __CLASS__ }
 }
 

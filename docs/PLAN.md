@@ -841,9 +841,15 @@ D339 and D340: `STR` is `SCALAR`, `throw` is a `die`, and `sub
   (a new tag, `AOBJ`) would make it a plain `ARRAY`; on the block it is
   right, and every dereference stays as it is.
 - **`bless $f` changes the caller's code** (T830): wrapping it (D340) is
-  what makes `ref $f` stay `CODE`. The runtime's wrapper is a new code
-  block holding the same function and the same captures, which are cells
-  and so shared: calling it is calling the original, as `goto &$f` is.
+  what makes `ref $f` stay `CODE`. The runtime's instance is a block of
+  one item, the code given (the innermost, for an instance of an
+  instance), and a call through it calls that code with that code as the
+  reference it was called through, so `__SUB__` is the code given, as
+  under `goto &$f` (T837, D341). A copy of the function and its
+  captures, this bullet's first answer, makes `__SUB__` the instance.
+- **`isa` of a reftype's name is true of any instance of that reftype**
+  (T838): refused at the class's name (D341), which mends 17a's
+  `$o isa OBJECT`.
 - **`keys %$self` in a class with `method keys` is the builtin** (T831),
   without a warning under `class`, where a `sub keys` in a package warns.
   The referee installs methods once the program is compiled, so that it
@@ -874,16 +880,18 @@ D339 and D340: `STR` is `SCALAR`, `throw` is a `die`, and `sub
 - **`new`**: for a class with a representation, by D340: the count's
   faults (`SCALAR` and `CODE` one, `HASH` even, a key twice), then the
   block made and filled (a copy of each value, a hash's pairs inserted
-  in order, the code wrapped), its class set, then the `ADJUST`s. A
-  fault in `new` names the class and what was wrong.
+  in order, the code held), its class set, then the `ADJUST`s. A
+  fault in `new` names the class and what was wrong; a hash's keys have
+  every hash's faults too (D341).
 - **The runtime**: `rt_array` gains a class word, empty for every block
   but an instance's; the collector walks it. `ref`, `blessed`, `isa` and
   a method call read it when the value is an `AREF`, `HREF`, `SREF` or
   `CODE`; `reftype` stays as it is (T835). A method's check of its
   instance (17a's, perl's `Cannot invoke method "m" on a non-instance`)
   takes these four as well as `OBJ`. Nothing else changes: `@$self`,
-  `$self->[0]`, `%$self`, `$$self`, `$self->()` are what they are for
-  any reference.
+  `$self->[0]`, `%$self`, `$$self` are what they are for any reference;
+  `$self->()` and every call through a `CODE` value reach the code a
+  `CODE` instance holds (T837).
 - **The referee in the checks** (D338): `t/checks.py`'s oracle and `make
   oracle` send a test with `:repr(` in it through
   `tools/repr-referee/run.sh` (under the roles perl when it also
@@ -893,6 +901,10 @@ D339 and D340: `STR` is `SCALAR`, `throw` is a `die`, and `sub
   `\@$self`, T830's `ref $f`, T831's `keys` and `push`, a subclass's
   `ADJUST`s, `__CLASS__` and `my method` in such a class, an instance in
   a class with fields, and an instance of each kind thrown with `die`;
+  from the review, an empty method of each shape (T836), `__SUB__`
+  through an instance and an instance of an instance, called and
+  compared with `==` (T837), `isa` of a parent across a chain and of a
+  class the instance is not;
   `fault` tests by hand for D340's counts and keys; refusals from a
   table (`briefs/step17c-refusals.py`, as 17b's), one row a rule of
   D339; C tests of the class word and the wrapper. Every 17a and 17b
@@ -910,14 +922,42 @@ D339 and D340: `STR` is `SCALAR`, `throw` is a `die`, and `sub
   stop at `bless` stay refused (D19), since `bless` is the referee's and
   not the language's.
 
+##### What the review of 17c found
+
+A reader who did not write the proposal or the referee, given them, the
+decisions and perl (`briefs/step17c-review/FINDINGS.md`, 11 findings,
+its programs beside it, each statement a row of `briefs/claims17.py`),
+found **one way the referee was WRONG, two ways the build would be**,
+and eight lesser things: T836 to T839, and findings 4 to 9 of the
+referee's scanner and words. **D341** answers them, the builder's
+defaults for Stevan to confirm:
+
+- **The referee gave an empty method the value 1** (T836): its check of
+  the instance was the body's last statement. Mended, with a test of
+  each shape, which goes red without the mending.
+- **`__SUB__` through a `CODE` instance** (T837): the instance holds the
+  code given, above, where a copy of it would print `Supplier not f`.
+- **`isa` of a reftype's name** (T838) is true under perl of any instance
+  of that reftype, and **17a is WRONG today**: `class OBJECT { }`, then
+  `A->new isa OBJECT` prints `no` where perl prints `yes`. Refused at the
+  class's name, for every name `sv_reftype` gives and `Regexp`.
+- **The referee's scanner** refused ordinary programs, never translating
+  one wrongly (findings 4 to 7): mended, `t/scanner.pl`; it accepted
+  `__CLASS__` in a sub within a method and `new` on an instance (8):
+  refused now, so that a build which takes them is caught.
+- **A hash's undef key** (T839): every hash's faults (D341).
+
+Its account of what held: the scanner on strings, comments, quote-like
+operators, `$#` and `__END__`; line numbers; closures over the file's
+lexicals from methods, `ADJUST` and a `my method`; `ADJUST`'s order and
+`return`; `SUPER::`; an instance in a 17a class's field; a role beside
+under the roles perl; and every way to reach an instance's block other
+than through it, refused already (D110) or a copy.
+
 ##### Next
 
-**The adversarial review of this proposal and of the referee**: a reader
-who did not write either, given them, the decisions and perl, asked for
-a program that the referee and this proposal's build would print
-differently, or that the referee translates wrongly (its output beside
-the blessed packages written by hand). Its findings go into `TRAPS.md`
-and the step's tests; then the build.
+Stevan's word on D341; then the build, 17a's refusal of a class named
+as a reftype first, since it mends a WRONG that is there now.
 
 
 ### 18. Modules

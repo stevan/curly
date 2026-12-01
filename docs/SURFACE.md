@@ -433,6 +433,7 @@ that names it.
 | A representation's `new`: a copy of the one value, the list or the pairs, or a new sub that calls the code given; then every `ADJUST`, root first | New | 17c | D340, T830: never the caller's own code blessed |
 | A representation's `new` given a wrong count, a key twice or an odd count of a hash's pairs, or not code for `CODE` | Fault | 17c | D340, T833: perl's hash assignment takes the last key in silence |
 | `:repr(STR)`, `:repr(INT)`, `:repr(NUM)` and any other name; `:repr` beside `:isa`; a class with a representation and one without `:isa` each other; `field` or `:does` in a class with a representation or its subclass | Cut | | D339: perl cannot tell a string's scalar from a number's (step 26's types can) |
+| A class or role named `SCALAR`, `REF`, `ARRAY`, `HASH`, `CODE`, `GLOB`, `LVALUE`, `FORMAT`, `IO`, `VSTRING`, `REGEXP`, `INVLIST`, `OBJECT`, `UNKNOWN` or `Regexp` | Cut | | D341, T838: perl's `isa` is true of such a name for any instance of that reftype, whatever its class |
 | `sub :isa(CLASS) (...) { }`, a sub made an instance; a class's hooks into construction (`BUILDARGS`, `CREATE`, `REPR`) | Cut | | D340, T834: perl refuses the first; the hooks wait for a program that needs one, as `DEMOLISH` (D184) |
 | `DEMOLISH` (D184) | Later | |
 | A metaobject protocol: introspection while the program runs; no change to a class while it runs, and wrapping or replacing a method only as the program compiles (D183) | New | 28 |

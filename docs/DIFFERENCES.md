@@ -462,6 +462,7 @@ quiet has met few of them.
 | `/b+&(?:a{2}){2}/`, a count of a string inside a group repeated at least twice: perl 5.42 says no to strings it matches, a bug of its own; and a lazy quantifier with a character past U+00FF, where its answer goes by how it keeps the string | Refused, both: `(?:aa){2}` says the first | accident | rarely | strings | D239 |
 | `[aeiou.]`, a class with `:`, `=` or `.` and three letters in a row, or one of the three twice: perl warns of some, by likeness to `[:alpha:]` | Refused: write `\.` | accident | rarely | strings | D239 |
 | `!$x =~ /a/` is `(!$x) =~ /a/`; `@a =~ /x/` matches the count | Refused | accident | rarely | strings | D234 |
+| A class named `ARRAY`, `HASH`, `CODE`, `OBJECT`, `REF` or another name perl gives as a reftype | Refused, decided and not yet built: perl's `isa` is true of such a name for every instance of that reftype, and `ref` of the object is that name (a guess at how often: rarely, and by accident) | accident | rarely | objects | D341 |
 
 The thread through the last six rows: **in perl a value remembers
 what was done with it, and in Curly a value has no past.** `my $x =

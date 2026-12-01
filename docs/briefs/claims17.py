@@ -470,3 +470,15 @@ STEP17 += [
     c('17c-copy', 'PLAN 17c', 'my @i = (1, 2); my $s = bless [@i], "S"; push @$s, 3; $s->[0] = 9; say "@i"; my %u = (a => 1); my $h = bless {%u}, "R"; $h->{a} = 2; say $u{a}; my $m = "x"; my $e = bless \\(my $c = $m), "E"; $$e = "y"; say $m;', out='1 2\n1\nx\n'),
     c('17c-new-odd', 'PLAN 17c', 'class P { } P->new(1, 2, 3);', exit=255, err=r'^Odd number of arguments passed to "P" constructor at claim\.pl line 3\.\n'),
 ]
+
+# ---- the review of step 17c's proposal (briefs/step17c-review/, each row
+# its finding's number; TRAPS T836 to T839)
+STEP17 += [
+    c('T836', 'TRAPS; briefs/step17c-review; D341', 'package B { sub new ($c) { bless [], $c } sub hook ($self) { } sub run ($self) { my @g = $self->hook; return scalar @g } } my $b = B->new; say $b->run; my $one = $b->hook; say defined $one ? "defined" : "undef";', out='0\nundef\n'),
+    c('T836-class', 'TRAPS; briefs/step17c-review; D341', 'class B { method hook () { } method run () { my @g = $self->hook; return scalar @g } } my $b = B->new; say $b->run; my $one = $b->hook; say defined $one ? "defined" : "undef";', out='0\nundef\n'),
+    c('T837', 'TRAPS; briefs/step17c-review; D341', 'my $f; $f = sub { return ref(__SUB__) . " " . (__SUB__ == $f ? "f" : "not f") }; my $s = do { my $g = $f; bless sub { goto &$g }, "Supplier" }; my $t = do { my $g = $s; bless sub { goto &$g }, "Consumer" }; say $f->(); say $s->(); say $t->();', out='CODE f\nCODE f\nCODE f\n'),
+    c('T838', 'TRAPS; briefs/step17c-review; D341', 'my $s = bless [], "Stack"; say $s isa ARRAY ? "y" : "n"; say [] isa ARRAY ? "y" : "n"; my $r = bless \\(my $v = [1]), "Box"; say $r isa REF ? "y" : "n"; say $r isa SCALAR ? "y" : "n"; my $c = bless sub { 1 }, "T"; say $c isa CODE ? "y" : "n";', out='y\nn\ny\nn\ny\n'),
+    c('T838-object', 'TRAPS; briefs/step17c-review; D341', 'class OBJECT { } class A { } say A->new isa OBJECT ? "yes" : "no"; say A->new isa main::OBJECT ? "yes" : "no";', out='yes\nno\n'),
+    c('T838-ref', 'TRAPS; briefs/step17c-review; D341', 'class ARRAY { } class REF { } say ref(ARRAY->new), " ", ref(REF->new);', out='ARRAY REF\n'),
+    c('T839', 'TRAPS; briefs/step17c-review; D341', 'my $k; my %h = ($k, 1); say exists $h{""} ? "empty" : "no";', out='empty\n', err=r'^Use of uninitialized value \$k in list assignment at claim\.pl line 3\.\n$'),
+]
