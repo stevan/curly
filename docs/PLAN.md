@@ -843,10 +843,16 @@ returns code, `$obj->$name`, `new Foo(...)`.
   1 would have to name, or none until a program needs one.
 - **What is a package's class**: every package with a sub, or only one
   that a `bless` names and its parents.
-- **The census**: of the 3,756 programs refused by design, 177 have
-  `bless` in them, and 23 are refused first at it (`t/census/BY-DESIGN.tsv`);
-  the rest meet another refusal first, most often a package variable.
-  So `bless` alone moves few of them; the gain is in ports and habit.
+- **The census** (`briefs/bless-survey/`, every one of the 187 programs
+  with `bless` in it, read and compiled): 154 are perl5-son's one-line
+  audit probes. With `package`, the proposed `bless`, one parent and the
+  signature rewrite D17 asks of every `@_` (104 use it), **at most 87
+  have nothing else that stays out**. The other 100 meet re-blessing
+  (30, almost all on purpose), `DESTROY` (23), a package variable (22),
+  `$obj->$method` (11), `ref($x) || $x` (7), and fewer of `can`,
+  `AUTOLOAD`, `tie`, a module, `local`, the `isa` method and `use
+  overload`. 165 already bless a reference made on the spot; none uses
+  one-argument `bless`.
 - **DIFFERENCES.md**: D19's row (`bless`, `@ISA`, `our`, ..., rated idiom,
   often) would split, `bless` and a parent leaving it, the rest staying.
 
