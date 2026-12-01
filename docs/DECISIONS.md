@@ -2742,11 +2742,12 @@ other construct refereed by a perl that is not 5.42); skipping the
 role tests where the roles perl is missing (a check that skips is
 trusted when it proved nothing).
 
-**D335. What is done about the review of step 17b.** *(Default: the
-builder's, 2026-12-01, on the review's findings 3 to 16, T815 to T826,
-for Stevan to confirm; each agrees with the roles perl, or refuses or
-faults where it does not. Findings 1 and 2, T813 and T814, the diamond,
-are not answered here: they reopen D332(a).)* **A role stands where it
+**D335. What is done about the review of step 17b.** *(The builder's
+defaults, 2026-12-01, on the review's findings 3 to 16, T815 to T826;
+confirmed by Stevan the same day, all but one: "Go for the simpler
+version with #2, and your recommendations for 1, 3 and 4", #2 being
+the fields' conflicts, below. Findings 1 and 2, T813 and T814, the
+diamond, are D336's.)* **A role stands where it
 is written** (T815, T816): every role is read once in its own right,
 whether or not a class does it, its names resolved against the file as
 it stands at the role and in the role's own order, with the checks perl
@@ -2759,9 +2760,13 @@ as T407 and T425 have it for a class. **Composition**: a role is
 composed over its sub-roles, its own method or reader winning and its
 own method resolving their conflicts (T820); a class's reader or writer
 beside a role's method, reader or writer of its name is refused, and a
-class's method wins over any of them (T818); a field conflicts with
-the class's or the role's direct roles' fields alone, every field being
-private to its origin (T821, agreed, `12`); a requirement is met by a
+class's method wins over any of them (T818); **a field's name, with its
+sigil, is once in a class and every role it is made of**, its roles'
+roles too, and once in a role and every role below it: refused
+otherwise, the simpler rule Stevan chose, where perl checks a class
+against its direct roles alone (T821: the class's `$x` beside its
+role's sub-role's `$x` runs, `12`, and is refused here); a parent's
+fields stay apart, as at 17a (T811); a requirement is met by a
 method, a reader or a writer (T823, agreed for a writer) and never by a
 class method (refused, perl takes it); a role reads its own fields
 alone, a sub-role's too being refused (T824: perl reads undef); a role
@@ -2785,7 +2790,15 @@ role, once. So the referee is changed, in `class.c`, and
 on it; where in the order of construction the one copy stands, and
 whether a method one path overrides and the other does not is then a
 conflict (the algebra's rule: the same only when from the same role),
-are the mending's to propose. Rejected: refusing every such role (one
+are the mending's to propose. **Where and how** (Stevan, the same day:
+"Put the fix in curly for now, the branch in stevan/perl5 is old and
+not being used", and "Your reading of 'composed once' is fine"): the
+mending is made in `tools/perl-roles/` alone; the one copy stands where
+the first path reaches it, in both passes (the diamond of T813 gives
+`B.f L.f R.f C.f`, then `C L B R`); and two methods of one name are the
+same only when they come from the same role, so where one path
+overrides the shared role's method and the other does not, that is a
+conflict, whatever the order of `:does` (T814). Rejected: refusing every such role (one
 rule, never WRONG, but it loses the diamond roles are for); refusing
 those that can show the doubling (three parts, built around a bug).
 
