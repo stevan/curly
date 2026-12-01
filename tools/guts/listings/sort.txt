@@ -1,0 +1,7 @@
+# source: example sort
+	        so1 = rt_sort_begin(cx, f[1], 1);
+	        while (rt_sort_next(cx, so1, &f[2], &f[3])) {
+	        f[6] = rt_num_cmp(cx, f[2], f[3]);
+	        rt_sort_answer(cx, so1, f[6]);
+	        }
+	        rt_sort_end(cx, so1, f[4]);

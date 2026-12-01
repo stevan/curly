@@ -26,6 +26,10 @@
 #               log and a64-slight's (A64=path, ../a64-slight by default),
 #               with every document in docs/ beside it, as
 #               build/decisions-*.html
+# make guts     build/guts.html, the runtime's memory and execution drawn
+#               (docs/guts/page.html): every size and offset read from the
+#               runtime as compiled, every program shown run and held to perl,
+#               every line of C quoted found in the C (tools/guts/build.py)
 # make bench    every program of bench/ run under perl and compiled, each run
 #               held to perl's output, and timed (D325); not part of make
 #               test. BENCH="calls hash" runs some; BENCH_ARGS="--quick"
@@ -125,11 +129,15 @@ decisions:
 clean:
 	rm -rf build
 
+guts:
+	@mkdir -p build
+	@python3 tools/guts/build.py -o build/guts.html
+
 # make index: docs/INDEX.md, one line per decision, plan step and trap
 index:
 	@python3 tools/index.py
 
-.PHONY: test unit golden golden-clang sanitize checks oracle census bench grey-bench models doctor commits hooks check decisions index clean
+.PHONY: test unit golden golden-clang sanitize checks oracle census bench grey-bench models doctor commits hooks check decisions guts index clean
 
 # make exe SRC=examples/a.pl [NAME=n]: build each program of SRC (blank
 # separated, no blanks inside a path) to build/exe/NAME, NAME being the

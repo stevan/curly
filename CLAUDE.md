@@ -246,6 +246,7 @@ in `pmmc-labs/esoteric-language-workbench`.
 | `docs/briefs/step21b-refusals.py`, `step21b-mutations.py`, `step21b-review/` | Step 21b's refusals' table, its breakages, and its review ... (full text in `docs/LAYOUT.md`) |
 | `docs/briefs/step17a-review/` | The independent review of step 17a ... (full text in `docs/LAYOUT.md`) |
 | `compiler/src/compose.ts`, `docs/briefs/step17b-refusals.py`, `step17b-review/` | Step 17b: roles composed into the classes that do them before the resolver reads anything (D332), its refusals' table, and its reviews ... (full text in `docs/LAYOUT.md`) |
+| `docs/guts/`, `tools/guts/` | The runtime illustrated (`make guts`): `page.html`, the page; `build.py`, `layout.c`, `examples/` and `listings/`, what it is checked against ... (full text in `docs/LAYOUT.md`) |
 | `build/` | Output (ignored) |
 
 `docs/PLAN.md` has what is still to come: `lib/`, `examples/`.
@@ -277,6 +278,13 @@ in `pmmc-labs/esoteric-language-workbench`.
   about perl, rerun. Not part of `make test`.
 - `make decisions`: `build/decisions-curly.html`, a browser of the
   decision log.
+- `make guts`: `build/guts.html`, the runtime's memory and execution
+  drawn, from `docs/guts/page.html`. The build reads every size and
+  offset from the runtime as compiled, runs every program the page shows
+  and holds it to perl, and finds every line of C it quotes in that C;
+  it fails, writing nothing, when one of those is no longer true. The
+  steppers' states are written by hand. About three seconds; not part
+  of `make test`.
 - `node bin/curlyc.ts -o out file.pl`: compile and link. It writes
   `out.c` and `out.rt.o` (the runtime, compiled) next to `out`. Exit codes: 0 ok; 1 a refusal, `FILE:LINE:COL:
   message` on stderr and no binary; 2 usage, the toolchain, or a file
