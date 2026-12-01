@@ -3146,7 +3146,11 @@ A role's code is read where the role is written, against the file as it
 stands there, whether or not a class does it: a `my` declared below a
 role is not seen in it. In a role, `SUPER::` is not in the language, and a
 call of the program's sub is written `main::NAME(...)`, as in a class.
-`__CLASS__` is the object's class, and `__CLASS__->new` makes another.
+`__CLASS__` is the object's class, and `__CLASS__->new` makes another;
+a role knows nothing of the classes that do it, so its code calls no
+class method of theirs. A `my method` of a role names no field: the roles
+perl finds the field at its place in the role, which in a class is
+another's.
 
 **`EXPR does NAME`** is true of an object whose class, or a parent of it,
 does the role, through its roles' roles too; false of undef; and a fault

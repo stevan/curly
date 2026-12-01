@@ -7487,10 +7487,10 @@ perl) and T828 (a field default that named a file variable, 17a's too),
 both refused by D337, and four refusals whose messages were untrue, made
 true. Nothing crashed the compiler and no C failed to compile.
 
-**What it leaves**: a role's `my method` cannot name a field (T827) until
-the roles perl is mended for it, if Stevan wants that; a class method
-cannot be reached from a role's code; roles are not in the fuzzer;
-D337 waits for Stevan's confirmation.
+**What it leaves**: roles are not in the fuzzer. By design (D337,
+confirmed by Stevan): a role's `my method` names no field (T827), the
+roles perl not being mended for it, and a role's code calls no class
+method, a role knowing nothing of the classes that do it.
 
 ### 19, 20. Regexes
 
