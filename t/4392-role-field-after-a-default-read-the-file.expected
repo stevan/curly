@@ -1,0 +1,2 @@
+t/4392-role-field-after-a-default-read-the-file.pl:6:33: field $x, named as a file variable that a field's default above it reads: perl goes on reading the file's $x in every default below, and the field in the methods (T828, D337); give the field another name
+exit: 1

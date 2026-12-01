@@ -1,0 +1,2 @@
+t/4363-role-comparison-before-does.pl:8:16: '<' before a does: perl does not compile it; write ... < (... does R)
+exit: 1

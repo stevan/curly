@@ -447,6 +447,14 @@ export const resolve = (program: Program): Resolution => {
     // Step 17b: the role the function being read was copied from (D332),
     // '' for the class's own; what it sees of the fields is its origin's.
     let inOrigin = '';
+    // In a role's `my method`, or a sub with no name in one: the roles perl
+    // compiles its fields at their places in the role and never moves them,
+    // so in a class it reads another's (the review of the build, T827).
+    let inRoleLexical = false;
+    // While a field's default is read, the origin it is read for, and each
+    // origin's file variables its defaults have named (T828).
+    let readingDefault: string | undefined;
+    const fileRead = new Map<string, Set<string>>();
     // The package perl looks a name up in, there: the role's (T433), or
     // the class's.
     const pkg = (): string => inOrigin || classes[inClass]!.name;
@@ -463,7 +471,7 @@ export const resolve = (program: Program): Resolution => {
         if (d.kind === 'my' && d.name === 'self') refuse('$self declared again in a class: perl hides the object behind it, in silence (D178, T430); choose another name', d.pos);
         const fields = classes[inClass]!.decl.body.filter((b): b is Field => b.kind === 'field' && (b.origin ?? '') === inOrigin);
         if (fields.some(f => (f.var.kind === 'myarray' ? (f.var.hash ? '%' : '@') : '$') + f.var.name === k)) {
-            refuse(`${k} declared in a class with a field ${k}: perl hides the field behind it, in silence (D178, T430); choose another name`, d.pos);
+            refuse(`${k} declared in a ${inOrigin ? `role, ${inOrigin},` : 'class'} with a field ${k}: perl hides the field behind it, in silence (D178, T430); choose another name`, d.pos);
         }
     };
 
@@ -926,7 +934,7 @@ export const resolve = (program: Program): Resolution => {
     // sub is, with the fields above it in a scope round its own, and its
     // `$self` first, read-only (D175).
     const function_ = (s: Sub, number?: number, inside?: { cls: number; fields: Map<string, number>; item: number }): void => {
-        const outer = { fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, inClass, inItem, inClassSub, sites, inOrigin };
+        const outer = { fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, inClass, inItem, inClassSub, sites, inOrigin, inRoleLexical };
         sites = undefined;
         const lists = naming.splice(0);
         const chained = chains.splice(0);
@@ -943,6 +951,7 @@ export const resolve = (program: Program): Resolution => {
             inClass = inside.cls;
             inItem = inside.item;
             inOrigin = s.method!.origin ?? '';
+            inRoleLexical = s.method!.how === 'lexical' && s.method!.origin !== undefined;
             inClassSub = s.method!.how === 'classsub';
             if (!inClassSub) declareSelf(s.method!.how === 'init' ? ' self' : 'self', s.pos);
         } else if (number === undefined) {
@@ -952,6 +961,7 @@ export const resolve = (program: Program): Resolution => {
             inClass = -1;
             inItem = -1;
             inOrigin = '';
+            inRoleLexical = false;
             inClassSub = false;
         } else {
             hidden = new Set(hidden);
@@ -993,7 +1003,7 @@ export const resolve = (program: Program): Resolution => {
         if (s.method?.how === 'init') fields(inside!);
         else s.body.forEach(statement);
         frames[fn] = variables;
-        ({ fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, inClass, inItem, inClassSub, sites, inOrigin } = outer);
+        ({ fn, inScope, variables, scopes, round, peak, quoted, nest, hidden, inClass, inItem, inClassSub, sites, inOrigin, inRoleLexical } = outer);
         naming.push(...lists);
         chains.push(...chained);
     };
@@ -1016,13 +1026,21 @@ export const resolve = (program: Program): Resolution => {
             const f = classes[k]!.classTable.get(name);
             return f === undefined ? [] : [{ cls: k, fn: f }];
         });
-        if (reach.length === 0) return refuse(`${shown}->${name}: ${literal ? `class ${classes[c]!.name} and its parents have` : `neither class ${classes[c]!.name} nor a class below it has`} no class method called ${name}, and perl dies "Can't locate object method" (D323)`, at);
+        // (A role's code is read where the role stands too, as a class of
+        // its own that has no class method: the review of the build.)
+        if (reach.length === 0 && classes[c]!.role !== undefined) return refuse(`${shown}->${name} in role ${classes[c]!.role}: a class method is a class's, and the language does not reach one from a role's code, which is read where the role stands, apart from the classes that do it (D323, D337); a method of the role, or of the class, says it`, at);
+        if (reach.length === 0) return refuse(`${shown}->${name}: ${literal ? `class ${classes[c]!.name} and its parents have` : `class ${classes[c]!.name} and the classes below it have`} no class method called ${name}, and perl dies "Can't locate object method" (D323)`, at);
         classCalls.set(e, literal ? { literal: c, reach } : { reach });
         targetsOf.set(e, [...new Set(reach.map(x => x.fn))]);
     };
 
     // A field seen in a class method (D323): perl does not compile it.
     const fieldGuard = (id: number, shown: string, at: Pos): void => {
+        if (inRoleLexical && fieldOf.has(id)) refuse(`the field ${shown} in a my method of role ${inOrigin}: the roles perl finds a role's field from a my method at the field's place in the role, which in a class is another's, and reads or changes that one (T827, D337); a method of the role says it`, at);
+        if (readingDefault !== undefined && !fieldOf.has(id) && owner[id] === 0) {
+            if (!fileRead.has(readingDefault)) fileRead.set(readingDefault, new Set());
+            fileRead.get(readingDefault)!.add(shown);
+        }
         if (inClassSub && fieldOf.has(id)) refuse(`the field ${shown} in a class method: it is called on a class, and has no object; perl does not compile it, "Field ${shown} is not accessible outside a method" (D323)`, at);
     };
 
@@ -1062,7 +1080,14 @@ export const resolve = (program: Program): Resolution => {
             }
             scopes[1] = new Map(seenIn(o));
             inOrigin = o;
+            // A field named as a file variable that a default above it
+            // named: perl goes on reading the file's in every default below
+            // (T828, D337).
+            const shown = (b.var.kind === 'myarray' ? (b.var.hash ? '%' : '@') : '$') + b.var.name;
+            if (fileRead.get(o)?.has(shown)) refuse(`field ${shown}, named as a file variable that a field's default above it reads: perl goes on reading the file's ${shown} in every default below, and the field in the methods (T828, D337); give the field another name`, b.var.pos);
+            readingDefault = o;
             if (b.default !== undefined) whole(b.default);
+            readingDefault = undefined;
             const id = names.length;
             of.set(b.var, id);
             isArray.push(b.var.kind === 'myarray');

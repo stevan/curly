@@ -1,0 +1,2 @@
+t/4383-role-field-beside-a-role-field.pl:6:26: field $x of class C beside the field $x of role R: a field's name is once in class C and every role it is made of (D335, T811, T821)
+exit: 1

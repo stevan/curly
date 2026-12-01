@@ -1,0 +1,2 @@
+06-class-method-from-a-role.pl:3:35: __CLASS__->build: neither class R nor a class below it has no class method called build, and perl dies "Can't locate object method" (D323)
+exit: 1 (curlyc)

@@ -1,0 +1,2 @@
+t/4361-role-not-before-does.pl:8:6: '!' before 'does': perl warns of a precedence problem; write !(... does ...)
+exit: 1

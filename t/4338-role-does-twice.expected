@@ -1,0 +1,2 @@
+t/4338-role-does-twice.pl:7:19: :does twice: name every role in one, :does(A, B) (T434, T812)
+exit: 1

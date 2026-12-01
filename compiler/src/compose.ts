@@ -79,12 +79,17 @@ export const compose = (program: Program): Program => {
             doesOf.set(r.name, direct(r.does, `role ${r.name}`, declared));
             declared.add(r.name);
             // `method m;` beside `method m { ... }`, or either twice (T826,
-            // T409): a method twice in one role.
-            const seen = new Set<string>();
+            // T409): a method twice in one role; and a reader or a writer
+            // beside a method of its name, of which perl warns and takes the
+            // first (the review of the build).
+            const seen = new Map<string, string>();
             for (const b of r.body) {
-                if (b.kind !== 'sub' || (b.method!.how !== 'method' && b.method!.how !== 'required')) continue;
-                if (seen.has(b.name)) refuse(`method ${b.name} twice in role ${r.name}${b.method!.how === 'required' ? ', required and defined' : ''}: perl takes the second, or the definition, in silence (T803, T826, D335)`, b.named);
-                seen.add(b.name);
+                if (b.kind !== 'sub' || (!isPublic(b) && b.method!.how !== 'required')) continue;
+                const had = seen.get(b.name);
+                if (had !== undefined && (b.method!.how === 'required' || had === 'required')) refuse(`method ${b.name} twice in role ${r.name}, required and defined: perl takes the definition in silence, and a requirement the role meets itself says nothing (T826, D335)`, b.named);
+                if (had !== undefined && (isAccessor(b) || had !== 'method')) refuse(`the ${b.method!.how} ${b.name} beside the ${had} ${b.name} in role ${r.name}: perl warns that it is redefined, and takes the first (T409, D337)`, b.named);
+                if (had !== undefined) refuse(`method ${b.name} twice in role ${r.name}: perl warns that it is redefined, and takes the second (T803, D335)`, b.named);
+                seen.set(b.name, b.method!.how);
             }
         }
     }
@@ -233,6 +238,10 @@ export const compose = (program: Program): Program => {
                 continue;
             }
             if (mineSub !== undefined && mineSub.method!.how === 'method') continue;
+            if (mineSub !== undefined && mineSub.method!.how === 'classsub') {
+                errors.push(`the class method ${name} of ${c.name} beside the method ${name} of role ${listed(slot.origins)}: the roles perl takes the role's method in silence, and a call on the class dies (D323, D337)`);
+                continue;
+            }
             if (slot.origins.size > 1) errors.push(`method ${name} conflicts between roles ${listed(slot.origins)}: the roles perl dies "Method '${name}' conflicts", and a method of ${c.name}'s own, not a reader or an inherited one, resolves it (17b-conflict, T808, T814)`);
         }
         if (errors.length > 0) refuse(`role composition in ${said}: ${errors.join('; ')}`, c.named);

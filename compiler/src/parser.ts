@@ -597,6 +597,8 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
                 }
                 if (!lexical && method === 'new') refuse(`->${name.text}: new is called on a class's name (D173): NAME->new(...), or __CLASS__->new(...) in a method, or $c->new(...) on a class method's first parameter (D323)`, name.pos);
                 if (!lexical && ['isa', 'can', 'DOES', 'VERSION'].includes(method)) refuse(`->${method}: the methods UNIVERSAL gives every object are not in the language (T416)${method === 'isa' ? ': the operator says it, $o isa NAME' : ''}`, name.pos);
+                // The roles perl's method (T806, D333): the operator says it.
+                if (!lexical && method === 'does') refuse('->does: the method the roles perl gives every object is not in the language (T806, D333): the operator says it, $o does NAME', name.pos);
                 const args = methodArguments(name);
                 e = name.text.startsWith('SUPER::') ? { kind: 'methcall', invocant: e, name: method, args, super: true, pos: name.pos }
                     : lexical ? { kind: 'methcall', invocant: e, name: method, args, lexical: true, pos: name.pos }

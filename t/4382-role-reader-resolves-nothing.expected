@@ -1,0 +1,2 @@
+t/4382-role-reader-resolves-nothing.pl:7:7: role composition in class C: the reader v of C beside the method v of role "A" and "B": the roles perl dies "Method 'v' conflicts", a reader or a writer of a class being no method of its own to composition (T804, T818, D335)
+exit: 1

@@ -1,0 +1,2 @@
+08-reader-and-method-in-one-role.pl:3:46: method x again in role R (from role R): perl warns that it is redefined, and takes the last (T409)
+exit: 1 (curlyc)

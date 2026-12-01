@@ -1,0 +1,2 @@
+t/4333-role-role-in-a-role.pl:5:10: a role in a role (D171)
+exit: 1

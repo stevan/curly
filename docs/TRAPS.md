@@ -1243,6 +1243,21 @@ Every program is kept there and is a row of `briefs/claims17.py`
 | T825 | `P :does(B)`, `C :isa(P) :does(L)`, `L :does(B)`; and `P :does(L)`, `C :isa(P) :does(B)` (14) | `B.f B.f B.a B.a` both ways | 17b | T802's refusal compares every role each side does, sub-roles too (D335) |
 | T826 | `ref $o does R`, `defined $o does R`, `@a does R`; `method m;` beside `method m { ... }` in one role (15, 16) | `y`, `n`, `0`; `def` | 17b | Faults (D333: what `does` is handed is no object), each a test by hand; refuse the second, a method twice (D335) |
 
+## Found by the review of step 17b's build
+
+A reader who did not write the build, given it and the roles perl
+(`briefs/step17b-build-review/FINDINGS.md`, whose number each row gives;
+each program a row of `briefs/claims17.py`, `B17b-...`). D337 answers
+both, and the four messages the review found untrue: `__CLASS__->m` of a
+class method in a role (06), a class method beside a role's method (07),
+a reader and a method of one name in a role (08), a `my` beside a role's
+field (09).
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T827 | `role A { field $fa = "A's field"; } role B { field $fb = "B's field"; my method get { $fb } method via { $self->&get } } class C :does(A, B) { }`, `C->new->via`; the same below a parent with a field, and over a sub-role with one (1) | `A's field`: the roles perl compiles a role's `my method` with the field's place in the role and never moves it, so in a class it reads, or changes, another's (`changed / B's field / changed` below a parent). Its other subs are moved | 17b | Refuse a field named in a role's `my method`, or in a sub with no name in one (D337) |
+| T828 | `my $x = "file"; class C { field $p1 = $x; field $x = "field"; field $q1 = $x; ... }`; the same in a role (2) | `file file field`, and plain 5.42 the same: once a default has named the file's `$x`, every default below it reads the file's, though the field is declared between; the methods read the field | 17a, 17b | Refuse a field named as a file variable that a default above it, of its origin, names (D337) |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only

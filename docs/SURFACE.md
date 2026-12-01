@@ -421,14 +421,13 @@ that names it.
 | `class Name VERSION`, `:isa(Name VERSION)` | Later | | D174 |
 | `__CLASS__`, `isa`, `ref($obj)`, `blessed`, `reftype` | In | 17 | D176: an object's class's name, and `OBJECT` |
 | `DESTROY`, `AUTOLOAD`, `can` to fetch code, `bless`, `@ISA`, overloading | Cut | |
-| `role`, `:does` (perl 5.42 has neither; refereed by a perl with Stevan's roles, D181) | New | 17 |
-| `role NAME { ... }`: `field`, `method`, `my method`, `ADJUST`, and `method NAME;` (required); `:does(A, B)` on a class or a role; composed into each class that does it in the roles perl's order (T799) | New | 17b | D332, D333 |
-| `EXPR does ROLE`: an object answers, undef is false, anything else a fault | New | 17b | D333, T805, T810 |
+| `role NAME { ... }`: `field`, `method`, `my method`, `ADJUST`, and `method NAME;` (required); `:does(A, B)` on a class or a role; composed into each class that does it in the roles perl's order (T799). perl 5.42 has none: refereed by the roles perl (D181, D186, D334) | In | 17b | D332, D333, D335 |
+| `EXPR does ROLE`: an object answers, undef is false, anything else a fault | In | 17b | D333, T805, T810 |
 | `sub` in a role; `SUPER::` in a role; `role NAME;`, `role NAME VERSION`, `:isa` on a role; `R->m` of a role | Cut | | D333, T421, T433, `17b-*` |
 | `does $name`, `$o does SomeClass`, `$o isa SomeRole`; `->does(...)`, a method or sub named `does` | Cut | | D333, T806, T807 |
-| A role a class reaches by two paths, through two roles or a role and its sub-role | New | 17b | T813, T814, D336: the roles perl composes it once a path today; the branch is to be mended to compose it once, and 17b agrees |
+| A role a class reaches by two paths, through two roles or a role and its sub-role: taken once | In | 17b | T813, T814, D336: the mended roles perl composes it once, and 17b agrees |
 | A sub, method, reader, writer or class method named as a role; a class's reader or writer beside a role's method, reader or writer; a role reading its sub-role's field | Cut | | D335, T817, T818, T824 |
-| A `:param` field reached through two paths of roles; a parameter's name twice in what a class is made of; a role a parent already does; `:does(R, R)`; a method twice in a role; a class's reader beside a role's method | Cut | | D333, T800 to T804: perl dies at construction, runs code twice, or takes it in silence |
+| A parameter's name twice in what a class is made of; a role a parent already does; `:does(R, R)`; a method twice in a role; a class's reader beside a role's method | Cut | | D333, T801 to T804: perl dies at construction, runs code twice, or takes it in silence (a `:param` reached through two paths is In since D336, T800) |
 | `class Object`, `role Role`, `class Class`: every class and role an instance of one, made by the runtime (D182) | New | 17 |
 | An instance that is a scalar, an array, a hash..., and a construction protocol a class can hook (D180) | New | 17 |
 | `DEMOLISH` (D184) | Later | |

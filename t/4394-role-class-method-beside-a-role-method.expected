@@ -1,0 +1,2 @@
+t/4394-role-class-method-beside-a-role-method.pl:6:7: role composition in class C: the class method mm of C beside the method mm of role "R": the roles perl takes the role's method in silence, and a call on the class dies (D323, D337)
+exit: 1

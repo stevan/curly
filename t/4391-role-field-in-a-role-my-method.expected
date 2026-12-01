@@ -1,0 +1,2 @@
+t/4391-role-field-in-a-role-my-method.pl:6:43: the field $fb in a my method of role B: the roles perl finds a role's field from a my method at the field's place in the role, which in a class is another's, and reads or changes that one (T827, D337); a method of the role says it
+exit: 1

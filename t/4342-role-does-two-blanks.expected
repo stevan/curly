@@ -1,0 +1,2 @@
+t/4342-role-does-two-blanks.pl:7:19: :does(...): one blank after each comma, :does(A, B) (T812)
+exit: 1

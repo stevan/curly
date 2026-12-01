@@ -1,0 +1,2 @@
+t/4369-role-file-my-below-the-role.pl:5:21: $late is not declared: my $late
+exit: 1

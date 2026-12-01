@@ -1,0 +1,2 @@
+t/4347-role-method-twice.pl:7:12: method m twice in role R: perl warns that it is redefined, and takes the second (T803, D335)
+exit: 1

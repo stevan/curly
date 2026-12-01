@@ -1,0 +1,2 @@
+t/4356-role-does-method-call.pl:7:13: ->does: the method the roles perl gives every object is not in the language (T806, D333): the operator says it, $o does NAME
+exit: 1

@@ -1,0 +1,2 @@
+t/4395-role-reader-and-method-in-a-role.pl:5:46: the method x beside the reader x in role R: perl warns that it is redefined, and takes the first (T409, D337)
+exit: 1

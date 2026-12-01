@@ -1,0 +1,2 @@
+t/4355-role-sub-does.pl:5:5: a sub may not be called does: perl has a meaning of its own for the word
+exit: 1

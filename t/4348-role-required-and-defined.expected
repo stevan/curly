@@ -1,0 +1,2 @@
+t/4348-role-required-and-defined.pl:7:12: method m twice in role R, required and defined: perl takes the definition in silence, and a requirement the role meets itself says nothing (T826, D335)
+exit: 1

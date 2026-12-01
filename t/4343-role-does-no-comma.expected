@@ -1,0 +1,2 @@
+t/4343-role-does-no-comma.pl:7:17: :does(...): a comma or the closing bracket hard after each name, :does(A, B) (T812)
+exit: 1

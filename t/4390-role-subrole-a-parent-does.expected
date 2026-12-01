@@ -1,0 +1,2 @@
+t/4390-role-subrole-a-parent-does.pl:8:7: class C does B, which a parent of it does already: the roles perl composes it again, two copies of its fields and its code run twice (T802, T825, D333)
+exit: 1

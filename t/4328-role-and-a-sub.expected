@@ -1,0 +1,2 @@
+t/4328-role-and-a-sub.pl:8:6: role R and a sub of the same name: perl calls the sub, and takes what it gives for the role (T817, D335)
+exit: 1

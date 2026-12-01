@@ -44,7 +44,8 @@ every .expected of a test without a `kind:` to what perl 5.42 prints, and
 each fault test's output to the start of it.
 
 4000 construction; 4001 dispatch; 4002 fields as containers and closures;
-4003 objects in data, and the orders. 4020 on each fault once.
+4003 objects in data, and the orders. 4304 the order of construction
+through roles (step 17b). 4020 on each fault once.
 
 Every command that writes a file, one a line (t/checks.py runs them all):
 
@@ -56,6 +57,8 @@ Every command that writes a file, one a line (t/checks.py runs them all):
     python3 t/models/obj.py 4002 > t/4002-obj-fields.expected
     python3 t/models/obj.py --program 4003 > t/4003-obj-in-data.pl
     python3 t/models/obj.py 4003 > t/4003-obj-in-data.expected
+    python3 t/models/obj.py --program 4304 > t/4304-role-orders-model.pl
+    python3 t/models/obj.py 4304 > t/4304-role-orders-model.expected
     python3 t/models/obj.py --program 4020 > t/4020-fault-obj-new-odd.pl
     python3 t/models/obj.py 4020 > t/4020-fault-obj-new-odd.expected
     python3 t/models/obj.py --program 4021 > t/4021-fault-obj-new-unknown.pl
@@ -400,11 +403,75 @@ def case_in_data(p):
     p.say('say $l ? "true" : "false", defined($l) ? 1 : 0;', 'true1')
 
 
+def case_roles(p):
+    # Step 17b (D332, D336; T799, T813): the order of construction through
+    # roles, worked out here from the rules alone. perl's two passes, class
+    # by class from the root: first each class's roles' fields, every role
+    # it is made of once, a role after its sub-roles (post-order) in the
+    # order `:does` names them, then its own; then its own ADJUST blocks,
+    # then its roles', a role before its sub-roles (pre-order). Each role
+    # has one field whose default logs `NAME.f` and one ADJUST that logs
+    # NAME; each class the same; and each shape is built with the names
+    # given, so that no two shapes share a role.
+    shapes = [
+        # A chain of three.
+        ({'Ka': [], 'Kb': ['Ka'], 'Kc': ['Kb']}, [('KC', None, ['Kc'])]),
+        # A diamond, and the role named beside its own sub-role.
+        ({'Db': [], 'Dl': ['Db'], 'Dr': ['Db']}, [('DC', None, ['Dl', 'Dr']), ('DE', None, ['Dl', 'Db'])]),
+        # Three side by side, in the order `:does` names them.
+        ({'Wa': [], 'Wb': [], 'Wc': []}, [('WC', None, ['Wc', 'Wa', 'Wb'])]),
+        # A parent with a role of roles, a child with a diamond.
+        ({'Py': [], 'Px': ['Py'], 'Pq': [], 'Pz': ['Pq'], 'Pw': ['Pq']},
+         [('PP', None, ['Px']), ('PC', 'PP', ['Pz', 'Pw'])]),
+        # A deep diamond: two paths of two.
+        ({'Tb': [], 'Tm': ['Tb'], 'Tn': ['Tb'], 'Tl': ['Tm'], 'Tr': ['Tn']}, [('TC', None, ['Tl', 'Tr'])]),
+    ]
+
+    def order(roles, start, post):
+        seen, out = set(), []
+
+        def visit(r):
+            if r in seen:
+                return
+            seen.add(r)
+            if not post:
+                out.append(r)
+            for d in roles[r]:
+                visit(d)
+            if post:
+                out.append(r)
+        for r in start:
+            visit(r)
+        return out
+
+    p.classes += ['my $log = "";', 'sub note($what) {', '$log .= "$what ";', 'return 1;', '}']
+    for roles, classes in shapes:
+        for r, subs in roles.items():
+            does = f' :does({", ".join(subs)})' if subs else ''
+            p.classes += [f'role {r}{does} {{', f'field $f{r} = main::note("{r}.f");', f'ADJUST {{ main::note("{r}") }}', '}']
+        by = {name: (parent, mine) for name, parent, mine in classes}
+        for name, parent, mine in classes:
+            isa = f' :isa({parent})' if parent else ''
+            p.classes += [f'class {name}{isa} :does({", ".join(mine)}) {{', f'field $f{name} = main::note("{name}.f");', f'ADJUST {{ main::note("{name}") }}', '}']
+        for name, _, _ in classes:
+            chain = []
+            k = name
+            while k is not None:
+                chain.insert(0, k)
+                k = by[k][0]
+            first = [x for c in chain for x in [f'{r}.f' for r in order(roles, by[c][1], True)] + [f'{c}.f']]
+            second = [x for c in chain for x in [c] + order(roles, by[c][1], False)]
+            p.lines += ['$log = "";', f'{name}->new;']
+            p.say('say $log;', ' '.join(first + second) + ' ')
+
+
 SAME = {
     '4000': ('obj-construction', case_construction),
     '4001': ('obj-dispatch', case_dispatch),
     '4002': ('obj-fields', case_fields),
     '4003': ('obj-in-data', case_in_data),
+    # Step 17b: refereed by the roles perl (D334), a role being declared.
+    '4304': ('role-orders-model', case_roles),
 }
 
 FAULTS = []

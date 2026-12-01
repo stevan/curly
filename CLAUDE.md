@@ -16,7 +16,8 @@ and its numbers are stale on arrival. Current numbers live in
 `t/census/census.json` and in the output of `make test`.
 
 **Built**: steps 0 to 16 (16d and what the census's reading asked for
-with it), 17a (classes, and class methods, D323), 19 (regex matching), 21a (stdin, `@ARGV`,
+with it), 17a (classes, and class methods, D323), 17b (roles, refereed
+by the roles perl, mended, D332 to D337), 19 (regex matching), 21a (stdin, `@ARGV`,
 `%ENV`, `exit`) and 21b (files and handles), and 22a to 22c (numbers
 and the virtual clock); the examples of step 24 that do not wait, and
 ports of grey-static (`functional/`, `stream/`, `datatypes/util/`,
@@ -25,16 +26,15 @@ wait for step 29); the
 fuzzer and several independent reviews; the benchmarks against perl
 (D325, `make bench`), with six of grey-static's ports (Stream, Flow
 and its scaling, two networks; `make grey-bench`); D330, a dereference
-without braces and `$_` where perl reads it unwritten. **Not built**: 17b (roles) and
+without braces and `$_` where perl reads it unwritten. **Not built**:
 17c (representations), 18 (modules) and 18b (foreign functions, D329,
 after 18), 20 (`s///`, `split`, `tr`, `qr`),
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward
 (the prelude, types, the metaobject protocol, concurrency, tooling).
 
-**Next**: step 17b, roles: proposed in full, reviewed, and every
-question answered (`docs/PLAN.md`, step 17, D332 to D336); the roles
-perl mended to compose a role reached by two paths once (D336). To be
-built when Stevan says so.
+**Next**: step 17c, representations and the construction protocol
+(D180), to be proposed in full, its referee first, and not started
+without Stevan (`docs/PLAN.md`, step 17).
 
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).
@@ -205,8 +205,8 @@ in `pmmc-labs/esoteric-language-workbench`.
   `/opt/perl-5.42-roles`), about three minutes, or perlbrew with the
   plugin (`tools/perl-roles/README.md`). The environment's setup script
   builds it after 5.42 (D334), and names it `CURLY_PERL_ROLES`;
-  `claims.py`'s `roles` rows run under it, and from 17b the golden
-  tests with a role in them.
+  `claims.py`'s `roles` rows run under it, and so does every golden
+  test that declares a role (`t/checks.py`'s oracle, D334).
 - Python 3 for `t/checks.py` and the models.
 - `make doctor` checks the setup, and `t/run.sh t/000-say.pl` should
   end `1 tests, 0 failed`.
@@ -239,6 +239,7 @@ in `pmmc-labs/esoteric-language-workbench`.
 | `t/models/file.py` | Step 21b's model: a file is bytes and a handle a record; reading in every context, writing, handles as values, `open or die`, what a `die` exits with, the handle a message names, and each fault's edge |
 | `docs/briefs/step21b-refusals.py`, `step21b-mutations.py`, `step21b-review/` | Step 21b's refusals' table, its breakages, and its review ... (full text in `docs/LAYOUT.md`) |
 | `docs/briefs/step17a-review/` | The independent review of step 17a ... (full text in `docs/LAYOUT.md`) |
+| `compiler/src/compose.ts`, `docs/briefs/step17b-refusals.py`, `step17b-review/` | Step 17b: roles composed into the classes that do them before the resolver reads anything (D332), its refusals' table, and its reviews ... (full text in `docs/LAYOUT.md`) |
 | `build/` | Output (ignored) |
 
 `docs/PLAN.md` has what is still to come: `lib/`, `examples/`.

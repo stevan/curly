@@ -1,0 +1,2 @@
+t/4376-role-required-class-method.pl:7:7: role composition in class C: method v, which a role requires, is a class method here: the roles perl takes a class method for it, and the language does not (T823, D323, D335)
+exit: 1

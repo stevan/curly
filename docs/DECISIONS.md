@@ -2812,6 +2812,25 @@ tests as the oracle, and `claims.py` hold under it. Rejected: refusing every suc
 rule, never WRONG, but it loses the diamond roles are for); refusing
 those that can show the doubling (three parts, built around a bug).
 
+**D337. What is done about the review of step 17b's build.** *(Default:
+the builder's, 2026-12-01, for Stevan to confirm; each a refusal, which
+D2 always allows.)* (a) **A role's `my method` may not name a field**, of
+its role or any (T827): the roles perl finds the field at its place in the
+role, which in a class that does the role after another role, below a
+parent with fields, or over a sub-role with fields is another field, and
+reads or changes that one; a sub with no name in such a `my method` too.
+Rejected: mending the roles perl a second time (as D336 did), which would
+let a role's `my method` read its fields, and is Stevan's to ask for. (b)
+**A field may not be named as a file variable that a default above it, of
+its origin, names** (T828, 17a's as much as 17b's): perl goes on reading
+the file's variable in every default below, where the language read the
+field. (c) Four refusals the review found with untrue messages say what
+perl does now: `__CLASS__->m` of a class method in a role (the role is read
+where it stands, and reaches no class method), a class method beside a
+role's method of its name (the roles perl takes the role's method in
+silence), a reader or a writer beside a method of its name in one role
+(perl warns and takes the first), and a `my` beside a role's field.
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

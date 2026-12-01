@@ -1,0 +1,3 @@
+Cannot invoke method "mm" on a non-instance at 07-class-sub-beside-a-role-method.pl line 6.
+role mm
+exit: 255

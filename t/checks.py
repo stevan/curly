@@ -5,7 +5,9 @@ models` write what perl and the models say.
 
   oracle    perl 5.42 ($CURLY_PERL) is the source of every expected
             output that perl can give (D10), and this holds each golden
-            test to it, by the test's kind:
+            test to it, by the test's kind; a test that declares a role
+            (a line that begins `role` and a capital) is the roles perl's
+            ($CURLY_PERL_ROLES, D334) in every one of them:
               same     perl compiles the file without a word and runs it
                        with nothing on stderr; under eight hash seeds, each
                        of the full 256 bits, its stdout and exit status
@@ -95,6 +97,19 @@ KINDS = ('same', 'dies', 'warns', 'fault', 'refused', 'new')
 # Found once, so that the perl that is vetted is the perl that is run,
 # whatever a test's `# env:` does.
 PERL = shutil.which(os.environ.get('CURLY_PERL', 'perl')) or os.environ.get('CURLY_PERL', 'perl')
+# The second oracle (D334): perl 5.42 with Stevan's roles (D181, D186), for
+# a test that declares a role and for nothing else.
+PERL_ROLES = os.environ.get('CURLY_PERL_ROLES', '/opt/perl-5.42-roles/bin/perl')
+ROLE_DECLARED = re.compile(r'^role\s+[A-Z]', re.M)
+
+def oracle_for(path):
+    """The perl that referees a test: the roles perl when it declares a
+    role (D334), perl 5.42 otherwise."""
+    try:
+        text = open(path, encoding='utf-8').read()
+    except (OSError, UnicodeDecodeError):
+        return PERL
+    return PERL_ROLES if ROLE_DECLARED.search(text) else PERL
 # Eight seeds of the full 256 bits. PERL_HASH_SEED=1 to 8 look like eight
 # and are nearly one: a short seed sets the first byte and leaves the rest
 # zero, and the part of perl's hash function that short keys go through
@@ -246,6 +261,17 @@ def perl_problem():
     if not re.fullmatch(r'v5\.42\.\d+ ivsize 8 nvsize 8', r.stdout):
         return (f'CURLY_PERL ({PERL}) is {r.stdout or r.stderr.strip()!r}: the oracle is perl 5.42 '
                 f'with 64-bit integers and doubles (CLAUDE.md, Toolchain)')
+    # And the roles perl (D334), asked what tools/perl-roles/build.sh asks:
+    # a plain 5.42 under its name would referee every role as a syntax error.
+    probe = ('use v5.42; use experimental "class"; role R { method m { "roles" } } class C :does(R) { } '
+             'print C->new->m, (C->new does R) ? " does" : " no", " $^V"')
+    try:
+        r = subprocess.run([PERL_ROLES, '-e', probe], capture_output=True, text=True)
+    except OSError as e:
+        return f'CURLY_PERL_ROLES ({PERL_ROLES}) does not run: {e}; tools/perl-roles/build.sh makes it (D334)'
+    if not re.fullmatch(r'roles does v5\.42\.\d+', r.stdout):
+        return (f'CURLY_PERL_ROLES ({PERL_ROLES}) gives {r.stdout or r.stderr.strip()[:200]!r}: the second oracle is '
+                f'perl 5.42 with roles, which tools/perl-roles/build.sh makes (D334)')
     return None
 
 def knobs():
@@ -317,7 +343,7 @@ def run_perl(flags, path, hdr, seed, limit):
     and files and nothing else of this process's. None if it didn't end
     in time."""
     env = {**program_environment(hdr), 'PERL_HASH_SEED': str(seed)}
-    perl = shutil_which(PERL)
+    perl = shutil_which(oracle_for(path))
     with run_dir(path, hdr) as d:
         return run_capped([perl, *flags, path, *words(hdr.get('args', ''))], env, printf_b(hdr.get('stdin', '')), limit, cwd=d)
 
@@ -891,6 +917,8 @@ def doctor():
     print(f'python3 {sys.version.split()[0]}')
     perl = first_line([PERL, '-MConfig', '-e', 'print "$^V, ivsize $Config{ivsize}, nvsize $Config{nvsize}"'])
     print(f'perl    {perl} (CURLY_PERL={PERL})')
+    roles = first_line([PERL_ROLES, '-e', 'print "$^V"'])
+    print(f'roles   {roles} (CURLY_PERL_ROLES={PERL_ROLES})')
     problem = perl_problem()
     if problem:
         bad.append(problem)

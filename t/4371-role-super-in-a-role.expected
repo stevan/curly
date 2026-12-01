@@ -1,0 +1,2 @@
+t/4371-role-super-in-a-role.pl:5:28: ->SUPER::m in role R: perl takes the parent of the role's package, which has none, and dies "Can't locate object method" (T433, D178)
+exit: 1

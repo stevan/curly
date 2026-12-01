@@ -1,0 +1,2 @@
+t/4378-role-conflict-and-a-parent.pl:8:7: role composition in class C: method s conflicts between roles "A" and "B": the roles perl dies "Method 's' conflicts", and a method of C's own, not a reader or an inherited one, resolves it (17b-conflict, T808, T814)
+exit: 1

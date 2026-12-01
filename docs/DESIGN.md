@@ -122,12 +122,11 @@ programs, as it is built. In outline:
   seen in its own body, an empty method with no signature has no list
   to give), and class methods, a `sub` in a class called on a class's
   name, on `__CLASS__` or on its own first parameter, which is
-  read-only (D323). Its roles (17b) are agreed and not built (D332 to
-  D334): a role flattened into each class that does it, its code
-  compiled for each, in the roles perl's order of construction;
-  composition's errors, and where the roles perl is lax or wrong,
-  refusals; the roles perl a second oracle. Representations (17c) to
-  come.
+  read-only (D323). Its roles are built (17b; D332 to D336): a role
+  flattened into each class that does it, its code compiled for each, in
+  the roles perl's order of construction, a role reached by two paths
+  once; composition's errors, and where the roles perl is lax, refusals;
+  the roles perl, mended, a second oracle. Representations (17c) to come.
 - **Packages:** `package Name;` names a file's subs, and nothing
   more: no `bless`, no package variables (D19).
 - **Strings and regexes:** Unicode strings (D24); Perl 5's regexes, a
@@ -421,7 +420,7 @@ step, roughly in the order it will matter:
     (D179) and its two open items (D187: a `:param` given twice is a
     fault; the order of construction perl's for 17a, open again at
     17c with the construction protocol); roles themselves, agreed
-    (D332 to D334) and to be built at 17b; the referee of representations (17c);
+    (D332 to D336) and built at 17b; the referee of representations (17c);
     the metaobject protocol's API (D183, step 28); the shape of concurrency, and D13 revisited with it
     (step 29).
 14. **The extension of a file that carries type annotations** (step

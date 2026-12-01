@@ -1,0 +1,2 @@
+t/4327-role-and-a-class.pl:6:6: role R and a class of the same name: the roles perl dies "Cannot define role R as it is already a class" (D333)
+exit: 1

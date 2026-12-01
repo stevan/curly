@@ -1,0 +1,2 @@
+t/4325-role-core-name.pl:5:6: role Role: Object, Role and Class are the runtime's own, held back until the metaobject protocol shows them (D177, T415)
+exit: 1

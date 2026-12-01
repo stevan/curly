@@ -1,0 +1,2 @@
+t/4329-role-isa.pl:6:9: :isa on a role: a role has no parent, and the roles perl dies "Roles cannot use :isa" (D333)
+exit: 1

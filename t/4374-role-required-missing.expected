@@ -1,0 +1,2 @@
+t/4374-role-required-missing.pl:6:7: role composition in class C: method name is required by a role of C and not provided: the roles perl dies "Method 'name' is required but not provided by "C"" (17b-required-missing)
+exit: 1

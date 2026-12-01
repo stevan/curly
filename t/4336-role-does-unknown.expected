@@ -1,0 +1,2 @@
+t/4336-role-does-unknown.pl:5:15: :does(Nope) in class C: the role is one declared above it; to perl any other is a module to load (D20, 17b-role-later)
+exit: 1

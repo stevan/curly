@@ -1,0 +1,2 @@
+t/4372-role-bare-call-in-a-role.pl:8:21: helper(...) in a role: perl looks it up in the role's package, R::helper, and dies there (D178, T433); write main::helper(...)
+exit: 1

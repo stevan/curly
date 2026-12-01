@@ -1,0 +1,3 @@
+1
+fault: does of what is no object: only an object, or undef, does a role at t/4311-fault-role-does-number.pl line 7.
+exit: 1

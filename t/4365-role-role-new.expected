@@ -1,0 +1,2 @@
+t/4365-role-role-new.pl:6:1: R->new: R is a role, which makes no object; the roles perl dies "Can't locate object method "new" via package "R"" (17b-role-new, D333)
+exit: 1

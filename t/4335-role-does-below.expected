@@ -1,0 +1,2 @@
+t/4335-role-does-below.pl:5:15: :does(R) in class C: the role is one declared above it; to perl any other is a module to load (D20, 17b-role-later)
+exit: 1

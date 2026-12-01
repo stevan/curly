@@ -1,0 +1,2 @@
+07-class-sub-beside-a-role-method.pl:4:24: sub mm again in class C: perl warns that it is redefined, and takes the last (T409)
+exit: 1 (curlyc)
