@@ -802,7 +802,7 @@ composition is, and what the roles perl does (T808, T811).
   what this bullet said first, "composed once", was wrong): the roles
   perl composes it once a path, its fields doubled and its code run
   twice, and the method that wins through it moves with the order of
-  `:does`. **Open**: below, "What the review of 17b found".
+  `:does`. The branch is to be mended first (D336).
 - **A role a parent already does is composed again** (T802), with two
   copies of its fields: refused (D333), where agreeing would run every
   default and `ADJUST` twice.
@@ -879,8 +879,8 @@ stands; no name of a role's for anything else; a class's reader or
 writer beside a role's method a conflict; a role over its sub-roles;
 deep copies; the guard and the parent check by origin and in full).
 
-**Open, for Stevan: a role reached by two paths** (findings 1 and 2,
-T813, T814). D332(a) said such a role is composed once, which is what
+**A role reached by two paths** (findings 1 and 2, T813, T814): Stevan
+chose (c), mend the branch first (D336, 2026-12-01). D332(a) said such a role is composed once, which is what
 the algebra says and not what the roles perl does: it composes it once a
 path, so a diamond, or a role named beside one of its own sub-roles,
 doubles the shared role's fields and runs its defaults and `ADJUST`s
@@ -894,8 +894,8 @@ state with the methods bound to the last. The options:
   or through a role and one of its sub-roles, as D333 refuses one a
   parent already does (T802). Never WRONG and one rule; it loses the
   diamond, which the algebra means roles to have (a role required by
-  two others, an interface done twice). **Recommended for 17b**, with
-  (c) the way to take the diamond back, at step 27 if not before.
+  two others, an interface done twice). Recommended by the builder,
+  with (c) the way to take the diamond back later; not chosen.
 - **(b) Refuse only the diamonds that can show the doubling**: a shared
   role with a field or an `ADJUST` (its own or a sub-role's), or one
   with a method that a role on one of the paths overrides. Agrees with
@@ -905,6 +905,7 @@ state with the methods bound to the last. The options:
   many paths reach it, as the algebra has it, and the patch in
   `tools/perl-roles/` is made again; then 17b agrees with it. The fix
   is in perl's `class.c`, in Stevan's code, and changes the referee.
+  **Chosen** (D336).
 
 #### 17a, as built, and its independent review
 

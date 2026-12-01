@@ -426,7 +426,7 @@ that names it.
 | `EXPR does ROLE`: an object answers, undef is false, anything else a fault | New | 17b | D333, T805, T810 |
 | `sub` in a role; `SUPER::` in a role; `role NAME;`, `role NAME VERSION`, `:isa` on a role; `R->m` of a role | Cut | | D333, T421, T433, `17b-*` |
 | `does $name`, `$o does SomeClass`, `$o isa SomeRole`; `->does(...)`, a method or sub named `does` | Cut | | D333, T806, T807 |
-| A role a class reaches by two paths, through two roles or a role and its sub-role | New | 17b | **(open)** T813, T814: the roles perl composes it once a path; D332(a) reopened, refusal recommended |
+| A role a class reaches by two paths, through two roles or a role and its sub-role | New | 17b | T813, T814, D336: the roles perl composes it once a path today; the branch is to be mended to compose it once, and 17b agrees |
 | A sub, method, reader, writer or class method named as a role; a class's reader or writer beside a role's method, reader or writer; a role reading its sub-role's field | Cut | | D335, T817, T818, T824 |
 | A `:param` field reached through two paths of roles; a parameter's name twice in what a class is made of; a role a parent already does; `:does(R, R)`; a method twice in a role; a class's reader beside a role's method | Cut | | D333, T800 to T804: perl dies at construction, runs code twice, or takes it in silence |
 | `class Object`, `role Role`, `class Class`: every class and role an instance of one, made by the runtime (D182) | New | 17 |

@@ -1224,12 +1224,12 @@ D186), each a row of `briefs/claims17.py`. D332 to D334 answer them.
 A reader who did not write the proposal, given it and the roles perl
 (`briefs/step17b-review/FINDINGS.md`, whose number each row gives).
 Every program is kept there and is a row of `briefs/claims17.py`
-(`R17b-...`). D335 answers each but T813 and T814, which are open.
+(`R17b-...`). D335 answers each but T813 and T814, which D336 answers.
 
 | | Program | the roles perl prints | Step | Way out |
 |---|---|---|---|---|
-| T813 | `role B` with a field and an `ADJUST` that log; `role L :does(B)`, `role R :does(B)`; `class C :does(L, R)`; and `class C :does(L, B)` (1) | `B.f L.f B.f R.f C.f C.adj L.adj B.adj R.adj B.adj`: a role reached by two paths is composed once a path, its fields doubled and its code run twice; only a written `:does(B, B)` is collapsed. D332(a) said once, from a probe with methods alone | 17b | Open (Stevan): refuse a role reached by two paths, or narrow it, or mend the branch |
-| T814 | `role B { method m { "B" } } role L :does(B) { method m { "L" } } role R :does(B) { }`, `class C :does(L, R)` and `:does(R, L)` (2) | `L` and `B`: through a diamond, which method wins depends on the order `:does` names the roles | 17b | Open, with T813 |
+| T813 | `role B` with a field and an `ADJUST` that log; `role L :does(B)`, `role R :does(B)`; `class C :does(L, R)`; and `class C :does(L, B)` (1) | `B.f L.f B.f R.f C.f C.adj L.adj B.adj R.adj B.adj`: a role reached by two paths is composed once a path, its fields doubled and its code run twice; only a written `:does(B, B)` is collapsed. D332(a) said once, from a probe with methods alone | 17b | Mend the branch so it composes once, then agree (D336) |
+| T814 | `role B { method m { "B" } } role L :does(B) { method m { "L" } } role R :does(B) { }`, `class C :does(L, R)` and `:does(R, L)` (2) | `L` and `B`: through a diamond, which method wins depends on the order `:does` names the roles | 17b | With T813 (D336): whether it is then a conflict is the mending's to propose |
 | T815 | `role R { method m { $nope } } say "hi";`; a field named above its declaration; two sub-roles with a field of one name, and no class doing the role (3) | `Global symbol "$nope" requires explicit package name`; dies; `Role composition errors in "L"`: a role is compiled where it stands, whatever does it | 17b | Read every role once where it stands, with the checks perl makes there (D335) |
 | T816 | `role R { method m { $late } } my $late = 5; class C :does(R) { }` (4) | `Global symbol "$late" requires explicit package name`: a role's names are the role's place's, and its order its own | 17b | Resolve a role's names at the role, in its written order; the copies change only places (D335) |
 | T817 | `sub R { "Q" }` and `$o does R`; `method R` in a class doing R; a role's method `R`; `method N` in `C` beside a role `C::N`; a class method `R` (5) | `0`: `does R` calls the sub; `Cannot invoke method "R" on a non-instance`; `Too few arguments for subroutine 'Q::R'` | 17b | No sub, method, reader, writer, `my method` or class method named as a role, nor `N` in `C` beside a role `C::N` (D335; T407, T425) |

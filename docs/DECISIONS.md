@@ -2772,6 +2772,23 @@ code's own origin, the class's or one role's (T822). **The tests**: the
 origin rule's two silent cases as `same` tests (finding 13), `does` of
 `ref $o`, `defined $o` and an array as faults written by hand (T826).
 
+**D336. A role reached by two paths: the branch is mended first, so
+that the roles perl composes it once, and 17b agrees with it.** *(User,
+2026-12-01, choosing "Fix the branch first" of the three options in
+`PLAN.md`, step 17, "What the review of 17b found": refuse every such
+role, refuse those that can show the doubling, or mend the branch.)*
+Answers T813 and T814, which reopened D332(a). The roles perl composes
+a role once a path today, doubling its fields and running its defaults
+and `ADJUST`s twice; the algebra says a role reached twice is the same
+role, once. So the referee is changed, in `class.c`, and
+`tools/perl-roles/roles-5.42.0.patch` made again, before 17b is built
+on it; where in the order of construction the one copy stands, and
+whether a method one path overrides and the other does not is then a
+conflict (the algebra's rule: the same only when from the same role),
+are the mending's to propose. Rejected: refusing every such role (one
+rule, never WRONG, but it loses the diamond roles are for); refusing
+those that can show the doubling (three parts, built around a bug).
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

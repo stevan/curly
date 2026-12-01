@@ -32,8 +32,9 @@ after 18), 20 (`s///`, `split`, `tr`, `qr`),
 (the prelude, types, the metaobject protocol, concurrency, tooling).
 
 **Next**: step 17b, roles: proposed in full and reviewed (`docs/PLAN.md`,
-step 17, D332 to D335), with one question open for Stevan, a role
-reached by two paths; not started without him.
+step 17, D332 to D336). First the roles perl is mended to compose a
+role reached by two paths once (D336), and D335 discussed with Stevan;
+not started without him.
 
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).
