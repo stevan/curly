@@ -406,7 +406,7 @@ that names it.
 | An attribute with a blank after its colon or in its brackets, empty brackets, an attribute twice | Cut | | D178, T434 |
 | A method named for a builtin, `method keys` | In | 17 |
 | `$self->SUPER::m()` | In | 17 |
-| `$self->next::method()`, `Name::m($obj)`, `method m;` with no block | Cut | | T417, T411, T419 (17b takes `method m;` in a role) |
+| `$self->next::method()`, `Name::m($obj)`, `method m;` with no block | Cut | | T417, T411, T419 (17b takes `method m;` in a role, D333) |
 | `$obj->new`, `ref($self)->new` | Cut | | D173: `Name->new`, and `__CLASS__->new` in a method |
 | `$obj->isa(...)`, `->can`, `->DOES`, `->VERSION`; a method of those names or `new`, `DESTROY`, `AUTOLOAD`, `import`, `unimport` | Cut | | D19, T409, T416: `isa`, the operator |
 | An assignment to `$self`; `$self` as a parameter, a `my` or a field; `\$self` | Cut | | D175, D178, T413, T430, T432 |
@@ -422,6 +422,11 @@ that names it.
 | `__CLASS__`, `isa`, `ref($obj)`, `blessed`, `reftype` | In | 17 | D176: an object's class's name, and `OBJECT` |
 | `DESTROY`, `AUTOLOAD`, `can` to fetch code, `bless`, `@ISA`, overloading | Cut | |
 | `role`, `:does` (perl 5.42 has neither; refereed by a perl with Stevan's roles, D181) | New | 17 |
+| `role NAME { ... }`: `field`, `method`, `my method`, `ADJUST`, and `method NAME;` (required); `:does(A, B)` on a class or a role; composed into each class that does it in the roles perl's order (T799) | New | 17b | D332, D333 |
+| `EXPR does ROLE`: an object answers, undef is false, anything else a fault | New | 17b | D333, T805, T810 |
+| `sub` in a role; `SUPER::` in a role; `role NAME;`, `role NAME VERSION`, `:isa` on a role; `R->m` of a role | Cut | | D333, T421, T433, `17b-*` |
+| `does $name`, `$o does SomeClass`, `$o isa SomeRole`; `->does(...)`, a method or sub named `does` | Cut | | D333, T806, T807 |
+| A `:param` field reached through two paths of roles; a parameter's name twice in what a class is made of; a role a parent already does; `:does(R, R)`; a method twice in a role; a class's reader beside a role's method | Cut | | D333, T800 to T804: perl dies at construction, runs code twice, or takes it in silence |
 | `class Object`, `role Role`, `class Class`: every class and role an instance of one, made by the runtime (D182) | New | 17 |
 | An instance that is a scalar, an array, a hash..., and a construction protocol a class can hook (D180) | New | 17 |
 | `DEMOLISH` (D184) | Later | |

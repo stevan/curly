@@ -585,7 +585,13 @@ full when its step is, and its rows join the sections above then.
   mistake that is only a warning: so a `:param` given twice to `new`
   is a fault, where perl lets the last win (D187), and the order of
   construction stays perl's two passes until 17c takes it up with the
-  construction protocol (D187).
+  construction protocol (D187). Roles (17b, agreed, D332 to D334) are
+  no loss, perl 5.42 having none; to someone who knows the roles perl,
+  `->does(...)` and `DOES` are refused for the operator, `$o does R`,
+  whose right is a role's name and whose left an object (a string is a
+  fault, where perl looks it up as a class's name); and a role a parent
+  already does, or a parameter's name twice among a class's roles, is
+  refused where perl runs code twice or dies building the object.
 - **Regexes** (steps 19, 20). Perl's syntax and matching order, a
   subset, compiled. No `s///e`, no `(?{ })`, no string interpolated
   as a pattern. **How `s///` and a match read with `$_` read-only
@@ -606,7 +612,7 @@ decisions since retired.
 D1, D3, D4, D6, D7, D8, D9, D10, D11, D25, D28, D29, D30, D31, D32,
 D64, D71, D86, D90, D94, D96, D97, D98, D106, D140, D141, D149, D161, D164,
 D186, D170, D210, D220, D223, D282, D225, D226, D235, D237, D238, D241, D242,
-D324, D325, D326, D327, D328, D329.
+D324, D325, D326, D327, D328, D329, D334.
 
 ## What this leaves out
 

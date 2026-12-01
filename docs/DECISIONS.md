@@ -2641,6 +2641,100 @@ of construction, which would refuse most `ADJUST`s that print and
 every default that reads a variable a default above it changes, and
 is better decided beside the protocol that may change the order.
 
+**D332. Roles (17b): composition flattens a role into each class that
+does it, a role's code compiled once for each such class, in the roles
+perl's order of construction.** *(User, 2026-12-01: "Yes, the
+construction order is fine. Go with your recommendations for 2, 3 and
+4", on the builder's questions after probing the roles perl, T799 to
+T812.)* (a) **The order is the roles perl's** (T799), within perl's two
+passes (D187): first every class's fields, root first, a class's roles'
+fields before its own and a role's sub-roles' before the role's, in the
+order `:does` names them; then every class's `ADJUST`s, root first, a
+class's own before its roles' and a role's before its sub-roles'. A role
+reached by two paths is composed once (the algebra's identity: a method
+or field is the same when it comes from the same role). (b) **A role's
+code is compiled once for each class that does it**: its methods,
+readers, writers, `my method`s, fields' defaults and `ADJUST`s are
+functions of that class, its fields at fixed places in that class's
+instance, after the parent's and before the class's own. So dispatch,
+the code generator and every walk stay as they are: a role's method is
+a method of each class that does it (D172), and `__CLASS__->new` in a
+role is the call of every class at or below one that does it (D178,
+T428). **What composition gives**, as the roles perl does: a class's
+own method over a role's, a role's over an inherited one (T808); a role's
+fields private to it, conflicting with a field of the same sigil and name
+in the class or another of its roles and never with a parent's (T811,
+`17b-field-private`); a required method (`method NAME;`) satisfied by
+the class's own method or reader, another of its roles', a parent's,
+or the role's own sub-role's, and not by a `my method` (T808, T809).
+Rejected: one copy of each role's code, finding its fields' places
+through the object's class as it runs (less C, but a lookup on every
+field a role touches, and the walks would ask which class's places
+apply); the two passes in one order through the roles, which the
+obvious build does (WRONG, T799).
+
+**D333. What 17b refuses or faults.** *(User, 2026-12-01, the same
+answer as D332: the builder's recommendations, each against a program
+run under the roles perl.)* Where the roles perl dies at construction,
+prints what a composition got wrong, or allows what is only a mistake,
+the language refuses at compile time, or faults:
+- **Bugs of the branch's, refused**: a `:param` field a class reaches
+  through two paths of roles (T800: perl dies `Required parameter 'x'
+  is missing for "B" constructor`); a parameter's name twice anywhere in
+  what a class is made of, its parents, their roles, its own fields and
+  its roles' (T801: perl dies at construction, where two classes of one
+  chain are a compile error to it).
+- **Allowed by perl, refused**: a class doing a role a parent already
+  does, which makes two copies of the role's fields and runs each
+  default and `ADJUST` twice (T802); `:does(R, R)`, and a method twice
+  in a role (T803).
+- **Composition's own errors, refusals**, all of a class's reported at
+  once as perl reports them (`17b-composition-errors`): a required
+  method not provided, a method in two roles that the class's own method
+  does not resolve (an inherited method or a reader of the class's does
+  not, T804, T808), a field in two of them, a class's reader beside a
+  role's method (T804).
+- **`EXPR does ROLE`**: ROLE a role of the program, by its name and
+  nothing else (`does $n` refused, T806); `does` of a class's name, of
+  a name that is no class or role, and `isa` of a role's name, refused,
+  being false whatever the object (T807); an object answers, undef is
+  false, and anything else is a fault (T805: perl takes a string as a
+  class's name, `"C" does R` true where `"C" isa C` is false). Its
+  operands bare beside `==`, `&&`, `? :` and what is looser, as `isa`'s
+  are (T810). `does` is no method's name, no sub's, and `->does` is
+  refused as `->DOES` is (T806, T416).
+- **The surface**: `role NAME { ... }` at the top level, its block
+  holding what a class's does (D171) less `sub` (a role's `sub` is not
+  composed, T421; D323's class methods are a class's alone) plus
+  `method NAME;`, a required method, with no signature or attribute
+  (T809; still refused in a class, T419); a role's name a class's by
+  D178 and D177, shared with the classes (`17b-names`); `:does(A, B)`,
+  once, with a comma and a blank between names and nothing else (T812,
+  T434), on a class or a role, each role declared above it (D20,
+  `17b-role-later`); no `:isa` on a role. Refused besides: `role NAME;`
+  and `role NAME VERSION` (as D174 has them for a class); `SUPER::` in
+  a role and a bare call of the program's sub there (T433, D178);
+  `R->m` and `R->new` of a role (`17b-role-call`, `17b-role-new`).
+Rejected: agreeing with the branch where it dies or runs twice (a
+program that relies on either is a bug of its own); taking `does` of a
+string as perl does (D173's reason: a class named by what a value
+holds).
+
+**D334. A program with a role in it is refereed by the roles perl, as
+a second oracle.** *(User, 2026-12-01, the same answer.)* A golden test
+whose source declares a `role` has its `.expected` written by
+`$CURLY_PERL_ROLES` (default `/opt/perl-5.42-roles/bin/perl`, made by
+`tools/perl-roles/build.sh`) in `make oracle`, and is held to it by the
+oracle check; every other test stays with `$CURLY_PERL`. `make doctor`
+fails without the roles perl, as it does without 5.42: the checks do
+not skip. `claims.py`'s `roles` rows already run under it. The
+environment's setup script builds it after 5.42 (about three minutes
+on four cores) and names it, so a session starts with both. Rejected:
+building the branch as it is (D186's reason: a role program's every
+other construct refereed by a perl that is not 5.42); skipping the
+role tests where the roles perl is missing (a check that skips is
+trusted when it proved nothing).
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of
