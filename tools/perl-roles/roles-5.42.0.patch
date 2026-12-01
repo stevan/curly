@@ -1,5 +1,5 @@
 diff --git a/MANIFEST b/MANIFEST
-index f530320d..4ee8caf9 100644
+index f530320..09ee243 100644
 --- a/MANIFEST
 +++ b/MANIFEST
 @@ -13,6 +13,7 @@ cflags.SH				A script that emits C compilation flags per file
@@ -18,13 +18,14 @@ index f530320d..4ee8caf9 100644
  t/class/inherit.t			See if class inheritance works
  t/class/method.t			See if class method declarations work
  t/class/phasers.t			See if class phaser blocks work
-@@ -6634,6 +6636,16 @@ t/re/uniprops09.t			Test unicode \p{} regex constructs
+@@ -6634,6 +6636,17 @@ t/re/uniprops09.t			Test unicode \p{} regex constructs
  t/re/uniprops10.t			Test unicode \p{} regex constructs
  t/re/user_prop_race_thr.t		Test races in user-defined \p{} under threads
  t/README				Instructions for regression tests
 +t/role/role.t				Basic role machinery tests
 +t/role/role_compose.t			Role method and field composition tests
 +t/role/role_conflict_resolution.t	Role method conflict detection and resolution
++t/role/role_diamond.t			A role reached by two paths, composed once
 +t/role/role_does.t			:does attribute validation tests
 +t/role/role_does_method.t		->does, infix does, ->DOES tests
 +t/role/role_does_semantics.t		Nominal and structural role-check semantics
@@ -36,7 +37,7 @@ index f530320d..4ee8caf9 100644
  t/run/dtrace.pl				For dtrace.t
  t/run/dtrace.t				Test for DTrace probes
 diff --git a/class.c b/class.c
-index d6d80192..7347dfc0 100644
+index d6d8019..97b9db5 100644
 --- a/class.c
 +++ b/class.c
 @@ -16,19 +16,42 @@
@@ -582,7 +583,7 @@ index d6d80192..7347dfc0 100644
  
      /* padix 0 == @_; padix 1 == $self. Start at 2 */
      for(PADOFFSET padix = 2; padix <= PadnamelistMAX(pnl); padix++) {
-@@ -767,150 +952,1817 @@ Perl_class_seal_stash(pTHX_ HV *stash)
+@@ -767,150 +952,1778 @@ Perl_class_seal_stash(pTHX_ HV *stash)
              continue;
  
          U32 fieldix = PadnameFIELDINFO(pn)->fieldix;
@@ -760,7 +761,10 @@ index d6d80192..7347dfc0 100644
 +                    found = TRUE;
 +                    break;
                  }
-+            }
+-
+-                valop = op_contextualize(valop, G_SCALAR);
+             }
+-            break;
 +            if (found)
 +                continue;
 +
@@ -777,7 +781,9 @@ index d6d80192..7347dfc0 100644
 +        }
 +    }
  
--                valop = op_contextualize(valop, G_SCALAR);
+-        case '@':
+-            op_priv = OPpINITFIELD_AV;
+-            break;
 +    /* Sort method slots by name for merge-join composition */
 +    if (pr->method_count > 1) {
 +        /* Simple insertion sort — method counts are small (typically <20) */
@@ -787,14 +793,13 @@ index d6d80192..7347dfc0 100644
 +            while (j > 0 && sv_cmp(pr->method_slots[j-1].name, tmp.name) > 0) {
 +                pr->method_slots[j] = pr->method_slots[j-1];
 +                j--;
-             }
--            break;
++            }
 +            pr->method_slots[j] = tmp;
 +        }
 +    }
  
--        case '@':
--            op_priv = OPpINITFIELD_AV;
+-        case '%':
+-            op_priv = OPpINITFIELD_HV;
 -            break;
 +    /* Sort field slots by name for merge-join composition */
 +    if (pr->field_count > 1) {
@@ -812,79 +817,14 @@ index d6d80192..7347dfc0 100644
 +}
 +#define proto_role_finalize(stash) S_proto_role_finalize(aTHX_ stash)
  
--        case '%':
--            op_priv = OPpINITFIELD_HV;
--            break;
+-        default:
+-            NOT_REACHED;
 +/* ========================================================================
 + * Proto-Role Composition Pipeline
 + *
 + * These functions implement the composition algebra from ROLE_ALGEBRA.md.
 + * They are the new pipeline that will replace S_class_compose_roles.
 + * ======================================================================== */
- 
--        default:
--            NOT_REACHED;
--        }
-+/* Assign origin IDs (bit positions) to all participating proto-roles.
-+ * Consumer gets bit 0, then roles get bits 1..N.
-+ * Also sets the origin bits on each proto-role's own slots. */
-+static void
-+S_proto_role_assign_ids(pTHX_ proto_role_t *consumer,
-+                        proto_role_t **roles, UV role_count,
-+                        origin_map_t *map)
-+{
-+    origin_map_init(map);
-+
-+    /* Consumer gets bit 0 */
-+    consumer->origin_id = map->next_id;
-+    map->stashes[map->next_id] = consumer->stash;
-+    map->next_id++;
-+
-+    origin_set_t consumer_bit = (origin_set_t)1 << consumer->origin_id;
-+
-+    /* Set consumer's own origin bits on its slots.
-+     * A method with cv != NULL is Defined (gets origin bit).
-+     * A method with cv == NULL is Required (stays at 0). */
-+    for (UV i = 0; i < consumer->method_count; i++) {
-+        if (consumer->method_slots[i].cv != NULL)
-+            consumer->method_slots[i].origins = consumer_bit;
-+        /* else: Required — leave origins at 0 */
-+    }
-+    for (UV i = 0; i < consumer->field_count; i++)
-+        consumer->field_slots[i].origins = consumer_bit;
- 
--        UNOP_AUX_item *aux;
--        aux = (UNOP_AUX_item *)PerlMemShared_malloc(sizeof(UNOP_AUX_item) * 2);
-+    /* Assign IDs to roles */
-+    for (UV r = 0; r < role_count; r++) {
-+        if (map->next_id >= ORIGIN_SET_MAX_BITS)
-+            croak("Too many roles in a single composition (max %d)",
-+                  ORIGIN_SET_MAX_BITS);
- 
--        aux[0].uv = fieldix;
-+        roles[r]->origin_id = map->next_id;
-+        map->stashes[map->next_id] = roles[r]->stash;
-+        map->next_id++;
- 
--        OP *fieldop = newUNOP_AUX(OP_INITFIELD, valop ? OPf_STACKED : 0, valop, aux);
--        fieldop->op_private = op_priv;
-+        origin_set_t role_bit = (origin_set_t)1 << roles[r]->origin_id;
- 
--        HE *he;
--        if((he = hv_fetch_ent(fieldix_to_padix, sv_2mortal(newSVuv(fieldix)), 0, 0)) &&
--           SvOK(HeVAL(he))) {
--            fieldop->op_targ = SvUV(HeVAL(he));
-+        /* Set role's origin bits on its slots */
-+        for (UV i = 0; i < roles[r]->method_count; i++) {
-+            if (roles[r]->method_slots[i].cv != NULL)
-+                roles[r]->method_slots[i].origins = role_bit;
-+        }
-+        for (UV i = 0; i < roles[r]->field_count; i++)
-+            roles[r]->field_slots[i].origins = role_bit;
-+    }
-+}
-+#define proto_role_assign_ids(consumer, roles, count, map) \
-+    S_proto_role_assign_ids(aTHX_ consumer, roles, count, map)
 +
 +/* Merge two sorted method-slot arrays into a new allocated array.
 + * For same-name entries, origins are OR'd together (the algebra).
@@ -906,13 +846,13 @@ index d6d80192..7347dfc0 100644
 +            out[oi].name = SvREFCNT_inc(a[ai].name);
 +            out[oi].cv   = a[ai].cv ? (CV *)SvREFCNT_inc((SV *)a[ai].cv) : NULL;
 +            oi++; ai++;
-+        }
+         }
 +        else if (cmp > 0) {
 +            out[oi] = b[bi];
 +            out[oi].name = SvREFCNT_inc(b[bi].name);
 +            out[oi].cv   = b[bi].cv ? (CV *)SvREFCNT_inc((SV *)b[bi].cv) : NULL;
 +            oi++; bi++;
-         }
++        }
 +        else {
 +            /* Same name — compose via OR */
 +            out[oi].name    = SvREFCNT_inc(a[ai].name);
@@ -926,16 +866,13 @@ index d6d80192..7347dfc0 100644
 +                out[oi].cv = b[bi].cv ? (CV *)SvREFCNT_inc((SV *)b[bi].cv) : NULL;
 +            }
  
--        ops = op_append_list(OP_LINESEQ, ops, fieldop);
+-        UNOP_AUX_item *aux;
+-        aux = (UNOP_AUX_item *)PerlMemShared_malloc(sizeof(UNOP_AUX_item) * 2);
 +            oi++; ai++; bi++;
 +        }
-     }
++    }
  
--    /* initfields CV should not get class_wrap_method_body() called on its
--     * body. pretend it isn't a method for now */
--    CvIsMETHOD_off(PL_compcv);
--    CV *initfields = newATTRSUB(floor_ix, NULL, NULL, NULL, ops);
--    CvIsMETHOD_on(initfields);
+-        aux[0].uv = fieldix;
 +    /* Copy remaining from a */
 +    while (ai < a_count) {
 +        out[oi] = a[ai];
@@ -944,8 +881,8 @@ index d6d80192..7347dfc0 100644
 +        oi++; ai++;
 +    }
  
--    aux->xhv_class_initfields_cv = initfields;
--}
+-        OP *fieldop = newUNOP_AUX(OP_INITFIELD, valop ? OPf_STACKED : 0, valop, aux);
+-        fieldop->op_private = op_priv;
 +    /* Copy remaining from b */
 +    while (bi < b_count) {
 +        out[oi] = b[bi];
@@ -954,8 +891,10 @@ index d6d80192..7347dfc0 100644
 +        oi++; bi++;
 +    }
  
--void
--Perl_class_prepare_initfield_parse(pTHX)
+-        HE *he;
+-        if((he = hv_fetch_ent(fieldix_to_padix, sv_2mortal(newSVuv(fieldix)), 0, 0)) &&
+-           SvOK(HeVAL(he))) {
+-            fieldop->op_targ = SvUV(HeVAL(he));
 +    *out_count = oi;
 +    return out;
 +}
@@ -968,11 +907,7 @@ index d6d80192..7347dfc0 100644
 +S_merge_field_slots(pTHX_ field_slot_t *a, UV a_count,
 +                          field_slot_t *b, UV b_count,
 +                          UV *out_count)
- {
--    PERL_ARGS_ASSERT_CLASS_PREPARE_INITFIELD_PARSE;
--
--    assert(HvSTASH_IS_CLASS(PL_curstash));
--    struct xpvhv_aux *aux = HvAUX(PL_curstash);
++{
 +    UV max = a_count + b_count;
 +    field_slot_t *out;
 +    Newx(out, max ? max : 1, field_slot_t);
@@ -989,7 +924,7 @@ index d6d80192..7347dfc0 100644
 +            out[oi].padname = PadnameREFCNT_inc(b[bi].padname);
 +            out[oi].origins = b[bi].origins;
 +            oi++; bi++;
-+        }
+         }
 +        else {
 +            /* Same name — compose via OR */
 +            out[oi].padname = PadnameREFCNT_inc(a[ai].padname);
@@ -997,30 +932,43 @@ index d6d80192..7347dfc0 100644
 +            oi++; ai++; bi++;
 +        }
 +    }
-+
+ 
+-        ops = op_append_list(OP_LINESEQ, ops, fieldop);
 +    while (ai < a_count) {
 +        out[oi].padname = PadnameREFCNT_inc(a[ai].padname);
 +        out[oi].origins = a[ai].origins;
 +        oi++; ai++;
-+    }
-+
+     }
+ 
+-    /* initfields CV should not get class_wrap_method_body() called on its
+-     * body. pretend it isn't a method for now */
+-    CvIsMETHOD_off(PL_compcv);
+-    CV *initfields = newATTRSUB(floor_ix, NULL, NULL, NULL, ops);
+-    CvIsMETHOD_on(initfields);
 +    while (bi < b_count) {
 +        out[oi].padname = PadnameREFCNT_inc(b[bi].padname);
 +        out[oi].origins = b[bi].origins;
 +        oi++; bi++;
 +    }
-+
+ 
+-    aux->xhv_class_initfields_cv = initfields;
 +    *out_count = oi;
 +    return out;
-+}
+ }
 +#define merge_field_slots(a, ac, b, bc, oc) \
 +    S_merge_field_slots(aTHX_ a, ac, b, bc, oc)
-+
+ 
+-void
+-Perl_class_prepare_initfield_parse(pTHX)
 +/* Compose two proto-roles into a new proto-role.
 + * The result has merged method and field slot arrays. */
 +static proto_role_t *
 +S_proto_role_compose_pair(pTHX_ proto_role_t *left, proto_role_t *right)
-+{
+ {
+-    PERL_ARGS_ASSERT_CLASS_PREPARE_INITFIELD_PARSE;
+-
+-    assert(HvSTASH_IS_CLASS(PL_curstash));
+-    struct xpvhv_aux *aux = HvAUX(PL_curstash);
 +    proto_role_t *result;
 +    Newxz(result, 1, proto_role_t);
 +
@@ -1039,28 +987,6 @@ index d6d80192..7347dfc0 100644
 +    return result;
 +}
 +#define proto_role_compose_pair(l, r) S_proto_role_compose_pair(aTHX_ l, r)
-+
-+/* Fold N proto-roles via repeated pairwise merge.
-+ * roles[0] is the consumer's proto-role. */
-+static proto_role_t *
-+S_proto_role_compose_all(pTHX_ proto_role_t **roles, UV count)
-+{
-+    assert(count > 0);
-+
-+    proto_role_t *result = roles[0];
-+
-+    for (UV i = 1; i < count; i++) {
-+        proto_role_t *merged = proto_role_compose_pair(result, roles[i]);
-+        /* Free intermediate results (but not the originals) */
-+        if (i > 1)
-+            proto_role_free(result);
-+        result = merged;
-+    }
-+
-+    return result;
-+}
-+#define proto_role_compose_all(roles, count) \
-+    S_proto_role_compose_all(aTHX_ roles, count)
 +
 +/* Check if the consumer has an explicit method (not generated accessor)
 + * with the given name. Uses binary search on sorted array. */
@@ -1233,6 +1159,182 @@ index d6d80192..7347dfc0 100644
 +
 +/* ======================================================================== */
 +
++/* Curly's mending (D336): a role reached by two paths is composed once.
++ *
++ * The branch had each role, as it was sealed, take its sub-roles' fields,
++ * field initialisers, ADJUST blocks and methods into itself, so that a
++ * class doing two roles which share a sub-role took that sub-role twice:
++ * two copies of its fields, its defaults and ADJUSTs run twice, and the
++ * method that won moving with the order of :does. Here a role keeps its
++ * own parts alone, and the consumer walks every role it is made of, once
++ * each by identity: fields in post-order (a role's sub-roles before it),
++ * ADJUST blocks in pre-order (a role before its sub-roles), the one copy
++ * where the first path reaches it. Conflicts are judged by the role a
++ * slot comes from (ROLE_ALGEBRA.md: the same only when from the same
++ * role), a role's own method or reader winning over its sub-roles'. */
++
++/* The bit of an origin stash, allocated on first use. */
++static origin_set_t
++S_origin_bit_of(pTHX_ origin_map_t *map, HV *stash)
++{
++    for (U8 i = 0; i < map->next_id; i++)
++        if (map->stashes[i] == stash)
++            return (origin_set_t)1 << i;
++    if (map->next_id >= ORIGIN_SET_MAX_BITS)
++        croak("Too many roles in a single composition (max %d)",
++              ORIGIN_SET_MAX_BITS);
++    map->stashes[map->next_id] = stash;
++    return (origin_set_t)1 << map->next_id++;
++}
++#define origin_bit_of(map, stash) S_origin_bit_of(aTHX_ map, stash)
++
++/* Every role a stash's :does reaches, each once: in post-order (a role
++ * after its sub-roles) when post is true, else in pre-order. */
++static void
++S_role_closure(pTHX_ HV *role, AV *seen, AV *out, bool post)
++{
++    for (SSize_t j = 0; j <= AvFILL(seen); j++)
++        if ((HV *)AvARRAY(seen)[j] == role)
++            return;
++    av_push(seen, (SV *)role); /* no refcnt: pointers only */
++    if (!post)
++        av_push(out, (SV *)role);
++    AV *subs = HvAUX(role)->xhv_class_pending_roles;
++    for (SSize_t i = 0; subs && i <= AvFILL(subs); i++)
++        S_role_closure(aTHX_ (HV *)AvARRAY(subs)[i], seen, out, post);
++    if (post)
++        av_push(out, (SV *)role);
++}
++
++static AV *
++S_roles_of(pTHX_ HV *stash, bool post)
++{
++    /* (Both hold stashes without a count of their own: not AvREAL.) */
++    AV *seen = newAV();
++    AvREAL_off(seen);
++    SAVEFREESV((SV *)seen);
++    AV *out = newAV();
++    AvREAL_off(out);
++    SAVEFREESV((SV *)out);
++    AV *subs = HvAUX(stash)->xhv_class_pending_roles;
++    for (SSize_t i = 0; subs && i <= AvFILL(subs); i++)
++        S_role_closure(aTHX_ (HV *)AvARRAY(subs)[i], seen, out, post);
++    return out;
++}
++#define roles_of(stash, post) S_roles_of(aTHX_ stash, post)
++
++/* A sorted copy of a stash's own proto-role, each defined slot's origin
++ * the given bit. */
++static proto_role_t *
++S_proto_role_own_copy(pTHX_ proto_role_t *own, HV *stash, origin_set_t bit)
++{
++    proto_role_t *pr = proto_role_new(stash);
++    for (UV i = 0; own && i < own->method_count; i++) {
++        method_slot_t *s = &own->method_slots[i];
++        proto_role_add_method(pr, s->name, s->cv ? bit : ORIGIN_SET_EMPTY,
++                              s->cv, s->from_field);
++    }
++    for (UV i = 0; own && i < own->field_count; i++)
++        proto_role_add_field(pr, own->field_slots[i].padname, bit);
++    for (UV i = 1; i < pr->method_count; i++) {
++        method_slot_t tmp = pr->method_slots[i];
++        UV j = i;
++        while (j > 0 && sv_cmp(pr->method_slots[j-1].name, tmp.name) > 0) {
++            pr->method_slots[j] = pr->method_slots[j-1];
++            j--;
++        }
++        pr->method_slots[j] = tmp;
++    }
++    for (UV i = 1; i < pr->field_count; i++) {
++        field_slot_t tmp = pr->field_slots[i];
++        UV j = i;
++        while (j > 0 && sv_cmp(PadnameSV(pr->field_slots[j-1].padname),
++                               PadnameSV(tmp.padname)) > 0) {
++            pr->field_slots[j] = pr->field_slots[j-1];
++            j--;
++        }
++        pr->field_slots[j] = tmp;
++    }
++    return pr;
++}
++
++/* What a role gives a consumer: its sub-roles' slots composed, then its
++ * own over them, an own method or reader taking the name from the
++ * sub-roles' (so it resolves their conflict), an own requirement adding
++ * to theirs. Fields compose by name, a sub-role's and the role's own of
++ * one name being a conflict. */
++static proto_role_t *
++S_proto_role_effective(pTHX_ HV *role, origin_map_t *map)
++{
++    struct xpvhv_aux *raux = HvAUX(role);
++    proto_role_t *subs = proto_role_new(role);
++    AV *direct = raux->xhv_class_pending_roles;
++    for (SSize_t i = 0; direct && i <= AvFILL(direct); i++) {
++        proto_role_t *e = S_proto_role_effective(aTHX_ (HV *)AvARRAY(direct)[i], map);
++        proto_role_t *m = proto_role_compose_pair(subs, e);
++        proto_role_free(subs);
++        proto_role_free(e);
++        subs = m;
++    }
++    proto_role_t *own = S_proto_role_own_copy(aTHX_ raux->xhv_class_proto_role,
++                                              role, origin_bit_of(map, role));
++
++    proto_role_t *out = proto_role_new(role);
++    UV ai = 0, bi = 0;
++    method_slot_t *a = subs->method_slots, *b = own->method_slots;
++    while (ai < subs->method_count || bi < own->method_count) {
++        int cmp = ai >= subs->method_count ? 1
++                : bi >= own->method_count ? -1
++                : sv_cmp(a[ai].name, b[bi].name);
++        if (cmp < 0) {
++            proto_role_add_method(out, a[ai].name, a[ai].origins, a[ai].cv, a[ai].from_field);
++            ai++;
++        }
++        else if (cmp > 0 || b[bi].cv) {
++            proto_role_add_method(out, b[bi].name, b[bi].origins, b[bi].cv, b[bi].from_field);
++            if (cmp == 0) ai++;
++            bi++;
++        }
++        else {
++            /* the role's own requirement, beside the sub-roles' slot */
++            proto_role_add_method(out, a[ai].name, a[ai].origins, a[ai].cv, a[ai].from_field);
++            ai++; bi++;
++        }
++    }
++    out->field_slots = merge_field_slots(subs->field_slots, subs->field_count,
++                                         own->field_slots, own->field_count,
++                                         &out->field_count);
++    out->field_alloc = out->field_count;
++    proto_role_free(subs);
++    proto_role_free(own);
++    return out;
++}
++#define proto_role_effective(role, map) S_proto_role_effective(aTHX_ role, map)
++
++/* The field offset a role's own block was given in this consumer. */
++static PADOFFSET
++S_offset_of(AV *post, PADOFFSET *offsets, HV *role)
++{
++    for (SSize_t i = 0; i <= AvFILL(post); i++)
++        if ((HV *)AvARRAY(post)[i] == role)
++            return offsets[i];
++    return 0;
++}
++
++/* A role's own CV for a consumer: cloned with the role's offset when it
++ * uses a field and the offset is not 0. */
++static CV *
++S_role_cv_for(pTHX_ CV *cv, PADOFFSET offset)
++{
++    if (offset > 0 && CvROOT(cv)) {
++        OP *methstart = find_op_methstart(CvROOT(cv));
++        if (methstart && cUNOP_AUXx(methstart)->op_aux
++                && cUNOP_AUXx(methstart)->op_aux[0].uv > 0)
++            return cv_clone_with_field_offset(cv, offset);
++    }
++    return (CV *)SvREFCNT_inc((SV *)cv);
++}
++
 +/* New proto-role-based composition pipeline.
 + * Replaces S_class_compose_roles with algebraic composition + resolution.
 + * Returns an AV of role initfields CVs (same interface as the old function). */
@@ -1246,344 +1348,197 @@ index d6d80192..7347dfc0 100644
 +    if (!aux->xhv_class_pending_roles || av_count(aux->xhv_class_pending_roles) == 0)
 +        return NULL;
 +
-+    /* Step 1: Collect unique roles with diamond deduplication */
-+    AV *seen = newAV();
-+    SAVEFREESV((SV *)seen);
-+    AV *flat_roles = newAV();
-+    SAVEFREESV((SV *)flat_roles);
-+
-+    collect_unique_roles(aux->xhv_class_pending_roles, seen, flat_roles);
-+
-+    UV role_count = (UV)av_count(flat_roles);
-+    if (role_count == 0)
-+        return NULL;
-+
-+    /* Step 2: Gather role proto-roles and assign origin IDs */
-+    proto_role_t **all_roles;
-+    /* all_roles[0] = consumer, all_roles[1..N] = roles */
-+    Newx(all_roles, 1 + role_count, proto_role_t *);
-+    all_roles[0] = consumer_pr;
++    /* Every role this stash is made of, each once */
++    AV *post = roles_of(stash, TRUE);
++    AV *pre = roles_of(stash, FALSE);
++    UV role_count = (UV)av_count(post);
 +
 +    for (UV i = 0; i < role_count; i++) {
-+        HV *rolestash = (HV *)AvARRAY(flat_roles)[i];
-+        struct xpvhv_aux *roleaux = HvAUX(rolestash);
-+
-+        if (!roleaux->xhv_class_proto_role) {
-+            /* Role doesn't have a proto-role (shouldn't happen for roles
-+             * sealed by this build; falling back to legacy composition) */
-+#ifdef DEBUGGING
-+            Perl_ck_warner_d(aTHX_ packWARN(WARN_DEBUGGING),
-+                      "proto_role_compose_and_install: role %" HvNAMEf_QUOTEDPREFIX
-+                      " has no proto-role; falling back to legacy composition path",
-+                      HvNAMEfARG(rolestash));
-+#endif
-+            Safefree(all_roles);
++        HV *rs = (HV *)AvARRAY(post)[i];
++        if (!HvAUX(rs)->xhv_class_proto_role)
 +            goto fallback;
-+        }
-+        all_roles[1 + i] = roleaux->xhv_class_proto_role;
++        /* A role of unit syntax (`role R;`) whose scope has not ended is
++         * sealed now, its sub-roles first, as a class seals its superclass;
++         * its own parts are read from what sealing makes. */
++        if (!HvSTASH_IS_CLASS_SEALED(rs))
++            Perl_role_seal_stash(aTHX_ rs);
 +    }
 +
++    /* Origins: the consumer bit 0, then each role by identity. The stored
++     * proto-roles' own defined slots are given their bit, as the branch did,
++     * for the structural DOES check (universal.c), which wants them defined. */
 +    origin_map_t map;
-+    proto_role_assign_ids(consumer_pr, all_roles + 1, role_count, &map);
++    origin_map_init(&map);
++    origin_set_t consumer_bit = origin_bit_of(&map, stash);
++    consumer_pr->origin_id = 0;
++    for (UV i = 0; i < consumer_pr->method_count; i++)
++        consumer_pr->method_slots[i].origins =
++            consumer_pr->method_slots[i].cv ? consumer_bit : ORIGIN_SET_EMPTY;
++    for (UV i = 0; i < consumer_pr->field_count; i++)
++        consumer_pr->field_slots[i].origins = consumer_bit;
++    for (UV r = 0; r < role_count; r++) {
++        HV *rs = (HV *)AvARRAY(pre)[r];
++        proto_role_t *rp = HvAUX(rs)->xhv_class_proto_role;
++        origin_set_t bit = origin_bit_of(&map, rs);
++        for (UV i = 0; i < rp->method_count; i++)
++            if (rp->method_slots[i].cv)
++                rp->method_slots[i].origins = bit;
++        for (UV i = 0; i < rp->field_count; i++)
++            rp->field_slots[i].origins = bit;
++    }
 +
-+    /* Step 3: Compose all proto-roles */
-+    proto_role_t *composed = proto_role_compose_all(all_roles, 1 + role_count);
++    /* Compose: the consumer's own slots, then each direct role's */
++    proto_role_t *composed = S_proto_role_own_copy(aTHX_ consumer_pr, stash, consumer_bit);
++    {
++        AV *direct = aux->xhv_class_pending_roles;
++        AV *seen = newAV();
++        AvREAL_off(seen);
++        SAVEFREESV((SV *)seen);
++        for (SSize_t i = 0; i <= AvFILL(direct); i++) {
++            HV *rs = (HV *)AvARRAY(direct)[i];
++            bool dup = FALSE;
++            for (SSize_t j = 0; j <= AvFILL(seen); j++)
++                if ((HV *)AvARRAY(seen)[j] == rs)
++                    dup = TRUE;
++            if (dup)
++                continue;
++            av_push(seen, (SV *)rs);
++            proto_role_t *e = proto_role_effective(rs, &map);
++            proto_role_t *m = proto_role_compose_pair(composed, e);
++            proto_role_free(composed);
++            proto_role_free(e);
++            composed = m;
++        }
++    }
 +
-+    /* Step 4: Resolve */
 +    AV *errors = proto_role_resolve(composed, consumer_pr, stash, &map, is_role);
-+
 +    if (errors) {
 +        proto_role_free(composed);
-+        Safefree(all_roles);
 +        proto_role_croak_errors(errors, stash);
 +        /* NOTREACHED */
 +    }
 +
-+    /* Step 5: Install — perform the same work as the old compose function:
-+     * field index advancement, param_map propagation, initfields chaining,
-+     * method installation, ADJUST blocks, role tracking for DOES.
-+     *
-+     * We iterate over the flat_roles in order (same as old code) for
-+     * installation, but use the composed proto-role for conflict-free
-+     * assurance. */
 +    AV *role_initfields_cvs = newAV();
++    PADOFFSET *offsets;
++    Newxz(offsets, role_count ? role_count : 1, PADOFFSET);
++    SAVEFREEPV(offsets);
 +
-+    for (SSize_t ri = 0; ri <= AvFILL(flat_roles); ri++) {
-+        HV *rolestash = (HV *)AvARRAY(flat_roles)[ri];
-+        struct xpvhv_aux *roleaux = HvAUX(rolestash);
++    /* Fields, their parameters and their initialisers: a class's alone. A
++     * role keeps its own fields from 0, and its consumers place them. */
++    if (!is_role) {
++        for (UV r = 0; r < role_count; r++) {
++            HV *rs = (HV *)AvARRAY(post)[r];
++            struct xpvhv_aux *raux = HvAUX(rs);
++            PADOFFSET at = aux->xhv_class_next_fieldix;
++            offsets[r] = at;
 +
-+        PADOFFSET fieldix_offset = aux->xhv_class_next_fieldix;
-+
-+        /* --- Compose fields (metadata only) --- */
-+        {
-+            PADNAMELIST *rolefields = roleaux->xhv_class_fields;
-+            if (rolefields) {
-+                PADNAME **pnp = PadnamelistARRAY(rolefields);
-+                SSize_t max = PadnamelistMAX(rolefields);
-+
-+                for (SSize_t i = 0; i <= max; i++) {
-+                    PADNAME *rolepn = pnp[i];
-+                    if (!rolepn || !PadnameIsFIELD(rolepn))
-+                        continue;
-+
-+                    /* Param map propagation */
-+                    if (PadnameFIELDINFO(rolepn)->paramname) {
-+                        PADOFFSET fieldix = PadnameFIELDINFO(rolepn)->fieldix + fieldix_offset;
-+                        if (!aux->xhv_class_param_map)
-+                            aux->xhv_class_param_map = newHV();
-+                        if (!hv_exists_ent(aux->xhv_class_param_map,
-+                                           PadnameFIELDINFO(rolepn)->paramname, 0))
-+                            (void)hv_store_ent(aux->xhv_class_param_map,
-+                                PadnameFIELDINFO(rolepn)->paramname,
-+                                newSVuv(fieldix), 0);
-+                    }
-+                }
-+            }
-+        }
-+
-+        /* Advance next_fieldix past this role's fields */
-+        {
-+            PADOFFSET role_end = fieldix_offset + roleaux->xhv_class_next_fieldix;
-+            if (role_end > aux->xhv_class_next_fieldix)
-+                aux->xhv_class_next_fieldix = role_end;
-+        }
-+
-+        /* Propagate transitive param_map entries */
-+        if (roleaux->xhv_class_param_map) {
-+            if (!aux->xhv_class_param_map)
-+                aux->xhv_class_param_map = newHV();
-+            hv_iterinit(roleaux->xhv_class_param_map);
-+            HE *he;
-+            while ((he = hv_iternext(roleaux->xhv_class_param_map))) {
-+                SV *key = HeSVKEY_force(he);
-+                if (!hv_exists_ent(aux->xhv_class_param_map, key, 0)) {
-+                    PADOFFSET fieldix = SvUV(HeVAL(he)) + fieldix_offset;
-+                    (void)hv_store_ent(aux->xhv_class_param_map,
-+                        key, newSVuv(fieldix), 0);
-+                }
-+            }
-+        }
-+
-+        /* --- Chain the role's initfields CV --- */
-+        if (roleaux->xhv_class_initfields_cv) {
-+            CV *initcv = roleaux->xhv_class_initfields_cv;
-+
-+            if (fieldix_offset > 0) {
-+                initcv = cv_clone_with_field_offset(initcv, fieldix_offset);
-+                av_push(role_initfields_cvs, (SV *)initcv);
-+            }
-+            else {
-+                av_push(role_initfields_cvs, SvREFCNT_inc((SV *)initcv));
-+            }
-+        }
-+
-+        /* --- Install methods --- */
-+        {
-+            HE *he;
-+            (void)hv_iterinit(rolestash);
-+            while ((he = hv_iternext(rolestash))) {
-+                STRLEN klen;
-+                const char *key = HePV(he, klen);
-+                SV *entry = HeVAL(he);
-+                CV *rolecv = NULL;
-+
-+                if (memEQs(key, klen, "new"))
++            PADNAMELIST *rolefields = raux->xhv_class_fields;
++            for (SSize_t i = 0; rolefields && i <= PadnamelistMAX(rolefields); i++) {
++                PADNAME *rolepn = PadnamelistARRAY(rolefields)[i];
++                if (!rolepn || !PadnameIsFIELD(rolepn))
 +                    continue;
-+
-+                if (SvTYPE(entry) == SVt_PVGV && isGV_with_GP(entry))
-+                    rolecv = GvCV((GV *)entry);
-+                else if (SvROK(entry) && SvTYPE(SvRV(entry)) == SVt_PVCV)
-+                    rolecv = (CV *)SvRV(entry);
-+
-+                if (!rolecv || !CvIsMETHOD(rolecv))
++                SV *paramname = PadnameFIELDINFO(rolepn)->paramname;
++                if (!paramname)
 +                    continue;
-+
-+                /* Required method stub — propagate to role consumers */
-+                if (!CvROOT(rolecv)) {
-+                    SV *methname = HeSVKEY_force(he);
-+                    HE *existing = hv_fetch_ent(stash, methname, 0, 0);
-+
-+                    if (existing) {
-+                        SV *existentry = HeVAL(existing);
-+                        CV *existcv = NULL;
-+                        if (SvTYPE(existentry) == SVt_PVGV && isGV_with_GP(existentry))
-+                            existcv = GvCV((GV *)existentry);
-+                        else if (SvROK(existentry) && SvTYPE(SvRV(existentry)) == SVt_PVCV)
-+                            existcv = (CV *)SvRV(existentry);
-+                        if (existcv && CvROOT(existcv))
-+                            continue; /* satisfied */
-+                    }
-+
-+                    /* For role consumers, install stub for transitive propagation */
-+                    if (is_role && !existing) {
-+                        (void)hv_store(stash, key,
-+                                       HeUTF8(he) ? -(I32)klen : (I32)klen,
-+                                       newRV_inc((SV *)rolecv), 0);
-+                    }
-+                    continue;
-+                }
-+
-+                /* Check for existing method — skip if same origin (diamond) */
-+                HE *existing = hv_fetch_ent(stash, HeSVKEY_force(he), 0, 0);
-+                if (existing) {
-+                    SV *existentry = HeVAL(existing);
-+                    CV *existcv = NULL;
-+                    if (SvTYPE(existentry) == SVt_PVGV && isGV_with_GP(existentry))
-+                        existcv = GvCV((GV *)existentry);
-+                    else if (SvROK(existentry) && SvTYPE(SvRV(existentry)) == SVt_PVCV)
-+                        existcv = (CV *)SvRV(existentry);
-+
-+                    /* Same CV or same origin (diamond) */
-+                    if (existcv == rolecv ||
-+                        (existcv && CvSTASH(existcv) == CvSTASH(rolecv)))
-+                        continue;
-+
-+                    /* Consumer stub satisfied by role method */
-+                    if (existcv && !CvROOT(existcv))
-+                        goto new_install_method;
-+
-+                    /* Consumer's explicit method takes precedence (conflict
-+                     * was already checked by proto_role_resolve) */
-+                    if (existcv && CvIsMETHOD(existcv) &&
-+                        consumer_has_explicit(consumer_pr, HeSVKEY_force(he)))
-+                        continue;
-+
-+                    /* Remaining conflict case — should have been caught by resolve.
-+                     * But if another role already installed its method, skip
-+                     * (this role's method was conflicting but resolved by consumer). */
-+                    if (existcv && CvIsMETHOD(existcv))
-+                        continue;
-+                }
-+
-+                new_install_method: {
-+                    CV *composed_cv = rolecv;
-+                    if (fieldix_offset > 0) {
-+                        OP *methstart = find_op_methstart(CvROOT(rolecv));
-+                        if (methstart && cUNOP_AUXx(methstart)->op_aux) {
-+                            U32 fieldcount = cUNOP_AUXx(methstart)->op_aux[0].uv;
-+                            if (fieldcount > 0)
-+                                composed_cv = cv_clone_with_field_offset(
-+                                                  rolecv, fieldix_offset);
-+                        }
-+                    }
-+
-+                    SV *rv = (composed_cv == rolecv)
-+                        ? newRV_inc((SV *)rolecv)
-+                        : newRV_noinc((SV *)composed_cv);
-+                    (void)hv_store(stash, key,
-+                                   HeUTF8(he) ? -(I32)klen : (I32)klen,
-+                                   rv, 0);
-+                }
++                if (!aux->xhv_class_param_map)
++                    aux->xhv_class_param_map = newHV();
++                if (!hv_exists_ent(aux->xhv_class_param_map, paramname, 0))
++                    (void)hv_store_ent(aux->xhv_class_param_map, paramname,
++                        newSVuv(PadnameFIELDINFO(rolepn)->fieldix + at), 0);
 +            }
-+        }
++            aux->xhv_class_next_fieldix = at + raux->xhv_class_next_fieldix;
 +
-+        /* --- Compose ADJUST blocks --- */
-+        if (roleaux->xhv_class_adjust_blocks) {
-+            if (!aux->xhv_class_adjust_blocks)
-+                aux->xhv_class_adjust_blocks = newAV();
-+
-+            for (SSize_t i = 0; i <= AvFILL(roleaux->xhv_class_adjust_blocks); i++) {
-+                CV *adjust_cv = (CV *)AvARRAY(roleaux->xhv_class_adjust_blocks)[i];
-+
-+                CV *composed_adjust = adjust_cv;
-+                if (fieldix_offset > 0) {
-+                    OP *methstart = find_op_methstart(CvROOT(adjust_cv));
-+                    if (methstart && cUNOP_AUXx(methstart)->op_aux) {
-+                        U32 fieldcount = cUNOP_AUXx(methstart)->op_aux[0].uv;
-+                        if (fieldcount > 0)
-+                            composed_adjust = cv_clone_with_field_offset(
-+                                                  adjust_cv, fieldix_offset);
-+                    }
-+                }
-+
-+                av_push(aux->xhv_class_adjust_blocks,
-+                        SvREFCNT_inc((SV *)composed_adjust));
-+            }
-+        }
-+
-+        /* --- Record role in xhv_class_roles for DOES() --- */
-+        {
-+            if (!aux->xhv_class_roles)
-+                aux->xhv_class_roles = newAV();
-+
-+            av_push(aux->xhv_class_roles, SvREFCNT_inc((SV *)rolestash));
-+
-+            /* Transitive roles */
-+            if (HvSTASH_IS_ROLE(rolestash)) {
-+                struct xpvhv_aux *raux = HvAUX(rolestash);
-+                if (raux->xhv_class_roles) {
-+                    for (SSize_t ti = 0; ti <= AvFILL(raux->xhv_class_roles); ti++) {
-+                        HV *transitive = (HV *)AvARRAY(raux->xhv_class_roles)[ti];
-+                        bool found = FALSE;
-+                        for (SSize_t tj = 0; tj <= AvFILL(aux->xhv_class_roles); tj++) {
-+                            if ((HV *)AvARRAY(aux->xhv_class_roles)[tj] == transitive) {
-+                                found = TRUE;
-+                                break;
-+                            }
-+                        }
-+                        if (!found)
-+                            av_push(aux->xhv_class_roles,
-+                                    SvREFCNT_inc((SV *)transitive));
-+                    }
-+                }
++            if (raux->xhv_class_initfields_cv) {
++                CV *initcv = raux->xhv_class_initfields_cv;
++                av_push(role_initfields_cvs, at > 0
++                    ? (SV *)cv_clone_with_field_offset(initcv, at)
++                    : SvREFCNT_inc((SV *)initcv));
 +            }
 +        }
 +    }
 +
++    /* Methods: each defined slot from a role, its origin role's own CV;
++     * the consumer's own, and a conflict it resolves, left as they are. */
++    for (UV i = 0; i < composed->method_count; i++) {
++        method_slot_t *slot = &composed->method_slots[i];
++        if (!origin_is_defined(slot->origins) || (slot->origins & consumer_bit))
++            continue;
++        if (consumer_has_explicit(consumer_pr, slot->name))
++            continue;
++        HV *from = NULL;
++        for (U8 bit = 0; bit < map.next_id; bit++)
++            if (slot->origins & ((origin_set_t)1 << bit))
++                from = map.stashes[bit];
++        CV *cv = is_role
++            ? (CV *)SvREFCNT_inc((SV *)slot->cv)
++            : S_role_cv_for(aTHX_ slot->cv, S_offset_of(post, offsets, from));
++        (void)hv_store_ent(stash, slot->name, newRV_noinc((SV *)cv), 0);
++    }
++
++    /* A role's requirements its own stash does not meet, as stubs, so that
++     * ->can and the structural DOES see them, as the branch had them */
++    if (is_role) {
++        for (UV r = 0; r < role_count; r++) {
++            HV *rs = (HV *)AvARRAY(pre)[r];
++            HE *he;
++            (void)hv_iterinit(rs);
++            while ((he = hv_iternext(rs))) {
++                SV *entry = HeVAL(he);
++                CV *rolecv = NULL;
++                if (SvTYPE(entry) == SVt_PVGV && isGV_with_GP(entry))
++                    rolecv = GvCV((GV *)entry);
++                else if (SvROK(entry) && SvTYPE(SvRV(entry)) == SVt_PVCV)
++                    rolecv = (CV *)SvRV(entry);
++                if (!rolecv || !CvIsMETHOD(rolecv) || CvROOT(rolecv))
++                    continue;
++                if (!hv_fetch_ent(stash, HeSVKEY_force(he), 0, 0))
++                    (void)hv_store_ent(stash, HeSVKEY_force(he),
++                                       newRV_inc((SV *)rolecv), 0);
++            }
++        }
++    }
++
++    /* ADJUST blocks: a class's alone, each role's own in pre-order */
++    if (!is_role) {
++        for (UV r = 0; r < role_count; r++) {
++            HV *rs = (HV *)AvARRAY(pre)[r];
++            AV *blocks = HvAUX(rs)->xhv_class_adjust_blocks;
++            if (!blocks)
++                continue;
++            if (!aux->xhv_class_adjust_blocks)
++                aux->xhv_class_adjust_blocks = newAV();
++            PADOFFSET at = S_offset_of(post, offsets, rs);
++            for (SSize_t i = 0; i <= AvFILL(blocks); i++)
++                av_push(aux->xhv_class_adjust_blocks,
++                        (SV *)S_role_cv_for(aTHX_ (CV *)AvARRAY(blocks)[i], at));
++        }
++    }
++
++    /* Every role this stash does, for DOES and `does`, in pre-order */
++    if (!aux->xhv_class_roles)
++        aux->xhv_class_roles = newAV();
++    for (UV r = 0; r < role_count; r++)
++        av_push(aux->xhv_class_roles, SvREFCNT_inc(AvARRAY(pre)[r]));
++
 +    /* For roles: propagate transitively-required methods into the stored
-+     * proto-role so that future consumers detect unsatisfied requirements.
-+     * Only Required slots are propagated; Defined slots are not, because
-+     * the stored proto must only carry the role's own implementations
-+     * (the structural DOES check verifies CvSTASH == rolestash). */
++     * proto-role, as the branch did, for the structural DOES check;
++     * appended in order, so the copies above sort them again. */
 +    if (is_role) {
 +        proto_role_t *stored = aux->xhv_class_proto_role;
-+
-+        /* Count new Required slots not already present */
-+        UV add_count = 0;
 +        for (UV i = 0; i < composed->method_count; i++) {
 +            method_slot_t *cslot = &composed->method_slots[i];
 +            if (!origin_is_required(cslot->origins))
 +                continue;
 +            bool found = FALSE;
-+            for (UV j = 0; j < stored->method_count; j++) {
-+                if (sv_eq(stored->method_slots[j].name, cslot->name)) {
++            for (UV j = 0; j < stored->method_count; j++)
++                if (sv_eq(stored->method_slots[j].name, cslot->name))
 +                    found = TRUE;
-+                    break;
-+                }
-+            }
-+            if (!found) add_count++;
-+        }
-+
-+        if (add_count > 0) {
-+            UV old_count = stored->method_count;
-+            Renew(stored->method_slots, old_count + add_count, method_slot_t);
-+            UV k = old_count;
-+            for (UV i = 0; i < composed->method_count; i++) {
-+                method_slot_t *cslot = &composed->method_slots[i];
-+                if (!origin_is_required(cslot->origins))
-+                    continue;
-+                bool found = FALSE;
-+                for (UV j = 0; j < old_count; j++) {
-+                    if (sv_eq(stored->method_slots[j].name, cslot->name)) {
-+                        found = TRUE;
-+                        break;
-+                    }
-+                }
-+                if (!found) {
-+                    stored->method_slots[k].name       = SvREFCNT_inc(cslot->name);
-+                    stored->method_slots[k].origins    = 0; /* Required */
-+                    stored->method_slots[k].cv         = NULL;
-+                    stored->method_slots[k].from_field = FALSE;
-+                    k++;
-+                }
-+            }
-+            stored->method_count = k;
++            if (!found)
++                proto_role_add_method(stored, cslot->name, ORIGIN_SET_EMPTY, NULL, NULL);
 +        }
 +    }
 +
 +    proto_role_free(composed);
-+    Safefree(all_roles);
-+
 +    return role_initfields_cvs;
 +
 +fallback:
@@ -2287,6 +2242,11 @@ index d6d80192..7347dfc0 100644
 +
 +    assert(HvSTASH_IS_ROLE(stash));
 +
++    /* Sealed already, on demand by a consumer before our SAVEDESTRUCTOR
++     * fired (Curly's mending, D336: as a class's superclass is). */
++    if(HvSTASH_IS_CLASS_SEALED(stash))
++        return;
++
 +    if (PL_parser->error_count) {
 +        class_cleanup_definition(stash);
 +        return;
@@ -2499,6 +2459,7 @@ index d6d80192..7347dfc0 100644
 +    CvIsMETHOD_on(initfields);
 +
 +    aux->xhv_class_initfields_cv = initfields;
++    aux->xhv_aux_flags |= HvAUXf_IS_CLASS_SEALED;
 +}
 +
 +void
@@ -2511,7 +2472,7 @@ index d6d80192..7347dfc0 100644
  
      resume_compcv_and_save(aux->xhv_class_suspended_initfields_compcv);
      CvOUTSIDE_SEQ(PL_compcv) = PL_cop_seqmax;
-@@ -922,7 +2774,7 @@ Perl_class_prepare_method_parse(pTHX_ CV *cv)
+@@ -922,7 +2735,7 @@ Perl_class_prepare_method_parse(pTHX_ CV *cv)
      PERL_ARGS_ASSERT_CLASS_PREPARE_METHOD_PARSE;
  
      assert(cv == PL_compcv);
@@ -2520,7 +2481,7 @@ index d6d80192..7347dfc0 100644
  
      /* We expect this to be at the start of sub parsing, so there won't be
       * anything in the pad yet
-@@ -933,6 +2785,12 @@ Perl_class_prepare_method_parse(pTHX_ CV *cv)
+@@ -933,6 +2746,12 @@ Perl_class_prepare_method_parse(pTHX_ CV *cv)
  
      padix = pad_add_name_pvs("$self", 0, NULL, NULL);
      assert(padix == PADIX_SELF);
@@ -2533,7 +2494,7 @@ index d6d80192..7347dfc0 100644
      PERL_UNUSED_VAR(padix);
  
      intro_my();
-@@ -941,6 +2799,24 @@ Perl_class_prepare_method_parse(pTHX_ CV *cv)
+@@ -941,6 +2760,24 @@ Perl_class_prepare_method_parse(pTHX_ CV *cv)
      CvIsMETHOD_on(cv);
  }
  
@@ -2558,7 +2519,7 @@ index d6d80192..7347dfc0 100644
  OP *
  Perl_class_wrap_method_body(pTHX_ OP *o)
  {
-@@ -949,57 +2825,41 @@ Perl_class_wrap_method_body(pTHX_ OP *o)
+@@ -949,57 +2786,41 @@ Perl_class_wrap_method_body(pTHX_ OP *o)
      if(!o)
          return o;
  
@@ -2642,7 +2603,7 @@ index d6d80192..7347dfc0 100644
      return o;
  }
  
-@@ -1008,24 +2868,52 @@ Perl_class_add_field(pTHX_ HV *stash, PADNAME *pn)
+@@ -1008,24 +2829,52 @@ Perl_class_add_field(pTHX_ HV *stash, PADNAME *pn)
  {
      PERL_ARGS_ASSERT_CLASS_ADD_FIELD;
  
@@ -2702,7 +2663,7 @@ index d6d80192..7347dfc0 100644
  }
  
  static void
-@@ -1042,7 +2930,7 @@ apply_field_attribute_param(pTHX_ PADNAME *pn, SV *value)
+@@ -1042,7 +2891,7 @@ apply_field_attribute_param(pTHX_ PADNAME *pn, SV *value)
          croak("Field already has a parameter name, cannot add another");
  
      HV *stash = PadnameFIELDINFO(pn)->fieldstash;
@@ -2711,7 +2672,7 @@ index d6d80192..7347dfc0 100644
      struct xpvhv_aux *aux = HvAUX(stash);
  
      if(aux->xhv_class_param_map &&
-@@ -1055,7 +2943,11 @@ apply_field_attribute_param(pTHX_ PADNAME *pn, SV *value)
+@@ -1055,7 +2904,11 @@ apply_field_attribute_param(pTHX_ PADNAME *pn, SV *value)
      if(!aux->xhv_class_param_map)
          aux->xhv_class_param_map = newHV();
  
@@ -2724,7 +2685,7 @@ index d6d80192..7347dfc0 100644
  }
  
  static void
-@@ -1070,10 +2962,9 @@ apply_field_attribute_reader(pTHX_ PADNAME *pn, SV *value)
+@@ -1070,10 +2923,9 @@ apply_field_attribute_reader(pTHX_ PADNAME *pn, SV *value)
      if(!valid_identifier_sv(value))
          croak("%" SVf_QUOTEDPREFIX " is not a valid name for a generated method", value);
  
@@ -2736,7 +2697,7 @@ index d6d80192..7347dfc0 100644
  
      I32 save_ix = block_start(TRUE);
  
-@@ -1082,36 +2973,19 @@ apply_field_attribute_reader(pTHX_ PADNAME *pn, SV *value)
+@@ -1082,36 +2934,19 @@ apply_field_attribute_reader(pTHX_ PADNAME *pn, SV *value)
      padix = pad_add_name_pvs("$self", 0, NULL, NULL);
      assert(padix == PADIX_SELF);
  
@@ -2782,7 +2743,7 @@ index d6d80192..7347dfc0 100644
  
      OP *retop;
      {
-@@ -1129,8 +3003,7 @@ apply_field_attribute_reader(pTHX_ PADNAME *pn, SV *value)
+@@ -1129,8 +2964,7 @@ apply_field_attribute_reader(pTHX_ PADNAME *pn, SV *value)
      }
  
      OP *ops = newLISTOPn(OP_LINESEQ, 0,
@@ -2792,7 +2753,7 @@ index d6d80192..7347dfc0 100644
              retop,
              NULL);
  
-@@ -1140,19 +3013,23 @@ apply_field_attribute_reader(pTHX_ PADNAME *pn, SV *value)
+@@ -1140,19 +2974,23 @@ apply_field_attribute_reader(pTHX_ PADNAME *pn, SV *value)
      OP *nameop = newSVOP(OP_CONST, 0, value);
  
      CV *cv = newATTRSUB(floor_ix, nameop, NULL, NULL, ops);
@@ -2829,7 +2790,7 @@ index d6d80192..7347dfc0 100644
  }
  
  static void
-@@ -1174,10 +3051,9 @@ apply_field_attribute_writer(pTHX_ PADNAME *pn, SV *value)
+@@ -1174,10 +3012,9 @@ apply_field_attribute_writer(pTHX_ PADNAME *pn, SV *value)
      if(!valid_identifier_sv(value))
          croak("%" SVf_QUOTEDPREFIX " is not a valid name for a generated method", value);
  
@@ -2841,7 +2802,7 @@ index d6d80192..7347dfc0 100644
  
      I32 save_ix = block_start(TRUE);
  
-@@ -1186,39 +3062,29 @@ apply_field_attribute_writer(pTHX_ PADNAME *pn, SV *value)
+@@ -1186,39 +3023,29 @@ apply_field_attribute_writer(pTHX_ PADNAME *pn, SV *value)
      padix = pad_add_name_pvs("$self", 0, NULL, NULL);
      assert(padix == PADIX_SELF);
  
@@ -2896,7 +2857,7 @@ index d6d80192..7347dfc0 100644
              newPADxVOP(OP_PADSV, OPf_MOD|OPf_REF, padix));
  
      OP *retop = newLISTOP(OP_RETURN, 0,
-@@ -1226,8 +3092,7 @@ apply_field_attribute_writer(pTHX_ PADNAME *pn, SV *value)
+@@ -1226,8 +3053,7 @@ apply_field_attribute_writer(pTHX_ PADNAME *pn, SV *value)
              newPADxVOP(OP_PADSV, 0, PADIX_SELF));
  
      OP *ops = newLISTOPn(OP_LINESEQ, 0,
@@ -2906,7 +2867,7 @@ index d6d80192..7347dfc0 100644
              assignop,
              retop,
              NULL);
-@@ -1238,7 +3103,22 @@ apply_field_attribute_writer(pTHX_ PADNAME *pn, SV *value)
+@@ -1238,7 +3064,22 @@ apply_field_attribute_writer(pTHX_ PADNAME *pn, SV *value)
      OP *nameop = newSVOP(OP_CONST, 0, value);
  
      CV *cv = newATTRSUB(floor_ix, nameop, NULL, NULL, ops);
@@ -2930,7 +2891,7 @@ index d6d80192..7347dfc0 100644
  }
  
  static struct {
-@@ -1317,7 +3197,7 @@ Perl_class_set_field_defop(pTHX_ PADNAME *pn, OPCODE defmode, OP *defop)
+@@ -1317,7 +3158,7 @@ Perl_class_set_field_defop(pTHX_ PADNAME *pn, OPCODE defmode, OP *defop)
  
      assert(defmode == 0 || defmode == OP_ORASSIGN || defmode == OP_DORASSIGN);
  
@@ -2939,7 +2900,7 @@ index d6d80192..7347dfc0 100644
  
      op_free(PadnameFIELDINFO(pn)->defop);
  
-@@ -1355,18 +3235,28 @@ Perl_class_add_ADJUST(pTHX_ HV *stash, CV *cv)
+@@ -1355,18 +3196,28 @@ Perl_class_add_ADJUST(pTHX_ HV *stash, CV *cv)
  {
      PERL_ARGS_ASSERT_CLASS_ADD_ADJUST;
  
@@ -2971,7 +2932,7 @@ index d6d80192..7347dfc0 100644
  
 diff --git a/class.h b/class.h
 new file mode 100644
-index 00000000..ce557a82
+index 0000000..ce557a8
 --- /dev/null
 +++ b/class.h
 @@ -0,0 +1,200 @@
@@ -3176,7 +3137,7 @@ index 00000000..ce557a82
 +
 +#endif /* PERL_CLASS_H */
 diff --git a/embed.fnc b/embed.fnc
-index 5ddab55a..d8335a1c 100644
+index 5ddab55..d8335a1 100644
 --- a/embed.fnc
 +++ b/embed.fnc
 @@ -2944,6 +2944,7 @@ CMbp	|void	|save_mortalizesv					\
@@ -3234,7 +3195,7 @@ index 5ddab55a..d8335a1c 100644
  Cp	|yy_parser *|parser_dup |NULLOK const yy_parser * const proto	\
  				|NN CLONE_PARAMS * const param
 diff --git a/embed.h b/embed.h
-index 9c5c2a8a..34dc702a 100644
+index 9c5c2a8..34dc702 100644
 --- a/embed.h
 +++ b/embed.h
 @@ -614,6 +614,7 @@
@@ -3279,7 +3240,7 @@ index 9c5c2a8a..34dc702a 100644
             defined(PERL_IN_PAD_C)   || defined(PERL_IN_PERLY_C) ||
             defined(PERL_IN_TOKE_C) */
 diff --git a/ext/Opcode/Opcode.pm b/ext/Opcode/Opcode.pm
-index 0bab4478..243eacaf 100644
+index 0bab447..243eaca 100644
 --- a/ext/Opcode/Opcode.pm
 +++ b/ext/Opcode/Opcode.pm
 @@ -320,7 +320,7 @@ invert_opset function.
@@ -3292,7 +3253,7 @@ index 0bab4478..243eacaf 100644
      substr substr_left vec stringify study pos length index
      rindex ord chr
 diff --git a/gv.c b/gv.c
-index 60cc495f..77dc361d 100644
+index 60cc495..77dc361 100644
 --- a/gv.c
 +++ b/gv.c
 @@ -616,6 +616,7 @@ S_maybe_add_coresub(pTHX_ HV * const stash, GV *gv,
@@ -3312,7 +3273,7 @@ index 60cc495f..77dc361d 100644
      case KEY_state: case KEY_sub  :
      case KEY_tr   : case KEY_try  :
 diff --git a/hv.c b/hv.c
-index 8c65091f..c16dce65 100644
+index 8c65091..c16dce6 100644
 --- a/hv.c
 +++ b/hv.c
 @@ -33,6 +33,7 @@ holds the key and hash value.
@@ -3349,7 +3310,7 @@ index 8c65091f..c16dce65 100644
      }
  
 diff --git a/hv.h b/hv.h
-index a6319cd6..d8564605 100644
+index a6319cd..d856460 100644
 --- a/hv.h
 +++ b/hv.h
 @@ -115,6 +115,8 @@ union _xhvnameu {
@@ -3396,7 +3357,7 @@ index a6319cd6..d8564605 100644
  /* hash structure: */
  /* This structure must match the beginning of struct xpvmg in sv.h. */
 diff --git a/inline.h b/inline.h
-index 44128c62..65d9f8b3 100644
+index 44128c6..65d9f8b 100644
 --- a/inline.h
 +++ b/inline.h
 @@ -4408,7 +4408,8 @@ Perl_padname_refcnt_inc(PADNAME *pn)
@@ -3410,7 +3371,7 @@ index 44128c62..65d9f8b3 100644
  }
  
 diff --git a/keywords.c b/keywords.c
-index 1b1fcc24..001c74cd 100644
+index 1b1fcc2..001c74c 100644
 --- a/keywords.c
 +++ b/keywords.c
 @@ -533,7 +533,7 @@ Perl_keyword (pTHX_ const char *name, I32 len, bool all_keywords)
@@ -3483,7 +3444,7 @@ index 1b1fcc24..001c74cd 100644
 + * 12e835bba28b7b0e021ecd8cf770665a0e2f3bdef07e332718bdf446249ba774 regen/keywords.pl
   * ex: set ro ft=c: */
 diff --git a/keywords.h b/keywords.h
-index b3f5ec42..1aedabdd 100644
+index b3f5ec4..1aedabd 100644
 --- a/keywords.h
 +++ b/keywords.h
 @@ -65,222 +65,224 @@
@@ -3928,7 +3889,7 @@ index b3f5ec42..1aedabdd 100644
 + * 12e835bba28b7b0e021ecd8cf770665a0e2f3bdef07e332718bdf446249ba774 regen/keywords.pl
   * ex: set ro ft=c: */
 diff --git a/lib/B/Deparse-core.t b/lib/B/Deparse-core.t
-index 7fcb7d8d..9e58cd36 100644
+index 7fcb7d8..9e58cd3 100644
 --- a/lib/B/Deparse-core.t
 +++ b/lib/B/Deparse-core.t
 @@ -369,6 +369,7 @@ my %not_tested = map { $_ => 1} qw(
@@ -3948,7 +3909,7 @@ index 7fcb7d8d..9e58cd36 100644
      tr
      try
 diff --git a/lib/B/Deparse.pm b/lib/B/Deparse.pm
-index 668ab90c..524f3aa1 100644
+index 668ab90..524f3aa 100644
 --- a/lib/B/Deparse.pm
 +++ b/lib/B/Deparse.pm
 @@ -1238,6 +1238,8 @@ sub deparse_argops {
@@ -4002,7 +3963,7 @@ index 668ab90c..524f3aa1 100644
  sub pp_sassign { binop(@_, "=", 7, SWAP_CHILDREN) }
  sub pp_aassign { binop(@_, "=", 7, SWAP_CHILDREN | LIST_CONTEXT) }
 diff --git a/lib/B/Op_private.pm b/lib/B/Op_private.pm
-index 34bcf8a7..693dc44c 100644
+index 34bcf8a..693dc44 100644
 --- a/lib/B/Op_private.pm
 +++ b/lib/B/Op_private.pm
 @@ -329,6 +329,7 @@ $bits{defined}{0} = $bf[0];
@@ -4047,7 +4008,7 @@ index 34bcf8a7..693dc44c 100644
  $ops_using{OPpSORT_INPLACE} = $ops_using{OPpSORT_DESCEND};
  $ops_using{OPpSORT_INTEGER} = $ops_using{OPpSORT_DESCEND};
 diff --git a/op.c b/op.c
-index f616532c..f9fa21fa 100644
+index f616532..f9fa21f 100644
 --- a/op.c
 +++ b/op.c
 @@ -11061,12 +11061,9 @@ Perl_newATTRSUB_x(pTHX_ I32 floor, OP *o, OP *proto, OP *attrs,
@@ -4286,7 +4247,7 @@ index f616532c..f9fa21fa 100644
  
      OP *check = newUNOP_AUX(OP_ARGCHECK, 0, NULL, (UNOP_AUX_item *)aux);
 diff --git a/opcode.h b/opcode.h
-index 8f040e18..4479ccb0 100644
+index 8f040e1..4479ccb 100644
 --- a/opcode.h
 +++ b/opcode.h
 @@ -553,6 +553,7 @@ EXTCONST char* const PL_op_name[] INIT({
@@ -4528,7 +4489,7 @@ index 8f040e18..4479ccb0 100644
      /* CLASSNAME  */ (0),
  
 diff --git a/opnames.h b/opnames.h
-index 53040e6c..a3fc4125 100644
+index 53040e6..a3fc412 100644
 --- a/opnames.h
 +++ b/opnames.h
 @@ -419,27 +419,28 @@ typedef enum opcode {
@@ -4591,7 +4552,7 @@ index 53040e6c..a3fc4125 100644
  
  /* the OP_IS_* macros are optimized to a simple range check because
 diff --git a/pad.c b/pad.c
-index c33ddc5e..bb59e6e3 100644
+index c33ddc5..bb59e6e 100644
 --- a/pad.c
 +++ b/pad.c
 @@ -114,7 +114,7 @@ write is called (if necessary).
@@ -5354,7 +5315,7 @@ index c33ddc5e..bb59e6e3 100644
  
  /*
 diff --git a/pad.h b/pad.h
-index 0877aa6c..0136f396 100644
+index 0877aa6..0136f39 100644
 --- a/pad.h
 +++ b/pad.h
 @@ -57,7 +57,7 @@ struct padnamelist {
@@ -5436,7 +5397,7 @@ index 0877aa6c..0136f396 100644
      Perl_pad_add_name_pvn(aTHX_ STR_WITH_LEN(name), flags, typestash, ourstash)
  
 diff --git a/perly.act b/perly.act
-index 8c329f1a..84e649e9 100644
+index 8c329f1..84e649e 100644
 --- a/perly.act
 +++ b/perly.act
 @@ -681,32 +681,75 @@ case 2: /* @1: %empty  */
@@ -7450,7 +7411,7 @@ index 8c329f1a..84e649e9 100644
   * f13e9c08cea6302f0c1d1f467405bd0e0880d0ea92d0669901017a7f7e94ab28 regen_perly.pl
   * ex: set ro ft=c: */
 diff --git a/perly.h b/perly.h
-index 30c58ba8..3ef4b4b8 100644
+index 30c58ba..3ef4b4b 100644
 --- a/perly.h
 +++ b/perly.h
 @@ -87,109 +87,110 @@ extern int yydebug;
@@ -7676,7 +7637,7 @@ index 30c58ba8..3ef4b4b8 100644
   * f13e9c08cea6302f0c1d1f467405bd0e0880d0ea92d0669901017a7f7e94ab28 regen_perly.pl
   * ex: set ro ft=c: */
 diff --git a/perly.tab b/perly.tab
-index a54e65d8..6501f4d0 100644
+index a54e65d..6501f4d 100644
 --- a/perly.tab
 +++ b/perly.tab
 @@ -37,222 +37,224 @@ enum yysymbol_kind_t
@@ -10490,7 +10451,7 @@ index a54e65d8..6501f4d0 100644
   * f13e9c08cea6302f0c1d1f467405bd0e0880d0ea92d0669901017a7f7e94ab28 regen_perly.pl
   * ex: set ro ft=c: */
 diff --git a/perly.y b/perly.y
-index 03baaec5..04c0bad7 100644
+index 03baaec..04c0bad 100644
 --- a/perly.y
 +++ b/perly.y
 @@ -64,7 +64,7 @@
@@ -10613,7 +10574,7 @@ index 03baaec5..04c0bad7 100644
                          }
          ;
 diff --git a/pod/perldelta.pod b/pod/perldelta.pod
-index f9675dad..7ecbcb1f 100644
+index f9675da..7ecbcb1 100644
 --- a/pod/perldelta.pod
 +++ b/pod/perldelta.pod
 @@ -180,6 +180,17 @@ Perl 5.40.0 introduced the logical medium-precedence exclusive-or operator
@@ -10635,7 +10596,7 @@ index f9675dad..7ecbcb1f 100644
  
  =head2 [CVE-2024-56406] Heap buffer overflow vulnerability with tr//
 diff --git a/pod/perldiag.pod b/pod/perldiag.pod
-index 6c9948f8..6ac14d15 100644
+index 6c9948f..6ac14d1 100644
 --- a/pod/perldiag.pod
 +++ b/pod/perldiag.pod
 @@ -780,6 +780,12 @@ be directly assigned to.
@@ -10790,7 +10751,7 @@ index 6c9948f8..6ac14d15 100644
  
  (S) exit() was called or the script otherwise finished gracefully when
 diff --git a/pp.c b/pp.c
-index 5d174fd4..2b2867ab 100644
+index 5d174fd..2b2867a 100644
 --- a/pp.c
 +++ b/pp.c
 @@ -7957,6 +7957,18 @@ PP_wrapped(pp_isa, 2, 0)
@@ -10813,7 +10774,7 @@ index 5d174fd4..2b2867ab 100644
  PP(pp_cmpchain_and)
  {
 diff --git a/pp_proto.h b/pp_proto.h
-index 4921c2e6..77b9f013 100644
+index 4921c2e..77b9f01 100644
 --- a/pp_proto.h
 +++ b/pp_proto.h
 @@ -63,6 +63,7 @@ PERL_CALLCONV PP(pp_defined) __attribute__visibility__("hidden");
@@ -10825,7 +10786,7 @@ index 4921c2e6..77b9f013 100644
  PERL_CALLCONV PP(pp_ehostent) __attribute__visibility__("hidden");
  PERL_CALLCONV PP(pp_emptyavhv) __attribute__visibility__("hidden");
 diff --git a/proto.h b/proto.h
-index a7e81e06..16fdb219 100644
+index a7e81e0..16fdb21 100644
 --- a/proto.h
 +++ b/proto.h
 @@ -4061,6 +4061,10 @@ Perl_save_iv(pTHX_ IV *ivp);
@@ -10914,7 +10875,7 @@ index a7e81e06..16fdb219 100644
  PERL_CALLCONV yy_parser *
  Perl_parser_dup(pTHX_ const yy_parser * const proto, CLONE_PARAMS * const param);
 diff --git a/regen/keywords.pl b/regen/keywords.pl
-index 26ccf515..5cf2d3d1 100755
+index 26ccf51..5cf2d3d 100755
 --- a/regen/keywords.pl
 +++ b/regen/keywords.pl
 @@ -53,10 +53,12 @@ my %feature_kw = (
@@ -10947,7 +10908,7 @@ index 26ccf515..5cf2d3d1 100755
  +say
  +scalar
 diff --git a/regen/op_private b/regen/op_private
-index a08986a3..b8cff44d 100644
+index a08986a..b8cff44 100644
 --- a/regen/op_private
 +++ b/regen/op_private
 @@ -930,7 +930,8 @@ addbits('helemexistsor',
@@ -10961,7 +10922,7 @@ index a08986a3..b8cff44d 100644
  
  addbits('initfield',
 diff --git a/regen/opcodes b/regen/opcodes
-index 46965259..e0788eb8 100644
+index 4696525..e0788eb 100644
 --- a/regen/opcodes
 +++ b/regen/opcodes
 @@ -583,6 +583,7 @@ lvavref		lvalue array reference	ck_null		d%
@@ -10973,7 +10934,7 @@ index 46965259..e0788eb8 100644
  cmpchain_and	comparison chaining	ck_null		|
  cmpchain_dup	comparand shuffling	ck_null		1
 diff --git a/regen/scope_types.pl b/regen/scope_types.pl
-index a3f40695..dbf4a437 100644
+index a3f4069..dbf4a43 100644
 --- a/regen/scope_types.pl
 +++ b/regen/scope_types.pl
 @@ -138,6 +138,7 @@ SAVEt_FREEPADNAME
@@ -10985,7 +10946,7 @@ index a3f40695..dbf4a437 100644
  /* two args */
  
 diff --git a/scope.c b/scope.c
-index b8063c27..00258897 100644
+index b8063c2..0025889 100644
 --- a/scope.c
 +++ b/scope.c
 @@ -822,6 +822,35 @@ Perl_save_delete(pTHX_ HV *hv, char *key, I32 klen)
@@ -11042,7 +11003,7 @@ index b8063c27..00258897 100644
              a0 = ap[0]; a1 = ap[1]; a2 = ap[2];
              /* hv_delete could die, so free the key and SvREFCNT_dec the
 diff --git a/scope_types.h b/scope_types.h
-index 934303ae..215e9fa8 100644
+index 934303a..215e9fa 100644
 --- a/scope_types.h
 +++ b/scope_types.h
 @@ -45,44 +45,45 @@
@@ -11140,7 +11101,7 @@ index 934303ae..215e9fa8 100644
  
  /* ex: set ro ft=c: */
 diff --git a/sv.c b/sv.c
-index 05a375b2..16975e12 100644
+index 05a375b..16975e1 100644
 --- a/sv.c
 +++ b/sv.c
 @@ -14569,13 +14569,17 @@ S_sv_dup_hvaux(pTHX_ const SV *const ssv, SV *dsv, CLONE_PARAMS *const param)
@@ -11171,7 +11132,7 @@ index 05a375b2..16975e12 100644
          case SAVEt_READONLY_OFF:
              sv = (const SV *)POPPTR(ss,ix);
 diff --git a/t/TEST b/t/TEST
-index 60c3f01b..bd4695e6 100755
+index 60c3f01..bd4695e 100755
 --- a/t/TEST
 +++ b/t/TEST
 @@ -559,7 +559,7 @@ unless (@ARGV) {
@@ -11184,7 +11145,7 @@ index 60c3f01b..bd4695e6 100755
      }
      unless ($::core) {
 diff --git a/t/class/accessor.t b/t/class/accessor.t
-index 979d3e1c..97b37941 100644
+index 979d3e1..97b3794 100644
 --- a/t/class/accessor.t
 +++ b/t/class/accessor.t
 @@ -33,7 +33,7 @@ no warnings 'experimental::class';
@@ -11211,7 +11172,7 @@ index 979d3e1c..97b37941 100644
  }
  
 diff --git a/t/class/field.t b/t/class/field.t
-index bfa2a256..5751e6cc 100644
+index bfa2a25..5751e6c 100644
 --- a/t/class/field.t
 +++ b/t/class/field.t
 @@ -308,4 +308,47 @@ no warnings 'experimental::class';
@@ -11264,7 +11225,7 @@ index bfa2a256..5751e6cc 100644
  done_testing;
 diff --git a/t/class/gh23511.t b/t/class/gh23511.t
 new file mode 100644
-index 00000000..ae662690
+index 0000000..ae66269
 --- /dev/null
 +++ b/t/class/gh23511.t
 @@ -0,0 +1,23 @@
@@ -11292,7 +11253,7 @@ index 00000000..ae662690
 +
 +done_testing;
 diff --git a/t/class/method.t b/t/class/method.t
-index 58e4f648..f9ca7aaf 100644
+index 58e4f64..f9ca7aa 100644
 --- a/t/class/method.t
 +++ b/t/class/method.t
 @@ -21,7 +21,7 @@ no warnings 'experimental::class';
@@ -11347,7 +11308,7 @@ index 58e4f648..f9ca7aaf 100644
 +
  done_testing;
 diff --git a/t/class/threads.t b/t/class/threads.t
-index 0d9e6bf6..009cf83a 100644
+index 0d9e6bf..009cf83 100644
 --- a/t/class/threads.t
 +++ b/t/class/threads.t
 @@ -21,6 +21,10 @@ class Testcase1 {
@@ -11380,7 +11341,7 @@ index 0d9e6bf6..009cf83a 100644
      my $obj = Testcase1->new(x => 20);
      is($obj->x, 20, '$obj->x created inside thread');
 diff --git a/t/harness b/t/harness
-index c038ad3c..0bdf9e62 100644
+index c038ad3..0bdf9e6 100644
 --- a/t/harness
 +++ b/t/harness
 @@ -346,7 +346,7 @@ if (@ARGV) {
@@ -11393,7 +11354,7 @@ index c038ad3c..0bdf9e62 100644
          push @$which, 'win32' if $is_win32;
          push @$which, 'benchmark' if $ENV{PERL_BENCHMARK};
 diff --git a/t/op/coreamp.t b/t/op/coreamp.t
-index b7082246..bcea05b3 100644
+index b708224..bcea05b 100644
 --- a/t/op/coreamp.t
 +++ b/t/op/coreamp.t
 @@ -1190,11 +1190,11 @@ like $@, qr'^Undefined format "STDOUT" called',
@@ -11411,7 +11372,7 @@ index b7082246..bcea05b3 100644
    open my $kh, $keywords_file
      or die "$0 cannot open $keywords_file: $!";
 diff --git a/t/op/coresubs.t b/t/op/coresubs.t
-index 2991347d..47c7f2e6 100644
+index 2991347..47c7f2e 100644
 --- a/t/op/coresubs.t
 +++ b/t/op/coresubs.t
 @@ -18,10 +18,10 @@ use B;
@@ -11428,7 +11389,7 @@ index 2991347d..47c7f2e6 100644
  );
  my %args_for = (
 diff --git a/t/op/sub.t b/t/op/sub.t
-index ada03bd1..e7bbf614 100644
+index ada03bd..e7bbf61 100644
 --- a/t/op/sub.t
 +++ b/t/op/sub.t
 @@ -398,10 +398,7 @@ is ref($main::{rt_129916}), 'CODE', 'simple sub stored as CV in stash (main::)';
@@ -11444,7 +11405,7 @@ index ada03bd1..e7bbf614 100644
  # Calling xsub via ampersand syntax when @_ has holes
  SKIP: {
 diff --git a/t/op/universal.t b/t/op/universal.t
-index 5216fa45..e0c86114 100644
+index 5216fa4..e0c8611 100644
 --- a/t/op/universal.t
 +++ b/t/op/universal.t
 @@ -139,9 +139,9 @@ like $@, qr/^Invalid version format/;
@@ -11473,7 +11434,7 @@ index 5216fa45..e0c86114 100644
  eval 'sub UNIVERSAL::sleep {}';
 diff --git a/t/role/role.t b/t/role/role.t
 new file mode 100644
-index 00000000..b7fd5882
+index 0000000..b7fd588
 --- /dev/null
 +++ b/t/role/role.t
 @@ -0,0 +1,79 @@
@@ -11558,7 +11519,7 @@ index 00000000..b7fd5882
 +done_testing;
 diff --git a/t/role/role_compose.t b/t/role/role_compose.t
 new file mode 100644
-index 00000000..ffee57d3
+index 0000000..ffee57d
 --- /dev/null
 +++ b/t/role/role_compose.t
 @@ -0,0 +1,224 @@
@@ -11788,7 +11749,7 @@ index 00000000..ffee57d3
 +done_testing;
 diff --git a/t/role/role_conflict_resolution.t b/t/role/role_conflict_resolution.t
 new file mode 100644
-index 00000000..a16452ed
+index 0000000..a16452e
 --- /dev/null
 +++ b/t/role/role_conflict_resolution.t
 @@ -0,0 +1,172 @@
@@ -11964,9 +11925,121 @@ index 00000000..a16452ed
 +}
 +
 +done_testing;
+diff --git a/t/role/role_diamond.t b/t/role/role_diamond.t
+new file mode 100644
+index 0000000..07011ad
+--- /dev/null
++++ b/t/role/role_diamond.t
+@@ -0,0 +1,106 @@
++#!./perl
++
++BEGIN {
++    chdir 't' if -d 't';
++    require './test.pl';
++    set_up_inc('../lib');
++    require Config;
++}
++
++use v5.42;
++use feature 'class';
++no warnings 'experimental::class';
++
++# A role reached by two paths is composed once: one copy of its fields,
++# its field initialisers and ADJUST blocks run once, the copy where the
++# first path reaches it (fields with a role's sub-roles first, ADJUST
++# blocks with a role before its sub-roles).
++
++my $log = "";
++sub t ($s) { $log .= "$s "; 1 }
++
++{
++    role B1 { field $b = main::t("B.f"); ADJUST { main::t("B.adj") } }
++    role L1 :does(B1) { field $l = main::t("L.f"); ADJUST { main::t("L.adj") } }
++    role R1 :does(B1) { field $r = main::t("R.f"); ADJUST { main::t("R.adj") } }
++    class C1 :does(L1, R1) { field $c = main::t("C.f"); ADJUST { main::t("C.adj") } }
++    $log = "";
++    C1->new;
++    is($log, "B.f L.f R.f C.f C.adj L.adj B.adj R.adj ",
++       "diamond: the shared role's field and ADJUST run once");
++}
++
++{
++    role B2 { field $b = main::t("B.f"); ADJUST { main::t("B.adj") } }
++    role L2 :does(B2) { field $l = main::t("L.f"); ADJUST { main::t("L.adj") } }
++    class C2 :does(L2, B2) { field $c = main::t("C.f"); ADJUST { main::t("C.adj") } }
++    $log = "";
++    C2->new;
++    is($log, "B.f L.f C.f C.adj L.adj B.adj ",
++       "a role named beside its own sub-role is composed once");
++}
++
++{
++    role B3 { field $x :param :reader; }
++    role L3 :does(B3) { }
++    role R3 :does(B3) { }
++    class C3 :does(L3, R3) { }
++    is(C3->new(x => 7)->x, 7, "diamond: a :param field is one parameter");
++}
++
++{
++    role B4 { field $n = 0; method inc { ++$n } }
++    role L4 :does(B4) { method l { $self->inc } }
++    role R4 :does(B4) { method r { $self->inc } }
++    class C4 :does(L4, R4) { }
++    my $o = C4->new;
++    $o->l;
++    is($o->r, 2, "diamond: both paths' methods see the one field");
++}
++
++{
++    role B5 { method m { "B" } }
++    role L5 :does(B5) { method m { "L" } }
++    role R5 :does(B5) { }
++    eval q{ class C5a :does(L5, R5) { } };
++    like($@, qr/Method 'm' conflicts/,
++         "diamond: a method one path overrides is a conflict");
++    eval q{ class C5b :does(R5, L5) { } };
++    like($@, qr/Method 'm' conflicts/,
++         "... whatever the order of :does");
++    class C5c :does(L5, R5) { method m { "C" } }
++    is(C5c->new->m, "C", "... and the class's own method resolves it");
++}
++
++{
++    role R6 { field $r = "r"; method get { $r } method set ($v) { $r = $v } }
++    class P6 { field $p = "p"; method p { $p } }
++    class C6 :isa(P6) :does(R6) { }
++    class D6 :does(R6) { field $d = "d"; method d { $d } }
++    my $c = C6->new; my $o = D6->new;
++    $c->set("c"); $o->set("o");
++    is($c->get . $c->p . $o->get . $o->d, "cpod",
++       "one role at two field offsets");
++}
++
++{
++    role B7 { field $x = 1; }
++    eval q{ role L7 :does(B7) { field $x = 2; } };
++    like($@, qr/Field '\$x' conflicts/, "a role's field beside its sub-role's");
++    role L7b :does(B7) { }
++    eval q{ class C7 :does(L7b) { field $x = 3; } };
++    like($@, qr/Field '\$x' conflicts/, "a class's field beside its role's sub-role's");
++}
++
++{
++    # A role of unit syntax is sealed when a class composes it before the
++    # end of its scope, as a class's superclass is.
++    role U8;
++    field $u = "u";
++    method m { "m$u" }
++    package main;
++    class C8 :does(U8) { }
++    is(C8->new->m, "mu", "a role of unit syntax, composed before its scope ends");
++}
++
++done_testing;
 diff --git a/t/role/role_does.t b/t/role/role_does.t
 new file mode 100644
-index 00000000..5c446ecd
+index 0000000..5c446ec
 --- /dev/null
 +++ b/t/role/role_does.t
 @@ -0,0 +1,167 @@
@@ -12139,7 +12212,7 @@ index 00000000..5c446ecd
 +done_testing;
 diff --git a/t/role/role_does_method.t b/t/role/role_does_method.t
 new file mode 100644
-index 00000000..c43e9b29
+index 0000000..c43e9b2
 --- /dev/null
 +++ b/t/role/role_does_method.t
 @@ -0,0 +1,217 @@
@@ -12362,7 +12435,7 @@ index 00000000..c43e9b29
 +done_testing;
 diff --git a/t/role/role_does_semantics.t b/t/role/role_does_semantics.t
 new file mode 100644
-index 00000000..a4d097f8
+index 0000000..a4d097f
 --- /dev/null
 +++ b/t/role/role_does_semantics.t
 @@ -0,0 +1,259 @@
@@ -12627,7 +12700,7 @@ index 00000000..a4d097f8
 +done_testing;
 diff --git a/t/role/role_field_composition.t b/t/role/role_field_composition.t
 new file mode 100644
-index 00000000..e4d9870a
+index 0000000..e4d9870
 --- /dev/null
 +++ b/t/role/role_field_composition.t
 @@ -0,0 +1,40 @@
@@ -12673,7 +12746,7 @@ index 00000000..e4d9870a
 +done_testing;
 diff --git a/t/role/role_field_conflicts.t b/t/role/role_field_conflicts.t
 new file mode 100644
-index 00000000..8c35343f
+index 0000000..8c35343
 --- /dev/null
 +++ b/t/role/role_field_conflicts.t
 @@ -0,0 +1,64 @@
@@ -12743,7 +12816,7 @@ index 00000000..8c35343f
 +done_testing;
 diff --git a/t/role/role_fields.t b/t/role/role_fields.t
 new file mode 100644
-index 00000000..634d5f61
+index 0000000..634d5f6
 --- /dev/null
 +++ b/t/role/role_fields.t
 @@ -0,0 +1,300 @@
@@ -13049,7 +13122,7 @@ index 00000000..634d5f61
 +done_testing;
 diff --git a/t/role/role_requires.t b/t/role/role_requires.t
 new file mode 100644
-index 00000000..d2ccdc19
+index 0000000..d2ccdc1
 --- /dev/null
 +++ b/t/role/role_requires.t
 @@ -0,0 +1,213 @@
@@ -13267,7 +13340,7 @@ index 00000000..d2ccdc19
 +
 +done_testing;
 diff --git a/toke.c b/toke.c
-index 5759c789..43a154f8 100644
+index 5759c78..43a154f 100644
 --- a/toke.c
 +++ b/toke.c
 @@ -8100,6 +8100,9 @@ yyl_word_or_keyword(pTHX_ char *s, STRLEN len, I32 key, I32 orig_keyword, struct
@@ -13297,7 +13370,7 @@ index 5759c789..43a154f8 100644
          s = scan_subst(s);
          if (pl_yylval.opval)
 diff --git a/universal.c b/universal.c
-index bd9d6397..b37772a3 100644
+index bd9d639..b37772a 100644
 --- a/universal.c
 +++ b/universal.c
 @@ -29,6 +29,7 @@

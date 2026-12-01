@@ -2653,13 +2653,13 @@ order `:does` names them; then every class's `ADJUST`s, root first, a
 class's own before its roles' and a role's before its sub-roles'. A role
 reached by two paths is composed once (the algebra's identity: a method
 or field is the same when it comes from the same role). **That sentence
-is wrong about the roles perl, and is open again** (the review of 17b,
-T813, T814): it composes such a role once a path, its fields doubled and
-its defaults and `ADJUST`s run twice, and through a diamond the method
-that wins moves with the order of `:does`. The claim rested on
-`17b-diamond`, a probe with methods alone, which cannot show either.
-What 17b does with a diamond is Stevan's to decide (`PLAN.md`, step 17,
-"What the review of 17b found"). (b) **A role's
+was wrong about the roles perl, and holds again since D336's mending**
+(the review of 17b, T813, T814): it composed such a role once a path,
+its fields doubled and its defaults and `ADJUST`s run twice, and through
+a diamond the method that won moved with the order of `:does`. The claim
+rested on `17b-diamond`, a probe with methods alone, which could show
+neither. Stevan chose to mend the branch (D336), and the mended perl
+composes it once, where the first path reaches it. (b) **A role's
 code is compiled once for each class that does it**: its methods,
 readers, writers, `my method`s, fields' defaults and `ADJUST`s are
 functions of that class, its fields at fixed places in that class's
@@ -2687,7 +2687,9 @@ prints what a composition got wrong, or allows what is only a mistake,
 the language refuses at compile time, or faults:
 - **Bugs of the branch's, refused**: a `:param` field a class reaches
   through two paths of roles (T800: perl dies `Required parameter 'x'
-  is missing for "B" constructor`); a parameter's name twice anywhere in
+  is missing for "B" constructor`; **withdrawn by D336**, whose mending
+  composes the role once, so that the program prints `7` and 17b agrees);
+  a parameter's name twice anywhere in
   what a class is made of, its parents, their roles, its own fields and
   its roles' (T801: perl dies at construction, where two classes of one
   chain are a compile error to it).
@@ -2798,7 +2800,15 @@ the first path reaches it, in both passes (the diamond of T813 gives
 `B.f L.f R.f C.f`, then `C L B R`); and two methods of one name are the
 same only when they come from the same role, so where one path
 overrides the shared role's method and the other does not, that is a
-conflict, whatever the order of `:does` (T814). Rejected: refusing every such role (one
+conflict, whatever the order of `:does` (T814). **As made** (the same
+day; `tools/perl-roles/README.md`, layer 5): a role keeps its own parts
+alone, and a consumer walks every role it is made of once by identity;
+slots are judged by the role they come from, over every role a class is
+made of, so a class's field beside its role's sub-role's is a conflict
+there as D335 has it here; and a role of unit syntax is sealed when a
+class composes it before its scope ends. perl's whole suite, the
+branch's `t/role/` and a new `role_diamond.t`, Curly's 3,270 golden
+tests as the oracle, and `claims.py` hold under it. Rejected: refusing every such role (one
 rule, never WRONG, but it loses the diamond roles are for); refusing
 those that can show the doubling (three parts, built around a bug).
 

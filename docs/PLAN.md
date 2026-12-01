@@ -798,11 +798,12 @@ composition is, and what the roles perl does (T808, T811).
   `ADJUST`s with the class's own first and each role before its
   sub-roles. One walk for both is WRONG for every program whose roles
   have both.
-- **A role reached by two paths** (T813, T814; found by the review, and
-  what this bullet said first, "composed once", was wrong): the roles
-  perl composes it once a path, its fields doubled and its code run
-  twice, and the method that wins through it moves with the order of
-  `:does`. The branch is to be mended first (D336).
+- **A role reached by two paths is composed once** (T813, T814, D336):
+  the first copy of this bullet said so of the branch, wrongly, and the
+  review found the branch composed it once a path; the mended roles perl
+  composes it once, where the first path reaches it, and a method that
+  one path overrides and the other does not is a conflict. Copying it
+  per path doubles its fields and runs its defaults twice.
 - **A role a parent already does is composed again** (T802), with two
   copies of its fields: refused (D333), where agreeing would run every
   default and `ADJUST` twice.
@@ -880,7 +881,9 @@ writer beside a role's method a conflict; a role over its sub-roles;
 deep copies; the guard and the parent check by origin and in full).
 
 **A role reached by two paths** (findings 1 and 2, T813, T814): Stevan
-chose (c), mend the branch first (D336, 2026-12-01). D332(a) said such a role is composed once, which is what
+chose (c), mend the branch first (D336, 2026-12-01), in
+`tools/perl-roles/` alone. **Mended** the same day: below the options,
+and `tools/perl-roles/README.md`, "Curly's mending". D332(a) said such a role is composed once, which is what
 the algebra says and not what the roles perl does: it composes it once a
 path, so a diamond, or a role named beside one of its own sub-roles,
 doubles the shared role's fields and runs its defaults and `ADJUST`s
@@ -906,6 +909,17 @@ state with the methods bound to the last. The options:
   `tools/perl-roles/` is made again; then 17b agrees with it. The fix
   is in perl's `class.c`, in Stevan's code, and changes the referee.
   **Chosen** (D336).
+
+**As mended** (2026-12-01, `tools/perl-roles/README.md`, "Curly's
+mending"): a role keeps its own parts alone, and a consumer walks every
+role it is made of once by identity, fields in post-order and `ADJUST`s
+in pre-order; conflicts are judged by the role a slot comes from, over
+every role a class is made of, so the class's field beside a sub-role's
+is a conflict there too (D335's rule); a role of unit syntax is sealed
+when a class composes it before its scope ends, as a superclass is. The
+diamond's programs now print `B.f L.f R.f C.f C.adj L.adj B.adj R.adj`,
+T800's `7`, and T814's a conflict either way. The branch's `t/role/`
+gains `role_diamond.t`, which the unmended perl fails.
 
 #### 17a, as built, and its independent review
 

@@ -8,7 +8,11 @@
 > rerun as `claim.pl`, so its lines are one later than the file's). The
 > findings are T813 to T826 in `TRAPS.md`, answered in `PLAN.md`, step
 > 17, "What the review of 17b found": findings 3 to 16 by D335, the
-> builder's defaults; findings 1 and 2, the diamond, are open for Stevan.
+> builder's defaults; findings 1 and 2, the diamond, by D336, which mended
+> the roles perl to compose a role reached by two paths once. **So the
+> `.out` files of `01-*`, `02-*` and `09-class-field-subrole-field`, and
+> their rows, are now the mended perl's**; what the reviewer saw of the
+> branch before is quoted in the text below, and in `TRAPS.md`.
 
 # Step 17b, adversarial review: findings
 
