@@ -1,0 +1,2 @@
+t/4901-repr-list.pl:5:17: :repr(LIST): the representations are SCALAR, ARRAY, HASH and CODE, named as reftype names them (D339)
+exit: 1

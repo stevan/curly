@@ -32,7 +32,7 @@
 // slot. A sub reaches the file's variables through the context, `g[n]`
 // (D28: nothing is global). After every call the caller's line is stored
 // again (D34).
-import { NAMES, PRAGMAS, infixOp, prefixOp, stepOp } from './names.ts';
+import { NAMES, PRAGMAS, REPRESENTATIONS, infixOp, prefixOp, stepOp } from './names.ts';
 import type { ArrayOp, Binder, CallRef, Chain, Class, Deref, Expr, If, Invoke, Match, Program, Sderef, Sort, Stmt, Sub } from './ast.ts';
 import type { ClassInfo, ClassReach } from './resolver.ts';
 import { behind } from './shapes.ts';
@@ -1663,6 +1663,26 @@ const genNew = (c: number, names: Resolution, strings: string[]): string[] => {
     const info = names.classes[c]!;
     const chain: ClassInfo[] = [];
     for (let k = c; k >= 0; k = names.classes[k]!.parent) chain.unshift(names.classes[k]!);
+    // Step 17c (D340): an instance with a representation is a copy of what
+    // `new` was given, made by the runtime, with its faults, in the slot;
+    // then every `ADJUST`, root first. No fields, so no parameters.
+    if (info.repr !== undefined) {
+        return [
+            `static rt_value new_${c}(rt_ctx *cx, int want RT_UNUSED, int64_t argc, rt_value **argv RT_UNUSED, rt_value *flat RT_UNUSED, rt_value *self RT_UNUSED) {`,
+            '    rt_value f[1];',
+            '    rt_frame frame;',
+            '    rt_value r;',
+            '    rt_value *g RT_UNUSED = cx->shared;',
+            '    rt_enter(cx, &frame, f, 1);',
+            `    rt_repr_new(cx, &f[0], g[${names.slots[info.slot]}], ${REPRESENTATIONS.get(info.repr)}, argc, argv, flat);`,
+            ...chain.flatMap(k => k.adjusts).map(a => `    ${cFn(names, a)}(cx, RT_VOID, 0, NULL, NULL, &f[0]);`),
+            '    r = f[0];',
+            '    rt_leave(cx, &frame);',
+            '    return r;',
+            '}',
+            '',
+        ];
+    }
     const params = chain.flatMap(k => k.params);
     const literal = (text: string): string => {
         strings.push(`static const rt_str s${strings.length + 1} = { ${new TextEncoder().encode(text).length}, ${[...text].length}, ${cString(text)} };`);

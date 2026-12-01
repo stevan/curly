@@ -3078,8 +3078,64 @@ method or a class named by what a value holds, `$o->$name`, and
 `next::method`; `isa`, `can`, `DOES` and `VERSION` as methods (the `isa`
 operator says the first); `method m;` with no block in a class (a role's
 says it); `\$self`; `bless`, `@ISA` and `package` as classes. Not yet:
-`class NAME;` with no block, a class's version, and objects of other
-representations (step 17c).
+`class NAME;` with no block, and a class's version.
+
+### Representations
+
+An object of a class as perl 5.42 has it is an `OBJECT`, its fields
+reached by its methods alone. **A class may instead name a
+representation**, and then each of its objects *is* a scalar, an array,
+a hash or a sub, which its methods read and change through `$self` as
+any reference:
+
+    class Stack :repr(ARRAY) {
+        method push (@items) { push @$self, @items; return }
+        method pop () { return pop @$self }
+        method peek () { return $self->[-1] }
+    }
+    my $stack = Stack->new(1, 2, 3);
+    $stack->push(4);
+    say $stack->pop, $stack->peek;    # 43
+
+The four are named as `reftype` names them: `:repr(SCALAR)`,
+`:repr(ARRAY)`, `:repr(HASH)` and `:repr(CODE)`. **`new` copies what it
+is given**: a `SCALAR`'s one value, an `ARRAY`'s list, a `HASH`'s keys
+and values by turns; so writing to the object writes to nothing of the
+caller's. A `CODE`'s `new` takes one code reference and holds it; the
+code given is never changed, and a call through the object, `$self->()`,
+is a call of that code (in it, `__SUB__` is the code given). Then every
+`ADJUST` runs, the root class's first, each seeing the object made.
+
+    class Record :repr(HASH) {
+        method get ($key) { return $self->{$key} }
+    }
+    class User :isa(Record) {
+        ADJUST { die "no name\n" unless exists $self->{name} }
+    }
+    say User->new(name => "Ada")->get("name");    # Ada
+
+perl 5.42's `class` has no representations, so what such a class means
+is what the referee says (D338): the class written as the package of
+blessed references it is, which perl runs. Perl has meant this since
+5.000, as `bless [@items], 'Stack'`; `class` only gives it a spelling.
+
+`ref` of the object is its class's name; `reftype` what it is, `SCALAR`
+(or `REF` while it holds a reference), `ARRAY`, `HASH` or `CODE`;
+`blessed`, `isa`, `__CLASS__` and `__CLASS__->new` as for any object.
+The class is the object's own: a copy of its contents, `[@$self]`, is a
+plain array.
+
+**Faults**: a `SCALAR`'s or a `CODE`'s `new` given other than one value,
+a `CODE`'s given what is not code, a `HASH`'s given an odd number of
+values, a key twice, or a key that is undef or a reference; each before
+any `ADJUST` runs. **Refused**: another name in `:repr(...)`, `STR`,
+`INT` or `NUM` among them (perl cannot tell a string's scalar from a
+number's, and that is a type's work); `:repr` beside `:isa` (a subclass
+has its parent's representation, and a class with one is no subclass of
+a class without); a `field` or `:does` in such a class or a subclass of
+it; and `sub :isa(Class) () { ... }`, which perl refuses too.
+`BUILDARGS` and its kin, hooks into the construction, are not in the
+language until a program needs one (D340).
 
 ## Roles
 

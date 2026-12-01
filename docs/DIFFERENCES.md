@@ -559,15 +559,15 @@ full when its step is, and its rows join the sections above then.
 - **Numbers and time, 22d** (D200): `localtime`, `gmtime`, `sleep`,
   `times`, `use integer`, `ceil` and `floor`. 22a to 22c are built.
 - **Objects, the rest** (step 17; D19). 17a is built, and its rows
-  are in the sections above; what follows is 17b and 17c. `class` as 5.42 has it, on a core
+  are in the sections above; what follows is 17b and 17c, built too. `class` as 5.42 has it, on a core
   the runtime holds, `Object`, `Role` and `Class`, of which every
   class and role is an instance (D182). Roles are wanted, and perl
   5.42 has none: an exception to D2 (D5), refereed by a perl with
   Stevan's roles (D181). Instances that are a scalar or an array as
   well as a hash, with a construction protocol a class can hook
-  (D180), proposed at 17c as `:repr(SCALAR|ARRAY|HASH|CODE)` on a class
+  (D180), built at 17c as `:repr(SCALAR|ARRAY|HASH|CODE)` on a class
   with no fields, `new` copying what it is given, and the hooks left out
-  (D338 to D340): no loss, perl's `class` having none, and to someone
+  (D338 to D341): no loss, perl's `class` having none, and to someone
   who blesses references, the same objects under another spelling;
   no `DEMOLISH` for now (D184); split into sub-steps (D185).
   A metaobject protocol (step 28) that looks at a class while the
@@ -589,8 +589,8 @@ full when its step is, and its rows join the sections above then.
   constructor that warns or guesses, a package that shows through, a
   mistake that is only a warning: so a `:param` given twice to `new`
   is a fault, where perl lets the last win (D187), and the order of
-  construction stays perl's two passes until 17c takes it up with the
-  construction protocol (D187). Roles are built (17b) and no loss,
+  construction stays perl's two passes, 17c leaving the construction
+  protocol's hooks out (D187, D340). Roles are built (17b) and no loss,
   perl 5.42 having none; what someone who knows the roles perl will meet
   is a row above, and a role a parent already does, or a parameter's name
   twice among a class's roles, refused where that perl runs code twice or

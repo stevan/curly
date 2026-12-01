@@ -62,6 +62,12 @@ typedef struct rt_array {
     // (D327): the allocation is `items - front`, and `room` counts from
     // `items`. Always 0 for a hash.
     uint64_t front;
+    // The class of an instance with a representation (step 17c; D339): an
+    // array, a hash, a scalar's cell or a sub's block whose class is the
+    // block's own, not a reference's, so that every reference to it is the
+    // instance (T829). NULL for every other block. It is set once, as `new`
+    // makes the block, and nothing copies it: a copy is a new block.
+    struct rt_array *blessed;
 } rt_array;
 
 // A Str (D24): Unicode characters, held as UTF-8, and never changed once
@@ -714,6 +720,11 @@ rt_value rt_refaddr(rt_ctx *cx, rt_value v);
 void rt_new_args(rt_ctx *cx, const char *cls, int64_t argc, rt_value **argv, rt_value *flat, int64_t count,
                  const rt_str *const *names, const unsigned char *required, rt_value **places);
 #define RT_FIELD(o, k) ((o).as.a->items[(k) + 1])
+// An instance with a representation (step 17c; D339 to D341): its block
+// made, a copy of what `new` was given, and put in `place`, its class its
+// own; then the generated constructor runs each `ADJUST`.
+enum { RT_REPR_SCALAR = 1, RT_REPR_ARRAY = 2, RT_REPR_HASH = 3, RT_REPR_CODE = 4 };
+void rt_repr_new(rt_ctx *cx, rt_value *place, rt_value cls, int64_t kind, int64_t argc, rt_value **argv, rt_value *flat);
 
 // A fault (D13): stdout as far as it got, then
 // `fault: WHAT at FILE line N.` on stderr, and exit 1. Never returns, and

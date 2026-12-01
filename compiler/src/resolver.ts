@@ -49,6 +49,8 @@ export type ClassInfo = {
     // declaration whose slot holds the role, an instance of `Role` (D182);
     // `does`, every role the class does, by the index of each role's class.
     role?: string; roleSlot: number; does: number[];
+    // Step 17c (D339): the representation, the class's own or its parent's.
+    repr?: string;
 };
 
 // A class method's call (D323): the class methods it may reach, each with
@@ -344,6 +346,15 @@ export const resolve = (program: Program): Resolution => {
             const base = parent < 0 ? 0 : classes[parent]!.total;
             // (Each origin's fields once; compose.ts said so across them.)
             const ownFields = c.body.filter(b => b.kind === 'field');
+            // Step 17c (D339): a representation is a root class's, and a
+            // subclass has its parent's; no field and no role in either.
+            if (c.repr !== undefined && c.isa !== undefined) refuse(`:repr(${c.repr.name}) beside :isa: a representation is a root class's, and a subclass has its parent's (D339)`, c.repr.pos);
+            const repr = c.repr?.name ?? (parent >= 0 ? classes[parent]!.repr : undefined);
+            if (repr !== undefined) {
+                const kind = c.repr !== undefined ? `class ${c.name}, whose representation is ${repr}` : `class ${c.name}, a subclass of a class whose representation is ${repr}`;
+                if (c.does !== undefined) refuse(`:does in ${kind}: the roles perl composes roles into its own class alone, which a blessed ${repr === 'SCALAR' ? 'scalar' : repr === 'CODE' ? 'sub' : repr.toLowerCase()} is not (D339)`, c.does[0]!.pos);
+                if (ownFields.length > 0) refuse(`field in ${kind}: an instance is the ${repr === 'SCALAR' ? 'scalar' : repr === 'CODE' ? 'sub' : repr.toLowerCase()} itself, with no place for a field (D339)`, ownFields[0]!.pos);
+            }
             const keys = new Set<string>();
             for (const f of ownFields) {
                 const k = (f.var.kind === 'myarray' ? (f.var.hash ? '%' : '@') : '$') + f.var.name;
@@ -358,7 +369,7 @@ export const resolve = (program: Program): Resolution => {
                 params: ownFields.filter(f => f.param !== undefined).map(f => ({ name: f.param!.name, field: f, required: f.default === undefined })),
                 methods: new Map(), lexicals: new Map(), table: new Map(parent < 0 ? [] : classes[parent]!.table), slot: -1,
                 subs: new Map(), classTable: new Map(parent < 0 ? [] : classes[parent]!.classTable),
-                roleSlot: -1, does: [], ...(c.role ? { role: c.name } : {}),
+                roleSlot: -1, does: [], ...(c.role ? { role: c.name } : {}), ...(repr !== undefined ? { repr } : {}),
             };
             // A parameter's name once along the chain (17-param-collide).
             const taken_ = new Set<string>();

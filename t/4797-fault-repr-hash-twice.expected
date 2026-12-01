@@ -1,0 +1,3 @@
+before
+fault: Record->new was given the key a twice (D340) at t/4797-fault-repr-hash-twice.pl line 7.
+exit: 1

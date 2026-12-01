@@ -1,0 +1,2 @@
+t/4900-repr-str.pl:5:17: :repr(STR): the representations are SCALAR, ARRAY, HASH and CODE, named as reftype names them (D339); perl cannot tell a string's scalar from a number's, so SCALAR is all three
+exit: 1

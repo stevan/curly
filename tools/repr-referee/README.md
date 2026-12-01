@@ -5,7 +5,10 @@ perl 5.42's `class` has no representations: `class X :repr(ARRAY)` is
 5.000, as a reference blessed into a package. So the referee of step 17c
 (D338) writes each class with a representation as the package of blessed
 references it means, and perl 5.42 runs that. **What such a class means
-is this translation**; the decisions it carries out are D339 and D340.
+is this translation**; the decisions it carries out are D339 to D341.
+`t/checks.py`'s oracle sends every golden test with a class whose
+representation is named through it (and `make oracle` writes such a
+test's `.expected` from it); `make checks` runs `check.sh`.
 
 | File | |
 |---|---|

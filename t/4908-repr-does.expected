@@ -1,0 +1,2 @@
+t/4908-repr-does.pl:6:27: :does in class A, whose representation is CODE: the roles perl composes roles into its own class alone, which a blessed sub is not (D339)
+exit: 1

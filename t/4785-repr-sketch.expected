@@ -1,0 +1,14 @@
+ERROR: Got an error!
+433 1 2
+age : 36
+first_name : Ada
+last_name : Lovelace
+age,first_name,last_name
+Ada Lovelace
+copied
+caught Incomplete user
+12 CODE Supplier
+ARRAY
+HASH
+CODE
+Stack UserRecord isa Record

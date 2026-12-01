@@ -338,7 +338,7 @@ export type Field = { kind: 'field'; var: My | MyArray; param?: Attribute; reade
 // class of that pass's too, with `role` set, standing where the role is
 // written, so that its code is read there (D335, T815, T816); no program
 // can name it as a class.
-export type Class = { kind: 'class'; name: string; isa?: Attribute; does?: readonly Attribute[]; body: readonly (Field | Sub)[]; init: Sub; pos: Pos; named: Pos; role?: true; roles?: readonly string[]; adjusts?: readonly Sub[] };
+export type Class = { kind: 'class'; name: string; isa?: Attribute; repr?: Attribute; does?: readonly Attribute[]; body: readonly (Field | Sub)[]; init: Sub; pos: Pos; named: Pos; role?: true; roles?: readonly string[]; adjusts?: readonly Sub[] };
 
 // `role NAME { ... }` and `role NAME :does(A, B) { ... }` (step 17b): a
 // class's block (D171) less `sub`, and `method NAME;`, a required method.

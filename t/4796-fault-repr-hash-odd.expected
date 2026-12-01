@@ -1,0 +1,3 @@
+before
+fault: an odd number of arguments for Record->new: a HASH's are keys and values by turns (D340) at t/4796-fault-repr-hash-odd.pl line 7.
+exit: 1

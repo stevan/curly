@@ -3,7 +3,7 @@
 // operator means comes from the table of names; the rules of the language
 // (which `use`, which integers) are the checker's.
 import { refuse } from './errors.ts';
-import { AND_ROW, COMMA_ROW, CUT_WORDS, NAMED_UNARY_ROW, NAMES, NAME_MAX_LENGTH, OPERATORS, PERL_KEYWORDS, PERL_WORDS, PRAGMAS, PRECEDENCE, TERNARY_ROW, infixOp, isLabel, isVersionString, prefixOp, stepOp } from './names.ts';
+import { AND_ROW, COMMA_ROW, CUT_WORDS, NAMED_UNARY_ROW, NAMES, NAME_MAX_LENGTH, OPERATORS, PERL_KEYWORDS, PERL_WORDS, PRAGMAS, PRECEDENCE, REPRESENTATIONS, TERNARY_ROW, infixOp, isLabel, isVersionString, prefixOp, stepOp } from './names.ts';
 import type { Index, Key, Piece, Token } from './lexer.ts';
 import { compileRegex } from './regex.ts';
 import type { Arm, ArrayVar, Attribute, CallRef, Chain, Class, Deref, Elem, Expr, Field, HashOp, Label, Param, Pos, Program, Role, Sderef, Stmt, Sub, Var } from './ast.ts';
@@ -2201,6 +2201,7 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
         if (named.kind !== 'word') return refuse(`after ${word} comes its name, found ${show(named)}`, named.pos);
         const cls = named.text;
         let isa: Attribute | undefined;
+        let repr: Attribute | undefined;
         let does: Attribute[] | undefined;
         if (peek().kind === ';') refuse(`${word} ${cls}; with no block: a ${word} that runs to the end of the file is not in the language yet (D174${isRole ? ', D333' : ''}); ${word} ${cls} { ... }`, peek().pos);
         if (peek().kind === 'version' || peek().kind === 'num' || peek().kind === 'int') refuse(`${word} ${cls} and a version: not in the language yet (D174${isRole ? ', D333' : ''})`, peek().pos);
@@ -2211,7 +2212,15 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
                 continue;
             }
             if (isRole && tokens[i + 1]?.kind === 'word' && tokens[i + 1]!.text === 'isa') refuse(`:isa on a role: a role has no parent, and the roles perl dies "Roles cannot use :isa" (D333)`, tokens[i + 1]!.pos);
-            const { name, arg } = attribute(isRole ? ['does'] : ['isa', 'does']);
+            const { name, arg } = attribute(isRole ? ['does'] : ['isa', 'repr', 'does']);
+            // Step 17c (D339): `:repr(SCALAR)`, `ARRAY`, `HASH` or `CODE`, once.
+            if (name.name === 'repr') {
+                if (repr !== undefined) refuse(':repr twice: a class has one representation (D339)', name.pos);
+                if (arg === undefined) refuse(':repr takes its representation in brackets, :repr(ARRAY) (D339)', name.pos);
+                if (!REPRESENTATIONS.has(arg!.name)) refuse(`:repr(${arg!.name}): the representations are SCALAR, ARRAY, HASH and CODE, named as reftype names them (D339)${['STR', 'INT', 'NUM'].includes(arg!.name) ? '; perl cannot tell a string\'s scalar from a number\'s, so SCALAR is all three' : ''}`, arg!.pos);
+                repr = arg;
+                continue;
+            }
             if (isa !== undefined) refuse(':isa twice: a class has one parent', name.pos);
             if (arg === undefined) refuse(':isa takes its parent in brackets, :isa(PARENT)', name.pos);
             isa = arg;
@@ -2306,7 +2315,7 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
             return role;
         }
         const init: Sub = { kind: 'sub', name: ' init', params: [], body: defaults, pos: head.pos, named: named.pos, end: close.pos, method: { cls, how: 'init' } };
-        const made: Class = { kind: 'class', name: cls, ...(isa ? { isa } : {}), ...(does ? { does } : {}), body, init, pos: head.pos, named: named.pos };
+        const made: Class = { kind: 'class', name: cls, ...(isa ? { isa } : {}), ...(repr ? { repr } : {}), ...(does ? { does } : {}), body, init, pos: head.pos, named: named.pos };
         return made;
     };
 

@@ -1,0 +1,2 @@
+t/4903-repr-twice.pl:5:26: :repr twice: a class has one representation (D339)
+exit: 1

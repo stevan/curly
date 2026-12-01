@@ -56,7 +56,7 @@ browser's Steps view.
 | 16 | Strings, the rest, and 16d | built |
 | 17a | Classes, as perl 5.42 has them, and class methods | built |
 | 17b | Roles | built |
-| 17c | Representations and the construction protocol | next |
+| 17c | Representations and the construction protocol | built |
 | 18 | Modules | outlined |
 | 18b | Foreign functions (D329) | outlined |
 | 19 | Regexes: matching | built |
@@ -593,8 +593,7 @@ The rows of T400 to T421; the ones that would print what perl doesn't:
 **17b, roles**: built, on D332 to D337 (below, "17b, as built").
 
 **17c, representations and the construction protocol** (D180):
-proposed in full and its referee built (D338 to D340), below, "17c, the
-proposal". The options weighed for the referee were a translation to
+built, on D338 to D341 (below, "17c, as built"). The options weighed for the referee were a translation to
 blessed packages (taken, D338), a patch to the roles perl, and a model
 of its own (D5); for the protocol, `p5-UNIVERSAL-Object`'s methods
 (`REPR`, `CREATE`), left out until a program needs one (D340).
@@ -761,205 +760,11 @@ Built. The account ("17a, as built", and "What the independent review found (17a
 
 #### 17b, as built
 
-Built (D332 to D337). The proposal, its review, the mending of the roles perl and the account ("17b, as built") are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under step 17. 17c (representations) is not built and is below.
+Built (D332 to D337). The proposal, its review, the mending of the roles perl and the account ("17b, as built") are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under step 17.
 
-#### 17c, the proposal (2026-12-01)
+#### 17c, as built
 
-Begun from Stevan's sketch of 2026-12-01 (a class wrapping a string, an
-array, a hash and a code reference, with a subclass of the hash's whose
-`ADJUST` checks it). Its eight questions were put with a recommendation
-each, and **Stevan took every one** (2026-12-01: D338 to D340). Every
-statement here about perl is a row of `briefs/claims17.py` (T829 to
-T835, `17c-copy`, `17c-new-odd`; `TRAPS.md`, "Found proposing step
-17c"). **The referee is built first** (D338, `tools/repr-referee/`), so
-that the adversarial review has programs to run. **Size**: medium, where
-the outline above had none. By the workbench's `docs/MODELS.md`, one session:
-17a built the instance's class, the table of methods, the call and the
-check of an instance, and step 13 built every dereference. With the
-class on the block (T829) a dereference of an instance is a dereference
-as it is now and changes nowhere; what is new is a class word on one
-kind of block, the places that ask a value's class, a `new` for each of
-four representations, and the referee's routing in the checks.
-
-##### The picture
-
-```
-class Stack :repr(ARRAY) { method push (@i) { push @$self => @i } ... }
-        |                                     |
-        | curlyc (the language)               | tools/repr-referee/translate.pl
-        v                                     v (the referee, D338)
-  AREF ──> array block                   package Stack {
-           [ count | items | ... |         sub new { bless [@_], ...;
-             class: Stack ]                          ADJUSTs, root first }
-  the class is the block's (T829):         push => sub ($self, @i) {...}
-  @$self, $self->[0], \@$self all as       installed at INIT (T831)
-  for any array; ref, blessed, isa,      }
-  reftype and ->m read the class          run by perl 5.42
-```
-
-**A class with a representation is a classic Perl package of blessed
-references, spelled `class`**: `Stack :repr(ARRAY)` is `bless
-[@items], 'Stack'`, and `ErrorMessage :repr(SCALAR)` is `bless \(my $s =
-$msg), 'ErrorMessage'`. perl 5.42's `class` has no way to say it (T832),
-and Perl has meant it since 5.000; so the referee says it the old way,
-and perl does the rest.
-
-##### Stevan's sketch, in the language
-
-```perl
-class ErrorMessage :repr(SCALAR) {
-    method to_string () { return 'ERROR: ' . $$self }
-}
-die ErrorMessage->new("Got an error!") if $has_error;    # caught: $e->to_string
-
-class Stack :repr(ARRAY) {
-    method push (@items) { push @$self => @items; return }
-    method pop () { return pop @$self }
-    method peek () { return $self->[-1] }
-}
-my $stack = Stack->new(@items);           # a copy of @items
-
-class Record :repr(HASH) { method get ($key) { $self->{$key} } ... }
-class UserRecord :isa(Record) {
-    ADJUST { die "Incomplete user\n" unless $self->has('first_name') && $self->has('last_name') }
-}
-my $user = UserRecord->new(%user);        # a copy; a key twice, or an odd count, a fault
-
-class Supplier :repr(CODE) { method get { return $self->() } }
-my $supplier = Supplier->new(sub () { ... });    # a new sub that calls it
-```
-
-`tools/repr-referee/t/sketch.pl` is this, whole, beside the blessed
-packages written by hand that it must agree with. From the sketch, by
-D339 and D340: `STR` is `SCALAR`, `throw` is a `die`, and `sub
-:isa(Supplier) () { ... }` is cut (T834).
-
-##### What perl does that the obvious build gets wrong
-
-- **The class is the referent's** (T829): `\@$self` is the instance,
-  `ref` gives the class and `==` is true. A class word on the reference
-  (a new tag, `AOBJ`) would make it a plain `ARRAY`; on the block it is
-  right, and every dereference stays as it is.
-- **`bless $f` changes the caller's code** (T830): wrapping it (D340) is
-  what makes `ref $f` stay `CODE`. The runtime's instance is a block of
-  one item, the code given (the innermost, for an instance of an
-  instance), and a call through it calls that code with that code as the
-  reference it was called through, so `__SUB__` is the code given, as
-  under `goto &$f` (T837, D341). A copy of the function and its
-  captures, this bullet's first answer, makes `__SUB__` the instance.
-- **`isa` of a reftype's name is true of any instance of that reftype**
-  (T838): refused at the class's name (D341), which mends 17a's
-  `$o isa OBJECT`.
-- **`keys %$self` in a class with `method keys` is the builtin** (T831),
-  without a warning under `class`, where a `sub keys` in a package warns.
-  The referee installs methods once the program is compiled, so that it
-  warns where `class` does; the compiler must not let a method's name
-  shadow a builtin (it does not now: `method push` beside `push @x` is
-  built by 17a).
-- **`reftype` of a `SCALAR` instance is `REF` while it holds a
-  reference** (T835), as of any scalar's reference (T242): `rt_ref`'s
-  rule, kept.
-- **A hash's `new` with a key twice keeps the last in silence, and an
-  odd count only warns** (T833): faults (D340), found before any
-  `ADJUST` runs.
-
-##### What is in, and how it is built
-
-- **The surface** (D339): `:repr(SCALAR|ARRAY|HASH|CODE)` on a root class,
-  among its attributes, once; a subclass `:isa` a class with one has it.
-  Refused: any other name in it (`STR`, `INT`); `:repr` beside `:isa`; a
-  class with one and a class without `:isa` each other; `field` or
-  `:does` in such a class or its subclasses; `sub :isa(...)`. Its block
-  is otherwise a class's: `method`, `my method`, `ADJUST`, `sub` (D323).
-- **The parser and `names.ts`**: `repr` an attribute with one name in its
-  brackets; the class node gains `repr`, its own or its parent's,
-  worked out where `:isa` is.
-- **The resolver**: D339's refusals, each naming what was refused; no
-  field places; `ADJUST`s in the order 17a has them, root first (a class
-  with a representation has no fields, so perl's two passes are one).
-- **`new`**: for a class with a representation, by D340: the count's
-  faults (`SCALAR` and `CODE` one, `HASH` even, a key twice), then the
-  block made and filled (a copy of each value, a hash's pairs inserted
-  in order, the code held), its class set, then the `ADJUST`s. A
-  fault in `new` names the class and what was wrong; a hash's keys have
-  every hash's faults too (D341).
-- **The runtime**: `rt_array` gains a class word, empty for every block
-  but an instance's; the collector walks it. `ref`, `blessed`, `isa` and
-  a method call read it when the value is an `AREF`, `HREF`, `SREF` or
-  `CODE`; `reftype` stays as it is (T835). A method's check of its
-  instance (17a's, perl's `Cannot invoke method "m" on a non-instance`)
-  takes these four as well as `OBJ`. Nothing else changes: `@$self`,
-  `$self->[0]`, `%$self`, `$$self` are what they are for any reference;
-  `$self->()` and every call through a `CODE` value reach the code a
-  `CODE` instance holds (T837).
-- **The referee in the checks** (D338): `t/checks.py`'s oracle and `make
-  oracle` send a test with `:repr(` in it through
-  `tools/repr-referee/run.sh` (under the roles perl when it also
-  declares a role, D334); `make test` runs `tools/repr-referee/check.sh`,
-  the referee's own tests.
-- **Tests**: `same` tests by the referee, among them the sketch, T829's
-  `\@$self`, T830's `ref $f`, T831's `keys` and `push`, a subclass's
-  `ADJUST`s, `__CLASS__` and `my method` in such a class, an instance in
-  a class with fields, and an instance of each kind thrown with `die`;
-  from the review, an empty method of each shape (T836), `__SUB__`
-  through an instance and an instance of an instance, called and
-  compared with `==` (T837), `isa` of a parent across a chain and of a
-  class the instance is not;
-  `fault` tests by hand for D340's counts and keys; refusals from a
-  table (`briefs/step17c-refusals.py`, as 17b's), one row a rule of
-  D339; C tests of the class word and the wrapper. Every 17a and 17b
-  test stays as it is.
-
-##### How it moves the other files
-
-- **SURFACE.md**: the rows of D339 and D340 (done with the decisions);
-  at the build, `:repr` from New to In.
-- **DIFFERENCES.md**: no row; a representation is no loss from perl
-  5.42, which has none. D338 to D340 are listed as saying nothing, and
-  the paragraph on what is decided and not built says what 17c is.
-- **LANGUAGE.md**: representations, at the build.
-- **The census**: no probe has `:repr`, perl having none; the 20 that
-  stop at `bless` stay refused (D19), since `bless` is the referee's and
-  not the language's.
-
-##### What the review of 17c found
-
-A reader who did not write the proposal or the referee, given them, the
-decisions and perl (`briefs/step17c-review/FINDINGS.md`, 11 findings,
-its programs beside it, each statement a row of `briefs/claims17.py`),
-found **one way the referee was WRONG, two ways the build would be**,
-and eight lesser things: T836 to T839, and findings 4 to 9 of the
-referee's scanner and words. **D341** answers them, the builder's
-defaults, which Stevan confirmed the same day:
-
-- **The referee gave an empty method the value 1** (T836): its check of
-  the instance was the body's last statement. Mended, with a test of
-  each shape, which goes red without the mending.
-- **`__SUB__` through a `CODE` instance** (T837): the instance holds the
-  code given, above, where a copy of it would print `Supplier not f`.
-- **`isa` of a reftype's name** (T838) is true under perl of any instance
-  of that reftype, and **17a is WRONG today**: `class OBJECT { }`, then
-  `A->new isa OBJECT` prints `no` where perl prints `yes`. Refused at the
-  class's name, for every name `sv_reftype` gives and `Regexp`: **built**
-  at once (`REFTYPE_NAMES` in `names.ts`; `t/4770` to `t/4775`, from
-  `briefs/step17c-refusals.py`).
-- **The referee's scanner** refused ordinary programs, never translating
-  one wrongly (findings 4 to 7): mended, `t/scanner.pl`; it accepted
-  `__CLASS__` in a sub within a method and `new` on an instance (8):
-  refused now, so that a build which takes them is caught.
-- **A hash's undef key** (T839): every hash's faults (D341).
-
-Its account of what held: the scanner on strings, comments, quote-like
-operators, `$#` and `__END__`; line numbers; closures over the file's
-lexicals from methods, `ADJUST` and a `my method`; `ADJUST`'s order and
-`return`; `SUPER::`; an instance in a 17a class's field; a role beside
-under the roles perl; and every way to reach an instance's block other
-than through it, refused already (D110) or a copy.
-
-##### Next
-
-The build of 17c, on D338 to D341 (D341(c) is built already).
-
+Built (D338 to D341). The proposal, its review and the account ("17c, as built") are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under step 17.
 
 ### 18. Modules
 
