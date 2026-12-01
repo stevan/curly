@@ -111,7 +111,8 @@ DOCS = $(foreach f,$(FIRST),$(if $(wildcard $(1)/$(f).md),--doc $(1)/$(f).md)) \
 
 decisions:
 	@mkdir -p build
-	@python3 $(DEC)/extract.py docs/DECISIONS.md -o build/decisions-curly.json $(call DOCS,docs)
+	@python3 $(DEC)/extract.py docs/DECISIONS.md -o build/decisions-curly.json $(call DOCS,docs) \
+		$(if $(wildcard t/census/census.json),--census t/census/census.json)
 	@python3 $(DEC)/page.py build/decisions-curly.json -o build/decisions-curly.html --name curly \
 		--base https://github.com/pmmc-labs/esoteric-language-workbench/blob/main/docs/
 	@if [ -f $(A64)/docs/DECISIONS.md ]; then \

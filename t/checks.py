@@ -61,6 +61,13 @@ models` write what perl and the models say.
             from the lists and decisions that exist, in the section they
             belong to; and every decision of the log is cited in it or
             listed as saying nothing there.
+  steps     docs/PLAN.md's "Where the steps stand" (D331), the one
+            table of each step's state, and CLAUDE.md's Status held to
+            it: every step built is named in its **Built** paragraph and
+            none that isn't; every step not built in **Not built**
+            ("23 onward" names each from 23); a begun step in either;
+            **Next** names the step that is next. What is in brackets
+            there is a note, and not read.
   grey-bench  Every bench/grey-NAME.pl is what tools/grey-bench.py makes
             now from bench/grey/NAME.pl and the classes of the example it
             names, and none is left without its scenario: a benchmark of
@@ -1041,6 +1048,107 @@ def check_differences():
           f'{len(decided)} decisions accounted for')
     return bad
 
+# ---- where each step stands (D331)
+
+PLAN = 'docs/PLAN.md'
+STATES = ('built', 'begun', 'proposed', 'next', 'outlined')
+
+def step_table():
+    """PLAN.md's "Where the steps stand": [(key, state)] in its order."""
+    text = open(PLAN, encoding='utf-8').read()
+    m = re.search(r'^## Where the steps stand\n(.*?)(?=^## )', text, re.S | re.M)
+    if not m:
+        return None, [f'{PLAN} has no section "Where the steps stand"']
+    rows, bad = [], []
+    for line in m.group(1).splitlines():
+        if not line.startswith('|') or re.match(r'\|\s*(Step\s*\||-)', line):
+            continue
+        cells = table_cells(line)
+        key, state = cells[0].strip('`'), cells[-1].lower()
+        if not re.fullmatch(r'\d+[a-z]?', key):
+            bad.append(f'{PLAN}: a step table row whose step is {key!r}')
+        elif state not in STATES:
+            bad.append(f'{PLAN}: step {key} is {state!r}, not one of {", ".join(STATES)}')
+        elif any(k == key for k, _ in rows):
+            bad.append(f'{PLAN}: step {key} has two rows')
+        else:
+            rows.append((key, state))
+    if not rows:
+        bad.append(f'{PLAN}: "Where the steps stand" has no rows')
+    return rows, bad
+
+def step_order(key):
+    m = re.fullmatch(r'(\d+)([a-z]?)', key)
+    return int(m.group(1)), m.group(2)
+
+def steps_named(text, keys):
+    """The table's steps a sentence of CLAUDE.md's Status names: its
+    numbers outside brackets, code and decisions, with "A to B" each
+    between, "N onward" each from N, and a bare number the whole step
+    when the table has only its parts. A number the table hasn't is
+    returned apart."""
+    def unbracket(t):
+        while True:
+            u = re.sub(r'\([^()]*\)', ' ', t)
+            if u == t:
+                return u
+            t = u
+    t = unbracket(re.sub(r'`[^`]*`', ' ', text))
+    t = re.sub(r'\bD\d+\b', ' ', t)
+    named, unknown = set(), []
+    def part_of(k):
+        if k in keys:
+            return {k}
+        whole = {x for x in keys if step_order(x)[0] == step_order(k)[0]}
+        return whole if not step_order(k)[1] else set()
+    for m in re.finditer(r'\b(\d+[a-z]?)(?:\s+to\s+(\d+[a-z]?)|\s+onward)?\b', t):
+        a, b = m.group(1), m.group(2)
+        if b:
+            lo, hi = step_order(a), step_order(b)
+            got = {k for k in keys if lo <= step_order(k) and (step_order(k) <= hi if hi[1] else step_order(k)[0] <= hi[0])}
+        elif m.group(0).endswith('onward'):
+            got = {k for k in keys if step_order(k) >= step_order(a)}
+        else:
+            got = part_of(a)
+        if not got:
+            unknown.append(m.group(0))
+        named |= got
+    return named, unknown
+
+def check_steps():
+    rows, bad = step_table()
+    if not rows:
+        return bad
+    state = dict(rows)
+    keys = set(state)
+    claude = open('CLAUDE.md', encoding='utf-8').read()
+    para = lambda word: re.search(rf'\*\*{word}\*\*:(.*?)(?=\*\*[A-Z][\w ]*\*\*:|\n\n)', claude, re.S)
+    built_p, not_p, next_p = para('Built'), para('Not built'), para('Next')
+    for name, p in (('Built', built_p), ('Not built', not_p), ('Next', next_p)):
+        if not p:
+            bad.append(f'CLAUDE.md: the Status section has no **{name}**: paragraph')
+    if bad:
+        return bad
+    said = {}
+    for name, p in (('Built', built_p), ('Not built', not_p), ('Next', next_p)):
+        said[name], unknown = steps_named(p.group(1), keys)
+        bad += [f'CLAUDE.md: **{name}** names {u!r}, which {PLAN}\'s step table has no row for' for u in unknown]
+    for k, st in rows:
+        where = [n for n in ('Built', 'Not built') if k in said[n]]
+        if st == 'built' and where != ['Built']:
+            bad.append(f'CLAUDE.md: step {k} is built ({PLAN}), and **Built** ' + ('names it under **Not built** too' if len(where) == 2 else 'does not name it' if not where else 'does not name it; **Not built** does'))
+        elif st == 'begun' and not where:
+            bad.append(f'CLAUDE.md: step {k} is begun ({PLAN}), and neither **Built** nor **Not built** names it')
+        elif st not in ('built', 'begun') and where != ['Not built']:
+            bad.append(f'CLAUDE.md: step {k} is {st} ({PLAN}), and ' + ('**Built** names it' if 'Built' in where else '**Not built** does not name it'))
+    nexts = {k for k, st in rows if st == 'next'}
+    if said['Next'] != nexts:
+        bad.append(f'CLAUDE.md: **Next** names {", ".join(sorted(said["Next"], key=step_order)) or "no step"}; '
+                   f'{PLAN} has {", ".join(sorted(nexts, key=step_order)) or "none"} as next')
+    print(f'steps: {len(rows)} parts in {PLAN} (' + ', '.join(f'{sum(1 for _, s in rows if s == x)} {x}' for x in STATES if any(s == x for _, s in rows))
+          + '), CLAUDE.md\'s Status held to them')
+    return bad
+
 # ---- bench/grey-*.pl, made from bench/grey/ and the examples' classes
 
 def check_grey_bench():
@@ -1086,8 +1194,10 @@ def main_(argv):
         bad = check_differences()
     elif what == 'grey-bench':
         bad = check_grey_bench()
+    elif what == 'steps':
+        bad = check_steps()
     elif what == 'all':
-        bad = check_models() + check_tests() + check_oracle() + check_census() + check_differences() + check_grey_bench()
+        bad = check_models() + check_tests() + check_oracle() + check_census() + check_differences() + check_grey_bench() + check_steps()
     else:
         sys.exit(__doc__)
     for b in bad:

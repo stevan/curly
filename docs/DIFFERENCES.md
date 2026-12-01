@@ -6,12 +6,7 @@ be met, and where. It decides nothing. Where it and a decision
 disagree, [`DECISIONS.md`](DECISIONS.md) is right and this file has a
 mistake.
 
-**Built** means steps 0 to 16c and 22a to 22c: numbers, the numeric builtins, the bit operators, `rand`, `srand` and `time`,
-strings, booleans, variables, control, subs, arrays and lists, `map`,
-`grep`, `sort`, interpolation, hashes, references to arrays, hashes and
-scalars, with elements, the whole container and the scalar through them, in code and in strings, subs with no name and closures, `die`, `try`, `catch` and `warn`, and `q`,
-`qq`, `qw`, heredocs, `sprintf`, `printf` and the rest of the string
-builtins; from step 21a stdin, `@ARGV`, `%ENV` and `exit`; and step 19's pattern matching (`=~`, `!~`, captures, `/g`). What is decided and not built is at the end.
+**Built** means the steps [`PLAN.md`](PLAN.md)'s "Where the steps stand" says are built (D331). What is decided and not built is at the end.
 
 ## How this file is kept
 

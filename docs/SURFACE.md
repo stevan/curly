@@ -20,8 +20,8 @@ What a row can say:
 - **Cut**: refused, and not planned. Reopening one is a proposal.
 - **New**: perl doesn't have it; an exception to D2.
 
-Steps 0 to 16, 16d, 17a, 19, 21a, 21b, and 22a to 22c are built; 17b, 17c, 18, 20, 21c and 23 onward are not, so "In" is a plan for those and
-not a fact; [`LANGUAGE.md`](LANGUAGE.md) is what works.
+Which steps are built is [`PLAN.md`](PLAN.md)'s "Where the steps stand" (D331); for a step that
+isn't, "In" is a plan and not a fact. [`LANGUAGE.md`](LANGUAGE.md) is what works.
 [`TRAPS.md`](TRAPS.md) has the programs that show why a row says
 what it does.
 
