@@ -408,7 +408,11 @@ step, roughly in the order it will matter:
    each run of a test in a directory of its own. File tests,
    `unlink` and directories are 21c's.
 10. **Modules** (step 18): `package Name;` is decided (D19); imports,
-   and how files are found, are not.
+   and how files are found, are not. **(open)** Packages as classes:
+   `bless` of a reference made on the spot, with two arguments, into a
+   package whose subs are its methods, the class on the block as at 17c;
+   it would overturn part of D19 (`PLAN.md`, step 18, "Packages as
+   classes", T842 to T846).
 11. **Regex captures** (step 19): settled, D228. Only the list a
    match gives where a list is wanted; `$1` and its kin are not in,
    and named captures and `%+` wait for step 20.

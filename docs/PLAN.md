@@ -779,6 +779,77 @@ cut); `package Name { }` as a block; `__PACKAGE__`; core modules
 modules are the worked example of what a port has to bend: `use
 Exporter 'import'; our @EXPORT_OK`, and a trailing `1;`.
 
+#### Packages as classes: `bless`, proposed (open)
+
+*Stevan, 2026-12-01: "I was wondering if we couldn't support old style
+classes by having bless return a :repr class for the ref, and have it
+dispatch via the package... we've not designed packages yet, so we can
+still mold that", and then: "We could restrict bless more, not allow
+reblessing, etc." Not agreed; to be proposed in full with step 18, as a
+sub-step after the design of packages.* Every statement about perl here
+is a row of `briefs/claims17.py` (T842 to T846, `TRAPS.md`, "Found
+proposing `bless` (step 18)").
+
+**It overturns part of D19**, which cut `bless` and `@ISA` and rejected
+"both object systems (two ways to do everything, and `bless` changes
+what a value is after others hold it)". The proposal keeps one object
+system underneath and answers the second reason by restriction.
+
+**The picture.** Perl keeps a blessing on the referent (T829), and 17c
+put a class there, `rt_array`'s `blessed` (D339). So `bless [@items],
+'Stack'` makes the very block `Stack :repr(ARRAY)`'s `new` makes, its
+class word set; what differs is the class object, which for a package is
+an instance of `Class` (D182) whose method table is the package's subs,
+built as the program compiles (a closed world, D20: no globs, so the
+subs are known). A method call goes through `rt_method` as for any
+object; a package's sub, called as a method, gets the invocant first.
+**A package's class is a `:repr` class whose constructor is written by
+hand.** No referee is needed: a program with packages and `bless` is
+perl 5.42's own.
+
+**The restrictions, each with its reason:**
+
+1. **`bless` takes a reference made on the spot**: `bless { ... }`,
+   `bless [ ... ]` or `bless sub { ... }`, checked as the program
+   compiles. Nothing else holds the value as it is blessed, so neither
+   D19's objection (T842) nor re-blessing (T843) can arise, and no check
+   at run time is needed. A port writes `bless { a => 1 }, $class`, or
+   `bless { %self }, $class` after building a `my %self`, where Perl
+   wrote `my $self = {}; ...; bless $self, $class` (D8).
+2. **Two arguments only**: one-argument `bless` blesses into the package
+   it is written in, so a subclass's constructor that reaches it makes a
+   parent's object (T844). The idiom `$c->SUPER::new(%a)` with `bless
+   {%a}, $c` needs no re-blessing (`T844-super`).
+3. **The class is a literal name of one of the program's packages,
+   `__PACKAGE__`, or the constructor's first parameter**, which can be
+   that package or a subclass of it, as D323 has `$class->new`. Not
+   `ref($proto) || $proto` (T846), the line D173 drew for `$obj->new`.
+4. **No `bless` into a `class` or a `:repr` class** (perl dies for the
+   first, T845; the second would get around its `new`), and no package
+   whose parent is a `class` (T845-isa-class), or `class` whose parent
+   is a package.
+
+**Still cut**, as D19 has them: `DESTROY`, `AUTOLOAD`, `use overload`,
+`our` class data and every other package variable, `local`, `can` that
+returns code, `$obj->$name`, `new Foo(...)`.
+
+**Open, for the proposal:**
+
+- **The parent's spelling**: `use parent -norequire, 'Base'` (a pragma,
+  and so this step's), or `our @ISA = ('Base');` taken only as a
+  declaration at the top of a package. One parent at first; several
+  bring perl's depth-first order.
+- **A `SCALAR` object**: `bless \(my $s = $v), $class`, which restriction
+  1 would have to name, or none until a program needs one.
+- **What is a package's class**: every package with a sub, or only one
+  that a `bless` names and its parents.
+- **The census**: of the 3,756 programs refused by design, 177 have
+  `bless` in them, and 23 are refused first at it (`t/census/BY-DESIGN.tsv`);
+  the rest meet another refusal first, most often a package variable.
+  So `bless` alone moves few of them; the gain is in ports and habit.
+- **DIFFERENCES.md**: D19's row (`bless`, `@ISA`, `our`, ..., rated idiom,
+  often) would split, `bless` and a parent leaving it, the rest staying.
+
 ### 18b. Foreign functions (D329)
 
 Referee: perl with FFI::Platypus installed. Size: large, to be measured.
