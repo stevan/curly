@@ -31,10 +31,10 @@ after 18), 20 (`s///`, `split`, `tr`, `qr`),
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward
 (the prelude, types, the metaobject protocol, concurrency, tooling).
 
-**Next**: step 17b, roles: proposed in full and reviewed (`docs/PLAN.md`,
-step 17, D332 to D336). First the roles perl is mended to compose a
-role reached by two paths once (D336), and D335 discussed with Stevan;
-not started without him.
+**Next**: step 17b, roles: proposed in full, reviewed, and every
+question answered (`docs/PLAN.md`, step 17, D332 to D336); the roles
+perl mended to compose a role reached by two paths once (D336). To be
+built when Stevan says so.
 
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).
