@@ -6,7 +6,7 @@ import { refuse } from './errors.ts';
 import { AND_ROW, COMMA_ROW, CUT_WORDS, NAMED_UNARY_ROW, NAMES, NAME_MAX_LENGTH, OPERATORS, PERL_KEYWORDS, PERL_WORDS, PRAGMAS, PRECEDENCE, TERNARY_ROW, infixOp, isLabel, isVersionString, prefixOp, stepOp } from './names.ts';
 import type { Index, Key, Piece, Token } from './lexer.ts';
 import { compileRegex } from './regex.ts';
-import type { Arm, ArrayVar, Attribute, CallRef, Chain, Class, Deref, Elem, Expr, Field, HashOp, Label, Param, Pos, Program, Sderef, Stmt, Sub, Var } from './ast.ts';
+import type { Arm, ArrayVar, Attribute, CallRef, Chain, Class, Deref, Elem, Expr, Field, HashOp, Label, Param, Pos, Program, Role, Sderef, Stmt, Sub, Var } from './ast.ts';
 
 // A token as a diagnostic names it. A string is shown if it is short.
 const show = (t: Token): string =>
@@ -1414,21 +1414,24 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
             next();
             // `EXPR isa NAME` (step 17a): NAME a class's name, which the
             // resolver says is one. perl warns of `!$x isa P` (T115's kin).
-            if (t.text === 'isa') {
+            // `EXPR does NAME` (step 17b, D333), NAME a role's name: the same
+            // row, and the same rules (T810).
+            if (t.text === 'isa' || t.text === 'does') {
+                const op = t.text;
                 let first = left;
                 while (first.kind === 'unary' && !first.bracketed && prefixOp(first.op)?.rt === undefined) first = first.operand;
-                if (first.kind === 'unary' && !first.bracketed && prefixOp(first.op)?.bang) refuse(`'${first.op}' before 'isa': perl warns of a precedence problem; write ${first.op}(... isa ...)`, first.pos);
+                if (first.kind === 'unary' && !first.bracketed && prefixOp(first.op)?.bang) refuse(`'${first.op}' before '${op}': perl warns of a precedence problem; write ${first.op}(... ${op} ...)`, first.pos);
                 const cls = next();
-                if (cls.kind !== 'word' || NAMES.has(cls.text)) refuse(`after isa comes a class's name, found ${show(cls)}: a class named by what a value holds is not in the language`, cls.pos);
-                left = { kind: 'isa', left, cls: cls.text, pos: t.pos };
-                if (peek().kind === 'op' && peek().text === 'isa') refuse("'isa' after 'isa': perl does not compile it", peek().pos);
+                if (cls.kind !== 'word' || NAMES.has(cls.text)) refuse(op === 'isa' ? `after isa comes a class's name, found ${show(cls)}: a class named by what a value holds is not in the language` : `after does comes a role's name, found ${show(cls)}: a role named by what a value holds is not in the language (D333, T806)`, cls.pos);
+                left = op === 'isa' ? { kind: 'isa', left, cls: cls.text, pos: t.pos } : { kind: 'isa', left, cls: cls.text, pos: t.pos, does: true };
+                if (peek().kind === 'op' && (peek().text === 'isa' || peek().text === 'does')) refuse(`'${peek().text}' after '${op}': perl does not compile it`, peek().pos);
                 // What binds tighter than `isa` perl gives the name, a
                 // bareword then, and a comparison of the row below it does
                 // not compile beside one; read from the left either would
                 // be taken here (`$o isa A - 1`, `$o isa A < 2`).
                 const after = peek();
                 const tighter = after.kind === 'op' ? infixOp(after.text) : undefined;
-                if (tighter && tighter.row <= infix.row + 1) refuse(`'${after.text}' after isa and its class: perl does not compile it; write (... isa ${cls.text}) ${after.text} ...`, after.pos);
+                if (tighter && tighter.row <= infix.row + 1) refuse(`'${after.text}' after ${op} and its ${op === 'isa' ? 'class' : 'role'}: perl does not compile it${op === 'does' ? ', or takes the two for the role (T810)' : ''}; write (... ${op} ${cls.text}) ${after.text} ...`, after.pos);
                 continue;
             }
             // An assignment: its left side is a variable, and nothing
@@ -1504,7 +1507,8 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
             // perl does not compile `2 < $o isa A`: the comparisons of the
             // row below `isa` take no `isa` beside them.
             if (right.kind === 'isa' && !right.bracketed && infix.row === infixOp('isa')!.row + 1) {
-                refuse(`'${t.text}' before an isa: perl does not compile it; write ... ${t.text} (... isa ${right.cls})`, right.pos);
+                const op = right.does ? 'does' : 'isa';
+                refuse(`'${t.text}' before ${op === 'isa' ? 'an isa' : 'a does'}: perl does not compile it; write ... ${t.text} (... ${op} ${right.cls})`, right.pos);
             }
             // `$x & $y == 3` is `$x & ($y == 3)`, and perl warns `Possible
             // precedence problem on bitwise & operator` when a numeric
@@ -2039,6 +2043,9 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
         }
         if (name?.kind === 'while' || name?.kind === 'for') return loop(undefined);
         if (name?.kind === 'class') return classStatement();
+        // Step 17b: `role NAME`, a role (D333). `role` and a word are no
+        // call, a call being bracketed (D21).
+        if (name?.kind === 'role' && tokens[i + 1]?.kind === 'word') return classStatement();
         if (name?.kind === 'field' || name?.kind === 'method' || name?.kind === 'adjust') {
             return refuse(`${head.text} outside a class's block: it is a declaration of a class, class NAME { ${head.text} ... }`, head.pos);
         }
@@ -2150,25 +2157,64 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
         return { name, arg: { name: arg.text, pos: arg.pos } };
     };
 
+    // `:does(A, B)`, the colon next (step 17b): hard against its colon and
+    // its bracket, each name a word, a comma hard after each but the last
+    // and one blank before the next, nothing else (T434, T812: perl takes
+    // blanks anywhere, and a blank alone is a version to it).
+    const doesAttribute = (): Attribute[] => {
+        next();
+        const word = next();
+        if (!touching(i - 2)) refuse("an attribute is written hard against its colon, :does; perl takes ': does' too, and the language does not", word.pos);
+        if (peek().kind !== '(') refuse(':does takes its roles in brackets, :does(A, B)', peek().pos);
+        if (!touching(i - 1)) refuse('a blank between :does and its bracket: perl does not compile it (T434)', peek().pos);
+        const open = next();
+        const roles: Attribute[] = [];
+        for (;;) {
+            const name = next();
+            if (name.kind === ')' && roles.length === 0) return refuse(':does() with nothing in its brackets: name a role (T434)', open.pos);
+            if (name.kind !== 'word' || !touching(i - 2) && roles.length === 0) return refuse(`:does(...) takes roles' names, the first hard against its bracket, :does(A, B)${name.kind === 'word' ? '; perl trims the blanks, and the language does not (T812)' : `, found ${show(name)}`}`, name.pos);
+            if (roles.length > 0) {
+                const comma = tokens[i - 2]!;
+                if (!(name.pos.line === comma.pos.line && name.pos.col === comma.pos.col + 2)) refuse(`:does(...): one blank after each comma, :does(A, B) (T812)`, name.pos);
+            }
+            roles.push({ name: name.text, pos: name.pos });
+            const after = next();
+            if (!touching(i - 2)) refuse(`:does(...): a comma or the closing bracket hard after each name, :does(A, B) (T812)`, after.pos);
+            if (after.kind === ')') return roles;
+            if (after.kind !== ',') return refuse(`:does(...) takes roles' names with a comma between, :does(A, B), found ${show(after)}${after.kind === 'word' ? ': perl takes a version there (T812)' : ''}`, after.pos);
+        }
+    };
+
     // `class NAME { DECLARATIONS }` and `class NAME :isa(PARENT) { ... }`,
     // the word next (step 17a; D171, D174). Which names may stand is the
     // resolver's to say.
+    // Step 17b: `role NAME { ... }` too, the same block less `sub` and
+    // with `method NAME;` (D333), and `:does(A, B)` on either.
     const classStatement = (): Stmt => {
         const head = next();
-        if (depth > 0) refuse('a class stands at the top level of the file: not in a block, a loop or a sub', head.pos);
+        const word = head.text;
+        const isRole = word === 'role';
+        if (depth > 0) refuse(`a ${word} stands at the top level of the file: not in a block, a loop or a sub`, head.pos);
         const named = next();
-        if (named.kind !== 'word') return refuse(`after class comes its name, found ${show(named)}`, named.pos);
+        if (named.kind !== 'word') return refuse(`after ${word} comes its name, found ${show(named)}`, named.pos);
         const cls = named.text;
         let isa: Attribute | undefined;
-        if (peek().kind === ';') refuse(`class ${cls}; with no block: a class that runs to the end of the file is not in the language yet (D174); class ${cls} { ... }`, peek().pos);
-        if (peek().kind === 'version' || peek().kind === 'num' || peek().kind === 'int') refuse(`class ${cls} and a version: not in the language yet (D174)`, peek().pos);
+        let does: Attribute[] | undefined;
+        if (peek().kind === ';') refuse(`${word} ${cls}; with no block: a ${word} that runs to the end of the file is not in the language yet (D174${isRole ? ', D333' : ''}); ${word} ${cls} { ... }`, peek().pos);
+        if (peek().kind === 'version' || peek().kind === 'num' || peek().kind === 'int') refuse(`${word} ${cls} and a version: not in the language yet (D174${isRole ? ', D333' : ''})`, peek().pos);
         while (peek().kind === ':') {
-            const { name, arg } = attribute(['isa']);
+            if (tokens[i + 1]?.kind === 'word' && tokens[i + 1]!.text === 'does') {
+                if (does !== undefined) refuse(':does twice: name every role in one, :does(A, B) (T434, T812)', tokens[i + 1]!.pos);
+                does = doesAttribute();
+                continue;
+            }
+            if (isRole && tokens[i + 1]?.kind === 'word' && tokens[i + 1]!.text === 'isa') refuse(`:isa on a role: a role has no parent, and the roles perl dies "Roles cannot use :isa" (D333)`, tokens[i + 1]!.pos);
+            const { name, arg } = attribute(isRole ? ['does'] : ['isa', 'does']);
             if (isa !== undefined) refuse(':isa twice: a class has one parent', name.pos);
             if (arg === undefined) refuse(':isa takes its parent in brackets, :isa(PARENT)', name.pos);
             isa = arg;
         }
-        if (peek().kind !== '{') unexpected(peek(), `'{' after class ${cls}`);
+        if (peek().kind !== '{') unexpected(peek(), `'{' after ${word} ${cls}`);
         next();
         depth += 1;
         const body: (Field | Sub)[] = [];
@@ -2184,7 +2230,14 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
                 const open = peek();
                 bare = open.kind === '{';
                 const said = how === 'classsub' ? 'sub' : 'method';
-                if (open.kind === ';') refuse(how === 'classsub' ? `sub ${word.text}; with no block: a declaration of a sub is not in the language` : `method ${word.text}; with no block: perl takes it, and dies when it is called (T419); a role's required method is step 17b's`, open.pos);
+                if (open.kind === ';' && how === 'method' && isRole) {
+                    // A role's required method (step 17b): its name and
+                    // nothing else, perl's syntax error for a signature
+                    // (T809).
+                    next();
+                    return { kind: 'sub', name: word.text, params: [], body: [], pos: at.pos, named: word.pos, end: open.pos, method: { cls, how: 'required' } };
+                }
+                if (open.kind === ';') refuse(how === 'classsub' ? `sub ${word.text}; with no block: a declaration of a sub is not in the language` : `method ${word.text}; with no block: perl takes it, and dies when it is called (T419); a role's required method is written in a role (17b)`, open.pos);
                 if (open.kind !== '{' && open.kind !== '(') refuse(`after ${said} ${word.text} comes its signature or its block, found ${show(open)}: an attribute is not in the language`, open.pos);
                 params = signature();
             }
@@ -2227,6 +2280,8 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
                 next();
                 if (peek().kind !== '{') refuse('ADJUST takes a block and nothing else: ADJUST { ... }', peek().pos);
                 body.push(method('adjust', t, t));
+            } else if (kind === 'sub' && isRole) {
+                refuse(`sub in a role: the roles perl does not compose it into the classes that do the role, so a call of it there dies (T421, D333); a method says it`, t.pos);
             } else if (kind === 'sub') {
                 // A class method (D323), called on a class's name.
                 next();
@@ -2236,16 +2291,20 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
             } else {
                 const what = kind === 'my' ? 'a my in a class\'s block, which perl runs where the block stands, so that it is undef until then (D171, T408); a field says it'
                     : kind === 'use' || kind === 'no' ? 'a pragma in a class\'s block (D171): the pragmas go at the top of the file'
-                    : kind === 'class' ? 'a class in a class (D171)'
-                    : `${show(t)} in a class's block: it holds field, method, my method and ADJUST, and perl runs anything else where the block stands (D171, T408)`;
+                    : kind === 'class' || kind === 'role' ? `a ${t.text} in a ${word} (D171)`
+                    : `${show(t)} in a ${word}'s block: it holds field, method, my method and ADJUST, and perl runs anything else where the block stands (D171, T408)`;
                 refuse(what, t.pos);
             }
         }
         depth -= 1;
         const close = next();
         if (close.kind !== '}') unexpected(close, "'}'");
+        if (isRole) {
+            const role: Role = { kind: 'role', name: cls, body, pos: head.pos, named: named.pos, ...(does ? { does } : {}) };
+            return role;
+        }
         const init: Sub = { kind: 'sub', name: ' init', params: [], body: defaults, pos: head.pos, named: named.pos, end: close.pos, method: { cls, how: 'init' } };
-        const made: Class = isa === undefined ? { kind: 'class', name: cls, body, init, pos: head.pos, named: named.pos } : { kind: 'class', name: cls, isa, body, init, pos: head.pos, named: named.pos };
+        const made: Class = { kind: 'class', name: cls, ...(isa ? { isa } : {}), ...(does ? { does } : {}), body, init, pos: head.pos, named: named.pos };
         return made;
     };
 

@@ -11,6 +11,7 @@ import { lex } from '../../../compiler/src/lexer.ts';
 import { parse } from '../../../compiler/src/parser.ts';
 import { resolve } from '../../../compiler/src/resolver.ts';
 import { check } from '../../../compiler/src/checker.ts';
+import { compose } from '../../../compiler/src/compose.ts';
 import { generate } from '../../../compiler/src/codegen.ts';
 import { CompileError } from '../../../compiler/src/errors.ts';
 
@@ -19,7 +20,7 @@ rl.on('line', path => {
     if (path === '') return;
     let line: unknown;
     try {
-        const program = parse(lex(readFileSync(path, 'utf8')));
+        const program = compose(parse(lex(readFileSync(path, 'utf8'))));
         const names = resolve(program);
         check(program, names);
         writeFileSync(`${path}.c`, generate(program, names, path));

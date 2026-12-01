@@ -71,7 +71,7 @@ r('field-read-above', "perl does not compile it (R17-09-field-after-method): Glo
 r('field-die-over-two-lines', "perl names the field's first line (T436): no y at FILE line 5.", 'class P {\n    field $y :param\n        = die "no y";\n}', 'die', 'a die in a statement, a test or a header over more than one line: perl names a line of its own choosing there, and the message would carry it; put it on one line, or end the message in a newline')
 
 # ---- methods' names (T409, T416, T419, T423, T424, T425)
-r('method-without-a-block', "perl runs it (T419), and the call dies: Undefined subroutine &P::m.", 'class P { method m; }', ';', "method m; with no block: perl takes it, and dies when it is called (T419); a role's required method is step 17b's", nth=3)
+r('method-without-a-block', "perl runs it (T419), and the call dies: Undefined subroutine &P::m.", 'class P { method m; }', ';', "method m; with no block: perl takes it, and dies when it is called (T419); a role's required method is written in a role (17b)", nth=3)
 r('method-new', "perl warns (T409-new): Subroutine new redefined; and new is lost.", 'class P { method new { 1 } }', 'new', RESERVED.format('method new'))
 r('method-isa', "perl runs it (T416-own): the class's own isa wins over UNIVERSAL's.", 'class P { method isa($c) { 1 } }', 'isa', RESERVED.format('method isa'))
 r('method-destroy', "perl runs it (T416-destroy) as the object goes.", 'class P { method DESTROY { 1 } }', 'DESTROY', RESERVED.format('method DESTROY'))
