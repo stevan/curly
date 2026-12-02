@@ -1318,6 +1318,29 @@ packages as classes, withdrawn for step 18c (D343; `PLAN-ARCHIVE.md`).
 | T845 | `bless {}, "C"` for a `class C`; a package whose `@ISA` names a `class`, calling an inherited method (`T845-isa-class`) | `Attempt to bless into a class`; `Cannot invoke method "m" on a non-instance` | 18 | Withdrawn (D343); was: both refused |
 | T846 | `bless {@_}, ref($c) \|\| $c`, then `$p->new(...)` and `$cls->new(...)` with `$cls = "P"` | `2`, `3`: a class named by what a value holds | 18 | Withdrawn (D343); was: the class a literal name, `__PACKAGE__`, or the constructor's first parameter (as D323); not `ref($c) \|\| $c` (D173's line) |
 
+## Found proposing step 18a
+
+What perl 5.42.0 does with a program of several files, run 2026-12-02
+with `-I` naming the modules' directory, for D344 and the proposal
+(`PLAN.md`, "18a, the proposal").
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T847 | `use Geo::Point;` with `lib/Geo/Point.pm` there and no `-I`; `use lib 'lib'` run from another directory | `Can't locate Geo/Point.pm in @INC`, the list having no `.`; found from one directory and not from the other | 18a | D344.1: `-I`, none by default; `use lib` refused |
+| T848 | `say "main starts"; use Geo::Point; use Util;` on lines 2 to 4, `Geo/Point.pm` using `Util` too, each module with a `say` at its top level; a class's method calling a lexically imported sub, and `__PACKAGE__` in it | `loading Util`, `loading Geo::Point`, `main starts`: each module's statements once, depth first, before the main file's first; the import is seen in the class; `Geo::Point`, and `main` in the main file | 18a | The loader's order; `use` at the top (D344.2) |
+| T849 | `say "first"; if (0) { use Util; } use Util;`, `Util.pm` saying `body` | `body`, `first`: the `use` in a block that never runs loads it | 18a | Refused below a statement or in a block |
+| T850 | `use M;` then `sub helper() { "h" }`, `M.pm` calling `main::helper()` at its top level | `Undefined subroutine &main::helper called at d/M.pm line 3.` | 18a | No module names `main::` (D344.3) |
+| T851 | A module with no trailing `1;`; one without `use v5.42` ending `0;`; `use W 1.0;` | loads; `Z.pm did not return a true value`; `W does not define $W::VERSION--version check failed` | 18a | `1;` a statement; `use v5.42;` first in every file; a version refused |
+| T852 | `Util.pm` saying `package Other; sub f`, then `Other::f()` and `Util::f()`; `X.pm` and `Y.pm` both `package X; sub f` | `1`, then `Undefined subroutine &Util::f`; `Subroutine f redefined at h/Y.pm line 3.` and `Y.pm`'s | 18a | A file's `package` is its name; a sub once |
+| T853 | `Np.pm` with no `package`: `sub f`, `my $x = 5; sub g() { $x }`; the main file `f()`, `main::g()`, and its own `my $x` | `main's f from Np.pm`, `5`, `u`: the subs are `main`'s, the lexical the file's | 18a | A module's subs need a `package`; lexicals by file |
+| T854 | `sub f` in `main` and in `package Q;`, `g` in `Q` calling `f()`; `package R { ... }`; a class in a file whose package is `Qq`, its method calling `helper()`; `P1::f;`, `P1::f . "y"`, `P1->f` for `sub f()` | `Q f`; `__PACKAGE__` is `R` in the block and `Q` after it; `Undefined subroutine &Kk::helper`; `x`, `xy`, `Too many arguments for subroutine 'P1::f' (got 1; expected 0)` | 18a | A bare call is its package's; T422 stands in a class; parentheses; no `Name->f` of a package |
+| T855 | `main.pl` uses `Out`, which uses `In`, which says `die "boom"` at its top level; the same with `"boom\n"`; with `-In/` | `boom at n/In.pm line 4.`, then `Compilation failed in require at n/Out.pm line 3.`, `BEGIN failed--compilation aborted at n/Out.pm line 3.`, and the same two for `n/main.pl line 2.`; exit 255; the file named `n/In.pm` either way | 18a | The runtime keeps the chain of `use` while a module's statements run |
+| T856 | A module's top level: an undef in `+`, a `warn`, `__FILE__`, `exit 3` | The two warnings name `n/In.pm line 3`; `n/In.pm 3`; exit 3 | 18a | perl's path for the file; `exit` exits |
+| T857 | `-Iu/a -Iu/b`, an `M.pm` in each, `use M; use M;` | `a`: the first directory's, loaded once | 18a | The first `-I` that has it |
+| T858 | `A.pm` uses `B`, `B.pm` uses `A` and says whether `A::f` is defined at its top level; main uses `A` | `B body; A::f is not defined`, `A body`, and `B::g()` later calls `A::f`: `10` | 18a | A cycle refused (D344.3) |
+| T859 | `class Kid :isa(Base) { }` with no `use Base;`, `Base.pm` under `-I` | `Base loaded`, `hi`: `:isa` loads the file | 18a | Refused: a file names what it uses |
+| T860 | `Imp.pm` with `sub import` and `sub unimport`, `use Imp; use Imp ();`; `class Foo` in `Imp.pm` and in `Foo.pm`, both used | `import: Imp` once, for the first `use`; `Cannot reopen existing class "Foo" at o/Foo.pm line 2.` | 18a | No sub or method named `import` or `unimport`; a class once |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only

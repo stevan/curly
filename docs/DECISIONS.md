@@ -2992,6 +2992,29 @@ of perl's interpreter stacks for the bridge (it depends on perl's
 internals holding still; `briefs/interop/`). Not decided, and step 18c's
 to propose: XS or a C ABI with FFI, and the rest of its "Open".
 
+**D344. Step 18a: a program's own files are found by `-I`, `use Name;`
+stands at the top, a cycle is refused and a file names only what it
+uses, and there are no imports and no core modules yet.** *(Stevan,
+2026-12-02: "as recommended", to five questions put with a
+recommendation each.)* (1) `curlyc -I DIR`, as `perl -I`, and no
+directory by default, perl's `@INC` having no `.` (T847). Rejected: `use
+lib 'lib'`, which perl reads against the working directory as the program
+runs and a compiler would read as it compiles; `FindBin`, which needs a
+package variable. (2) `use Name;` only at the top of a file, among the
+pragmas: perl runs a module's statements at the `use`, before the first
+statement of the file that says it wherever in the file it is written
+(T848, T849), and at the top that is what the page says. (3) A cycle of
+`use` is refused, and a file names only the packages and classes of the
+files it uses itself: in perl a file's subs do not exist while a file it
+uses is still running, and a closed world would have them (T850, T858,
+T859). Fair to revisit if ports want classes that name each other across
+files: the other way is a cycle allowed where its modules hold
+declarations alone. (4) No imports in 18a: `Name::f(...)` and
+`Name->new`. Left to 18d: `builtin::export_lexically`, in one spelling.
+Rejected: `Exporter` and `our @EXPORT_OK`, which take a package variable
+back (D19). (5) `List::Util`, `Scalar::Util`, `POSIX` and `constant` are
+left to 18d and step 23. The step is cut in two, 18a and 18d.
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of
