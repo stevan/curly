@@ -1,0 +1,10 @@
+use v5.42;
+open(my $in, '<', 'lib/Setup.pm');
+my $first = <$in>;
+open(my $out, '>', 'made.txt');
+print {$out} "written by Setup\n";
+warn "main warns";
+open(my $fh, '<', 'made.txt');
+my $line = <$fh>;
+close($fh);
+print defined($line) ? $line : "made.txt is empty\n";

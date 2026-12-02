@@ -789,7 +789,9 @@ The outline's five questions were put with a recommendation each, and
 this proposes; **18d**, imports and the core modules, outlined below and
 not proposed. Every statement here about perl was run under 5.42.0 on
 2026-12-02 and becomes a row of `briefs/claims18.py` when the step is
-built (T847 to T860; `TRAPS.md`, "Found proposing step 18a"). **Size**:
+built (T847 to T860; `TRAPS.md`, "Found proposing step 18a"). It was
+reviewed adversarially the same day, and "What the review found", below,
+amends it (T861 to T875). **Size**:
 large, as the outline has it: the resolver learns that a name belongs to
 a file and a package, every pass learns that a program is several files,
 and the order of loading is a place a closed world can differ from perl.
@@ -883,6 +885,60 @@ and classes, and those of the files it uses).
 | `Name::f` with no parentheses; `Name->f` of a package | calls it; calls it with `"Name"` first (T854) | D21; a package is no class |
 | `require`, `use lib`, `FindBin`, `do FILE` | | D20; D344.1 |
 | A module without `use v5.42;` first | another language | D16 |
+
+##### What the review found (2026-12-02)
+
+An adversarial reader, given this, D344, the traps above and perl
+(`briefs/step18a-review/FINDINGS.md`): eight programs the rules above
+accept and a closed world would run to another answer, and seven smaller
+things; T861 to T875. Every refusal in the table can be found as the
+program compiles, and the order of running, the rule for what a file may
+name and the refusal of cycles were attacked and held. **The rules
+above are amended by these**, each a refusal or perl's own answer:
+
+- **A sub against a class's name** (T861): no sub `N` of a package or
+  class `P` where the program has a class, role or package `P::N`.
+- **`use open`** (T862, T863): in every file of the program or in none,
+  and above the file's first `use Name;`. Then the one flag set as the
+  program starts is perl's answer for every file. **To be confirmed by
+  Stevan**: the other way is perl's own rule, the layer on from the
+  line's place in the order of loading and an `open()`'s layer its
+  file's, carried by the handle. Every other pragma is its file's, as
+  perl has it.
+- **Roles across files** (T864): a method composed into a class keeps
+  the file it was written in, for its lexicals, for what it may name and
+  for its position; so the loader's files and the resolver's scopes are
+  there before D332's composing, or compose carries each method's file.
+  `__PACKAGE__` in a role is the role's name.
+- **`main::f`** (T865) names a sub of package `main`: refused in a file
+  that has a `package` line.
+- **The loader's refusals** (T866 to T869): a `Name.pmc`; an `-I`
+  directory with a directory in it named for a perl version or an
+  architecture; an `-I` directory with a file in it that perl's own
+  preamble loads, compared without case (the list from a run of perl,
+  kept in `names.ts`); an `-I` that is `.`, begins `./` or ends in a
+  slash. A file is found when it is a regular file.
+- **The `die`'s tail** (T870): each line is ended by the runtime's own
+  routine for a message with no newline, so it names a handle being
+  read; the status is 21b's; a `use`'s line is its `;`'s.
+- **`1;`** (T871): a literal `1;` as the last statement of a module, and
+  nothing else of the kind.
+- **A module's lexicals** (T872): those nothing holds when its
+  statements end are dropped then, and their handles closed, before the
+  next file runs.
+- **A package's name** (T873), wherever written: 17a's rule for a
+  class's, and not `main`.
+- **`Name::f(...)` and `\&Name::f`** (T874): of a package's subs alone.
+- **Once by name** (T875); `__PACKAGE__->m` is `Name->m`; `__PACKAGE__`
+  before `=>` or alone in a subscript is refused, perl's being the
+  string.
+- **The harness**: `perl -c` runs a module's statements, so D10's check
+  that a `fault` test compiles is `perl -c` of each file by itself with
+  its `use` lines' modules stubbed, or is dropped for a test with
+  modules and said so; the choice of oracle (a role, `:repr`) reads
+  every file of the test, and `translate.pl` takes each; the modules'
+  directory is copied into the run's at the path the test names; a
+  module called `Warned` is refused, the oracle's own.
 
 ##### Left to 18d, outlined and not proposed
 
