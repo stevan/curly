@@ -1,0 +1,10 @@
+loading Util
+loading Geo::Point
+t/6700-mod-order.lib/Geo/Point.pm 14
+main starts
+10
+6
+2
+Geo::Point
+main
+t/6700-mod-order.pl

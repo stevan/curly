@@ -1,0 +1,2 @@
+t/6773-mod-class-bare-call-in-package.pl:11:16: helper(...) in a class: perl looks it up in the class's package, Kk::helper, and dies there (D178, T422); write Qq::helper(...)
+exit: 1

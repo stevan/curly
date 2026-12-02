@@ -1,0 +1,2 @@
+t/6768-mod-no-such-package.pl:4:5: Nope::f(...): the program has no package Nope (D344): a sub of another package is one of a package line or a package Nope { ... } block of this file or of a file it uses
+exit: 1

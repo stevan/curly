@@ -1,0 +1,2 @@
+t/6772-mod-sub-and-class-name.pl:10:7: class Geo::Point and a sub of the same name: perl calls the sub, and takes what it gives for the class (T407)
+exit: 1

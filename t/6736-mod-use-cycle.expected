@@ -1,0 +1,2 @@
+t/6736-mod-use-cycle.lib/B.pm:3:5: use A: a cycle, A uses B uses A; perl runs one file's statements before the other's subs exist (D344, T858)
+exit: 1

@@ -1,0 +1,2 @@
+t/6769-mod-no-brackets.pl:9:5: 'Q::f' is not in the language; a call of a sub of the program's has brackets: Q::f(...)
+exit: 1

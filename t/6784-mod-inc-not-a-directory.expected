@@ -1,0 +1,2 @@
+t/6784-mod-inc-not-a-directory.pl:1:1: -I t/6784-mod-inc-not-a-directory.lib/nope: not a directory
+exit: 1

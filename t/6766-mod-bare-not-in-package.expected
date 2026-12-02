@@ -1,0 +1,2 @@
+t/6766-mod-bare-not-in-package.pl:5:5: package Q has no sub called helper: perl dies "Undefined subroutine &Q::helper" at the call (T854)
+exit: 1

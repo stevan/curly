@@ -33,7 +33,7 @@
 // (D28: nothing is global). After every call the caller's line is stored
 // again (D34).
 import { NAMES, PRAGMAS, REPRESENTATIONS, infixOp, prefixOp, stepOp } from './names.ts';
-import type { ArrayOp, Binder, CallRef, Chain, Class, Deref, Expr, If, Invoke, Match, Program, Sderef, Sort, Stmt, Sub } from './ast.ts';
+import type { ArrayOp, Binder, CallRef, Chain, Class, Deref, Expr, If, Invoke, Match, Pos, Program, Sderef, Sort, Stmt, Sub } from './ast.ts';
 import type { ClassInfo, ClassReach } from './resolver.ts';
 import { behind } from './shapes.ts';
 import type { Resolution } from './resolver.ts';
@@ -156,7 +156,12 @@ const inCell = (names: Resolution, id: number): boolean => (names.taken.has(id) 
 
 // The C function of function `n` (step 14: a sub with no name has one too).
 // (And a class's, by its number, step 17a: a method's name may be any word.)
-const cFn = (names: Resolution, n: number): string => (names.subs[n - 1]!.anon ? `anon_${n}` : names.subs[n - 1]!.method ? `fn_${n}` : `sub_${names.subs[n - 1]!.name}`);
+// The line a statement names, and with it its file (step 18a): a module's
+// number above the line's 32 bits, which the runtime takes apart again
+// (`rt_line`, `rt_file`). The main file's is the line alone, as it was.
+const lineAt = (p: Pos): number => (p.file ?? 0) * 4294967296 + p.line;
+
+const cFn = (names: Resolution, n: number): string => (names.subs[n - 1]!.anon ? `anon_${n}` : names.subs[n - 1]!.method ? `fn_${n}` : names.subs[n - 1]!.name.includes('::') ? `pkg_${n}` : `sub_${names.subs[n - 1]!.name}`);
 // What a fault calls a sub.
 const label = (s: Sub): string => {
     if (s.anon) return 'an anonymous sub';
@@ -408,7 +413,7 @@ const genBinder = (e: Binder, b: Code, list: string): void => {
     b.out.base = b.values;
     const statements = e.body.slice(0, -1).flatMap(t => genStmt(t, b.out));
     b.out.base = base;
-    b.lines.push(...statements, `cx->line = ${last.pos.line};`);
+    b.lines.push(...statements, `cx->line = ${lineAt(last.pos)};`);
     if (last.kind !== 'do') {
         // A block that ends in a `say`: `true` (D70).
         b.out.base = b.values;
@@ -476,7 +481,7 @@ const genSort = (e: Sort, b: Code, list: string): void => {
     b.out.base = b.values;
     const statements = e.body.slice(0, -1).flatMap(t => genStmt(t, b.out));
     b.out.base = base;
-    b.lines.push(...statements, `cx->line = ${last.pos.line};`);
+    b.lines.push(...statements, `cx->line = ${lineAt(last.pos)};`);
     const answer = genExpr(last.expr, b);
     b.lines.push(`rt_sort_answer(cx, ${so}, ${answer.c});`, ...letGo(b, declared), '}', `rt_sort_end(cx, ${so}, ${list});`,
         ...each.arrays.map(a => `rt_thaw(cx, ${slot(a)});`), ...(frozen ? [`rt_thaw_all(cx, ${frozen});`] : []),
@@ -1215,7 +1220,7 @@ const genArms = (s: If, n: number, out: Out): string[] => {
     // A test's fault names the line of its `if` or `elsif`; under a
     // modifier, the line the statement before it starts on, as perl has
     // it for both.
-    const test = genWhole(arm.test, s.modifier ? s.pos.line : arm.pos.line, out, c => [
+    const test = genWhole(arm.test, s.modifier ? lineAt(s.pos) : lineAt(arm.pos), out, c => [
         `if (${arm.negate ? 'rt_is_false' : 'rt_is_true'}(cx, ${c})) {`,
         ...indent(arm.body.flatMap(t => genStmt(t, out))),
         ...(rest.length ? ['} else {', ...indent(rest), '}'] : ['}']),
@@ -1306,6 +1311,8 @@ const genStmt = (s: Stmt, out: Out): string[] => {
     switch (s.kind) {
     // `use v5.42;` says which language this is; it does nothing at run time.
     case 'use': return [];
+    // Step 18a: read by the loader and the parser.
+    case 'usemod': case 'package': return [];
     // A pragma is the compiler's business, unless the table gives it
     // something to do as the program starts.
     case 'pragma': {
@@ -1324,12 +1331,12 @@ const genStmt = (s: Stmt, out: Out): string[] => {
         // A block of its own keeps each statement's temporaries out of the
         // next one's way: a C compiler is slow over ten thousand locals in
         // one scope.
-        return ['{', ...indent(genListWhole(s.args, s.pos.line, out, c => [`${rt}(cx, ${c});`]).code), '}'];
+        return ['{', ...indent(genListWhole(s.args, lineAt(s.pos), out, c => [`${rt}(cx, ${c});`]).code), '}'];
     }
     // The variables an expression statement declares are the enclosing
     // block's, and come before the C block its temporaries are in.
     case 'do': {
-        const whole = genWhole(s.expr, s.pos.line, out, () => [], 'void');
+        const whole = genWhole(s.expr, lineAt(s.pos), out, () => [], 'void');
         return [...whole.vars, '{', ...indent(whole.code), '}'];
     }
     case 'block': return ['{', ...indent(s.body.flatMap(t => genStmt(t, out))), '}'];
@@ -1349,14 +1356,14 @@ const genStmt = (s: Stmt, out: Out): string[] => {
         // `do { } while` (D253): the block, then the test; nothing jumps
         // to it, so it has no labels.
         if (s.post) {
-            const after = genWhole(s.test, s.pos.line, out, failed);
+            const after = genWhole(s.test, lineAt(s.pos), out, failed);
             return [
                 'for (;;) {',
                 ...indent([...s.body.flatMap(t => genStmt(t, out)), '{', ...indent([...after.vars, ...after.code]), '}']),
                 '}',
             ];
         }
-        const test = genWhole(s.test, s.pos.line, out, failed);
+        const test = genWhole(s.test, lineAt(s.pos), out, failed);
         const id = out.names.loops.get(s);
         return [
             'for (;;) {',
@@ -1369,9 +1376,9 @@ const genStmt = (s: Stmt, out: Out): string[] => {
     // the C block the loop stands in. `next` comes out before the third
     // part, which runs; `last` after the loop, where it doesn't.
     case 'for': {
-        const first = genParts(s.first, s.pos.line, out);
-        const test = s.test === undefined ? [] : genWhole(s.test, s.pos.line, out, c => [`if (rt_is_false(cx, ${c})) break;`]).code;
-        const each = genParts(s.each, s.pos.line, out);
+        const first = genParts(s.first, lineAt(s.pos), out);
+        const test = s.test === undefined ? [] : genWhole(s.test, lineAt(s.pos), out, c => [`if (rt_is_false(cx, ${c})) break;`]).code;
+        const each = genParts(s.each, lineAt(s.pos), out);
         const id = out.names.loops.get(s);
         return [
             '{',
@@ -1404,7 +1411,7 @@ const genStmt = (s: Stmt, out: Out): string[] => {
         const id = out.names.loops.get(s);
         const each = out.names.each.get(s);
         if (id === undefined || each === undefined) throw new Error('a foreach was not resolved');
-        const b: Code = { vars: [], decls: [], lines: [], temps: 0, values: out.base, out, strings: out.strings, names: out.names, frame: out.frame, fn: out.fn, line: s.pos.line };
+        const b: Code = { vars: [], decls: [], lines: [], temps: 0, values: out.base, out, strings: out.strings, names: out.names, frame: out.frame, fn: out.fn, line: lineAt(s.pos) };
         const slot = (decl: number): string => slotOfId(out.names, out.fn, decl);
         const x = slot(out.names.of.get(s.var)!);
         // A variable a sub with no name takes is a new cell each time round,
@@ -1432,7 +1439,7 @@ const genStmt = (s: Stmt, out: Out): string[] => {
         return [
             '{',
             ...indent([
-                `cx->line = ${s.pos.line};`,
+                `cx->line = ${lineAt(s.pos)};`,
                 `int64_t at_${id} = 0, end_${id} RT_UNUSED = 0;`,
                 `int go_${id} RT_UNUSED = 0;`,
                 ...b.decls, ...b.lines,
@@ -1462,7 +1469,7 @@ const genStmt = (s: Stmt, out: Out): string[] => {
     // matches). On the jump the `try` is closed already, and the catch's
     // variable is what was thrown, before anything can allocate.
     case 'try': {
-        const t = `try_${s.pos.line}_${s.pos.col}`;
+        const t = `try_${lineAt(s.pos)}_${s.pos.col}`;
         const id = out.names.of.get(s.var);
         if (id === undefined) throw new Error('a catch was not resolved');
         const v = `${out.names.owner[id] === out.fn ? 'f' : 'g'}[${out.names.slots[id]}]`;
@@ -1490,16 +1497,16 @@ const genStmt = (s: Stmt, out: Out): string[] => {
     // `exit` (step 21a, D217): the process ends there, and nothing is
     // given back or thawed.
     case 'exit':
-        if (s.value === undefined) return ['{', ...indent([`cx->line = ${s.pos.line};`, 'rt_exit(cx, rt_int(0));']), '}'];
+        if (s.value === undefined) return ['{', ...indent([`cx->line = ${lineAt(s.pos)};`, 'rt_exit(cx, rt_int(0));']), '}'];
     {
-        const whole = genWhole(s.value, s.pos.line, out, c => [`rt_exit(cx, ${c});`]);
+        const whole = genWhole(s.value, lineAt(s.pos), out, c => [`rt_exit(cx, ${c});`]);
         return [...whole.vars, '{', ...indent(whole.code), '}'];
     }
     case 'return': {
         if (s.value === undefined) {
-            return ['{', ...indent([`cx->line = ${s.pos.line};`, 'r = want == RT_LIST ? rt_absent() : rt_undef();', ...leaving(out), 'goto done;']), '}'];
+            return ['{', ...indent([`cx->line = ${lineAt(s.pos)};`, 'r = want == RT_LIST ? rt_absent() : rt_undef();', ...leaving(out), 'goto done;']), '}'];
         }
-        return ['{', ...indent(genGiven(s.value, s.pos.line, out, [...leaving(out), 'goto done;'])), '}'];
+        return ['{', ...indent(genGiven(s.value, lineAt(s.pos), out, [...leaving(out), 'goto done;'])), '}'];
     }
     }
 };
@@ -1543,7 +1550,7 @@ const genSub = (s: Sub, fn: number, strings: string[], names: Resolution): strin
         } else if (p.default === undefined) {
             // `$=`: an argument that may be left out, and names nothing.
         } else {
-            const fallback = genWhole(p.default, p.pos.line, out, c => (slot === undefined ? [] : [`${slot} = ${c};`])).code;
+            const fallback = genWhole(p.default, lineAt(p.pos), out, c => (slot === undefined ? [] : [`${slot} = ${c};`])).code;
             lines.push(`if (${given}) {`, ...indent(copy), '} else {', ...indent(fallback), '}', ...cell);
         }
     }
@@ -1562,20 +1569,20 @@ const genSub = (s: Sub, fn: number, strings: string[], names: Resolution): strin
         // An empty method with no signature gives perl 5.42 the object
         // and every argument back where a list is wanted, and undef where
         // one value is (T731, D301): a fault for the list.
-        lines.push('if (want == RT_LIST) {', `    cx->line = ${s.pos.line};`, `    rt_fault_sub(cx, ${name}, RT_EMPTY_METHOD);`, '}');
+        lines.push('if (want == RT_LIST) {', `    cx->line = ${lineAt(s.pos)};`, `    rt_fault_sub(cx, ${name}, RT_EMPTY_METHOD);`, '}');
     } else if (last === undefined) {
         lines.push('if (want == RT_LIST) r = rt_absent();');
     } else if (listAssigned) {
-        lines.push(`if (want != RT_VOID) {`, `    cx->line = ${last.pos.line};`, `    rt_fault_sub(cx, ${name}, RT_NO_VALUE);`, '}');
+        lines.push(`if (want != RT_VOID) {`, `    cx->line = ${lineAt(last.pos)};`, `    rt_fault_sub(cx, ${name}, RT_NO_VALUE);`, '}');
     } else if (last.kind === 'do' && listy(last.expr)) {
-        lines.push('{', ...indent(genGiven(last.expr, last.pos.line, out, [])), '}');
+        lines.push('{', ...indent(genGiven(last.expr, lineAt(last.pos), out, [])), '}');
     } else if (last.kind === 'do') {
-        const whole = genWhole(last.expr, last.pos.line, out, c => [`r = ${c};`], 'pass');
+        const whole = genWhole(last.expr, lineAt(last.pos), out, c => [`r = ${c};`], 'pass');
         lines.push(...whole.vars, '{', ...indent(whole.code), '}');
     } else if (last.kind === 'call') {
         lines.push('r = rt_bool(1);');
     } else if (last.kind !== 'return') {
-        lines.push(`if (want != RT_VOID) {`, `    cx->line = ${last.pos.line};`, `    rt_fault_sub(cx, ${name}, RT_NO_VALUE);`, '}');
+        lines.push(`if (want != RT_VOID) {`, `    cx->line = ${lineAt(last.pos)};`, `    rt_fault_sub(cx, ${name}, RT_NO_VALUE);`, '}');
     }
     return closeSub(s, fn, names, out, lines);
 };
@@ -1626,7 +1633,7 @@ const genInit = (s: Sub, fn: number, out: Out, lines: string[]): string[] => {
     let param = 0;
     for (const { field, index } of info.fields) {
         const place = `RT_FIELD(${selfValue(names, fn)}, ${index})`;
-        const line = field.pos.line;
+        const line = lineAt(field.pos);
         const v = field.var;
         if (v.kind === 'my') {
             const fallback = field.default === undefined ? [`${place} = rt_undef();`] : genWhole(field.default, line, out, c => [`${place} = ${c};`]).code;
@@ -1755,7 +1762,24 @@ export const generate = (program: Program, names: Resolution, file: string): str
             ...[...info.methods].map(([m, fn]) => `    rt_class_method(cx, ${at}, ${names.methodIds.get(m)}, ${cFn(names, fn)});`),
             ...info.does.map(r => `    rt_class_does(cx, ${at}, f[${names.slots[names.classes[r]!.roleSlot]}]);`)];
     });
-    const body = program.body.flatMap(s => genStmt(s, out));
+    // Step 18a: each file's statements in the loader's order, a module's
+    // under the `use` lines that led to it (T855), and when they end the
+    // variables of its top level that no sub names are let go, as perl
+    // lets a file's go when it has been loaded (T872), so that a handle
+    // one of them held is closed.
+    const fileList = program.files ?? [];
+    const uses: string[] = [];
+    const body = fileList.length === 0 ? program.body.flatMap(s => genStmt(s, out))
+        : fileList.map((f, k) => ({ f, k })).sort((x, y) => x.f.from - y.f.from).flatMap(({ f, k }) => {
+            const own = program.body.slice(f.from, f.to).flatMap(s => genStmt(s, out));
+            if (k === 0) return ['rt_uses(cx, NULL, 0);', ...own];
+            uses.push(`static const int64_t uses_${k}[] = { ${f.chain.map(lineAt).join(', ')} };`);
+            const dropped = (names.dropped.get(k) ?? []).map(id => `f[${names.slots[id]}] = rt_undef();`);
+            return [`rt_uses(cx, uses_${k}, ${f.chain.length});`, ...own, ...dropped,
+                // (Only the file's variables hold anything then: no
+                // temporary of a statement that has ended does.)
+                ...(dropped.length ? [`frame.live = ${names.file}; frame.top = ${names.frames[0]};`, 'rt_collect(cx);', 'frame.top = 0;'] : [])];
+        });
     // A frame has a slot at least: C has no array of none.
     const slots = Math.max(1, names.frames[0]! + out.frame.temporaries);
     return [
@@ -1768,6 +1792,7 @@ export const generate = (program: Program, names: Resolution, file: string): str
         '',
         ...out.strings,
         ...(out.strings.length ? [''] : []),
+        ...(fileList.length ? [`static const char *const curly_files[] = { ${fileList.map(f => cString(f.path)).join(', ')} };`, ...uses, ''] : []),
         ...names.subs.map((_, n) => `${prototype(names, n + 1)};`),
         ...names.classes.map((_, c) => `static rt_value new_${c}(rt_ctx *cx, int want, int64_t argc, rt_value **argv, rt_value *flat, rt_value *self);`),
         ...(names.subs.length ? [''] : []),
@@ -1778,6 +1803,7 @@ export const generate = (program: Program, names: Resolution, file: string): str
         '    rt_frame frame;',
         `    rt_enter(cx, &frame, f, ${slots});`,
         `    frame.base = ${names.frames[0]};`,
+        ...(fileList.length ? ['    rt_files(cx, curly_files);'] : []),
         // The file's variables: undef before anything runs, a sub
         // included, and reached by the subs through the context (T134).
         ...names.names.flatMap((_, id) => (names.owner[id] === 0 && names.slots[id]! < names.file && isFileSlot(names, id)

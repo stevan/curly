@@ -152,6 +152,9 @@ export const NAMES: ReadonlyMap<string, Name> = new Map<string, Name>([
     // literal it is, the token's own line and the program's path.
     ['__LINE__', { kind: 'constant', c: '' }],
     ['__FILE__', { kind: 'constant', c: '' }],
+    // `__PACKAGE__` (step 18a): the package or the class it stands in, a
+    // string the parser knows.
+    ['__PACKAGE__', { kind: 'constant', c: '' }],
     ['my', { kind: 'my' }],
     ['if', { kind: 'if' }],
     ['unless', { kind: 'if', unless: true }],
@@ -365,6 +368,18 @@ export const METHOD_RESERVED: ReadonlySet<string> = new Set([
 // 2026-11-27, walking %main:: after the preamble; those that begin with a
 // capital, the rest being refused by the capital a class's name begins
 // with.
+// The files of perl's own that a program's preamble loads (step 18a, T868):
+// `%INC` after every pragma D16 allows, a class, a `try`, a pattern with
+// `\\p{}`, a failed `open`, `uc` and `fc`; run under perl 5.42.0 and under
+// the roles perl, 2026-12-02. `-I` comes before perl's own directories, so
+// a file of the program's at one of these paths is the one perl loads; on
+// a file system that ignores case, `Open.pm` is `open.pm`.
+export const PREAMBLE_FILES: readonly string[] = [
+    'Carp.pm', 'Encode.pm', 'Encode/Alias.pm', 'Encode/Config.pm', 'Encode/Encoding.pm', 'Encode/MIME/Name.pm', 'Exporter.pm', 'Fcntl.pm',
+    'PerlIO.pm', 'PerlIO/encoding.pm', 'Storable.pm', 'XSLoader.pm', 'bytes.pm', 'constant.pm', 'experimental.pm', 'feature.pm', 'open.pm',
+    'overloading.pm', 'parent.pm', 'strict.pm', 'utf8.pm', 'version.pm', 'version/regex.pm', 'warnings.pm', 'warnings/register.pm',
+];
+
 export const HELD_PACKAGES: ReadonlySet<string> = new Set([
     'CORE', 'Carp', 'DB', 'DynaLoader', 'Encode', 'Exporter', 'ExtUtils', 'Fcntl', 'IO', 'Internals', 'Log', 'PerlIO',
     'Regexp', 'Storable', 'Tie', 'UNIVERSAL', 'XSLoader', 'SUPER',

@@ -118,14 +118,33 @@ def has_repr(path):
     except (OSError, UnicodeDecodeError):
         return False
 
+def inc_dirs(path):
+    """A test's `# inc:` directories (step 18a, D344): where its own
+    modules are, from the repository's root, given to the compiler and to
+    perl as -I."""
+    try:
+        return words(headers(path).get('inc', ''))
+    except (OSError, ValueError):
+        return []
+
+def inc_flags(path):
+    return [x for d in inc_dirs(path) for x in ('-I', d)]
+
+def module_files(path):
+    """Every file under a test's `# inc:` directories."""
+    return sorted(os.path.join(at, f) for d in inc_dirs(path) for at, _, fs in os.walk(d) for f in fs)
+
 def oracle_for(path):
     """The perl that referees a test: the roles perl when it declares a
-    role (D334), perl 5.42 otherwise."""
-    try:
-        text = open(path, encoding='utf-8').read()
-    except (OSError, UnicodeDecodeError):
-        return PERL
-    return PERL_ROLES if ROLE_DECLARED.search(text) else PERL
+    role (D334), in its own file or in a module of its `# inc:`
+    directories (step 18a); perl 5.42 otherwise."""
+    for p in [path, *module_files(path)]:
+        try:
+            if ROLE_DECLARED.search(open(p, encoding='utf-8').read()):
+                return PERL_ROLES
+        except (OSError, UnicodeDecodeError):
+            pass
+    return PERL
 # Eight seeds of the full 256 bits. PERL_HASH_SEED=1 to 8 look like eight
 # and are nearly one: a short seed sets the first byte and leaves the rest
 # zero, and the part of perl's hash function that short keys go through
@@ -325,6 +344,12 @@ def run_dir(path, hdr):
         if not os.path.isabs(path) and os.path.exists(path):
             os.makedirs(os.path.join(d, os.path.dirname(path)), exist_ok=True)
             shutil.copyfile(path, os.path.join(d, path))
+        # (Its modules' directories too, at the paths the test names them
+        # by, so that perl spells each module's file as the compiler does:
+        # step 18a.)
+        for inc in words(hdr.get('inc', '')):
+            if not os.path.isabs(inc) and os.path.isdir(inc):
+                shutil.copytree(inc, os.path.join(d, inc), dirs_exist_ok=True)
         for name, text in hdr.get('files', {}).items():
             open(os.path.join(d, name), 'wb').write(printf_b(text))
         yield d
@@ -362,7 +387,7 @@ def run_perl(flags, path, hdr, seed, limit):
     perl = shutil_which(oracle_for(path))
     with run_dir(path, hdr) as d:
         if not has_repr(path):
-            return run_capped([perl, *flags, path, *words(hdr.get('args', ''))], env, printf_b(hdr.get('stdin', '')), limit, cwd=d)
+            return run_capped([perl, *flags, *inc_flags(path), path, *words(hdr.get('args', ''))], env, printf_b(hdr.get('stdin', '')), limit, cwd=d)
         # (D338: translated, by perl 5.42, outside the run's directory so
         # that a test that lists it sees its own files; a `#line` keeps the
         # test's path in every message. A translation refused is the run.)
@@ -710,6 +735,22 @@ def perl_compiles(path, hdr, limit, silent):
     """Why `perl -c` isn't satisfied, or None. `silent`: not a word on
     stderr but perl's own `syntax OK` (a warning while compiling is a
     refusal, D15)."""
+    # A program with modules (step 18a): `perl -c` runs each module's
+    # statements, a `use` being run as its line is compiled, so what they
+    # print, and a die or an exit of theirs, would be taken for perl's
+    # word on the syntax. Such a test is run instead, with perl's own
+    # warnings marked: it compiles when perl does not say it didn't, and
+    # in silence when no warning is perl's.
+    if inc_dirs(path):
+        r = run_perl(['-I' + os.path.join(ROOT, 't', 'oracle'), '-MWarned'], path, hdr, SEEDS[0], limit)
+        if r is None:
+            return f'perl did not finish in {limit} seconds'
+        for said in (b'syntax error', b'compilation errors', b"Can't locate ", b'did not return a true value', b'Global symbol '):
+            if said in r.stderr:
+                return f'perl does not compile it: {clip(r.stderr)}'
+        if silent and b'PERL WARNED: ' in r.stderr:
+            return f'perl does not compile it in silence: {clip(r.stderr)}'
+        return None
     r = run_perl(['-c'], path, hdr, 1, limit)
     if r is None:
         return f'perl -c did not finish in {limit} seconds'
@@ -765,7 +806,7 @@ def program_stdout(path, hdr, errors=False):
         return (None, open(stood, 'rb').read(), warned) if errors else (None, open(stood, 'rb').read())
     os.makedirs('build/oracle', exist_ok=True)
     binary = 'build/oracle/' + os.path.basename(path)[:-len(EXT)]
-    c = subprocess.run(['node', 'bin/curlyc.ts', '-o', binary, path], capture_output=True)
+    c = subprocess.run(['node', 'bin/curlyc.ts', *inc_flags(path), '-o', binary, path], capture_output=True)
     if c.returncode != 0:
         return f'it does not compile: {clip(c.stderr)}', None
     env = program_environment(hdr)
@@ -800,13 +841,21 @@ def oracle_kind(path, hdr, write):
         return [f'unknown kind: {kind}']
     if kind == 'new':
         return []
+    # (A refusal or a fault in a module names the module's file: step 18a.)
+    sources = [path, *[f for f in module_files(path) if f.endswith('.pm')]]
+    for f in module_files(path):
+        try:
+            if REPR_DECLARED.search(open(f, encoding='utf-8').read()):
+                return [f'{f} has a class with :repr: the referee of representations translates one file, the test\'s own (D338)']
+        except (OSError, UnicodeDecodeError):
+            pass
     if kind == 'refused':
-        shape = re.escape(path).encode() + rb':([1-9]\d*):[1-9]\d*: [!-~][ -~]*\nexit: 1\n'
-        m = re.fullmatch(shape, expected or b'')
-        lines = open(path, 'rb').read().count(b'\n') + 1
-        if not m or int(m.group(1)) > lines:
-            return [f'the .expected is not `{path}:LINE:COL: message`, at a line the file has, and `exit: 1`']
-        return []
+        for src in sources:
+            shape = re.escape(src).encode() + rb':([1-9]\d*):[1-9]\d*: [!-~][ -~]*\nexit: 1\n'
+            m = re.fullmatch(shape, expected or b'')
+            if m and int(m.group(1)) <= open(src, 'rb').read().count(b'\n') + 1:
+                return []
+        return [f'the .expected is not `{path}:LINE:COL: message`, at a line the file has, and `exit: 1`']
 
     shown = hash_order_shown(path)
     if shown:
@@ -836,7 +885,7 @@ def oracle_kind(path, hdr, write):
     problem, printed, warned = program_stdout(path, hdr, errors=True)
     if problem:
         return [problem]
-    shape = re.escape(printed + warned) + rb'fault: [^\n]+ at ' + re.escape(path).encode() + rb' line \d+\.\nexit: 1\n'
+    shape = re.escape(printed + warned) + rb'fault: [^\n]+ at (?:' + b'|'.join(re.escape(s).encode() for s in sources) + rb') line \d+\.\nexit: 1\n'
     if expected is None or not re.fullmatch(shape, expected):
         return [f'the .expected is not what the program printed, then wrote to stderr, `fault: MESSAGE at {path} line N.` and `exit: 1`']
     for seed in SEEDS:

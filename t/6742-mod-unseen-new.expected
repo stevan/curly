@@ -1,0 +1,2 @@
+t/6742-mod-unseen-new.pl:7:9: Base->new: it is declared in t/6742-mod-unseen-new.lib/B.pm, which the main file does not use itself; a file names what it and the files it uses declare (D344): say the use at its top
+exit: 1

@@ -1,0 +1,2 @@
+t/6760-mod-package-block-my.pl:5:5: 'my' in package A { ... }: the block holds subs and nothing else (D344)
+exit: 1

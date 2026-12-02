@@ -1,0 +1,2 @@
+t/6735-mod-use-warned.pl:5:5: use Warned: the name is the oracle's own, for the module that marks perl's warnings
+exit: 1

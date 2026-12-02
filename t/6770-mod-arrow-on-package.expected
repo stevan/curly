@@ -1,0 +1,2 @@
+t/6770-mod-arrow-on-package.pl:9:8: Q->f: the program has no class called Q; Q is a package, whose subs are called Q::f(...) (D19, T854)
+exit: 1

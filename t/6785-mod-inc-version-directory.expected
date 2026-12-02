@@ -1,0 +1,2 @@
+t/6785-mod-inc-version-directory.pl:1:1: -I t/6785-mod-inc-version-directory.lib: it holds a directory 5.42.0, named as perl names a version's or a machine's, which perl searches before t/6785-mod-inc-version-directory.lib itself (T867)
+exit: 1

@@ -1,0 +1,2 @@
+t/6728-mod-use-below.pl:6:1: use M below a statement: perl loads the module before the first statement of the file wherever the line stands (T849); it goes at the top, with the pragmas (D344)
+exit: 1

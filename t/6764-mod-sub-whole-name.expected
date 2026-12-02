@@ -1,0 +1,2 @@
+t/6764-mod-sub-whole-name.pl:4:5: sub A::f: a sub of another package is not in the language (D19): a sub has a plain name, and its package is the file's package line's or the package NAME { } block it stands in
+exit: 1

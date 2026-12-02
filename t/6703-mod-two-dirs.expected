@@ -1,0 +1,4 @@
+t/6703-mod-two-dirs.lib/a/M.pm
+t/6703-mod-two-dirs.lib/b/N.pm
+a n
+t/6703-mod-two-dirs.pl

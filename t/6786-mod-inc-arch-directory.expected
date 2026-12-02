@@ -1,0 +1,2 @@
+t/6786-mod-inc-arch-directory.pl:1:1: -I t/6786-mod-inc-arch-directory.lib: it holds a directory x86_64-linux, named as perl names a version's or a machine's, which perl searches before t/6786-mod-inc-arch-directory.lib itself (T867)
+exit: 1

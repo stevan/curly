@@ -1,0 +1,2 @@
+t/6763-mod-sub-twice-in-package.pl:8:9: a second sub called A::f: perl warns that it is redefined, and takes this one
+exit: 1
