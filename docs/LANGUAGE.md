@@ -3222,11 +3222,19 @@ which is what perl needs and does not check.
 **`__PACKAGE__`** is the name of the package it stands in, a string
 fixed as the program compiles: `main`, the file's package, a block's,
 and in a class or a role the class's or the role's. `__PACKAGE__->m` is
-refused; `__CLASS__` is the class of the object.
+refused; `__CLASS__` is the class of the object. At the top level of a
+module that has no package line it is refused: perl compiles such a file
+in the package of whichever `use` loads it first, so the name would be
+another file's.
 
 **A role's method keeps its file.** A role declared in one file and
 done by a class of another reads its own file's variables, calls what
-its own file uses, and names its own file and lines in a `die`.
+its own file uses, and names its own file and lines in a `die`. One
+shape is refused: a class that does such a role after other fields, its
+parent's or an earlier role's, where the role's code reads a variable of
+the role's file. The roles perl loses the variable there. Name the role
+first in `:does`, or read the variable through a sub of the role's
+file.
 
 **`use open ':std', ':encoding(UTF-8)';`** is said by every file of a
 program or by none, and stands above a file's first `use` of a module.

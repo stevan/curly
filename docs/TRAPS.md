@@ -1375,7 +1375,17 @@ programs held to perl, 2026-12-02; each rerun by the builder.
 | T877 | `-I lib` with `lib/Encode/ConfigLocal.pm`, `lib/Log/Agent.pm` or `lib/strict.pmc`, each printing its name; the program D39's `use open` line and a `say` | Each is loaded, before `main`: Encode::Config and Storable try the first two and `%INC` never showed them, and a `.pmc` is run for any `.pm` | 18a | The two join the list of the preamble's files, with `Errno.pm`, `Config.pm` and `File/Glob.pm`, which constructs refused today look for; each file's `.pmc` is refused as the file is |
 | T878 | `M0.pm` to `M999.pm`, each using the next, and `use M0;` | `Too many nested BEGIN blocks, maximum of 1000 allowed at lib/M999.pm line 1.`, and the tail; 999 deep runs | 18a | Refused: the thousandth `use` inside a `use` |
 
-## The checks themselves
+## Found by the fuzzer of modules
+
+`briefs/fuzz/modgen.py` and `modrun.py`, 2026-12-02: programs of several
+files, generated and mutated, held to perl. Each reduced and rerun by
+hand.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T879 | `main.pl`: `use Early; package App; use Bare;`; `Early.pm` and `Bare.pm`, neither with a package line, each `say __PACKAGE__`; `Bare.pm` calling a bare `helper()` | `Early: main`, `Bare: App`, and `Undefined subroutine &App::helper called at lib/Bare.pm`: a module with no package line is compiled in the package of the `use` that first loads it, the using file's when the line stands below its package line | 18a | Refused: `__PACKAGE__` at the top level of a module with no package line (in a class, a role or a package block it is theirs). A bare call there was refused already, the module naming nothing of the main file's |
+| T880 | `R.pm`: `my $count = 14; role R { field $rk = 9; method m($x) { $count = $count + $rk; $count } }`; main: `class Impl { field $z = 1; } class Thing :isa(Impl) :does(R) { }`, `Thing->new->m(1)`; the same with `:does(Q, R)` for a role `Q` with a field; with `field $rk = $count` (the roles perl) | `Variable "$count" is not available at main.pl line 5.`, `Use of uninitialized value $count in addition (+)`, and `9` where one file gives `23`. With the role's fields first in the class (`:does(R, Q)`, no parent's fields, the class's own after), `23`; with no field in the role, `15`; read through a sub of the role's file, `23`; all in one file, `23` | 18a | Refused: a class that does a role of another file whose fields stand after others in it, where the role's code reads a variable of its file. The roles perl compiles the role's code again when its fields' places move, and the role's file has been loaded and left by then: **a defect of the roles perl**, which mending would give back (D348) |
+
 
 - A `fault` test that perl can't compile passes a check that only
   compares stdout, whenever nothing was printed first. Hence `perl -c`

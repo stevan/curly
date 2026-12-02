@@ -3081,6 +3081,30 @@ ships with is a question for later, with step 23's prelude, and no step
 yet. Rejected for now: `builtin::export_lexically` in one spelling, next
 (18a's outline of 18d, which stands as the outline).
 
+**D348. What the fuzzer of modules found, and the two refusals that
+answer it.** *(The builder's recommendations, under Stevan's standing
+instruction of 2026-11-27; his to overturn, and the second is a question
+for him.)* (a) `__PACKAGE__` at the top level of a module with no package
+line is refused (T879): perl compiles such a file in the package of the
+`use` that first loads it, so the name is the using file's, and which
+file that is depends on the order of loading. Rejected: perl's answer,
+worked out by the loader (it would make the whole of such a file's code
+the using package's, bare calls and all, for a file that is written as
+if it had no package). In a class, a role or a package block of such a
+module the name is theirs, as it was. (b) A class that does a role of
+another file is refused when the role's fields stand after other fields
+in the class, a parent's or an earlier role's, and the role's code reads
+a variable of its own file (T880). The roles perl compiles the role's
+code again for such a class and has lost the file's variables by then:
+it warns `Variable "$count" is not available` and reads undef, where the
+same program in one file reads the variable. The language did what one
+file does, which was WRONG against the referee. **For Stevan**: this
+reads as a defect of the roles perl, not a meaning to keep; mended there
+(as D336 mended composition), the refusal goes and the tests of it
+become `same` tests. Until then: do the role first, or read the variable
+through a sub of the role's file, both of which the roles perl gets
+right.
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of
