@@ -1,0 +1,2 @@
+t/6939-mod-import-list-worked-out.pl:5:10: use Test and '@ARGV': the names of an import are written out, use Test qw(a b); or use Test 'a', 'b'; perl works any list out as it compiles, and nothing runs then here (D350)
+exit: 1

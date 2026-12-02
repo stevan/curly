@@ -41,7 +41,7 @@ t('import-own-call', 'same', 'D350: a module calls its own export by its bare na
   V + 'use Ev qw(even);\nsay even(10) ? "even" : "odd";\nsay even(7) ? "even" : "odd";\n',
   {'Ev.pm': V + 'package Ev;\nsub odd ($n) {\n    return $n == 0 ? 0 : even($n - 1);\n}\nsub even :export ($n) {\n    return $n == 0 ? 1 : odd($n - 1);\n}\n1;\n'})
 t('import-closure', 'same', 'D350: an export closes over its file\'s variables, and gives back a sub that does.',
-  V + 'use Counter qw(counter total);\nmy $a = counter(10);\nmy $b = counter(100);\nsay $a->();\nsay $a->();\nsay $b->();\nsay total();\n',
+  V + 'use Counter qw(counter total);\nmy $c1 = counter(10);\nmy $c2 = counter(100);\nsay $c1->();\nsay $c1->();\nsay $c2->();\nsay total();\n',
   {'Counter.pm': V + 'package Counter;\nmy $made = 0;\nsub counter :export ($from) {\n    $made++;\n    my $n = $from;\n    return sub () {\n        $n++;\n        return $n;\n    };\n}\nsub total :export () {\n    return $made;\n}\n1;\n'})
 t('import-nested-name', 'same', 'D350: a module two names deep; the import is its last package\'s sub.',
   V + 'use Geo::Calc qw(area);\nsay area(3, 4);\nsay Geo::Calc::area(1, 1);\n',
@@ -75,7 +75,7 @@ r('import-list-worked-out', 'perl works the list out as it compiles the line: no
 r('import-tag', 'The referee dies: ":all" is not exported by Test; Exporter\'s tags are not the language\'s.',
   V + 'use Test qw(:all);\n', 'qw', "use Test with ':all' in its list: an import is a sub's plain name (D350); a sigil, a tag or another package's name is Exporter's, which is not in the language (D19)", TEST)
 r('export-no-blank', 'T882: perl reads ($x) as the attribute\'s argument, and the sub has no signature: Global symbol "$x" requires explicit package name; with no $x in the body, Invalid CODE attribute: export($x).',
-  V + 'use Tight qw(f);\n', '(', "sub f :export hard against a bracket: perl reads the signature as the attribute's argument (T882); a blank stands between them, sub f :export (...) { ... }",
+  V + 'use Tight qw(f);\n', '(', ":export hard against a bracket: perl reads the signature as the attribute's argument (T882); a blank stands between them, sub f :export (...) { ... }",
   {'Tight.pm': V + 'package Tight;\nsub f :export($x) {\n    return $x;\n}\n1;\n'}, where='Tight.pm')
 r('export-main-file', 'Nothing uses the main file; under the referee the attribute is taken and does nothing.',
   V + 'sub f :export ($x) {\n    return $x;\n}\n', 'export', 'sub f :export in the main file: a sub is exported by a module, a file that a use Name; loads (D350)')

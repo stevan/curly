@@ -1,0 +1,2 @@
+t/6931-mod-import-not-marked.pl:5:10: use Test with hidden in its list: sub hidden of Test is not marked :export (D350); mark it, or call it Test::hidden(...)
+exit: 1

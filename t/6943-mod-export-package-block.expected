@@ -1,0 +1,2 @@
+t/6943-mod-export-package-block.lib/Two.pm:4:12: sub b :export in package Three: use Two qw(b); asks package Two, the file's own by its package line, and perl does not find it in another (D350, T883)
+exit: 1

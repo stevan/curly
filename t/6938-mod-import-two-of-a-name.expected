@@ -1,0 +1,2 @@
+t/6938-mod-import-two-of-a-name.pl:6:11: ok imported from Other and from Test: perl takes the later one, silently (D350); a name is imported once
+exit: 1

@@ -1,0 +1,2 @@
+t/6947-mod-export-other-attribute.lib/At.pm:3:8: :method is not an attribute the language has on a sub: :export (D350, D165)
+exit: 1

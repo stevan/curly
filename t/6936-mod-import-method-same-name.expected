@@ -1,0 +1,2 @@
+t/6936-mod-import-method-same-name.pl:8:12: method ok in a file that imports Test::ok: perl takes it for a new body of the import, in this file alone, and makes no method of the package (D350, T881); one of them has another name
+exit: 1
