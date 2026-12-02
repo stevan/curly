@@ -35,10 +35,10 @@ RTH = 'runtime/rt.h'
 MUTATIONS = [
     # ---- the loader
     ('a module runs before what it uses', LOAD, "            visit(mod);\n            loading.pop();\n            chain.pop();\n            order.push(mod);", "            order.push(mod);\n            visit(mod);\n            loading.pop();\n            chain.pop();"),
-    ('the last -I directory wins', LOAD, "        for (const dir of incs) {\n            // perl runs NAME.pmc", "        for (const dir of [...incs].reverse()) {\n            // perl runs NAME.pmc"),
+    ('the last -I directory wins', LOAD, "    for (const dir of incs) {\n        // perl runs NAME.pmc", "    for (const dir of [...incs].reverse()) {\n        // perl runs NAME.pmc"),
     ('a .pmc is passed over', LOAD, "if (fs.kind(`${dir}/${rel}c`) !== undefined) refuse(", "if (false) refuse("),
     ('a cycle is taken', LOAD, "if (loading.includes(u.name)) refuse(", "if (false) refuse("),
-    ('Warned is a module', LOAD, "if (u.name === 'Warned') refuse(", "if (false) refuse("),
+    ('Warned is a module', LOAD, "if (name === 'Warned') refuse(", "if (false) refuse("),
     ('a package line of another name', LOAD, "if (s.kind === 'package' && !s.block && s.name !== mod.name) refuse(", "if (false) refuse("),
     ('a module\'s sub with no package', LOAD, "if (s.kind === 'sub' && !s.name.includes('::')) refuse(", "if (false) refuse("),
     ('use open in some files', LOAD, "            if (open === undefined) refuse(", "            if (false) refuse("),
@@ -47,7 +47,7 @@ MUTATIONS = [
     ('the tail names the use, not its semicolon', LOAD, "chain: [...chain, u.semi] };", "chain: [...chain, u.named] };"),
     ('the tail is the innermost use alone', LOAD, "chain: [...chain, u.semi] };", "chain: [u.semi] };"),
     ('a module seen again is not one the file uses', LOAD, "                if (!file.uses.includes(seen.id)) file.uses.push(seen.id);\n", ""),
-    ('a file is named by its module\'s name', LOAD, "            if (fs.kind(`${dir}/${rel}`) === 'file') return `${dir}/${rel}`;", "            if (fs.kind(`${dir}/${rel}`) === 'file') return rel;"),
+    ('a file is named by its module\'s name', LOAD, "        if (fs.kind(`${dir}/${rel}`) === 'file') return `${dir}/${rel}`;", "        if (fs.kind(`${dir}/${rel}`) === 'file') return rel;"),
     ('-I ./lib is taken', LOAD, "dir.startsWith('./') || ", ""),
     ('-I lib/ is taken', LOAD, " || dir.endsWith('/')", ""),
     ('-I of no directory is passed over', LOAD, "    if (fs.kind(dir) !== 'dir') return `-I ${dir}: not a directory`;", "    if (fs.kind(dir) !== 'dir') return undefined;"),

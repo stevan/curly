@@ -31,6 +31,10 @@ export type Files = {
     read: (path: string) => { text: string } | { bad: { line: number; col: number } };
 };
 
+// No file system at all: for a front that reads one file and is given no
+// `-I` (the census's, the fuzzer's), where every `use Name;` finds nothing.
+export const NO_FILES: Files = { kind: () => undefined, list: () => [], read: () => ({ bad: { line: 1, col: 1 } }) };
+
 // What is wrong with an `-I` directory as it is written or as it stands,
 // if anything: a message for the driver, which stops with it.
 export const incFault = (dir: string, fs: Files): string | undefined => {
@@ -56,6 +60,23 @@ export const incFault = (dir: string, fs: Files): string | undefined => {
         if (found) return `-I ${dir}: it holds ${at}, and perl's own preamble loads ${path}, looking under -I first (T868)`;
     }
     return undefined;
+};
+
+// Where a module's file is: `Name::Part` is `Name/Part.pm` under the first
+// `-I` directory that has it (T857); a refusal when none has. The parser
+// asks this at the `use` line too, so that a module that is not there is
+// what is refused, and not something further down that follows from it.
+export const locate = (incs: readonly string[], fs: Files) => (name: string, at: Pos): string => {
+    const rel = name.split('::').join('/') + '.pm';
+    // The oracle's own module, which its marked run loads (D15).
+    if (name === 'Warned') refuse('use Warned: the name is the oracle\'s own, for the module that marks perl\'s warnings', at);
+    for (const dir of incs) {
+        // perl runs NAME.pmc in NAME.pm's place, from the first
+        // directory that has either (T866).
+        if (fs.kind(`${dir}/${rel}c`) !== undefined) refuse(`use ${name}: ${dir}/${rel}c is there, and perl loads a .pmc in the .pm's place (T866)`, at);
+        if (fs.kind(`${dir}/${rel}`) === 'file') return `${dir}/${rel}`;
+    }
+    return refuse(`'use ${name}' is not in the language: no ${rel} under ${incs.length ? incs.map(d => `-I ${d}`).join(', ') : 'any -I directory, none being given'}; a module is a file of the program's own (D344), and perl's are not in the language`, at);
 };
 
 type Loaded = { id: number; name: string; path: string; body: readonly Stmt[]; end: Pos; uses: number[]; chain: readonly Pos[] };
@@ -86,18 +107,7 @@ const loadAll = (main: Program, mainPath: string, incs: readonly string[], fs: F
     const loading: string[] = [];
     let ids = 1;
 
-    const find = (u: UseMod): string => {
-        const rel = u.name.split('::').join('/') + '.pm';
-        // The oracle's own module, which its marked run loads (D15).
-        if (u.name === 'Warned') refuse('use Warned: the name is the oracle\'s own, for the module that marks perl\'s warnings', u.named);
-        for (const dir of incs) {
-            // perl runs NAME.pmc in NAME.pm's place, from the first
-            // directory that has either (T866).
-            if (fs.kind(`${dir}/${rel}c`) !== undefined) refuse(`use ${u.name}: ${dir}/${rel}c is there, and perl loads a .pmc in the .pm's place (T866)`, u.named);
-            if (fs.kind(`${dir}/${rel}`) === 'file') return `${dir}/${rel}`;
-        }
-        return refuse(`'use ${u.name}' is not in the language: no ${rel} under ${incs.length ? incs.map(d => `-I ${d}`).join(', ') : 'any -I directory, none being given'}; a module is a file of the program's own (D344), and perl's are not in the language`, u.named);
-    };
+    const find = (u: UseMod): string => locate(incs, fs)(u.name, u.named);
 
     const visit = (file: Loaded): void => {
         for (const u of usesOf(file.body)) {
@@ -114,7 +124,7 @@ const loadAll = (main: Program, mainPath: string, incs: readonly string[], fs: F
             paths[id] = path;
             const got = fs.read(path);
             if ('bad' in got) refuse('a byte that is not UTF-8', { ...got.bad, file: id });
-            const tree = parse(lex((got as { text: string }).text, id), path, u.name);
+            const tree = parse(lex((got as { text: string }).text, id), path, u.name, locate(incs, fs));
             const mod: Loaded = { id, name: u.name, path, body: tree.body, end: tree.end, uses: [], chain: [...chain, u.semi] };
             byName.set(u.name, mod);
             file.uses.push(id);

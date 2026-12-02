@@ -47,7 +47,9 @@ const isModifier = (t: Token): boolean => {
 // `file` is the program's path, as perl is given it too: `__FILE__` (D255).
 // `module` (step 18a): the name a file was loaded by, `Geo::Point`, when
 // it is not the main file.
-export const parse = (tokens: readonly Token[], file = '-', module?: string): Program => {
+// `locate`: the loader's, which refuses a `use Name;` whose file is not
+// there, where the line stands.
+export const parse = (tokens: readonly Token[], file = '-', module?: string, locate?: (name: string, at: Pos) => unknown): Program => {
     let i = 0;
     // Step 18a (D344). The package a sub or a call stands in: the file's
     // `package` line's, or a `package NAME { }` block's; and the class or
@@ -2013,6 +2015,7 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string): Pr
                 const after = peek();
                 if (after.kind !== ';') refuse(`use ${what.text} and ${show(after)}: a list of imports, an empty one or a version is not in the language (D344; imports are step 18d): use ${what.text};`, after.pos);
                 next();
+                locate?.(what.text, what.pos);
                 return { kind: 'usemod', name: what.text, pos: head.pos, named: what.pos, semi: after.pos };
             }
             if (!PRAGMAS.has(what.text)) return refuse(`'use ${what.text}' is not in the language`, what.pos);

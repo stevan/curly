@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { lex } from '../compiler/src/lexer.ts';
 import { parse } from '../compiler/src/parser.ts';
 import { check } from '../compiler/src/checker.ts';
-import { incFault, load } from '../compiler/src/load.ts';
+import { incFault, load, locate } from '../compiler/src/load.ts';
 import type { Files } from '../compiler/src/load.ts';
 import { compose } from '../compiler/src/compose.ts';
 import { resolve } from '../compiler/src/resolver.ts';
@@ -86,7 +86,7 @@ let paths: string[] = [];
 try {
     // Roles composed into the classes that do them first (step 17b, D332).
     // And before that the program's own modules, found and read (step 18a).
-    const program = compose(load(parse(lex(text), src), src, incs, fs));
+    const program = compose(load(parse(lex(text), src, undefined, locate(incs, fs)), src, incs, fs));
     paths = (program.files ?? []).map(f => f.path);
     // The passes in D29's order: names, then the rules, then the C.
     const names = resolve(program);

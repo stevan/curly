@@ -9,6 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { lex } from '../../../compiler/src/lexer.ts';
 import { parse } from '../../../compiler/src/parser.ts';
+import { NO_FILES, load, locate } from '../../../compiler/src/load.ts';
 import { resolve } from '../../../compiler/src/resolver.ts';
 import { check } from '../../../compiler/src/checker.ts';
 import { compose } from '../../../compiler/src/compose.ts';
@@ -20,7 +21,7 @@ rl.on('line', path => {
     if (path === '') return;
     let line: unknown;
     try {
-        const program = compose(parse(lex(readFileSync(path, 'utf8'))));
+        const program = compose(load(parse(lex(readFileSync(path, 'utf8')), path, undefined, locate([], NO_FILES)), path, [], NO_FILES));
         const names = resolve(program);
         check(program, names);
         writeFileSync(`${path}.c`, generate(program, names, path));

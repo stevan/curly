@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { lex } from '../../compiler/src/lexer.ts';
 import { parse } from '../../compiler/src/parser.ts';
+import { NO_FILES, load, locate } from '../../compiler/src/load.ts';
 import { resolve } from '../../compiler/src/resolver.ts';
 import { check } from '../../compiler/src/checker.ts';
 import { CompileError } from '../../compiler/src/errors.ts';
@@ -13,7 +14,9 @@ import { CompileError } from '../../compiler/src/errors.ts';
 for (const path of readFileSync(0, 'utf8').split('\n').filter(p => p !== '')) {
     let line: unknown;
     try {
-        const program = parse(lex(readFileSync(path, 'utf8')));
+        // (The loader, with no -I: a `use Name;` is refused as the driver
+        // refuses it, step 18a.)
+        const program = load(parse(lex(readFileSync(path, 'utf8')), path, undefined, locate([], NO_FILES)), path, [], NO_FILES);
         check(program, resolve(program));
         line = { path, ok: true };
     } catch (e) {
