@@ -830,7 +830,7 @@ there is no import of a block.
 | The program | perl 5.42, with the referee | Why refused |
 |---|---|---|
 | A name in the list that the module does not mark, or a module that marks nothing | the referee dies as it compiles; with no `:export` at all perl warns `Attempt to call undefined import method with arguments ("f") via package "Plain"` and runs | a list names exports |
-| `use Test qw(ok);` and `sub ok` in the same file, either order | sub after: `Subroutine ok redefined`, the file's own sub takes the lexical's place there and there is no `main::ok`; sub before: the import is the one called, silently | one meaning for a name in a file |
+| `use Test qw(ok);` and a `sub ok`, a class's `sub ok`, a `method ok` or a `my method ok` anywhere in the file (T881) | `Subroutine ok redefined`: it is a new body of the lexical in this file, there is no `main::ok`, and a bare `ok(...)` is then `Cannot invoke method "ok" on a non-instance` for a method. (A sub above the `use`, where the import would win silently, cannot be written: D344.2.) A `:reader` of the name, and a method of the name in a class of another file, are fine in perl and in | one meaning for a name in a file |
 | The same name imported from two modules | the later one, silently | the same |
 | `sub h :export($x) { }`, no blank before the signature | `Invalid CODE attribute: export($x)`: the signature is read as the attribute's argument | says to put a blank there |
 | An exported `say`, `length`, `uc` | the import is called in place of perl's own | refused already: "a sub may not be called say" |
@@ -854,8 +854,27 @@ own modules and `Exporter` and gains what an import here is not (a
 package sub, a method, a default list); `LANGUAGE.md` gains imports. The
 census does not move: no probe has a module of its own.
 
-**Reviewed adversarially** before it is built; what the review finds is
-in `TRAPS.md` and below.
+**What the review found** (2026-12-02; `briefs/step18d-review/`, T888 to
+T890). Two programs that ran and differed, neither in the rules above:
+a sub called `_` is `main::_` to perl whatever its package, which was
+WRONG at 18a before any import (`Q::_(2)` ran where perl dies) and is
+refused now, `_` among perl's own names; and the referee's `require B`
+found a module of the program's called `B`, so the referee now loads
+nothing as the program compiles. What the rules did not say and the
+build does: a method of an import's name is refused as a sub is, in any
+class of the file; an import named for a class is refused by 18a's rule
+that no sub has a class's name (T890); `:export` in a module with no
+package line is refused with the others not in the file's package; a
+number after the module's name is refused however spelled (`1.0` is a
+version to perl and `'1.0'` a name); a string of a list is its value,
+escapes read; `main::ok(...)` after an import is refused, as perl dies
+of it; and the scope is the whole file only because D344.2 puts `use`
+above every declaration. The quiet of a name imported twice is the
+referee's (`no warnings 'shadow'`): perl's own `export_lexically` warns
+`"state" subroutine &ok masks earlier declaration in same scope`. Left
+as limits: a test with `:repr` and an import has no referee (D338
+translates one file), and a module called `Importer` on a file system
+that folds case would be the referee's.
 
 #### Packages as classes: `bless`, withdrawn (D343)
 

@@ -3163,7 +3163,13 @@ Option`: allowing it and refusing the call as a method. Also rejected:
 D16; `builtin::export_lexically` written out in a `sub import` (18a's
 outline), which warns `experimental` in the program's own file. What the
 build refuses, each from a program run under perl, is in the step's
-proposal (`PLAN.md`, "18d").
+proposal (`PLAN.md`, "18d"). After the review (T888 to T890): no sub is
+called `_`, which perl keeps in `main` whatever package it is written
+in, and which ran WRONG at 18a (the builder's refusal, under "never
+WRONG"; Stevan's to overturn); the referee loads no module as the
+program compiles; and a name imported twice is quiet by the referee's
+own `no warnings 'shadow'`, as in grey-static's, where perl's
+`export_lexically` warns that the second masks the first.
 
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**

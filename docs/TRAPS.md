@@ -1400,6 +1400,16 @@ Each run under perl 5.42.0 with `t/oracle/importer.pm` on 2026-12-02.
 | T886 | `use Test qw(ok);` then `main->can('ok')`, `defined &main::ok`, `$obj->ok(...)` on an object of a class of the file, `C->can('ok')` | `cannot`, not defined, `Can't locate object method "ok" via package "C"`, not a method | 18d | Nothing to build: `can` is cut, and a method is its class's |
 | T887 | A lowercase attribute handled by `MODIFY_CODE_ATTRIBUTES` alone | `CODE package attribute may clash with future reserved word: export`, a warning at each sub | 18d | The referee takes `export` out before `attributes.pm` sees it (D350) |
 
+## Found by the review of step 18d's proposal
+
+`briefs/step18d-review/`, each rerun by the proposer.
+
+| | The program | perl 5.42 | Step | What it constrains |
+|---|---|---|---|---|
+| T888 | `package Q { sub _($t) { "Q::_ $t" } sub g($t) { _($t) } }`, `Q::g(1)`, `Q::_(2)`; `U.pm` with `sub _ :export` alone, `use U qw(_); say _(1);` | `Q::_ 1`, then `Undefined subroutine &Q::_ called`: `_` is `main::_` whatever package it is written in, as `ENV` and `STDIN` are; `Attempt to call undefined import method with arguments ("_") via package "U"` and `U::_ 1`, the sub being main's | 18a, 18d | No sub is called `_` (it was WRONG at 18a: the language printed `Q::_ 2`) |
+| T889 | `A.pm` using the program's own `B.pm` and marking a sub `:export` | With the referee as first written: `Undefined subroutine &B::svref_2object called at t/oracle/importer.pm`, its `require B` having found the program's `B.pm` under `-I` | 18d | The referee loads no module with a capital in its name as the program compiles |
+| T890 | `Test.pm`: `sub Point :export () { "Other" }`; main: `use Test qw(Point); class Point { ... } class Other { ... }`, `Point->new->hi`, `$p isa Point` | `Other hi`, and false for a real `Point`: the import is called for the bare name | 18d | Refused already, program-wide: no sub of any package has a class's name (T407, T876) |
+
 
 - A `fault` test that perl can't compile passes a check that only
   compares stdout, whenever nothing was printed first. Hence `perl -c`

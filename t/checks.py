@@ -149,7 +149,7 @@ def oracle_for(path):
 # own file or a module's, is run with t/oracle/importer.pm loaded first,
 # which makes the attribute perl's and an import lexical. Stock perl dies
 # of the attribute, `Invalid CODE attribute: export`.
-EXPORT_DECLARED = re.compile(r'^\s*sub\s+\w+\s*:\s*export\b', re.M)
+EXPORT_DECLARED = re.compile(r'\bsub\s+\w+\s*:\s*export\b')
 
 def importer_flags(path):
     for p in [path, *module_files(path)]:
