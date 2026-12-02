@@ -409,8 +409,10 @@ step, roughly in the order it will matter:
    `unlink` and directories are 21c's.
 10. **Modules** (step 18): `package Name;` (D19), how files are found,
    where `use` stands and what a file may name (D344), and `use open`
-   across files (D345) are decided and built (18a, D346); imports and
-   perl's own modules are not: 18d, the next to propose (D349). `bless` stays out (D343): a
+   across files (D345) are decided and built (18a, D346), and imports
+   (18d, D349, D350): a sub marked `:export` in its module and listed
+   on the `use`, lexical to the file that lists it, which perl referees
+   with `t/oracle/importer.pm`; perl's own modules are not (D347). `bless` stays out (D343): a
    proposal to take it back was withdrawn for step 18c, Curly modules
    used from Perl, where old styles are translated instead; Curly calls
    Perl, if ever, as an actor on a thread of its own (step 29).

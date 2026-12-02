@@ -787,26 +787,75 @@ Built (D344 to D346). The proposal, its adversarial review (T861 to
 T875), how it was to be built and the account ("18a, as built") are in
 [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under step 18.
 
-#### 18d: imports, and the core modules (outlined)
+#### 18d: imports (proposed 2026-12-02, D350)
 
-**The next step to propose** (Stevan, 2026-12-02; D349, which amends
-D347's "after the types" the same day): imports are looked at again, if
-only so that a Test module can be written, its `ok(...)` and `is(...)`
-by their bare names in every file that uses it. **For the session that
-picks this up**: propose the least of imports that does that, with
-options and a recommendation, and have it reviewed before building;
-`examples/grey-util.pl` has the subs such a module would hold (`ok`,
-`is`, `isa_ok`), and its comment the `export_lexically` it bent away
-from. Which libraries the language ships with is a later question
-still, and no step (D347). The outline, as 18a left it:
+Referee: perl 5.42 with `t/oracle/importer.pm` (`-Mimporter`), a
+variation of grey-static's. **Size**: small. The parser takes `:export`
+on a sub and a list on a `use`; the resolver gives a bare call the sub of
+another file's package; the loader, the checker, the generator and the
+runtime do not change. The core modules are not part of it and wait, as
+D347 has them, with D350's note of what they will have to answer.
 
-Imports: `builtin::export_lexically` in one spelling of `sub import`,
-which is what grey-static writes; it is lexical, so it needs no package
-variable and is seen inside a class (T848), and it warns `experimental`
-at each call, so D16 would take `no warnings 'experimental::builtin'`.
-`Exporter` and `our @EXPORT_OK` stay cut (D19). The core modules
-(`List::Util`, `Scalar::Util`, `POSIX`, `constant`) wait for imports and
-for step 23.
+**The picture.**
+
+```
+lib/Test.pm                                 main.pl
+  package Test;                               use v5.42;
+  sub ok :export ($t, $name) { ... }          use Test qw(ok is);
+  sub is :export ($g, $w, $name) { ... }      ok(1, "one");        # Test::ok
+  sub helper ($x) { ... }      # not marked   Test::helper(3);     # as at 18a
+```
+
+A name in the list is the module's sub, from the `use` to the end of the
+file, in every package and class block of it. Nothing is made in the
+using package: the sub is not `main::ok`, not a method of a class that
+calls it, and not seen by a file that uses this one. `use` stands only
+at the top of a file (D344.2), so the scope of an import is its file and
+there is no import of a block.
+
+**What is in**, each run under perl 5.42 with the referee on 2026-12-02:
+
+- `sub NAME :export SIGNATURE BLOCK`, in the package a module's file is
+  named for; `:export` hard against its colon, as the class attributes.
+- `use Name qw(a b);`, `use Name 'a';`, `use Name ('a', "b");`: `qw` or
+  plain string literals. `use Name ();` is `use Name;`.
+- The imported name called with parentheses, as any sub; `\&ok`; the
+  call inside a `package` block, a class's method, an interpolation, a
+  `map` block. `Test::ok(...)` still names it.
+- A name imported twice, by one list or two of the same module: perl
+  takes both, quietly under the referee, and so does the language.
+
+**What is refused**, with what perl does:
+
+| The program | perl 5.42, with the referee | Why refused |
+|---|---|---|
+| A name in the list that the module does not mark, or a module that marks nothing | the referee dies as it compiles; with no `:export` at all perl warns `Attempt to call undefined import method with arguments ("f") via package "Plain"` and runs | a list names exports |
+| `use Test qw(ok);` and `sub ok` in the same file, either order | sub after: `Subroutine ok redefined`, the file's own sub takes the lexical's place there and there is no `main::ok`; sub before: the import is the one called, silently | one meaning for a name in a file |
+| The same name imported from two modules | the later one, silently | the same |
+| `sub h :export($x) { }`, no blank before the signature | `Invalid CODE attribute: export($x)`: the signature is read as the attribute's argument | says to put a blank there |
+| An exported `say`, `length`, `uc` | the import is called in place of perl's own | refused already: "a sub may not be called say" |
+| `use Test @names;`, a list that is not literals | works, the list worked out as the program compiles | nothing runs as the program compiles |
+| `Two.pm` holding `package Three; sub b :export` | `use Two qw(b)` does not reach it: `Two` has no `import` | `:export` in the file's own package |
+| `:export` in the main file, on a `method`, on `sub { }` or `my sub`, in a class or a role, or in a package that has a class's name | varies; in a class the sub is a method too (`Opt->Some` runs) | D350.3 |
+| A call of an import of a file this file uses, not listed here | `Undefined subroutine &main::ok called` as it runs | "the program has no sub called ok", as today |
+| `Name->import(...)`, a sub named `import` | the referee's `import` is a sub of the package | cut already (D19, T860) |
+
+**The tests**: golden tests `mod-import-*`, each a `same` test under the
+referee or a `refused` one worked by hand; `t/checks.py` gives perl
+`-Mimporter` for a test whose modules or main file say `:export` or
+give a `use` a list, and a test of the check itself: the referee taken
+away, a test goes red. `examples/`: a `Test` module and a program that
+uses it. The ports stay one file each (D347).
+
+**How it moves the documents**: `SURFACE.md`'s row for `use Module
+qw(names)` splits, the program's own modules In, perl's own Later, and
+`:export` gains a row; `DIFFERENCES.md`'s row for imports keeps perl's
+own modules and `Exporter` and gains what an import here is not (a
+package sub, a method, a default list); `LANGUAGE.md` gains imports. The
+census does not move: no probe has a module of its own.
+
+**Reviewed adversarially** before it is built; what the review finds is
+in `TRAPS.md` and below.
 
 #### Packages as classes: `bless`, withdrawn (D343)
 

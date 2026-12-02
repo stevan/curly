@@ -1,2 +1,2 @@
-t/6732-mod-use-version.pl:5:7: use M and 1.0: a list of imports, an empty one or a version is not in the language (D344; imports are step 18d): use M;
+t/6732-mod-use-version.pl:5:7: use M 1.0: a version of a module is not in the language (D344, T851)
 exit: 1

@@ -1,2 +1,0 @@
-t/6731-mod-use-empty-list.pl:5:7: use M and '(': a list of imports, an empty one or a version is not in the language (D344; imports are step 18d): use M;
-exit: 1

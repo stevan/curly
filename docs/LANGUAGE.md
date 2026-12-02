@@ -3168,9 +3168,58 @@ the program compiles, never as it runs, and the binary is one program.
 in the order given. No directory is looked in unless it is named, as
 perl looks in none of the program's own without `-I`. Every part of the
 name begins with a capital letter. The line stands at the top of the
-file, after `use v5.42;` and among the pragmas, and it is written with
-its name and a semicolon and nothing else: a list of names to import, an
-empty list or a version is refused, since there are no imports yet.
+file, after `use v5.42;` and among the pragmas. A version after the
+name is refused.
+
+**An import** is a sub of a module called by its bare name. The module
+marks the sub, and the file that uses the module lists it:
+
+    # lib/Test.pm
+    use v5.42;
+    package Test;
+    my $count = 0;
+    sub ok :export ($test, $name) {
+        $count++;
+        say $test ? "ok" : "not ok", " $count - $name";
+        return $test;
+    }
+    sub is :export ($got, $want, $name) {
+        return ok($got eq $want, $name);
+    }
+
+    # main.pl
+    use v5.42;
+    use Test qw(ok is);
+    ok(1, "one");
+    is("a", "a", "two");
+
+The list is `qw(...)` or plain strings, `use Test 'ok', 'is';`, in
+brackets or not. `use Test;` and `use Test ();` import nothing, and
+`Test::ok(...)` names the sub from any file that uses `Test`, imported
+or not. An import lasts from its `use` to the end of the file, in every
+package block and every class of it, methods included. It belongs to
+that file alone: a file that uses this one does not get it, the sub is
+not a sub of the using file's package, and it is not a method of a class
+that calls it. `\&ok` is a reference to it. A class is never in a list:
+a file names the classes of every file it uses.
+
+`:export` is written hard against its colon, with a blank between it
+and the signature: `sub ok :export($t)` is refused, since perl reads the
+bracket as the attribute's argument. It marks a sub with a name, of the
+package the module's file is named for: not a sub of the main file, of
+a `package NAME { }` block, of a class or a role, and not a method.
+
+Refused, each because perl would do something quiet with it: a name in
+a list that its module does not mark; a sub, a class's sub or a method
+whose name is one the file imports (perl takes it for a new body of the
+import and makes no sub or method of it); one name imported from two
+modules (perl takes the later); and a list that is not written out,
+`use Test @names;`.
+
+perl 5.42 does not have `:export` of its own. `t/oracle/importer.pm`
+gives it to perl, and a program with an export is run as `perl
+-It/oracle -Mimporter -Ilib main.pl`: there an import is a lexical sub,
+by `builtin::export_lexically`.
 
 **A module's file** is written as a program is: `use v5.42;` first,
 then its pragmas and its own `use` lines, then statements, subs,
@@ -3268,8 +3317,9 @@ directory named with `-I` is there: one that is not is refused, where
 perl passes over it. And a `use` inside a `use` goes 999 files deep and
 no further, perl's own limit.
 
-Not in the language: imports of any kind (`use Name qw(f)`, `Exporter`),
-perl's own modules (`List::Util`, `POSIX`), `require`, `use lib`, and a
+Not in the language: `Exporter` and its tags and package variables, a
+list of imports that `use Name;` gives without being asked, perl's own
+modules (`List::Util`, `POSIX`), `require`, `use lib`, and a
 sub named `import` or `unimport`.
 
 ## Roles
