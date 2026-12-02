@@ -1307,16 +1307,16 @@ messages and holes in the checks. D342 answers them.
 ## Found proposing `bless` (step 18)
 
 Run 2026-12-01 under perl 5.42.0, each a row of `briefs/claims17.py`:
-what perl does with a package's blessed objects, for the proposal in
-`PLAN.md`, step 18, "Packages as classes" (open).
+what perl does with a package's blessed objects, for the proposal of
+packages as classes, withdrawn for step 18c (D343; `PLAN-ARCHIVE.md`).
 
 | | Program | perl prints | Step | Way out |
 |---|---|---|---|---|
-| T842 | `my $h = {}; my $o = bless $h, "P"`, then `ref $h` and `$o == $h` | `P same`: `bless` changes what everyone holding the reference sees (D19's objection) | 18 | Proposed: `bless` takes only a reference made on the spot, `{ ... }`, `[ ... ]` or `sub { ... }`, which nothing else holds |
-| T843 | An object of `P`, then `bless $o, "Q"` | `Q same`: re-blessing moves the object to another class under everyone holding it | 18 | Proposed: impossible, by T842's way out |
-| T844 | `Base::new` with one-argument `bless {@_}`, called as `Kid->new` where `Kid` inherits from `Base`; and `Kid::new` calling `$c->SUPER::new(%a)` with two-argument `bless {%a}, $c` (`T844-super`) | `Base Base`: one-argument `bless` uses the package it is written in, so the subclass's methods are never reached; `Kid`: the two-argument idiom needs no re-blessing | 18 | Proposed: two arguments only |
-| T845 | `bless {}, "C"` for a `class C`; a package whose `@ISA` names a `class`, calling an inherited method (`T845-isa-class`) | `Attempt to bless into a class`; `Cannot invoke method "m" on a non-instance` | 18 | Proposed: both refused |
-| T846 | `bless {@_}, ref($c) \|\| $c`, then `$p->new(...)` and `$cls->new(...)` with `$cls = "P"` | `2`, `3`: a class named by what a value holds | 18 | Proposed: the class a literal name, `__PACKAGE__`, or the constructor's first parameter (as D323); not `ref($c) \|\| $c` (D173's line) |
+| T842 | `my $h = {}; my $o = bless $h, "P"`, then `ref $h` and `$o == $h` | `P same`: `bless` changes what everyone holding the reference sees (D19's objection) | 18 | Withdrawn (D343); was: `bless` takes only a reference made on the spot, `{ ... }`, `[ ... ]` or `sub { ... }`, which nothing else holds |
+| T843 | An object of `P`, then `bless $o, "Q"` | `Q same`: re-blessing moves the object to another class under everyone holding it | 18 | Withdrawn (D343); was: impossible, by T842's way out |
+| T844 | `Base::new` with one-argument `bless {@_}`, called as `Kid->new` where `Kid` inherits from `Base`; and `Kid::new` calling `$c->SUPER::new(%a)` with two-argument `bless {%a}, $c` (`T844-super`) | `Base Base`: one-argument `bless` uses the package it is written in, so the subclass's methods are never reached; `Kid`: the two-argument idiom needs no re-blessing | 18 | Withdrawn (D343); was: two arguments only |
+| T845 | `bless {}, "C"` for a `class C`; a package whose `@ISA` names a `class`, calling an inherited method (`T845-isa-class`) | `Attempt to bless into a class`; `Cannot invoke method "m" on a non-instance` | 18 | Withdrawn (D343); was: both refused |
+| T846 | `bless {@_}, ref($c) \|\| $c`, then `$p->new(...)` and `$cls->new(...)` with `$cls = "P"` | `2`, `3`: a class named by what a value holds | 18 | Withdrawn (D343); was: the class a literal name, `__PACKAGE__`, or the constructor's first parameter (as D323); not `ref($c) \|\| $c` (D173's line) |
 
 ## The checks themselves
 

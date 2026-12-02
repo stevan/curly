@@ -1,7 +1,7 @@
 # The census's programs that use `bless`
 
-A survey for the proposal of packages as classes (`PLAN.md`, step 18,
-"Packages as classes", open), 2026-12-01, at Stevan's asking: every
+A survey for the proposal of packages as classes (withdrawn for step
+18c, D343; `PLAN-ARCHIVE.md`, "Withdrawn: packages as classes"), 2026-12-01, at Stevan's asking: every
 program of `t/census/by-design/` and `t/census/run/` with `bless` in it,
 187, each compiled for the compiler's first refusal today, and read by
 `scan.py`'s patterns for what else it has. `programs.tsv` is the result,

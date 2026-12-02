@@ -2970,6 +2970,28 @@ at a character's start, `t/4734`. (e) **`\@$self`, `\%$self` and
 which the program has already, and D110's row stays Cut. Rejected: taking
 them in, which the class on the block (D339) would have made right.
 
+**D343. Perl and Curly meet in one direction: Perl uses Curly modules
+(step 18c); Curly calls Perl only as an actor on a thread of its own, if
+step 29 wants it; and `bless` stays out of the language.** *(Stevan,
+2026-12-02: "Curly calling Perl should be discouraged, but not
+impossible... Curly's (not yet designed) concurrency features might be
+the only compelling reason"; "I agree this feels better than the bless
+proposal".)* Moose's way: a codebase moves a class at a time, with only
+as much interoperation as that needs. A Curly module is perl 5.42's once
+erased (D2), so it ships as source perl runs and as a compiled library,
+one test suite over both, and a moved class is held by the program's own
+tests. Old styles of Perl, classic OO and Moose or Moo, reach Curly
+through a translator (PPI) that rewrites to the equal or refuses, never
+by taking `bless` back: D19's one object system holds. Curly calling Perl
+is a perl interpreter owned by one thread, spoken to over a channel,
+values copied. Rejected: `bless` of a reference made on the spot, into a
+package (proposed 2026-12-01, `PLAN-ARCHIVE.md`, "Withdrawn: packages as
+classes"); a translator that erases what would fault (D2: what means
+something is rewritten or the class refused); Acme::Parataxis's swapping
+of perl's interpreter stacks for the bridge (it depends on perl's
+internals holding still; `briefs/interop/`). Not decided, and step 18c's
+to propose: XS or a C ABI with FFI, and the rest of its "Open".
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of
