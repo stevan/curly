@@ -630,3 +630,28 @@ D342 mends what it found: the referee's reading of a `/` after a
 subscript, its modules and its `isa`; `check.sh`'s test with no words;
 three untrue messages (T840, T841); the oracle's pattern; a fault message
 that cut a character. `\@$self` stays refused (Stevan, D342(e)).
+
+## Step 18a: modules, the program's own files (2026-12-02)
+
+Proposed, reviewed and built in one day. The outline's five questions
+were put to Stevan with a recommendation each and taken as recommended
+(D344): `curlyc -I`, `use` at the top, cycles refused and a file naming
+only what it uses itself, no imports, no core modules; the step cut into
+18a and 18d. Fourteen traps from running perl on programs of several
+files (T847 to T860). The adversarial review of the proposal
+(`docs/briefs/step18a-review/`, a reader given the proposal and perl)
+found eight programs the rules accepted and a closed world would have
+run to another answer, and seven smaller things (T861 to T875): a sub
+that takes a class's name, `use open` across files (D345), a role's
+method in another file, `main::f` under a package line, `Name.pmc`,
+perl's version and machine directories under `-I`, a file of perl's own
+preamble under `-I`, and how perl spells a path. The order of running
+and the rule for what a file may name held. Then the build
+(`PLAN-ARCHIVE.md`, "18a, as built"): `compiler/src/load.ts`, a file's
+number on every position, a sub's whole name from the parser on, a scope
+for each file in the resolver, the file's number above a line's 32 bits
+in the generated C, and perl's tail on a `die` out of a module. 98
+golden tests (30 run, 68 refused), 46 claims, 66 breakages all caught,
+5 unit tests of the loader; every program of the review the same as
+perl, refused or a fault. The census did not move. D346 records what the
+build chose where the proposal left room.

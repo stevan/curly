@@ -3015,6 +3015,50 @@ Rejected: `Exporter` and `our @EXPORT_OK`, which take a package variable
 back (D19). (5) `List::Util`, `Scalar::Util`, `POSIX` and `constant` are
 left to 18d and step 23. The step is cut in two, 18a and 18d.
 
+**D345. `use open` is said by every file of a program or by none, above
+a file's first `use Name;`.** *(Stevan, 2026-12-02: "as recommended";
+found by the review of 18a's proposal, T862 and T863.)* To perl the
+layer of the standard streams is on from where the line is compiled, for
+every file after it, so a module used above the line prints its `é` as
+one byte and the main file its own as two; and an `open()`'s layer is
+that of the file the `open` is written in. With the line in every file
+and above every `use`, the runtime's one flag, set before the first
+statement of the first file to run, is perl's answer everywhere.
+Rejected: perl's own rule, the flag set at the line's place in the order
+of loading and each handle carrying its file's layer (it takes more
+programs, and puts state on every handle for a program that mixes the
+two, which is an accident more often than a wish).
+
+**D346. What the build of 18a chose where the proposal left room.**
+*(The builder's recommendations, under Stevan's standing instruction of
+2026-11-27; his to overturn.)* (a) A fault of an `-I` directory, as it
+is written or for what it holds (T866 to T869), is a refusal at the main
+file's first line, `FILE:1:1:`, exit 1: it is the program as it is set
+up that is refused, and a test can hold it. (b) T861 is T407's refusal
+with whole names: a sub `Point` of package `Geo` is the sub
+`Geo::Point`, and a class or role of that name is refused beside it. A
+*package* `Geo::Point` beside it is not refused: `Geo::Point::f(...)`
+and `Geo::Point(...)` are told apart by perl as by the parser. (c)
+`__PACKAGE__->m` is refused, and not read as `Name->m`: `__CLASS__` and
+the name say both things it could mean. `__PACKAGE__` before `=>` and
+alone in a subscript is the string, as perl has it and as `__FILE__`
+is. (d) `use Name;` asks nothing of the name but capitals: a name perl
+holds is refused as a `package` line's (T873) and found as an `-I`
+directory's file (T868), which covers what the proposal's rule for the
+`use` line did. (e) A module's variables that no sub names are let go
+when its statements end (T872), and nothing is collected then: the next
+`open` collects first (T700), and no other way to see an open file is in
+the language until 21c. A read handle let go this way is D279's fault
+in a later message with no newline, as one let go at a block's end is.
+(f) A test with modules is not given to `perl -c`, which runs their
+statements: the oracle runs it with perl's own warnings marked, and
+takes perl's word that it did not compile from what perl says (T870's
+finding 15). A module with `:repr` is not refereed: the translation
+takes one file. (g) An existing message was untrue and is left: `1;` is
+refused as "perl warns that it is useless", and perl warns of no `1;` or
+`0;` anywhere (T871); the refusal stands, a statement that does nothing,
+and its words are for whoever next touches D15's list.
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

@@ -407,9 +407,10 @@ step, roughly in the order it will matter:
    being read is a fault, perl naming the handle only while it lives;
    each run of a test in a directory of its own. File tests,
    `unlink` and directories are 21c's.
-10. **Modules** (step 18): `package Name;` is decided (D19), and how
-   files are found, where `use` stands and what a file may name (D344,
-   proposed as 18a); imports are not (18d). `bless` stays out (D343): a
+10. **Modules** (step 18): `package Name;` (D19), how files are found,
+   where `use` stands and what a file may name (D344), and `use open`
+   across files (D345) are decided and built (18a, D346); imports and
+   perl's own modules are not (18d). `bless` stays out (D343): a
    proposal to take it back was withdrawn for step 18c, Curly modules
    used from Perl, where old styles are translated instead; Curly calls
    Perl, if ever, as an actor on a thread of its own (step 29).
