@@ -70,39 +70,61 @@ def slots_of(c):
             out[fn] = int(m.group(1))
     return out
 
-def oracle(path, text):
-    if REPR_DECLARED.search(text):
-        return ['sh', os.path.join(ROOT, 'tools', 'repr-referee', 'run.sh'), path], 'the referee of representations'
-    if ROLE_DECLARED.search(text):
-        return [PERL_ROLES, path], 'the roles perl'
-    return [PERL, path], 'perl'
+# As t/checks.py's oracle has it: the referee of imports (D350) for a
+# program with an export in any of its files.
+EXPORT_DECLARED = re.compile(r'\bsub\s+\w+\s*:\s*export\b')
+
+def oracle(name, texts, inc):
+    """The command that referees an example, and what to call it. `texts`
+    is every file of the program, its modules' too (step 18a)."""
+    every = '\n'.join(texts)
+    if REPR_DECLARED.search(every):
+        if inc:
+            fail(f'examples/{name}: the referee of representations takes no -I, and this example has modules')
+        return ['sh', os.path.join(ROOT, 'tools', 'repr-referee', 'run.sh'), name], 'the referee of representations'
+    flags = ['-I' + os.path.join(ROOT, 't', 'oracle'), '-Mimporter'] if EXPORT_DECLARED.search(every) else []
+    flags += [x for d in inc for x in ('-I', d)]
+    if ROLE_DECLARED.search(every):
+        return [PERL_ROLES, *flags, name], 'the roles perl'
+    return [PERL, *flags, name], 'perl with the referee of imports' if EXPORT_DECLARED.search(every) else 'perl'
 
 def examples():
     out = {}
     env = {**os.environ, 'CURLY_PERL': PERL, 'CURLY_PERL_ROLES': PERL_ROLES,
            'CURLY_RT_OBJ': os.path.join(WORK, 'rt.o')}
-    for name in sorted(os.listdir(os.path.join(HERE, 'examples'))):
+    # Compiled and run from their own directory, so that the C names a
+    # file `call.pl` or `modules.lib/Util.pm`, as a listing quotes it,
+    # wherever the checkout is.
+    here = os.path.join(HERE, 'examples')
+    for name in sorted(os.listdir(here)):
         if not name.endswith('.pl'):
             continue
         n = name[:-3]
-        path = os.path.join(HERE, 'examples', name)
-        text = open(path, encoding='utf-8').read()
+        text = open(os.path.join(here, name), encoding='utf-8').read()
+        # NAME.lib/ beside NAME.pl holds the example's modules (step 18a).
+        inc = [n + '.lib'] if os.path.isdir(os.path.join(here, n + '.lib')) else []
+        files = {}
+        for d in inc:
+            for at, _, fs in os.walk(os.path.join(here, d)):
+                for f in sorted(fs):
+                    full = os.path.join(at, f)
+                    files[os.path.relpath(full, here)] = open(full, encoding='utf-8').read()
         exe = os.path.join(WORK, n)
-        # Compiled and run from its own directory, so that the C names it
-        # `call.pl`, as a listing quotes it, wherever the checkout is.
-        here = os.path.join(HERE, 'examples')
-        r = run(['node', os.path.join(ROOT, 'bin', 'curlyc.ts'), '-o', exe, name], cwd=here, env=env)
+        r = run(['node', os.path.join(ROOT, 'bin', 'curlyc.ts'), *[x for d in inc for x in ('-I', d)], '-o', exe, name], cwd=here, env=env)
         if r.returncode != 0:
             fail(f'examples/{name}: does not compile:\n{r.stderr.strip()}')
             continue
-        mine = run([exe])
-        cmd, who = oracle(name, text)
+        mine = run([exe], cwd=here)
+        cmd, who = oracle(name, [text, *files.values()], inc)
         theirs = run(cmd, cwd=here, env=env)
-        if (mine.stdout, mine.returncode) != (theirs.stdout, theirs.returncode):
-            fail(f'examples/{name}: prints {mine.stdout!r} (exit {mine.returncode}{", " + mine.stderr.strip() if mine.stderr else ""}), and {who} {theirs.stdout!r} '
-                 f'(exit {theirs.returncode}){": " + theirs.stderr.strip() if theirs.stderr else ""}')
+        # stderr too: a die's message, and the lines a module's adds, are
+        # what some plates draw.
+        if (mine.stdout, mine.stderr, mine.returncode) != (theirs.stdout, theirs.stderr, theirs.returncode):
+            fail(f'examples/{name}: prints {mine.stdout!r}, stderr {mine.stderr!r}, exit {mine.returncode}; '
+                 f'{who} prints {theirs.stdout!r}, stderr {theirs.stderr!r}, exit {theirs.returncode}')
         c = open(exe + '.c', encoding='utf-8').read()
-        out[n] = {'source': PRAGMA.sub('', text).strip('\n'), 'output': mine.stdout, 'oracle': who,
+        out[n] = {'source': PRAGMA.sub('', text).strip('\n'), 'whole': text, 'files': files,
+                  'output': mine.stdout, 'stderr': mine.stderr, 'exit': mine.returncode, 'oracle': who,
                   'slots': slots_of(c), 'c': c}
     return out
 
@@ -180,12 +202,21 @@ def main():
                 fail(f'the page assumes {key} is {want!r}, and the build has {have!r}: redraw what depends on it, then change the assumption')
 
     def example_block(mm):
-        n = mm.group(1)
+        n, file = mm.group(1), mm.group(2)
         if n not in ex:
             fail(f'docs/guts/page.html shows example {n}, which did not compile or does not exist')
             return mm.group(0)
-        return f'<pre><code data-example="{n}">{html.escape(ex[n]["source"])}</code></pre>'
-    page = re.sub(r'<pre><code data-example="(\w+)"></code></pre>', example_block, page)
+        if file is None:
+            return f'<pre><code data-example="{n}">{html.escape(ex[n]["source"])}</code></pre>'
+        # A file shown whole, numbered, since a plate names its lines.
+        text = ex[n]['whole'] if file == n + '.pl' else ex[n]['files'].get(file)
+        if text is None:
+            fail(f'docs/guts/page.html shows {file} of example {n}, which has no such file')
+            return mm.group(0)
+        lines = text.rstrip('\n').split('\n')
+        numbered = '\n'.join(f'{k:>2}  {line}' for k, line in enumerate(lines, start=1))
+        return f'<pre class="file"><span class="fname">{html.escape(file)}</span>\n<code data-example="{n}" data-file="{html.escape(file)}">{html.escape(numbered)}</code></pre>'
+    page = re.sub(r'<pre><code data-example="(\w+)"(?: data-file="([^"]+)")?></code></pre>', example_block, page)
     for n in re.findall(r'data-listing="(\w+)"', page):
         if n not in lst:
             fail(f'docs/guts/page.html shows listing {n}, which does not exist')
@@ -204,7 +235,7 @@ def main():
 
     rev = run(['git', 'log', '-1', '--format=%h %cs']).stdout.strip()
     guts = {'layout': lay, 'listings': lst, 'commit': rev,
-            'examples': {n: {k: v for k, v in e.items() if k != 'c'} for n, e in ex.items()}}
+            'examples': {n: {k: v for k, v in e.items() if k not in ('c', 'whole', 'files')} for n, e in ex.items()}}
     # `</` would end the script element the JSON sits in.
     page = page.replace('/*GUTS*/null', json.dumps(guts, ensure_ascii=False).replace('</', '<\\/'))
     if a.fragment:

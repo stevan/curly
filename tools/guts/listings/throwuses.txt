@@ -1,0 +1,9 @@
+# source: runtime/unwind.c
+	    // rt_throw, with no try open: the message, then the way in
+	        to_stderr(cx, v);
+	        for (int64_t k = cx->use_count - 1; k >= 0; k--) {
+	            const char *file = RT_FILE_OF(cx, cx->uses[k]);
+	            int64_t line = RT_LINE_OF(cx->uses[k]);
+	            // two lines: Compilation failed in require at FILE line N.
+	            //            BEGIN failed--compilation aborted at FILE line N.
+	        }
