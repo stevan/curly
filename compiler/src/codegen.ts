@@ -1766,7 +1766,9 @@ export const generate = (program: Program, names: Resolution, file: string): str
     // under the `use` lines that led to it (T855), and when they end the
     // variables of its top level that no sub names are let go, as perl
     // lets a file's go when it has been loaded (T872), so that a handle
-    // one of them held is closed.
+    // one of them held is closed by the next collection, which comes before
+    // the next `open` (T700). (Step 21c's file tests will have to see
+    // such a handle, as D276 says of any left open for writing.)
     const fileList = program.files ?? [];
     const uses: string[] = [];
     const body = fileList.length === 0 ? program.body.flatMap(s => genStmt(s, out))
@@ -1775,10 +1777,7 @@ export const generate = (program: Program, names: Resolution, file: string): str
             if (k === 0) return ['rt_uses(cx, NULL, 0);', ...own];
             uses.push(`static const int64_t uses_${k}[] = { ${f.chain.map(lineAt).join(', ')} };`);
             const dropped = (names.dropped.get(k) ?? []).map(id => `f[${names.slots[id]}] = rt_undef();`);
-            return [`rt_uses(cx, uses_${k}, ${f.chain.length});`, ...own, ...dropped,
-                // (Only the file's variables hold anything then: no
-                // temporary of a statement that has ended does.)
-                ...(dropped.length ? [`frame.live = ${names.file}; frame.top = ${names.frames[0]};`, 'rt_collect(cx);', 'frame.top = 0;'] : [])];
+            return [`rt_uses(cx, uses_${k}, ${f.chain.length});`, ...own, ...dropped];
         });
     // A frame has a slot at least: C has no array of none.
     const slots = Math.max(1, names.frames[0]! + out.frame.temporaries);

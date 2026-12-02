@@ -925,7 +925,7 @@ export const resolve = (program: Program): Resolution => {
             // In a class a bare name is the class's package's to perl
             // (T422): the sub is called by its whole name, its package's
             // (step 18a) or `main::`.
-            if (inClass >= 0 && !bare.includes('::')) {
+            if (inClass >= 0 && bare === e.name && !bare.includes('::')) {
                 const own = packageAt(e.pos) === 'main' ? `main::${bare}` : `${packageAt(e.pos)}::${bare}`;
                 if (called.has(bare) || called.has(own.replace(/^main::/, ''))) return refuse(`${e.name}(...) in a ${inOrigin ? 'role' : 'class'}: perl looks it up in the ${inOrigin ? 'role' : 'class'}'s package, ${pkg()}::${e.name}, and dies there (D178, ${inOrigin ? 'T433' : 'T422'}); write ${called.has(own.replace(/^main::/, '')) ? own : `main::${bare}`}(...)`, e.pos);
             }

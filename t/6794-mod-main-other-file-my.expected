@@ -1,0 +1,2 @@
+t/6794-mod-main-other-file-my.pl:6:5: $shared is not declared: my $shared
+exit: 1

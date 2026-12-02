@@ -192,6 +192,28 @@ r('inc-arch-directory', 'perl searches lib/x86_64-linux before lib (T867).', V +
 r('inc-preamble-file', "perl loads the program's open.pm for its own (T868).", V + 'say 1;\n', 'use v5.42', "-I t/{n}-mod-inc-preamble-file.lib: it holds t/{n}-mod-inc-preamble-file.lib/Open.pm, and perl's own preamble loads open.pm, looking under -I first (T868)", extra={'Open.pm': V}, nth=0)
 r('inc-preamble-nested', "perl loads the program's warnings/register.pm for its own (T868).", V + 'say 1;\n', 'use v5.42', "-I t/{n}-mod-inc-preamble-nested.lib: it holds t/{n}-mod-inc-preamble-nested.lib/Warnings/register.pm, and perl's own preamble loads warnings/register.pm, looking under -I first (T868)", extra={'Warnings/register.pm': V}, nth=0)
 
+# ---- added as the step was built: one @ARGV and %ENV for the program;
+# closures and references across files; a class with a package beside it
+t('argv', 'same', 'One @ARGV and one %ENV for every file: a module changes it before the main file reads it.',
+  V + 'use Args;\nsay scalar(@ARGV), " ", $ARGV[0];\npush @ARGV, "c";\nsay Args::count();\nsay Args::home() eq $ENV{HOME} ? "same env" : "different";\n',
+  {'Args.pm': V + 'package Args;\nsay "module sees ", scalar(@ARGV);\nshift @ARGV;\nsub count() {\n    return scalar(@ARGV);\n}\nsub home() {\n    return $ENV{HOME};\n}\n'},
+  headers=('args: a b', 'env: HOME=/h'))
+t('closures', 'same', 'Closures made as a module loads, over its own variable; a reference to a module\'s sub; its sort and map blocks.',
+  V + 'use Fn;\nmy @fs = Fn::makers();\nsay $_->() for @fs;\nsay $_->() for @fs;\nmy $r = Fn::ref_of();\nsay $r->(3);\nsay $r == \\&Fn::twice ? "the same sub" : "another";\nsay join ",", Fn::sorted(3, 1, 2);\nsay join ",", map { Fn::twice($_) } 1 .. 3;\n',
+  {'Fn.pm': V + 'package Fn;\nmy $n = 10;\nmy @made = map { my $k = $_; sub { $n = $n + $k; return $n; } } 1 .. 2;\nsub makers() {\n    return @made;\n}\nsub twice($x) {\n    return $x * 2;\n}\nsub ref_of() {\n    return \\&twice;\n}\nsub sorted(@l) {\n    return sort { $a <=> $b } @l;\n}\n'})
+t('stack', 'same', 'A class and a package block in one module, the block\'s sub reading the file\'s variable an ADJUST counts in; a die caught in the main file.',
+  C + 'use Stack;\nmy $s = Stack->new;\n$s->push(1);\n$s->push(2);\nsay $s->pop;\nsay $s->size;\nsay Stack::Util::describe($s);\nmy $t = Stack->of(7, 8, 9);\nsay $t->size;\ntry {\n    Stack->new->pop;\n}\ncatch ($e) {\n    print "caught: $e";\n}\n',
+  {'Stack.pm': C + 'my $made = 0;\npackage Stack::Util {\n    sub describe($s) {\n        return "stack of " . $s->size . " (" . $made . " made)";\n    }\n}\nclass Stack {\n    field @items;\n    ADJUST {\n        $made++;\n    }\n    method push($x) {\n        push @items, $x;\n        return;\n    }\n    method pop() {\n        die "empty stack\\n" unless @items;\n        return pop @items;\n    }\n    method size() {\n        return scalar @items;\n    }\n    sub of($class, @xs) {\n        my $s = $class->new;\n        $s->push($_) for @xs;\n        return $s;\n    }\n}\n'})
+r('module-undeclared', 'perl does not compile the module: Global symbol "$undeclared" requires explicit package name.', V + 'use M;\n', '$undeclared', '$undeclared is not declared: my $undeclared', {'M.pm': V + 'package M;\nsub f() {\n    return $undeclared;\n}\n'}, where='M.pm')
+r('module-other-file-my', 'perl does not compile the module: a my of the main file is not the module\'s (T853).', V + 'use M;\nmy $shared = 1;\n', '$shared', '$shared is not declared: my $shared', {'M.pm': V + 'package M;\nsub f() {\n    return $shared;\n}\n'}, where='M.pm')
+r('main-other-file-my', 'perl does not compile it: a my of a module is not the main file\'s (T853).', V + 'use M;\nsay $shared;\n', '$shared', '$shared is not declared: my $shared', {'M.pm': V + 'package M;\nmy $shared = 1;\n'})
+t('fault-tail-handle', 'fault', 'T870: a die out of a module while a file\'s handle that gave a line lives: perl\'s tail names the handle, which a collector cannot know (D279).',
+  V + 'use Kept;\n', {'Kept.pm': V + 'package Kept;\nopen(my $fh, "<", "in.txt");\nmy $l = <$fh>;\nsub fh() {\n    return $fh;\n}\nsay "read";\ndie "bad\\n";\n'},
+  headers=('file: in.txt=one\\ntwo\\n',), expected='read\nfault: a die out of a module\'s statements while a file a line was read from is open at t/{n}-mod-fault-tail-handle.lib/Kept.pm line 9.\nexit: 1\n')
+t('package-line-and-block', 'same', 'A package line and a block of another package: after the block, a sub and a bare call are the file\'s package\'s again.',
+  V + 'package App;\nsub name() {\n    return "App";\n}\npackage Q {\n    sub name() {\n        return "Q";\n    }\n}\nsub after() {\n    return name() . " " . __PACKAGE__;\n}\nsay after();\nsay App::after();\nsay name(), " ", Q::name();\n')
+r('main-one-last', 'perl takes it in silence; the language takes a last 1; in a module alone (T871).', V + 'say 1;\n1;\n', '1;', 'this statement only has a value, and nothing is done with it: perl warns that it is useless', nth=2)
+
 def write(first):
     n = first
     for x in T:
