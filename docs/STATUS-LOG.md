@@ -674,6 +674,7 @@ about, and hold each to perl. In its first two hundred programs it found
 two WRONGs that two reviews and 105 tests had not: `__PACKAGE__` in a
 module with no package line (T879), and a role of another file whose
 fields move in the class, where the roles perl loses the role's file's
-variables (T880, a defect of the roles perl; D348). Both refused, with
-tests and breakages. Then 20,000 programs: 12,767 the same as perl,
+variables (T880; D348). Both refused, with tests and breakages, and
+both refusals confirmed by Stevan: the first is probably a mistake in
+the program, the second a bad use of roles. Then 20,000 programs: 12,767 the same as perl,
 7,213 refused, 19 faults, 1 unjudged, none WRONG.

@@ -1363,7 +1363,9 @@ export const resolve = (program: Program): Resolution => {
     // class, the fields' places having moved, and by then the role's file
     // has been loaded and its variables are gone, `Variable "$x" is not
     // available`, undef from there on. In one file the variables are
-    // there still, and it works. Refused until the roles perl keeps them.
+    // there still, and it works. Refused, and to stay so (D348): a role
+    // that keeps state in its file and is spread over other files' classes
+    // is a bad use of one.
     for (const read of roleReads) {
         const [c, r] = [classes[read.cls]!, classes[roleOf.get(read.origin)!]!];
         if (fileAt(c.decl.pos) === fileAt(r.decl.pos)) continue;

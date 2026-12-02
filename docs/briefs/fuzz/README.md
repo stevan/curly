@@ -57,8 +57,8 @@ programs, both WRONG, both in programs nothing had been done to:
 - A role of another file, with a field, that reads a variable of its
   file, done by a class after a parent's fields or another role's: the
   roles perl warns `Variable "$count" is not available` and reads undef,
-  where one file reads the variable and the language did. A defect of
-  the roles perl, refused until it is mended (D348). Reduced by a greedy
+  where one file reads the variable and the language did. Refused, by
+  Stevan's decision: a bad use of a role (D348). Reduced by a greedy
   deletion of lines over every file, and then by hand to its trigger.
 
 **The run after both were mended**: seeds 0 to 19,999, 37 minutes on four
