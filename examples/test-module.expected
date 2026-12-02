@@ -1,0 +1,13 @@
+ok 1 - a new stack is empty
+ok 2 - three pushed
+ok 3 - the top is 3
+ok 4 - the last in is the first out
+ok 5 - and then another
+ok 6 - squares, as a list
+ok 7 - nested data
+not ok 8 - a failure says what it got
+#   got: got
+#  want: want
+1..8
+# 1 of 8 failed
+some failed

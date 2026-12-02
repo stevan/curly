@@ -1,0 +1,2 @@
+t/6771-mod-class-sub-as-function.pl:10:5: Shape::make(...): a method or a sub of a class called as a function, which is not in the language (T411, T874); call a method as $obj->make(...) and a class method as Shape->make(...)
+exit: 1

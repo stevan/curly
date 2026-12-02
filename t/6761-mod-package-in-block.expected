@@ -1,0 +1,2 @@
+t/6761-mod-package-in-block.pl:5:5: package in a block: a package line stands at the top of the file, and a package NAME { ... } block at its top level
+exit: 1

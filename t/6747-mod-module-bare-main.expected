@@ -1,0 +1,2 @@
+t/6747-mod-module-bare-main.lib/M.pm:2:5: helper(...): it is declared in t/6747-mod-module-bare-main.pl, which t/6747-mod-module-bare-main.lib/M.pm does not use itself; a file names what it and the files it uses declare (D344): and no module names the main file's (T850)
+exit: 1

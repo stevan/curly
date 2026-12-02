@@ -8,7 +8,7 @@ port, as built", has the account in brief; this file has all of it.
 | File | |
 |---|---|
 | `roles-5.42.0.patch` | The patch, `patch -p1` from the top of perl-5.42.0's source |
-| `build.sh` | Fetches perl-5.42.0.tar.gz (or takes `TARBALL`), checks its sha256, patches, builds, installs to `PREFIX` (default `/opt/perl-5.42-roles`), and checks the perl it installed has roles |
+| `build.sh` | Fetches perl-5.42.0.tar.gz (or takes `TARBALL`), checks its sha256, patches, builds, installs to `PREFIX` (default `/opt/perl-5.42-roles`), and checks the perl it installed has roles; stamps the build with the patch's checksum (`PREFIX/patch.sha256`), so that `--if-stale` rebuilds only a perl that is not this patch's and `--check` says which it is (`make doctor` asks) |
 | `lib/Devel/PatchPerl/Plugin/CurlyRoles.pm` | The same patch as a `Devel::PatchPerl` plugin, for perlbrew and plenv |
 
 ## Building it

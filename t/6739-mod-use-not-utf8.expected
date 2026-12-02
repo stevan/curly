@@ -1,0 +1,2 @@
+t/6739-mod-use-not-utf8.lib/M.pm:3:3: a byte that is not UTF-8
+exit: 1

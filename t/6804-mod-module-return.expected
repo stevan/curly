@@ -1,0 +1,2 @@
+t/6804-mod-module-return.lib/M.pm:4:1: return outside a sub: in a module perl ends the file's statements there (T875), which the language does not do
+exit: 1

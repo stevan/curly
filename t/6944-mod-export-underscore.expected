@@ -1,0 +1,2 @@
+t/6944-mod-export-underscore.lib/U.pm:3:5: sub _ in package U: perl keeps the name _ in main, whatever the package, so U::_(...) dies and every package's _ is one sub (T888)
+exit: 1

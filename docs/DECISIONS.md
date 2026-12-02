@@ -2970,6 +2970,207 @@ at a character's start, `t/4734`. (e) **`\@$self`, `\%$self` and
 which the program has already, and D110's row stays Cut. Rejected: taking
 them in, which the class on the block (D339) would have made right.
 
+**D343. Perl and Curly meet in one direction: Perl uses Curly modules
+(step 18c); Curly calls Perl only as an actor on a thread of its own, if
+step 29 wants it; and `bless` stays out of the language.** *(Stevan,
+2026-12-02: "Curly calling Perl should be discouraged, but not
+impossible... Curly's (not yet designed) concurrency features might be
+the only compelling reason"; "I agree this feels better than the bless
+proposal".)* Moose's way: a codebase moves a class at a time, with only
+as much interoperation as that needs. A Curly module is perl 5.42's once
+erased (D2), so it ships as source perl runs and as a compiled library,
+one test suite over both, and a moved class is held by the program's own
+tests. Old styles of Perl, classic OO and Moose or Moo, reach Curly
+through a translator (PPI) that rewrites to the equal or refuses, never
+by taking `bless` back: D19's one object system holds. Curly calling Perl
+is a perl interpreter owned by one thread, spoken to over a channel,
+values copied. Rejected: `bless` of a reference made on the spot, into a
+package (proposed 2026-12-01, `PLAN-ARCHIVE.md`, "Withdrawn: packages as
+classes"); a translator that erases what would fault (D2: what means
+something is rewritten or the class refused); Acme::Parataxis's swapping
+of perl's interpreter stacks for the bridge (it depends on perl's
+internals holding still; `briefs/interop/`). Not decided, and step 18c's
+to propose: XS or a C ABI with FFI, and the rest of its "Open".
+
+**D344. Step 18a: a program's own files are found by `-I`, `use Name;`
+stands at the top, a cycle is refused and a file names only what it
+uses, and there are no imports and no core modules yet.** *(Stevan,
+2026-12-02: "as recommended", to five questions put with a
+recommendation each.)* (1) `curlyc -I DIR`, as `perl -I`, and no
+directory by default, perl's `@INC` having no `.` (T847). Rejected: `use
+lib 'lib'`, which perl reads against the working directory as the program
+runs and a compiler would read as it compiles; `FindBin`, which needs a
+package variable. (2) `use Name;` only at the top of a file, among the
+pragmas: perl runs a module's statements at the `use`, before the first
+statement of the file that says it wherever in the file it is written
+(T848, T849), and at the top that is what the page says. (3) A cycle of
+`use` is refused, and a file names only the packages and classes of the
+files it uses itself: in perl a file's subs do not exist while a file it
+uses is still running, and a closed world would have them (T850, T858,
+T859). Fair to revisit if ports want classes that name each other across
+files: the other way is a cycle allowed where its modules hold
+declarations alone. (4) No imports in 18a: `Name::f(...)` and
+`Name->new`. Left to 18d: `builtin::export_lexically`, in one spelling.
+Rejected: `Exporter` and `our @EXPORT_OK`, which take a package variable
+back (D19). (5) `List::Util`, `Scalar::Util`, `POSIX` and `constant` are
+left to 18d and step 23. The step is cut in two, 18a and 18d.
+
+**D345. `use open` is said by every file of a program or by none, above
+a file's first `use Name;`.** *(Stevan, 2026-12-02: "as recommended";
+found by the review of 18a's proposal, T862 and T863.)* To perl the
+layer of the standard streams is on from where the line is compiled, for
+every file after it, so a module used above the line prints its `é` as
+one byte and the main file its own as two; and an `open()`'s layer is
+that of the file the `open` is written in. With the line in every file
+and above every `use`, the runtime's one flag, set before the first
+statement of the first file to run, is perl's answer everywhere.
+Rejected: perl's own rule, the flag set at the line's place in the order
+of loading and each handle carrying its file's layer (it takes more
+programs, and puts state on every handle for a program that mixes the
+two, which is an accident more often than a wish).
+
+**D346. What the build of 18a chose where the proposal left room.**
+*(The builder's recommendations, under Stevan's standing instruction of
+2026-11-27; confirmed by Stevan, 2026-12-02: "D346 is fine".)* (a) A fault of an `-I` directory, as it
+is written or for what it holds (T866 to T869), is a refusal at the main
+file's first line, `FILE:1:1:`, exit 1: it is the program as it is set
+up that is refused, and a test can hold it; an `-I` that is no directory is refused too, where perl passes over it. (b) T861 is T407's refusal
+with whole names: a sub `Point` of package `Geo` is the sub
+`Geo::Point`, and a class or role of that name is refused beside it. A
+*package* `Geo::Point` beside it is not refused: `Geo::Point::f(...)`
+and `Geo::Point(...)` are told apart by perl as by the parser. (c)
+`__PACKAGE__->m` is refused, and not read as `Name->m`: `__CLASS__` and
+the name say both things it could mean. `__PACKAGE__` before `=>` and
+alone in a subscript is the string, as perl has it and as `__FILE__`
+is. (d) `use Name;` asks nothing of the name but capitals: a name perl
+holds is refused as a `package` line's (T873) and found as an `-I`
+directory's file (T868), which covers what the proposal's rule for the
+`use` line did. (e) A module's variables that no sub names are let go
+when its statements end (T872), and nothing is collected then: the next
+`open` collects first (T700), and no other way to see an open file is in
+the language until 21c. A read handle let go this way is D279's fault
+in a later message with no newline, as one let go at a block's end is.
+(f) A test with modules is not given to `perl -c`, which runs their
+statements: the oracle runs it with perl's own warnings marked, and
+takes perl's word that it did not compile from what perl says (T870's
+finding 15). A module with `:repr` is not refereed: the translation
+takes one file. (g) An existing message was untrue and is left: `1;` is
+refused as "perl warns that it is useless", and perl warns of no `1;` or
+`0;` anywhere (T871); the refusal stands, a statement that does nothing,
+and its words are for whoever next touches D15's list; the same goes
+for a module's last `0;` or `"true";`. (h) After the review of the build
+(T876 to T878): no sub of a package is named as a class or a role of
+the program; the preamble's list has what perl looks for and does not
+find, and each file's `.pmc`; the thousandth `use` inside a `use` is
+refused. A `return` at a module's top level stays refused, and its
+message says what perl does there.
+
+**D347. Imports wait until after the types; the grey-static ports stay
+one file each; a set of libraries is thought about when the language is
+nearer done.** *(Stevan, 2026-12-02: "Lets move imports to a later step,
+perhaps after the types"; "Leave the grey-static ports as they are, they
+are parts of the decisions... We can think about a batteries included
+set of libraries once the language is closer to done (and probably
+after types)".)* Step 18d, imports and perl's own modules (`List::Util`,
+`Scalar::Util`, `POSIX`, `constant`), is proposed no sooner than steps 25
+and 26 are built: until then a sub of another file is called by its
+whole name (D344.4). The ports of `examples/` are what `BENDS.md` and
+the decisions that cite them describe, and are not split into the files
+they came from now that modules are built. Which libraries the language
+ships with is a question for later, with step 23's prelude, and no step
+yet. Rejected for now: `builtin::export_lexically` in one spelling, next
+(18a's outline of 18d, which stands as the outline).
+
+**D348. What the fuzzer of modules found: two refusals.** *(Stevan,
+2026-12-02: "Both should be refused. The first (a) is probably a
+mistake, and the second (b) is a bad use of roles, so we should reject
+it." The builder had refused both and asked whether the roles perl
+should be mended for the second.)* (a) `__PACKAGE__` at the top level of
+a module with no package line is refused (T879): perl compiles such a
+file in the package of the `use` that first loads it, so the name is the
+using file's, and which file that is depends on the order of loading. A
+program that says it there has most likely left its package line out.
+Rejected: perl's answer, worked out by the loader. In a class, a role or
+a package block of such a module the name is theirs, as it was. (b) A
+class that does a role of another file is refused when the role's fields
+stand after other fields in the class, a parent's or an earlier role's,
+and the role's code reads a variable of its own file (T880). The roles
+perl compiles the role's code again for such a class and has lost the
+file's variables by then: it warns `Variable "$count" is not available`
+and reads undef, where the same program in one file reads the variable.
+A role that keeps state in its file's variables and is spread over
+classes of other files is a bad use of a role, and the refusal is the
+answer, not a stand-in for one. Rejected: mending the roles perl so
+that the recompiled method keeps its file's variables (the builder's
+question; the shape is not one to make work). What stays in, because the
+roles perl gets it right: such a role done first in the class, and a
+role that reads the variable through a sub of its file. The refusal is
+kept this narrow (Stevan, 2026-12-02: "lets keep it narrow"); rejected,
+a refusal of any role that reads its file's variables when a class of
+another file does it.
+
+**D349. Imports are looked at again, sooner than D347 said: step 18d is
+the next to propose, if only so that a Test module can be written.**
+*(Stevan, 2026-12-02, the same day as D347: "I think we should revisit
+18c (imports) if only so that we can write a Test module. Make a note of
+that for the next session." He said 18c; imports are 18d, and 18c is
+Curly modules used from Perl.)* A module of tests wants its subs by
+their bare names, `ok(...)`, `is(...)`, in every file that uses it, and
+18a gives only `Test::ok(...)`. So 18d is proposed next, with that as
+its worked example and its measure: the least of imports that lets a
+Test module be written and used, with options and a recommendation, and
+reviewed before it is built. D347's other parts stand: the grey-static
+ports stay as they are, and a set of libraries is for later. Not
+decided: the mechanism (18a's outline has `builtin::export_lexically` in
+one spelling, which warns `experimental` at each call and would bring
+`no warnings 'experimental::builtin'` into D16), and whether perl's own
+modules come with it or stay with step 23.
+
+**D350. Imports: subs alone, lexical, named in a list on the `use`, and
+marked `:export` where they are declared; perl referees it with a
+variation of grey-static's `importer.pm`.** *(Stevan, 2026-12-02: "all
+sub imports should be lexical, the perl oracle can use the 'importer.pm'
+module in the grey-static repo (or a variation of it). As for how to tag
+something for export, perhaps we should introduce an :export attribute,
+which could also be implemented in perl. Classes should always be
+visible, as in Perl, so this would only cover exported subs"; and "as
+recommended for all three" to the three questions below.)* A module
+marks a sub `sub ok :export ($t, $name) { ... }`, and a file that says
+`use Test qw(ok is);` calls them by their bare names from there to its
+end, in every package and class of the file and in no other file. A
+class is named by every file that uses its file, as at 18a, and is never
+in a list. Stock perl refuses the attribute (`Invalid CODE attribute:
+export`), so a program with it has a referee, as `:repr` and a role
+have: `t/oracle/importer.pm`, which the oracle loads with `-Mimporter`.
+It records each `:export` sub, gives the sub's package an `import` that
+calls `builtin::export_lexically`, and takes `export` out of the
+attributes before perl's own check, which would warn `CODE package
+attribute may clash with future reserved word: export`. The three
+questions: (1) the spelling where a module is used is `use Test qw(ok
+is);`, what a Perl programmer writes. Rejected: grey-static's `use
+importer 'Test' => qw(ok is);`, which is lexical in a stock perl for
+perl's own modules too; so when the core modules come, `use List::Util
+qw(sum);` is a package import in perl and lexical here, and that step
+answers for the difference (a sub imported into a class is a method of
+it in perl). (2) `use Test;` with no list imports nothing, as at 18a.
+Rejected: everything marked, with which a module that gains an export
+could clash with a sub of a file that uses it. (3) `:export` in a class
+or a role, and in a package that has a class's name, is refused for now:
+in perl such a sub is a method of the class as well (`Opt->Some`).
+Rejected, and fair to revisit when a port wants `Some` beside `class
+Option`: allowing it and refusing the call as a method. Also rejected:
+`:Export`, which perl does not warn of, and `no warnings 'reserved'` in
+D16; `builtin::export_lexically` written out in a `sub import` (18a's
+outline), which warns `experimental` in the program's own file. What the
+build refuses, each from a program run under perl, is in the step's
+proposal (`PLAN.md`, "18d"). After the review (T888 to T890): no sub is
+called `_`, which perl keeps in `main` whatever package it is written
+in, and which ran WRONG at 18a (the builder's refusal, under "never
+WRONG"; Stevan's to overturn); the referee loads no module as the
+program compiles; and a name imported twice is quiet by the referee's
+own `no warnings 'shadow'`, as in grey-static's, where perl's
+`export_lexically` warns that the second masks the first.
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

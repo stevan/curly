@@ -57,8 +57,10 @@ browser's Steps view.
 | 17a | Classes, as perl 5.42 has them, and class methods | built |
 | 17b | Roles | built |
 | 17c | Representations and the construction protocol | built |
-| 18 | Modules | outlined |
+| 18a | Modules: files, `use`, packages (D344 to D346) | built |
+| 18d | Modules: imports, `:export` and a list on the `use` (D349, D350) | built |
 | 18b | Foreign functions (D329) | outlined |
+| 18c | Curly modules used from Perl (D343) | outlined |
 | 19 | Regexes: matching | built |
 | 20 | Regexes: `s///`, `split`, `tr`, `qr` | outlined |
 | 21a | stdin, `@ARGV`, `%ENV`, `exit` | built |
@@ -779,6 +781,167 @@ cut); `package Name { }` as a block; `__PACKAGE__`; core modules
 modules are the worked example of what a port has to bend: `use
 Exporter 'import'; our @EXPORT_OK`, and a trailing `1;`.
 
+#### 18a: files, `use`, packages (built)
+
+Built (D344 to D346). The proposal, its adversarial review (T861 to
+T875), how it was to be built and the account ("18a, as built") are in
+[`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under step 18.
+
+#### 18d: imports (built 2026-12-02, D350)
+
+**As built**: as proposed and as the review amended it, below. The parser
+reads `:export` and a `use`'s list and gives a bare call its import's
+whole name (`parser.ts`, `calls`); the resolver holds each listed name to
+a sub its module marks; nothing else changed. Tests t/6920 to t/6955
+(`briefs/step18d-tests.py`), their breakages (`briefs/step18d-mutations.py`), `examples/test-module.pl` with its `Test.pm`,
+and the referee, `t/oracle/importer.pm`. The proposal:
+
+Referee: perl 5.42 with `t/oracle/importer.pm` (`-Mimporter`), a
+variation of grey-static's. **Size**: small. The parser takes `:export`
+on a sub and a list on a `use`; the resolver gives a bare call the sub of
+another file's package; the loader, the checker, the generator and the
+runtime do not change. The core modules are not part of it and wait, as
+D347 has them, with D350's note of what they will have to answer.
+
+**The picture.**
+
+```
+lib/Test.pm                                 main.pl
+  package Test;                               use v5.42;
+  sub ok :export ($t, $name) { ... }          use Test qw(ok is);
+  sub is :export ($g, $w, $name) { ... }      ok(1, "one");        # Test::ok
+  sub helper ($x) { ... }      # not marked   Test::helper(3);     # as at 18a
+```
+
+A name in the list is the module's sub, from the `use` to the end of the
+file, in every package and class block of it. Nothing is made in the
+using package: the sub is not `main::ok`, not a method of a class that
+calls it, and not seen by a file that uses this one. `use` stands only
+at the top of a file (D344.2), so the scope of an import is its file and
+there is no import of a block.
+
+**What is in**, each run under perl 5.42 with the referee on 2026-12-02:
+
+- `sub NAME :export SIGNATURE BLOCK`, in the package a module's file is
+  named for; `:export` hard against its colon, as the class attributes.
+- `use Name qw(a b);`, `use Name 'a';`, `use Name ('a', "b");`: `qw` or
+  plain string literals. `use Name ();` is `use Name;`.
+- The imported name called with parentheses, as any sub; `\&ok`; the
+  call inside a `package` block, a class's method, an interpolation, a
+  `map` block. `Test::ok(...)` still names it.
+- A name imported twice, by one list or two of the same module: perl
+  takes both, quietly under the referee, and so does the language.
+
+**What is refused**, with what perl does:
+
+| The program | perl 5.42, with the referee | Why refused |
+|---|---|---|
+| A name in the list that the module does not mark, or a module that marks nothing | the referee dies as it compiles; with no `:export` at all perl warns `Attempt to call undefined import method with arguments ("f") via package "Plain"` and runs | a list names exports |
+| `use Test qw(ok);` and a `sub ok`, a class's `sub ok`, a `method ok` or a `my method ok` anywhere in the file (T881) | `Subroutine ok redefined`: it is a new body of the lexical in this file, there is no `main::ok`, and a bare `ok(...)` is then `Cannot invoke method "ok" on a non-instance` for a method. (A sub above the `use`, where the import would win silently, cannot be written: D344.2.) A `:reader` of the name, and a method of the name in a class of another file, are fine in perl and in | one meaning for a name in a file |
+| The same name imported from two modules | the later one, silently | the same |
+| `sub h :export($x) { }`, no blank before the signature | `Invalid CODE attribute: export($x)`: the signature is read as the attribute's argument | says to put a blank there |
+| An exported `say`, `length`, `uc` | the import is called in place of perl's own | refused already: "a sub may not be called say" |
+| `use Test @names;`, a list that is not literals | works, the list worked out as the program compiles | nothing runs as the program compiles |
+| `Two.pm` holding `package Three; sub b :export` | `use Two qw(b)` does not reach it: `Two` has no `import` | `:export` in the file's own package |
+| `:export` in the main file, on a `method`, on `sub { }` or `my sub`, in a class or a role, or in a package that has a class's name | varies; in a class the sub is a method too (`Opt->Some` runs) | D350.3 |
+| A call of an import of a file this file uses, not listed here | `Undefined subroutine &main::ok called` as it runs | "the program has no sub called ok", as today |
+| `Name->import(...)`, a sub named `import` | the referee's `import` is a sub of the package | cut already (D19, T860) |
+
+**The tests**: golden tests `mod-import-*`, each a `same` test under the
+referee or a `refused` one worked by hand; `t/checks.py` gives perl
+`-Mimporter` for a test whose modules or main file say `:export` or
+give a `use` a list, and a test of the check itself: the referee taken
+away, a test goes red. `examples/`: a `Test` module and a program that
+uses it. The ports stay one file each (D347).
+
+**How it moves the documents**: `SURFACE.md`'s row for `use Module
+qw(names)` splits, the program's own modules In, perl's own Later, and
+`:export` gains a row; `DIFFERENCES.md`'s row for imports keeps perl's
+own modules and `Exporter` and gains what an import here is not (a
+package sub, a method, a default list); `LANGUAGE.md` gains imports. The
+census does not move: no probe has a module of its own.
+
+**What the review found** (2026-12-02; `briefs/step18d-review/`, T888 to
+T890). Two programs that ran and differed, neither in the rules above:
+a sub called `_` is `main::_` to perl whatever its package, which was
+WRONG at 18a before any import (`Q::_(2)` ran where perl dies) and is
+refused now, `_` among perl's own names; and the referee's `require B`
+found a module of the program's called `B`, so the referee now loads
+nothing as the program compiles. What the rules did not say and the
+build does: a method of an import's name is refused as a sub is, in any
+class of the file; an import named for a class is refused by 18a's rule
+that no sub has a class's name (T890); `:export` in a module with no
+package line is refused with the others not in the file's package; a
+number after the module's name is refused however spelled (`1.0` is a
+version to perl and `'1.0'` a name); a string of a list is its value,
+escapes read; `main::ok(...)` after an import is refused, as perl dies
+of it; and the scope is the whole file only because D344.2 puts `use`
+above every declaration. The quiet of a name imported twice is the
+referee's (`no warnings 'shadow'`): perl's own `export_lexically` warns
+`"state" subroutine &ok masks earlier declaration in same scope`. Left
+as limits: a test with `:repr` and an import has no referee (D338
+translates one file), and a module called `Importer` on a file system
+that folds case would be the referee's.
+
+#### Packages as classes: `bless`, withdrawn (D343)
+
+Proposed 2026-12-01 at Stevan's suggestion (`bless` of a reference made
+on the spot, into a package whose subs are its methods, the class on the
+block as at 17c) and withdrawn the next day for step 18c's bridge, where
+old styles of Perl are translated rather than taken into the language,
+which keeps D19's one object system (D343). The proposal, with T842 to
+T846 and the survey of the census (`briefs/bless-survey/`), is in
+[`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), "Withdrawn: packages as classes".
+
+### 18c. Curly modules used from Perl (D343)
+
+Referee: perl, the module's own source run by it, and the program's
+tests. Size: large. To be proposed after step 18, beside 18b.
+
+**The aim** (Stevan, 2026-12-02): Perl programmers use Curly modules, and
+a Perl codebase moves to Curly a class at a time, as Moose let a
+codebase move to Moose, with only as much interoperation as that needs.
+**A Curly module is already a Perl module** (D2): erased, it is perl
+5.42's, and prints what perl prints. So it ships two ways, as source that
+perl runs as it is, a pure-Perl version guaranteed to agree, and compiled,
+loaded through a binding and used when it is there; one test suite holds
+both. Of what the language has, a `class` as 5.42 has it runs under a
+stock perl (experimental, which `use experimental 'class'` quiets); a
+`:repr` class does once `tools/repr-referee/translate.pl` has written it
+as blessed packages, so the referee is the fallback's generator; a role
+needs the roles perl, or a flattening the translator does not do yet.
+
+**The first slice**, to find the real problems before anything is fixed:
+
+1. One Curly class, written by hand, compiled to a shared library with a
+   C ABI and bound from Perl through FFI::Platypus (D329's test-time
+   dependency): plain data in and out, numbers and strings (perl's UTF-8
+   flag against D24's Unicode strings); a Curly object a handle, a blessed
+   perl scalar holding a root the collector keeps (a table of roots in
+   the context, D28), released by the handle's `DESTROY`; a fault turned
+   into a `croak` at the boundary, the context then dead; Curly's output
+   through PerlIO, or both flushed at each crossing; no Perl object or
+   code reference into Curly, so no cycle through both collectors; Curly
+   classes final from Perl's side, perl's `isa` and `can` answered by the
+   glue.
+2. A translator, in Perl with PPI, for a small subset of Moose and Moo
+   (`has` with `is`, `required` and `default`; `extends` between
+   translated classes; `BUILD`), whose output is Curly source a person
+   keeps: what means nothing (`__PACKAGE__->meta->make_immutable`, `no
+   Moose`, `1;`) dropped, what means something rewritten to its equal or
+   the class refused and left in Perl (D2: erasing a construct that does
+   something would be WRONG).
+3. One small class of Stevan's Moose code, moved, its own tests passing
+   against the compiled version: **the program's tests are the oracle**.
+
+**Open, for the proposal**: XS or a C ABI with FFI (XS converts perl's
+values richly but is built against one perl; a C ABI needs no compiler at
+install and serves 18b's direction too, at the cost of marshalling deep
+data); the runtime as a library (an entry point that is not `main`, the
+class tables built once per interpreter); `BUILDARGS` and `new({...})`,
+the hooks D340 left out until a program needs one; roles against D339(c);
+type constraints before steps 25 and 26; Moose's error text.
+
 ### 18b. Foreign functions (D329)
 
 Referee: perl with FFI::Platypus installed. Size: large, to be measured.
@@ -970,6 +1133,24 @@ Referee: a model of the schedule. Size: large, several steps.
 To be proposed; an exception to D2. D28 is the only commitment so far.
 The workbench's determinism rules apply in full: a seeded scheduler, a
 virtual clock, record and replay. D13 is revisited here.
+
+**Curly calling Perl** (D343, Stevan, 2026-12-02): discouraged, and for
+most programs pointless; concurrency may be the one reason for it. If it
+comes, it comes here, as **a perl interpreter on an OS thread of its own,
+an actor**: a small shim (the embedding API, `perl_alloc`,
+`perl_construct`, `perl_parse`, `call_sv`) owns the interpreter, and
+Curly sends it requests over a channel and waits for the replies, values
+copied each way and never shared, nothing of perl's internals touched,
+perl never on two threads. A call to it is outside input, as a file is,
+for the determinism rules; whether the bridge's calls erase to direct
+calls, so that perl referees such a program, is the proposal's to say.
+**Acme::Parataxis** (`briefs/interop/`) runs fibers in one perl
+interpreter by swapping its stacks and pads, on stacks of their own with
+an assembly switch: a reference for this step's own runtime if it chooses
+stackful coroutines (a stack mapped behind a guard page, a switch with no
+system call; here the collector already walks an explicit chain of frames),
+and not a technique for the bridge, which would depend on perl's
+internals holding still.
 
 ### 30. Tooling
 

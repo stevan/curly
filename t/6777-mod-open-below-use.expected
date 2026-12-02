@@ -1,0 +1,2 @@
+t/6777-mod-open-below-use.pl:6:1: use open below use M: perl runs the module's statements before the layer is on (T862); put it above the first use of a module (D345)
+exit: 1

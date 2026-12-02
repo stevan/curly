@@ -15,7 +15,9 @@
 # many as wanted, each puts a file in the directory the program runs in,
 # its bytes written as stdin's are: a directory of the test's own, empty
 # but for these, made before the run and removed after it (step 21b,
-# D282).
+# D282). "# inc: DIR ..." names the directories of the program's own
+# modules, from the repository's root, each given to the compiler as -I
+# (step 18a, D344); perl is given the same by t/checks.py.
 #
 # Whether a .expected is right is not this script's business: perl says,
 # through t/checks.py oracle.
@@ -115,11 +117,14 @@ if [ "$1" = "--one" ]; then
     name=${name%.*}
     bin=build/t/$name
     kind=$(header kind "$src")
+    # The test's -I directories; split into words, not globbed.
+    incs=
+    for dir in $(header inc "$src"); do incs="$incs -I $dir"; done
     case ${kind:-same} in
     refused)
         # The compiler's own exit status is the one that counts: 1 is a
         # refusal, and 2 is a compiler that broke, which is not one.
-        node bin/curlyc.ts -o "$bin" "$src" >"$bin.out" 2>&1
+        node bin/curlyc.ts $incs -o "$bin" "$src" >"$bin.out" 2>&1
         status=$?
         if [ $status -eq 0 ]; then
             echo "it compiled, and a refused test must not" >"$bin.fail"
@@ -137,7 +142,7 @@ if [ "$1" = "--one" ]; then
         exit 1 ;;
     esac
     printf '%b' "$(header stdin "$src")" >"$bin.stdin"
-    if ! node bin/curlyc.ts -o "$bin" "$src" >"$bin.fail" 2>&1; then
+    if ! node bin/curlyc.ts $incs -o "$bin" "$src" >"$bin.fail" 2>&1; then
         echo "FAIL $name (compile)"
         exit 1
     elif [ -s "$bin.fail" ]; then

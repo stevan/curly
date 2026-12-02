@@ -1,0 +1,2 @@
+t/6730-mod-use-list.pl:5:7: use M with f in its list: sub f of M is not marked :export (D350); mark it, or call it M::f(...)
+exit: 1

@@ -1,0 +1,2 @@
+t/6775-mod-open-not-in-module.lib/M.pm:1:1: t/6775-mod-open-not-in-module.lib/M.pm has no use open ':std', ':encoding(UTF-8)'; and t/6775-mod-open-not-in-module.pl has: every file of a program says it, or none (D345): to perl the layer is on from where the line is compiled, and an open()'s is its own file's (T862, T863)
+exit: 1

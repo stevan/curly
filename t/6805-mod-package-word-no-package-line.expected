@@ -1,0 +1,2 @@
+t/6805-mod-package-word-no-package-line.lib/Bare.pm:2:15: __PACKAGE__ in a module with no package line: perl compiles the file in the package of the use that loads it, so the name is the using file's (T879); say package Bare; at the top, or write the name
+exit: 1

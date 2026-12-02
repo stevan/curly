@@ -490,3 +490,15 @@ STEP17 += [
     c('T840-blessed', 'TRAPS; briefs/step17c-build-review; D342', 'my $s = bless [1, 2], "Stack"; my @r = \\@$s; say scalar(@r), " ", ref $r[0], " ", ($r[0] == $s ? "same" : "diff");', out='1 Stack same\n'),
     c('T841', 'TRAPS; briefs/step17c-build-review; D342', 'class Row { } my $r = Row->new; say $r isa UNIVERSAL ? 1 : 0, $r isa main::Row ? 1 : 0, qr/x/ isa Regexp ? 1 : 0, [] isa UNIVERSAL ? 1 : 0, $r isa Nope ? 1 : 0;', out='11100\n'),
 ]
+
+# ---- proposing bless, in step 18 (PLAN 18, "Packages as classes";
+# TRAPS T842 to T846): what perl does with a package's blessed objects.
+STEP17 += [
+    c('T842', 'TRAPS; PLAN 18', 'my $h = {}; my $o = bless $h, "P"; say ref $h, " ", ($o == $h ? "same" : "diff");', out='P same\n'),
+    c('T843', 'TRAPS; PLAN 18', 'package P { sub new ($c, %a) { my $self = bless {%a}, $c; return $self } } my $o = P->new(x => 1); my $r = bless $o, "Q"; say ref $o, " ", ($r == $o ? "same" : "diff");', out='Q same\n'),
+    c('T844', 'TRAPS; PLAN 18', 'package Base { sub new { my $c = shift; return bless {@_} } sub who { "Base" } } package Kid { our @ISA = ("Base"); sub who { "Kid" } } my $k = Kid->new(a => 1); say ref $k, " ", $k->who;', out='Base Base\n'),
+    c('T844-super', 'TRAPS; PLAN 18', 'package Base { sub new ($c, %a) { bless {%a}, $c } } package Kid { our @ISA = ("Base"); sub new ($c, %a) { my $self = $c->SUPER::new(%a); $self->{kid} = 1; return $self } } say ref Kid->new(a => 1);', out='Kid\n'),
+    c('T845', 'TRAPS; PLAN 18', 'class C { } my $o = bless {}, "C";', exit=255, err=r'^Attempt to bless into a class at claim\.pl line 3\.\n$'),
+    c('T845-isa-class', 'TRAPS; PLAN 18', 'class C { method m { "C.m" } } package P { our @ISA = ("C"); sub new { bless {}, shift } } say P->new->m;', exit=255, err=r'^Cannot invoke method "m" on a non-instance at claim\.pl line 3\.\n$'),
+    c('T846', 'TRAPS; PLAN 18', 'package P { sub new { my $c = shift; bless {@_}, ref($c) || $c } sub n { $_[0]{n} } } my $p = P->new(n => 1); say $p->new(n => 2)->n; my $cls = "P"; say $cls->new(n => 3)->n;', out='2\n3\n'),
+]

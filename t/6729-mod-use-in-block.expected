@@ -1,0 +1,2 @@
+t/6729-mod-use-in-block.pl:6:5: use M in a block: perl loads the module as it compiles the line, whether or not the block ever runs (T849); it stands at the top of the file (D344)
+exit: 1

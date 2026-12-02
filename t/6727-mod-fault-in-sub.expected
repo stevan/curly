@@ -1,0 +1,3 @@
+main
+fault: a reference where a number is wanted at t/6727-mod-fault-in-sub.lib/Bad.pm line 4.
+exit: 1

@@ -1,0 +1,2 @@
+t/6803-mod-inc-preamble-tried.pl:1:1: -I t/6803-mod-inc-preamble-tried.lib: it holds t/6803-mod-inc-preamble-tried.lib/Encode/ConfigLocal.pm, and perl's own preamble loads Encode/ConfigLocal.pm, looking under -I first (T868)
+exit: 1

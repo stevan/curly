@@ -10,6 +10,125 @@ judge that runs more**: "The second run", below, says what changed, what
 the breakages showed, what it found and its totals; the sections after
 it are the first run's account, kept as written.
 
+## Modules (step 18a, 2026-12-02)
+
+**A generator and a runner of their own**, `modgen.py` and `modrun.py`,
+for programs of several files (D344 to D346): the typed generator writes
+one file, and what 18a changed is what files do to each other.
+
+    python3 docs/briefs/fuzz/modrun.py FIRST COUNT [--jobs N] [--out DIR]
+    python3 docs/briefs/fuzz/modgen.py SEED [DIR]      # one program, to read
+
+`modgen.py` writes a main file and a graph of one to eight modules with no
+cycle (and, since step 18d, their imports: "Imports", below), each a package of subs, a file of classes, or a role (a third of
+the programs have one, and go to the roles perl), with `package NAME { }`
+blocks, variables of its own that its subs, methods, `ADJUST` blocks and
+closures change, and statements that run as it loads: prints, objects
+made and called, loops, a `try`, a `warn`, a `\&` taken and called,
+`__FILE__`, `__LINE__` and `__PACKAGE__`. A sub calls what was written
+before it or what its file uses, by a bare name in its own package and a
+whole name elsewhere; every value is a small whole number or a string.
+The package line stands before or after the `use` lines, as perl takes
+either.
+
+**Two programs in three are mutated**, one or two ways of eighteen, into
+what the rules are about: a `use` dropped, moved below a statement, given
+a list, closed into a cycle, or the lines shuffled; a package line
+renamed, dropped or said twice; a package block added under a name that
+is there already; a module shadowed in a second `-I` directory, before or
+after the first; a sub named as a class; a module naming a sub of the
+main file; a whole name made bare; a name of a file the main file does
+not use; `use open` in one file; a `die`, an `exit` or a `warn` as a
+module ends; a `1;`, a `0;`, an `__END__` or a `return` there. A mutated
+program may be refused, may die under perl, or may run, and the judge
+asks only that one that compiles and runs without a fault prints what
+perl prints: `run.py`'s judge, on stdout, stderr and the status, under
+the knobs, perl under two hash seeds. A refusal of a program nothing was
+done to is the generator's mistake or the compiler's, and one of each
+kind is kept.
+
+**What it found** (T879, T880; D348), both in its first two hundred
+programs, both WRONG, both in programs nothing had been done to:
+
+- `__PACKAGE__` in a module with no package line: perl's is the package
+  of the `use` that first loads the file, `App` under `package App; use
+  Bare;`, and the language said `main`. Found because the generator puts
+  the package line on either side of the `use` lines.
+- A role of another file, with a field, that reads a variable of its
+  file, done by a class after a parent's fields or another role's: the
+  roles perl warns `Variable "$count" is not available` and reads undef,
+  where one file reads the variable and the language did. Refused, by
+  Stevan's decision: a bad use of a role (D348). Reduced by a greedy
+  deletion of lines over every file, and then by hand to its trigger.
+
+**The run after both were mended**: seeds 0 to 19,999, 37 minutes on four
+cores.
+
+| | Not mutated | Mutated |
+|---|---|---|
+| SAME | 8,573 | 4,194 |
+| REFUSED | 402 | 6,811 |
+| LOUD (a fault where perl dies or goes on) | 0 | 19 |
+| UNJUDGED | 0 | 1 |
+| WRONG, WARNS, CRASH | 0 | 0 |
+
+The 402 refusals of programs nothing was done to are two kinds: 368 are
+T880's own shape, which the generator still writes, and 34 are D76's
+order of a concatenation, a rule of one file. The 19 faults are a
+bare name that reached another sub of its name with other parameters
+(`too few arguments`), where perl dies of the same. The unjudged program
+is a mutation that made a sub call itself without end, and perl ran out
+of memory. Every mutation ran several hundred times, and each but
+`use-list` both ways: refused, and taken and the same as perl.
+
+**Not covered**: `:repr` classes in modules; stdin; files; a module's
+`die` under several `use` lines deep (the golden tests have it); more
+than eight modules; names that differ only in case.
+
+### Imports (step 18d, 2026-12-02)
+
+`modgen.py` writes imports too (D350). A module marks about six in ten
+of its own package's subs `:export`; a file takes about six in ten of
+what each file it uses exports, a name once, and says so on the `use` as
+`qw(...)`, as strings, or as strings in brackets; no sub of the file
+then has an import's name. An import is called by its bare name three
+times in four, at the top level, in a sub, in a class's method and field
+default, in a role's method and in a `package NAME { }` block, and a
+`\&` is taken of it. `modrun.py` gives perl the referee, `-It/oracle
+-Mimporter`, for a program with `:export` in it.
+
+Nine mutations more, the first five twice as likely: an export no longer
+marked; a name added to a list, marked, not marked or not there; a name
+taken out of one; a sub of the file, or of a block in it, with an
+import's name (T881); a method with one; `:export(` hard against the
+signature (T882); `:export` on a sub that had none, wherever it stands;
+a name listed again, from its module or another; and a list that is not
+names (`@ARGV`, `:all`, `'1.0'`, a version and a list, a name with a
+newline, another package's name, `'calc' x 2`, an empty one).
+
+**The run**: seeds 1000 to 20,999, 47 minutes on four cores.
+
+| | Not mutated | Mutated |
+|---|---|---|
+| SAME | 10,554 | 3,108 |
+| REFUSED | 568 | 5,751 |
+| LOUD (a fault where perl dies or goes on) | 0 | 19 |
+| WRONG, WARNS, CRASH, UNJUDGED | 0 | 0 |
+
+It found nothing. The 568 refusals of programs nothing was done to are
+the two kinds of the run before: 535 of T880's shape and 33 of D76's
+order of a concatenation. The 19 faults are a call that reached a sub
+with other parameters, as before, now also by a name taken out of a
+list. Of the new mutations, the three that only break a rule were
+refused every time (a sub with an import's name 196 times and once a
+fault of the kind above, a method with one 102, `:export(` 184); the
+other six went both ways, refused, and taken and the same as perl, each
+at least 37 times.
+
+**Not covered**: an import whose name is a class's (T890); `sub _`
+(T888); a module called `B` (T889), which a golden test has; `: export`
+and a second attribute, which perl takes and the language refuses.
+
 ## Roles (step 17b, 2026-12-01)
 
 **The typed generator writes roles** (D332 to D337): in half the programs

@@ -1,0 +1,2 @@
+t/6746-mod-module-names-main.lib/M.pm:4:12: main::helper: a module does not name the main file's subs (D344): perl has not compiled them when the module's statements run (T850)
+exit: 1

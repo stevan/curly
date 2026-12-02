@@ -3,7 +3,7 @@
 // nothing; a tree that comes through is a program.
 import { refuse } from './errors.ts';
 import { BASED_MAX, DECIMAL_MAX_LENGTH, INT_MAX, PRAGMAS, VERSION, infixOp, isEffect, isVolatile, prefixOp } from './names.ts';
-import type { CallRef, Chain, Class, Deref, Expr, Invoke, My, Pragma, Program, Sderef, Stmt, Sub, Var } from './ast.ts';
+import type { CallRef, Chain, Class, Deref, Expr, Invoke, My, Pos, Pragma, Program, Sderef, Stmt, Sub, Var } from './ast.ts';
 import type { Resolution } from './resolver.ts';
 import { behind, handsOn, isCall, listy, loneRange, readsLine, shaped } from './shapes.ts';
 import type { Call } from './shapes.ts';
@@ -1064,6 +1064,14 @@ const checkStmt = (w: World, s: Stmt, modified = false, last = false): void => {
     switch (s.kind) {
     case 'use': return refuse(`'use ${s.version};' here: the version is the first statement, and is said once`, s.pos);
     case 'pragma': return refuse(`'${said(s.name)}' goes at the top, after 'use ${VERSION};' and before anything else`, s.pos);
+    // Step 18a (D344): perl loads a module as it compiles the `use`,
+    // before every statement of the file wherever the line is written
+    // (T849); and a file has one package.
+    case 'usemod': return refuse(`use ${s.name} below a statement: perl loads the module before the first statement of the file wherever the line stands (T849); it goes at the top, with the pragmas (D344)`, s.pos);
+    case 'package':
+        // A block's mark: its subs follow it, and are read as subs.
+        if (s.block) return;
+        return refuse(`package ${s.name} below a statement: a file's package line stands at the top, with the pragmas, and names every sub of the file (D344); package ${s.name} { ... } holds subs anywhere`, s.pos);
     case 'call':
         // (After a file handle, the format is the second item: step 21b.)
         if (s.name === 'printf') checkFormat(s.to ? s.args.slice(1) : s.args, 'printf', s.pos);
@@ -1402,19 +1410,29 @@ export const check = (program: Program, names: Resolution): void => {
     })];
     const w: World = { names, changed, defaults };
     checkReadOnly(program, names);
+    // Each file of the program by itself (step 18a): a pragma is its own
+    // file's, to perl (T863), and so is what must stand at the top.
+    const files = program.files ?? [{ from: 0, to: program.body.length, end: program.end, path: undefined }];
+    for (const f of files) checkFile(w, program.body.slice(f.from, f.to), f.end, f.path);
+};
+
+const checkFile = (w: World, body: readonly Stmt[], end: Pos, path: string | undefined): void => {
     // The line that makes the file mean the same thing to perl (D16).
-    const first = program.body[0];
+    const first = body[0];
     if (first === undefined || first.kind !== 'use' || first.version !== VERSION) {
-        refuse(`a program begins 'use ${VERSION};'`, first?.pos ?? program.end);
+        refuse(path === undefined ? `a program begins 'use ${VERSION};'` : `a file of the program begins 'use ${VERSION};', a module as the main file does (D16, T851)`, first?.pos ?? end);
     }
-    // The pragmas come next, each once at most, before anything else.
+    // The pragmas come next, each once at most, before anything else; and
+    // among them the file's `use Name;` lines and its package line (D344).
     const seen = new Set<string>();
     let pragmas = true;
-    for (const stmt of program.body.slice(1)) {
+    for (const stmt of body.slice(1)) {
         if (stmt.kind === 'pragma' && pragmas) {
             if (seen.has(stmt.name)) refuse(`'${said(stmt.name)}' is said once`, stmt.pos);
             seen.add(stmt.name);
             checkPragma(stmt);
+        } else if ((stmt.kind === 'usemod' || (stmt.kind === 'package' && !stmt.block)) && pragmas) {
+            // Read by the loader and the parser; nothing to check here.
         } else if (stmt.kind === 'sub') {
             pragmas = false;
             checkSub(w, stmt);

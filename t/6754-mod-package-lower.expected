@@ -1,0 +1,2 @@
+t/6754-mod-package-lower.pl:4:9: package lower: every part of a package's name begins with a capital letter (D344, as a class's, D178): perl takes other names for its own words and pragmas
+exit: 1

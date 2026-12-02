@@ -1,0 +1,2 @@
+t/6951-mod-export-on-method.lib/Opt.pm:4:14: :export on a method of a class: an export is a sub of a module's package, and in a class perl makes it a method as well (D350)
+exit: 1

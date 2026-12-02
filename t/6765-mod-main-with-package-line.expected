@@ -1,0 +1,2 @@
+t/6765-mod-main-with-package-line.pl:8:5: main::f: this file's subs are App's, by its package line, and perl dies "Undefined subroutine &main::f" (T865); write App::f
+exit: 1

@@ -1,0 +1,2 @@
+t/6733-mod-use-missing.pl:6:5: 'use Nope' is not in the language: no Nope.pm under -I t/6733-mod-use-missing.lib; a module is a file of the program's own (D344), and perl's are not in the language
+exit: 1

@@ -1,0 +1,2 @@
+t/6748-mod-package-not-the-file.lib/Util.pm:2:9: package Other in t/6748-mod-package-not-the-file.lib/Util.pm: the file is loaded as Util, and its package line says that name or is not there (D344, T852)
+exit: 1

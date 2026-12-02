@@ -1,0 +1,6 @@
+b at t/6718-mod-die-second-path.lib/B.pm line 3.
+Compilation failed in require at t/6718-mod-die-second-path.lib/A.pm line 3.
+BEGIN failed--compilation aborted at t/6718-mod-die-second-path.lib/A.pm line 3.
+Compilation failed in require at t/6718-mod-die-second-path.pl line 5.
+BEGIN failed--compilation aborted at t/6718-mod-die-second-path.pl line 5.
+exit: 255

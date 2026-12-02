@@ -3,7 +3,7 @@
 // operator means comes from the table of names; the rules of the language
 // (which `use`, which integers) are the checker's.
 import { refuse } from './errors.ts';
-import { AND_ROW, COMMA_ROW, CUT_WORDS, NAMED_UNARY_ROW, NAMES, NAME_MAX_LENGTH, OPERATORS, PERL_KEYWORDS, PERL_WORDS, PRAGMAS, PRECEDENCE, REPRESENTATIONS, TERNARY_ROW, infixOp, isLabel, isVersionString, prefixOp, stepOp } from './names.ts';
+import { AND_ROW, COMMA_ROW, CUT_WORDS, HELD_PACKAGES, NAMED_UNARY_ROW, NAMES, NAME_MAX_LENGTH, OPERATORS, PERL_KEYWORDS, PERL_WORDS, PRAGMAS, PRECEDENCE, REPRESENTATIONS, TERNARY_ROW, infixOp, isLabel, isVersionString, prefixOp, stepOp } from './names.ts';
 import type { Index, Key, Piece, Token } from './lexer.ts';
 import { compileRegex } from './regex.ts';
 import type { Arm, ArrayVar, Attribute, CallRef, Chain, Class, Deref, Elem, Expr, Field, HashOp, Label, Param, Pos, Program, Role, Sderef, Stmt, Sub, Var } from './ast.ts';
@@ -45,8 +45,81 @@ const isModifier = (t: Token): boolean => {
 };
 
 // `file` is the program's path, as perl is given it too: `__FILE__` (D255).
-export const parse = (tokens: readonly Token[], file = '-'): Program => {
+// `module` (step 18a): the name a file was loaded by, `Geo::Point`, when
+// it is not the main file.
+// `locate`: the loader's, which refuses a `use Name;` whose file is not
+// there, where the line stands.
+export const parse = (tokens: readonly Token[], file = '-', module?: string, locate?: (name: string, at: Pos) => unknown): Program => {
     let i = 0;
+    // Step 18a (D344). The package a sub or a call stands in: the file's
+    // `package` line's, or a `package NAME { }` block's; and the class or
+    // role whose block is being read, which is the package there to perl.
+    let pkg = 'main';
+    let filePkg = false;
+    let inClassNamed: string | undefined;
+    // A sub's whole name: `f` of `main` is `f`, as it was.
+    const whole = (name: string): string => (pkg === 'main' ? name : `${pkg}::${name}`);
+    // What a call or a `\&` names (D344.3, T854, T865): a bare name is the
+    // sub of the package it stands in; `main::f` is a sub of package
+    // `main`, which a module may not name and a file with a `package` line
+    // does not have. In a class a bare name is left for the resolver to
+    // refuse (T422).
+    const calls = (name: string, at: Pos): string => {
+        if (name.startsWith('main::')) {
+            if (module !== undefined) refuse(`${name}: a module does not name the main file's subs (D344): perl has not compiled them when the module's statements run (T850)`, at);
+            if (filePkg) refuse(`${name}: this file's subs are ${pkg}'s, by its package line, and perl dies "Undefined subroutine &${name}" (T865); write ${pkg}::${name.slice(6)}`, at);
+            return name;
+        }
+        if (name.includes('::')) return name;
+        // An import (step 18d, D350) is the name's meaning from its `use` to
+        // the end of the file, in every package and class of it: to perl a
+        // lexical sub, which it finds before any package's.
+        const imported = imports.get(name);
+        if (imported !== undefined) return imported.whole;
+        if (inClassNamed !== undefined) return name;
+        return whole(name);
+    };
+    // Step 18d (D350): what this file imports, by bare name, and where its
+    // `use` named it.
+    const imports = new Map<string, { whole: string; pos: Pos }>();
+    // A sub or a method of the file may not have an import's name: perl
+    // takes `sub ok` or `method ok` below a lexical `ok` for a new body of
+    // the lexical, warns `Subroutine ok redefined`, and makes no sub of the
+    // package (T881).
+    const notImported = (said: string, named: Token): void => {
+        const imported = imports.get(named.text);
+        if (imported !== undefined) refuse(`${said} ${named.text} in a file that imports ${imported.whole}: perl takes it for a new body of the import, in this file alone, and makes no ${said} of the package (D350, T881); one of them has another name`, named.pos);
+    };
+    // The list of a `use Name LIST;`: `qw(...)`, or plain strings with
+    // commas between, in brackets or not. perl works any list out as it
+    // compiles; these are the lists that need no working out.
+    const importList = (mod: string): { name: string; pos: Pos }[] => {
+        const found: { name: string; pos: Pos }[] = [];
+        const one = (): void => {
+            const t = next();
+            if (t.kind === 'qw') { for (const w of t.words) found.push({ name: w, pos: t.pos }); return; }
+            if (t.kind === 'str' && t.pieces === undefined && !t.bare) { found.push({ name: t.value, pos: t.pos }); return; }
+            if (t.kind === 'version' || t.kind === 'num' || t.kind === 'int') refuse(`use ${mod} ${t.text}: a version of a module is not in the language (D344, T851)`, t.pos);
+            refuse(`use ${mod} and ${show(t)}: the names of an import are written out, use ${mod} qw(a b); or use ${mod} 'a', 'b'; perl works any list out as it compiles, and nothing runs then here (D350)`, t.pos);
+        };
+        const bracket = peek().kind === '(';
+        if (bracket) next();
+        while (peek().kind !== (bracket ? ')' : ';')) {
+            one();
+            if (peek().kind !== ',') break;
+            next();
+        }
+        const close = peek();
+        if (bracket) {
+            if (close.kind !== ')') refuse(`use ${mod} and ${show(close)}: the names of an import are written out, use ${mod} qw(a b); (D350)`, close.pos);
+            next();
+        }
+        if (peek().kind !== ';') refuse(`use ${mod} and ${show(peek())}: the names of an import are written out, use ${mod} qw(a b); (D350)`, peek().pos);
+        for (const f of found) {
+            if (!/^[A-Za-z_][A-Za-z_0-9]*$/.test(f.name)) refuse(`use ${mod} with '${f.name}' in its list: an import is a sub's plain name (D350); a sigil, a tag or another package's name is Exporter's, which is not in the language (D19)`, f.pos);
+        }
+        return found;
+    };
     // How many blocks of a `map` or a `grep` are open.
     let blocks = 0;
     // The lexer ends every list with `eof`, and nothing reads past it.
@@ -210,6 +283,18 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
                 // print otherwise than the language.
                 if (/[^\x20-\x7e]/.test(file)) refuse('__FILE__ of a path that is not printable ASCII: perl gives its bytes', head.pos);
                 return { kind: 'str', text: '__FILE__', value: file, pos: head.pos };
+            }
+            // `__PACKAGE__` (step 18a, T848, T854): a class's or a role's
+            // name in its block, and the package's anywhere else. Before
+            // `->` perl calls a method on the string (T875).
+            if (head.text === '__PACKAGE__') {
+                if (peek().kind === 'op' && peek().text.startsWith('->')) refuse(`__PACKAGE__->...: write the name${inClassNamed !== undefined ? ', or __CLASS__ for the class of the object' : ''}; a package has no methods (D19)`, head.pos);
+                // A module with no package line is compiled in the package
+                // of the `use` that first loads it (T879): the using file's,
+                // when the line stands below its package line.
+                if (module !== undefined && !filePkg && pkg === 'main' && inClassNamed === undefined) refuse(`__PACKAGE__ in a module with no package line: perl compiles the file in the package of the use that loads it, so the name is the using file's (T879); say package ${module}; at the top, or write the name`, head.pos);
+                const value = inClassNamed ?? pkg;
+                return { kind: 'str', text: '__PACKAGE__', value, pos: head.pos };
             }
             return { kind: 'constant', name: head.text, pos: head.pos };
         }
@@ -985,7 +1070,7 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
         }
         inList = outer;
         closing();
-        return { kind: 'invoke', name: head.text, args, pos: head.pos };
+        return { kind: 'invoke', name: calls(head.text, head.pos), args, pos: head.pos };
     };
 
     // A class's name, or `__CLASS__` (`cls` undefined), and the arrow
@@ -1090,7 +1175,7 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
                 refuse(`${show(after)} after ${t.text}: take the line into a my first, or the lines into an array`, after.pos);
             }
             // `<$fh>` (step 21b, D281): of the handle the variable holds.
-            if (t.name !== undefined) return { kind: 'readline', handle: { kind: 'var', name: t.name, pos: { line: t.pos.line, col: t.pos.col + 1 } }, pos: t.pos };
+            if (t.name !== undefined) return { kind: 'readline', handle: { kind: 'var', name: t.name, pos: { ...t.pos, col: t.pos.col + 1 } }, pos: t.pos };
             return { kind: 'readline', pos: t.pos };
         }
         if (t.kind === 'qw') {
@@ -1216,7 +1301,7 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
                 if (after.kind === '(' || after.kind === '[' || after.kind === '{' || (after.kind === 'op' && after.text.startsWith('->'))) {
                     refuse(`${show(after)} after \\&${word.text}: perl calls ${word.text} and takes a reference to what it gives; bracket the reference, (\\&${word.text})->(...)`, after.pos);
                 }
-                return { kind: 'subref', name: word.text, pos: t.pos };
+                return { kind: 'subref', name: calls(word.text, word.pos), pos: t.pos };
             }
             const after = peek();
             const subscripted = after.kind === '[' || (after.kind === '{' && after.subscript === true) || (after.kind === 'op' && after.text.startsWith('->'));
@@ -1319,6 +1404,7 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
         if (name?.kind === 'sub') {
             const open = peek();
             if (open.kind === 'word' && callable(open)) refuse(`sub ${open.text} as a value: a named sub stands at the top level of the file, as a statement; a sub with no name is sub (...) { ... }`, open.pos);
+                if (open.kind === ':' && tokens[i + 1]?.kind === 'word' && tokens[i + 1]!.text === 'export') refuse(':export on a sub with no name: an export is a named sub of a module (D350)', open.pos);
             if (open.kind !== '(' && open.kind !== '{') refuse(`after sub comes its signature or its block, found ${show(open)}: a prototype or an attribute is not in the language (D165)`, open.pos);
             const params = signature();
             if (peek().kind !== '{') unexpected(peek(), "'{' after the signature");
@@ -1676,7 +1762,7 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
         }
         if (name?.kind === 'return') {
             next();
-            if (!inSub) refuse("return outside a sub: perl dies there, when it gets to it", head.pos);
+            if (!inSub) refuse(module === undefined ? "return outside a sub: perl dies there, when it gets to it" : "return outside a sub: in a module perl ends the file's statements there (T875), which the language does not do", head.pos);
             // perl's `return` in a `map` block ends the sub, and in a
             // `sort` block the comparison (T174).
             if (blocks > 0) refuse('return in the block of a map, a grep or a sort: perl ends the sub from the first two and the comparison from the third', head.pos);
@@ -1974,6 +2060,23 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
                 return { kind: 'use', version: what.text, pos: head.pos };
             }
             if (what.kind !== 'word') return refuse(`after 'use', expected a version or a pragma, found ${show(what)}`, what.pos);
+            // `use Name;` (step 18a, D344): one of the program's own files,
+            // every part of its name capitalised, which no pragma's is.
+            if (!PRAGMAS.has(what.text) && what.text.split('::').every(p => /^[A-Z]/.test(p))) {
+                if (depth > 0) refuse(`use ${what.text} in a block: perl loads the module as it compiles the line, whether or not the block ever runs (T849); it stands at the top of the file (D344)`, head.pos);
+                // (The module looked for before its list is read: one that
+                // is not there is what is refused, whatever follows it.)
+                locate?.(what.text, what.pos);
+                const listed = peek().kind === ';' ? [] : importList(what.text);
+                const after = next();
+                for (const f of listed) {
+                    const was = imports.get(f.name);
+                    const whole_ = `${what.text}::${f.name}`;
+                    if (was !== undefined && was.whole !== whole_) refuse(`${f.name} imported from ${what.text} and from ${was.whole.slice(0, was.whole.lastIndexOf('::'))}: perl takes the later one, silently (D350); a name is imported once`, f.pos);
+                    imports.set(f.name, { whole: whole_, pos: f.pos });
+                }
+                return { kind: 'usemod', name: what.text, pos: head.pos, named: what.pos, semi: after.pos, imports: listed };
+            }
             if (!PRAGMAS.has(what.text)) return refuse(`'use ${what.text}' is not in the language`, what.pos);
             const args = peek().kind === ';' ? [] : list();
             semicolon();
@@ -2009,7 +2112,28 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
             }
             if (named.text.length > NAME_MAX_LENGTH) refuse(`a name of more than ${NAME_MAX_LENGTH} characters: perl refuses it as too long`, named.pos);
             // (`sub A::f`: a sub of another package, which nothing here could call; T734.)
-            if (named.text.includes('::')) refuse(`sub ${named.text}: a sub of another package is not in the language (D19): a sub has a plain name, and a class has methods`, named.pos);
+            if (named.text.includes('::')) refuse(`sub ${named.text}: a sub of another package is not in the language (D19): a sub has a plain name, and its package is the file's package line's or the package NAME { } block it stands in`, named.pos);
+            // perl keeps `_` in main whatever package it is written in, as it
+            // does a method of the name (T732): `Q::_(...)` dies, and a bare
+            // `_(...)` anywhere is the one sub (T888).
+            if (named.text === '_' && pkg !== 'main') refuse(`sub _ in package ${pkg}: perl keeps the name _ in main, whatever the package, so ${pkg}::_(...) dies and every package's _ is one sub (T888)`, named.pos);
+            notImported('sub', named);
+            // `sub NAME :export` (step 18d, D350): a sub of a module's own
+            // package that a file using the module may import.
+            let exported = false;
+            if (peek().kind === ':') {
+                const colon = next();
+                const attr = next();
+                if (attr.kind !== 'word' || !touching(i - 2)) return refuse(`an attribute is written hard against its colon, :export${attr.kind === 'word' ? `; perl takes ': ${attr.text}' too, and the language does not` : `, found ${show(attr)}`}`, attr.kind === 'word' ? colon.pos : attr.pos);
+                if (attr.text !== 'export') refuse(`:${attr.text} is not an attribute the language has on a sub: :export (D350, D165)`, attr.pos);
+                // (`:export($x)` is the attribute with an argument to perl,
+                // `Invalid CODE attribute: export($x)`, and no signature.)
+                if (peek().kind === '(' && touching(i - 1)) refuse(`:export hard against a bracket: perl reads the signature as the attribute's argument (T882); a blank stands between them, sub ${named.text} :export (...) { ... }`, peek().pos);
+                if (module === undefined) refuse(`sub ${named.text} :export in the main file: a sub is exported by a module, a file that a use Name; loads (D350)`, attr.pos);
+                if (pkg !== module || !filePkg) refuse(`sub ${named.text} :export in package ${pkg}: use ${module} qw(${named.text}); asks package ${module}, the file's own by its package line, and perl does not find it in another (D350, T883)`, attr.pos);
+                if (peek().kind === ':') refuse(`a second attribute on sub ${named.text}: :export is the one a sub has (D350)`, peek().pos);
+                exported = true;
+            }
             const open = peek();
             if (open.kind !== '{' && open.kind !== '(') return refuse(`after sub ${named.text} comes its signature, sub ${named.text}(...) { ... }, or its block, found ${show(open)}`, open.pos);
             const params = signature();
@@ -2017,7 +2141,39 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
             inSub = true;
             const body = block();
             inSub = outer;
-            return { kind: 'sub', name: named.text, params, body, pos: head.pos, named: named.pos, end: tokens[i - 1]!.pos };
+            return { kind: 'sub', name: whole(named.text), params, body, pos: head.pos, named: named.pos, end: tokens[i - 1]!.pos, ...(exported ? { exported: true as const } : {}) };
+        }
+        // `package NAME;` and `package NAME { subs }` (step 18a, D19, D344).
+        if (head.kind === 'word' && head.text === 'package') {
+            next();
+            if (depth > 0) refuse('package in a block: a package line stands at the top of the file, and a package NAME { ... } block at its top level', head.pos);
+            const named = next();
+            if (named.kind !== 'word') return refuse(`after package comes its name, found ${show(named)}`, named.pos);
+            const parts = named.text.split('::');
+            if (named.text === 'main') refuse('package main: the subs of a file with no package line are main\'s already, and no file takes the name (D344, T873)', named.pos);
+            if (parts.some(p => !/^[A-Z]/.test(p))) refuse(`package ${named.text}: every part of a package's name begins with a capital letter (D344, as a class's, D178): perl takes other names for its own words and pragmas`, named.pos);
+            if (HELD_PACKAGES.has(parts[0]!)) refuse(`package ${named.text}: perl holds the package ${parts[0]} by the end of the preamble, and a sub put in it is put in perl's own (T873)`, named.pos);
+            if (peek().kind === ';') {
+                next();
+                if (filePkg || pkg !== 'main') refuse(`a second package line: a file has one package, and a package NAME { ... } block says the rest (D344)`, head.pos);
+                pkg = named.text;
+                filePkg = true;
+                return { kind: 'package', name: named.text, pos: head.pos, named: named.pos };
+            }
+            if (peek().kind !== '{') return refuse(`after package ${named.text} comes ';' or its block, found ${show(peek())}: a version is not in the language`, peek().pos);
+            next();
+            const outer = pkg;
+            pkg = named.text;
+            const subs: Sub[] = [];
+            while (peek().kind !== '}') {
+                const t = peek();
+                if (t.kind === 'eof') unexpected(t, `'}' to end package ${named.text}`);
+                if (!(t.kind === 'word' && t.text === 'sub' && tokens[i + 1]!.kind === 'word')) refuse(`${show(t)} in package ${named.text} { ... }: the block holds subs and nothing else (D344)`, t.pos);
+                subs.push(statement() as Sub);
+            }
+            next();
+            pkg = outer;
+            return { kind: 'package', name: named.text, block: true, subs, pos: head.pos, named: named.pos };
         }
         // A block. An empty one is an anonymous hash to perl, `{}`, and a
         // statement that is only a value (T116).
@@ -2205,6 +2361,7 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
         const named = next();
         if (named.kind !== 'word') return refuse(`after ${word} comes its name, found ${show(named)}`, named.pos);
         const cls = named.text;
+        inClassNamed = cls;
         let isa: Attribute | undefined;
         let repr: Attribute | undefined;
         let does: Attribute[] | undefined;
@@ -2243,6 +2400,7 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
             let params: Param[] = [];
             let bare = false;
             if (how !== 'adjust') {
+                notImported(how === 'classsub' ? 'sub' : 'method', word);
                 const open = peek();
                 bare = open.kind === '{';
                 const said = how === 'classsub' ? 'sub' : 'method';
@@ -2254,6 +2412,7 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
                     return { kind: 'sub', name: word.text, params: [], body: [], pos: at.pos, named: word.pos, end: open.pos, method: { cls, how: 'required' } };
                 }
                 if (open.kind === ';') refuse(how === 'classsub' ? `sub ${word.text}; with no block: a declaration of a sub is not in the language` : `method ${word.text}; with no block: perl takes it, and dies when it is called (T419); a role's required method is written in a role (17b)`, open.pos);
+                if (open.kind === ':' && tokens[i + 1]?.kind === 'word' && tokens[i + 1]!.text === 'export') refuse(`:export on a ${said} of a ${isRole ? 'role' : 'class'}: an export is a sub of a module's package, and in a class perl makes it a method as well (D350)`, open.pos);
                 if (open.kind !== '{' && open.kind !== '(') refuse(`after ${said} ${word.text} comes its signature or its block, found ${show(open)}: an attribute is not in the language`, open.pos);
                 params = signature();
             }
@@ -2313,6 +2472,7 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
             }
         }
         depth -= 1;
+        inClassNamed = undefined;
         const close = next();
         if (close.kind !== '}') unexpected(close, "'}'");
         if (isRole) {
@@ -2412,6 +2572,16 @@ export const parse = (tokens: readonly Token[], file = '-'): Program => {
     };
 
     const body: Stmt[] = [];
-    while (peek().kind !== 'eof') body.push(statement());
+    while (peek().kind !== 'eof') {
+        // A module's last `1;` (step 18a, T871): what a file had to end
+        // with before `use v5.42`, and perl warns of no such statement
+        // there. It does nothing.
+        const [t, semi, end] = [peek(), tokens[i + 1], tokens[i + 2]];
+        if (module !== undefined && t.kind === 'int' && t.text === '1' && semi?.kind === ';' && end?.kind === 'eof') { i += 2; break; }
+        const s = statement();
+        body.push(s);
+        // A package's block is its mark, and then its subs.
+        if (s.kind === 'package' && s.subs) body.push(...s.subs);
+    }
     return { kind: 'program', body, end: peek().pos };
 };

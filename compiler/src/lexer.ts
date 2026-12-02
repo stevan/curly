@@ -118,7 +118,9 @@ const ESCAPES: Readonly<Record<string, string>> = {
     n: '\n', t: '\t', r: '\r', f: '\f', b: '\b', a: '\x07', e: '\x1b',
 };
 
-export const lex = (src: string): Token[] => {
+// `file` (step 18a): the number of a module's file, which every position
+// of it carries; the main file has none.
+export const lex = (src: string, file?: number): Token[] => {
     const tokens: Token[] = [];
     // `i` counts UTF-16 units and `col` code points: a character past
     // U+FFFF is two of the first and one of the second.
@@ -152,7 +154,7 @@ export const lex = (src: string): Token[] => {
     let anonSignature = false;
     let anonClosed = -1;
     const at = (): string => src[i] ?? '';
-    const pos = (): Pos => ({ line, col });
+    const pos = (): Pos => (file === undefined ? { line, col } : { line, col, file });
     const push = (t: Token): void => {
         tokens.push(t);
         lastLine = line;
@@ -1544,7 +1546,7 @@ export const lex = (src: string): Token[] => {
                 const sign = past(i, false);
                 if (src[sign] === '-' && isWordStart(src[sign + 1] ?? '') && src[past(wordEnd(sign + 1), false)] === '}') {
                     const text = src.slice(sign, wordEnd(sign + 1));
-                    refuse(`${text} alone in a hash's braces is the string ${text}, to perl: write it in quotes`, { line, col: col + sign - i });
+                    refuse(`${text} alone in a hash's braces is the string ${text}, to perl: write it in quotes`, { ...pos(), col: col + sign - i });
                 }
                 const from = past(i, true);
                 if (isWordStart(src[from] ?? '') && src[past(wordEnd(from), true)] === '}') {

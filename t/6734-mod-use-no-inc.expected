@@ -1,0 +1,2 @@
+t/6734-mod-use-no-inc.pl:4:5: 'use M' is not in the language: no M.pm under any -I directory, none being given; a module is a file of the program's own (D344), and perl's are not in the language
+exit: 1

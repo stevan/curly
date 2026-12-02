@@ -1,0 +1,6 @@
+boom
+Compilation failed in require at t/6714-mod-die-newline.lib/Out.pm line 3.
+BEGIN failed--compilation aborted at t/6714-mod-die-newline.lib/Out.pm line 3.
+Compilation failed in require at t/6714-mod-die-newline.pl line 5.
+BEGIN failed--compilation aborted at t/6714-mod-die-newline.pl line 5.
+exit: 255

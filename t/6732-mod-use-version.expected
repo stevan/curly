@@ -1,0 +1,2 @@
+t/6732-mod-use-version.pl:5:7: use M 1.0: a version of a module is not in the language (D344, T851)
+exit: 1

@@ -1,0 +1,4 @@
+M: caught
+main
+from f at t/6719-mod-die-in-sub.lib/M.pm line 10.
+exit: 255

@@ -630,3 +630,81 @@ D342 mends what it found: the referee's reading of a `/` after a
 subscript, its modules and its `isa`; `check.sh`'s test with no words;
 three untrue messages (T840, T841); the oracle's pattern; a fault message
 that cut a character. `\@$self` stays refused (Stevan, D342(e)).
+
+## Step 18a: modules, the program's own files (2026-12-02)
+
+Proposed, reviewed and built in one day. The outline's five questions
+were put to Stevan with a recommendation each and taken as recommended
+(D344): `curlyc -I`, `use` at the top, cycles refused and a file naming
+only what it uses itself, no imports, no core modules; the step cut into
+18a and 18d. Fourteen traps from running perl on programs of several
+files (T847 to T860). The adversarial review of the proposal
+(`docs/briefs/step18a-review/`, a reader given the proposal and perl)
+found eight programs the rules accepted and a closed world would have
+run to another answer, and seven smaller things (T861 to T875): a sub
+that takes a class's name, `use open` across files (D345), a role's
+method in another file, `main::f` under a package line, `Name.pmc`,
+perl's version and machine directories under `-I`, a file of perl's own
+preamble under `-I`, and how perl spells a path. The order of running
+and the rule for what a file may name held. Then the build
+(`PLAN-ARCHIVE.md`, "18a, as built"): `compiler/src/load.ts`, a file's
+number on every position, a sub's whole name from the parser on, a scope
+for each file in the resolver, the file's number above a line's 32 bits
+in the generated C, and perl's tail on a `die` out of a module. 105 golden tests (33 run, 72 refused), 46 claims, 70 breakages all caught,
+6 unit tests of the loader; every program of the review the same as
+perl, refused or a fault. The census did not move. D346 records what the
+build chose where the proposal left room.
+
+## Step 18a: the independent review of the build (2026-12-02)
+
+A reader who wrote none of it (`docs/briefs/step18a-build-review/`, about
+330 programs held to perl) found three programs that ran to another
+answer: a package's sub named as a class or a role (T876), files perl's
+preamble looks for and `%INC` never showed, with the `.pmc` of any
+(T877), and a thousand `use` lines deep (T878). Each is refused now and
+a test (D346(h)). No crash, no warning on the generated C, no sanitizer
+finding. It also found this log's counts of tests wrong, mended above.
+
+## Step 18a: the fuzzer of modules (2026-12-02)
+
+Stevan asked whether modules had a fuzzer; they had not. `modgen.py` and
+`modrun.py` (`docs/briefs/fuzz/README.md`, "Modules") write a main file
+and a graph of modules, mutate two in three into what 18a's rules are
+about, and hold each to perl. In its first two hundred programs it found
+two WRONGs that two reviews and 105 tests had not: `__PACKAGE__` in a
+module with no package line (T879), and a role of another file whose
+fields move in the class, where the roles perl loses the role's file's
+variables (T880; D348). Both refused, with tests and breakages, and
+both refusals confirmed by Stevan: the first is probably a mistake in
+the program, the second a bad use of roles. Then 20,000 programs: 12,767 the same as perl,
+7,213 refused, 19 faults, 1 unjudged, none WRONG.
+
+## Step 18d: imports (2026-12-02)
+
+Stevan set the shape (D350): imports are of subs alone and lexical, a
+sub is marked `:export` where it is declared, classes are seen as they
+were, and perl referees with a variation of grey-static's `importer.pm`;
+then "as recommended" to three questions (`use Test qw(ok is);` for the
+spelling, nothing imported without a list, no `:export` in a class).
+Seven traps from running perl with the referee (T881 to T887), the
+worst that a `sub` or a `method` with an import's name becomes a new
+body of the import. An adversarial review (`docs/briefs/step18d-review/`)
+found two programs that differed: a sub called `_` in a package, WRONG
+since 18a and refused now (T888), and the referee's own `require B`
+finding a module of the program's (T889). Built in the parser and the
+resolver alone; 35 golden tests, and `examples/test-module.pl`, a Test
+module with `ok`, `is`, `isnt`, `is_deeply` and `done_testing`. The
+oracle run without the referee turns every one of the import tests red.
+Its breakages came after (`docs/briefs/step18d-mutations.py`): 24 ways
+of breaking the parser's and the resolver's part, each caught by a test;
+one was not at first, a module looked for after its list is read, and
+t/6955 is the test it lacked.
+
+## Step 18d: the fuzzer of modules writes imports (2026-12-02)
+
+Stevan asked for it next. `modgen.py` marks subs `:export`, lists them
+on a `use` and calls them bare, with nine mutations of what D350's rules
+are about; `modrun.py` gives perl the referee
+(`docs/briefs/fuzz/README.md`, "Imports"). 20,000 programs: 13,662 the
+same as perl, 6,319 refused, 19 faults, none WRONG. It found nothing
+the review had not.

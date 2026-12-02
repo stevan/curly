@@ -1,0 +1,2 @@
+t/6778-mod-module-no-version.lib/M.pm:1:1: a file of the program begins 'use v5.42;', a module as the main file does (D16, T851)
+exit: 1

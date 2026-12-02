@@ -1,0 +1,2 @@
+t/6787-mod-inc-preamble-file.pl:1:1: -I t/6787-mod-inc-preamble-file.lib: it holds t/6787-mod-inc-preamble-file.lib/Open.pm, and perl's own preamble loads open.pm, looking under -I first (T868)
+exit: 1

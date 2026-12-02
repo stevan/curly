@@ -1,0 +1,2 @@
+t/6946-mod-import-main-name.pl:6:1: the program has no sub called ok
+exit: 1

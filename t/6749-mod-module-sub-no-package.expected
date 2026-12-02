@@ -1,0 +1,2 @@
+t/6749-mod-module-sub-no-package.lib/Np.pm:2:5: sub f in a module with no package line: perl makes it a sub of main (T853); say package Np; at the top (D344)
+exit: 1

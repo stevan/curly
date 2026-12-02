@@ -1,0 +1,2 @@
+t/6738-mod-use-pmc.pl:5:5: use M: t/6738-mod-use-pmc.lib/M.pmc is there, and perl loads a .pmc in the .pm's place (T866)
+exit: 1

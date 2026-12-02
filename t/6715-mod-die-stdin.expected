@@ -1,0 +1,6 @@
+boom at t/6715-mod-die-stdin.lib/Reads.pm line 4, <STDIN> line 1.
+Compilation failed in require at t/6715-mod-die-stdin.lib/Mid.pm line 3, <STDIN> line 1.
+BEGIN failed--compilation aborted at t/6715-mod-die-stdin.lib/Mid.pm line 3, <STDIN> line 1.
+Compilation failed in require at t/6715-mod-die-stdin.pl line 6, <STDIN> line 1.
+BEGIN failed--compilation aborted at t/6715-mod-die-stdin.pl line 6, <STDIN> line 1.
+exit: 255

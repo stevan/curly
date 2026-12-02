@@ -7756,6 +7756,381 @@ no words; and a fault message cutting a character in two. **D342**
 mends each (T840, T841, `t/4734`, `t/brace-division.pl`); `\@$self` stays
 refused (Stevan, D342(e)).
 
+#### Withdrawn: packages as classes (step 18)
+
+*Proposed 2026-12-01, withdrawn 2026-12-02 for step 18c (D343). Moved from `PLAN.md`, step 18, as it stood.*
+
+
+*Stevan, 2026-12-01: "I was wondering if we couldn't support old style
+classes by having bless return a :repr class for the ref, and have it
+dispatch via the package... we've not designed packages yet, so we can
+still mold that", and then: "We could restrict bless more, not allow
+reblessing, etc." Not agreed; to be proposed in full with step 18, as a
+sub-step after the design of packages.* Every statement about perl here
+is a row of `briefs/claims17.py` (T842 to T846, `TRAPS.md`, "Found
+proposing `bless` (step 18)").
+
+**It overturns part of D19**, which cut `bless` and `@ISA` and rejected
+"both object systems (two ways to do everything, and `bless` changes
+what a value is after others hold it)". The proposal keeps one object
+system underneath and answers the second reason by restriction.
+
+**The picture.** Perl keeps a blessing on the referent (T829), and 17c
+put a class there, `rt_array`'s `blessed` (D339). So `bless [@items],
+'Stack'` makes the very block `Stack :repr(ARRAY)`'s `new` makes, its
+class word set; what differs is the class object, which for a package is
+an instance of `Class` (D182) whose method table is the package's subs,
+built as the program compiles (a closed world, D20: no globs, so the
+subs are known). A method call goes through `rt_method` as for any
+object; a package's sub, called as a method, gets the invocant first.
+**A package's class is a `:repr` class whose constructor is written by
+hand.** No referee is needed: a program with packages and `bless` is
+perl 5.42's own.
+
+**The restrictions, each with its reason:**
+
+1. **`bless` takes a reference made on the spot**: `bless { ... }`,
+   `bless [ ... ]` or `bless sub { ... }`, checked as the program
+   compiles. Nothing else holds the value as it is blessed, so neither
+   D19's objection (T842) nor re-blessing (T843) can arise, and no check
+   at run time is needed. A port writes `bless { a => 1 }, $class`, or
+   `bless { %self }, $class` after building a `my %self`, where Perl
+   wrote `my $self = {}; ...; bless $self, $class` (D8).
+2. **Two arguments only**: one-argument `bless` blesses into the package
+   it is written in, so a subclass's constructor that reaches it makes a
+   parent's object (T844). The idiom `$c->SUPER::new(%a)` with `bless
+   {%a}, $c` needs no re-blessing (`T844-super`).
+3. **The class is a literal name of one of the program's packages,
+   `__PACKAGE__`, or the constructor's first parameter**, which can be
+   that package or a subclass of it, as D323 has `$class->new`. Not
+   `ref($proto) || $proto` (T846), the line D173 drew for `$obj->new`.
+4. **No `bless` into a `class` or a `:repr` class** (perl dies for the
+   first, T845; the second would get around its `new`), and no package
+   whose parent is a `class` (T845-isa-class), or `class` whose parent
+   is a package.
+
+**Still cut**, as D19 has them: `DESTROY`, `AUTOLOAD`, `use overload`,
+`our` class data and every other package variable, `local`, `can` that
+returns code, `$obj->$name`, `new Foo(...)`.
+
+**Open, for the proposal:**
+
+- **The parent's spelling**: `use parent -norequire, 'Base'` (a pragma,
+  and so this step's), or `our @ISA = ('Base');` taken only as a
+  declaration at the top of a package. One parent at first; several
+  bring perl's depth-first order.
+- **A `SCALAR` object**: `bless \(my $s = $v), $class`, which restriction
+  1 would have to name, or none until a program needs one.
+- **What is a package's class**: every package with a sub, or only one
+  that a `bless` names and its parents.
+- **The census** (`briefs/bless-survey/`, every one of the 187 programs
+  with `bless` in it, read and compiled): 154 are perl5-son's one-line
+  audit probes. With `package`, the proposed `bless`, one parent and the
+  signature rewrite D17 asks of every `@_` (104 use it), **at most 87
+  have nothing else that stays out**. The other 100 meet re-blessing
+  (30, almost all on purpose), `DESTROY` (23), a package variable (22),
+  `$obj->$method` (11), `ref($x) || $x` (7), and fewer of `can`,
+  `AUTOLOAD`, `tie`, a module, `local`, the `isa` method and `use
+  overload`. 165 already bless a reference made on the spot; none uses
+  one-argument `bless`.
+- **DIFFERENCES.md**: D19's row (`bless`, `@ISA`, `our`, ..., rated idiom,
+  often) would split, `bless` and a parent leaving it, the rest staying.
+
+### 18. Modules: 18a, the built part
+
+#### 18a, the proposal (2026-12-02)
+
+The outline's five questions were put with a recommendation each, and
+**Stevan took every one** (2026-12-02: D344). The step is cut in two, as
+17 was: **18a**, files, `use`, packages and classes across files, which
+this proposes; **18d**, imports and the core modules, outlined below and
+not proposed. Every statement here about perl was run under 5.42.0 on
+2026-12-02 and becomes a row of `briefs/claims18.py` when the step is
+built (T847 to T860; `TRAPS.md`, "Found proposing step 18a"). It was
+reviewed adversarially the same day, and "What the review found", below,
+amends it (T861 to T875). **Size**:
+large, as the outline has it: the resolver learns that a name belongs to
+a file and a package, every pass learns that a program is several files,
+and the order of loading is a place a closed world can differ from perl.
+
+##### The picture
+
+```
+curlyc -I lib -o out main.pl          perl -I lib main.pl   (the referee)
+
+main.pl ──use Geo::Point;──▶ lib/Geo/Point.pm ──use Util;──▶ lib/Util.pm
+   │                                │                            │
+   └────────────── load.ts: read at compile time, depth first ───┘
+                    │   (a cycle refused, each file once)
+                    ▼
+      files in perl's order of running:  Util.pm, Geo/Point.pm, main.pl
+                    │
+        compose, resolver, checker, codegen: one program
+                    ▼
+               one C file, one binary; nothing is found at run time (D20)
+```
+
+A file is the unit of two things: its lexicals (a `my` at a file's top
+level is that file's, as in perl), and what it may name (its own packages
+and classes, and those of the files it uses).
+
+##### What is in
+
+- **`use Name;` and `use Name::Part;`** of the program's own files. It
+  stands at the top of a file, among the pragmas, after `use v5.42;`
+  (D344.2). `Name::Part` is the file `Name/Part.pm` under the first
+  `-I` directory that has it, in the order given (T857). Each part of
+  the name begins with a capital letter and the first is not one perl
+  holds (17a's rule for a class's name, and its list).
+- **`curlyc -I DIR`**, any number of times (D344.1). No directory is
+  searched by default, perl's `@INC` having no `.` (T847).
+- **A module file** begins `use v5.42;` as a program does (D16), and
+  holds what a program holds: pragmas, `use` lines, then statements,
+  subs, classes and roles. Its statements run once, at perl's time: when
+  the first `use` of it is reached, after the files it uses, before the
+  rest of the file that used it, and so before the main file's first
+  statement (T848). A trailing `1;` is a statement like any other
+  (T851).
+- **`package Name;`**, at most once in a file, at the top among the
+  pragmas and `use` lines: every sub of the file is then `Name`'s. In
+  `Name/Part.pm` the name is `Name::Part` and no other (T852, where perl
+  lets it be anything). A module with subs has a `package` line, since
+  without one its subs are `main`'s (T853). The main file may have one
+  too.
+- **`package Name { ... }`** at the top level of any file, holding subs
+  and nothing else: those subs are `Name`'s. A name is declared once in
+  the program, as a package or a class and not both.
+- **A sub of a package**: `Name::f(ARGS)`, parentheses always (D21),
+  and `\&Name::f`. A bare `f(ARGS)` is the sub `f` of the package the
+  call stands in, and a refusal when that package has none, where perl
+  dies at the call (T854). In a class, T422's rule is as it was: a bare
+  call is refused, `Name::f(...)` is now the way to say it.
+- **`__PACKAGE__`**: a string known as the program compiles; `main`,
+  the package's name, or in a class the class's (T848).
+- **Classes and roles in a module**, named as they like, once in the
+  program. `Name->new`, `Name->m`, `:isa(Name)`, `:does(Name)` and `isa
+  Name` across files are what they are within one.
+- **What a file may name** (D344.3): the packages, classes and roles of
+  itself and of the files it uses itself. So whatever a file's code can
+  reach by name has been loaded in full before any of that file runs.
+  The main file is not a module: no module names `main::f` (T850).
+- **A `die` out of a module's statements**, uncaught: perl's message,
+  and after it, for each `use` on the way in from the main file,
+  innermost first, `Compilation failed in require at FILE line N.` and
+  `BEGIN failed--compilation aborted at FILE line N.`; exit 255 (T855).
+  A fault is a fault, as anywhere. `exit` exits (T856).
+- **A file's name in a message** is perl's: the `-I` directory, a
+  slash, and the module's path (`lib/Geo/Point.pm`), in `die`, `warn`,
+  a fault and `__FILE__` (T855).
+
+##### What is refused, each by name
+
+| Refused | perl | Why |
+|---|---|---|
+| `use Name;` below a statement, or in a block | hoists it (T849) | D344.2 |
+| `use Name LIST`, `use Name ();`, `use Name VERSION` | imports, or not, or dies (T851) | 18d |
+| A file no `-I` directory has | dies as it compiles (T847) | named, with the directories tried |
+| A cycle of `use` | runs one body before the other file's subs exist (T858) | D344.3 |
+| A name of a file not used by this file: `Other::f(...)`, `Other->new`, `:isa(Other)` | works if something loaded it first; `:isa` loads it (T859) | D344.3 |
+| `main::f(...)` in a module | dies at load, works later (T850) | D344.3 |
+| A sub or method called `import` or `unimport`, in any file | `use` calls it (T860) | 18d |
+| A sub in a module with no `package`; a `package` line not the file's name | T853, T852 | one name for one file |
+| A second `package Name;` in a file, one below a statement, `package main;` | switches from there | one package to a file; a block says the rest |
+| A package or class declared twice, in one file or two | merges, or `Cannot reopen existing class` (T860) | |
+| A sub declared twice in a package, across blocks or files | `Subroutine f redefined`, and the last wins (T852) | D15 |
+| Anything but a sub in `package Name { }` | runs it there | to be asked for |
+| `Name::f` with no parentheses; `Name->f` of a package | calls it; calls it with `"Name"` first (T854) | D21; a package is no class |
+| `require`, `use lib`, `FindBin`, `do FILE` | | D20; D344.1 |
+| A module without `use v5.42;` first | another language | D16 |
+
+##### What the review found (2026-12-02)
+
+An adversarial reader, given this, D344, the traps above and perl
+(`briefs/step18a-review/FINDINGS.md`): eight programs the rules above
+accept and a closed world would run to another answer, and seven smaller
+things; T861 to T875. Every refusal in the table can be found as the
+program compiles, and the order of running, the rule for what a file may
+name and the refusal of cycles were attacked and held. **The rules
+above are amended by these**, each a refusal or perl's own answer:
+
+- **A sub against a class's name** (T861): no sub `N` of a package or
+  class `P` where the program has a class, role or package `P::N`.
+- **`use open`** (T862, T863): in every file of the program or in none,
+  and above the file's first `use Name;`. Then the one flag set as the
+  program starts is perl's answer for every file. **To be confirmed by
+  Stevan**: the other way is perl's own rule, the layer on from the
+  line's place in the order of loading and an `open()`'s layer its
+  file's, carried by the handle. Every other pragma is its file's, as
+  perl has it.
+- **Roles across files** (T864): a method composed into a class keeps
+  the file it was written in, for its lexicals, for what it may name and
+  for its position; so the loader's files and the resolver's scopes are
+  there before D332's composing, or compose carries each method's file.
+  `__PACKAGE__` in a role is the role's name.
+- **`main::f`** (T865) names a sub of package `main`: refused in a file
+  that has a `package` line.
+- **The loader's refusals** (T866 to T869): a `Name.pmc`; an `-I`
+  directory with a directory in it named for a perl version or an
+  architecture; an `-I` directory with a file in it that perl's own
+  preamble loads, compared without case (the list from a run of perl,
+  kept in `names.ts`); an `-I` that is `.`, begins `./` or ends in a
+  slash. A file is found when it is a regular file.
+- **The `die`'s tail** (T870): each line is ended by the runtime's own
+  routine for a message with no newline, so it names a handle being
+  read; the status is 21b's; a `use`'s line is its `;`'s.
+- **`1;`** (T871): a literal `1;` as the last statement of a module, and
+  nothing else of the kind.
+- **A module's lexicals** (T872): those nothing holds when its
+  statements end are dropped then, and their handles closed, before the
+  next file runs.
+- **A package's name** (T873), wherever written: 17a's rule for a
+  class's, and not `main`.
+- **`Name::f(...)` and `\&Name::f`** (T874): of a package's subs alone.
+- **Once by name** (T875); `__PACKAGE__->m` is `Name->m`; `__PACKAGE__`
+  before `=>` or alone in a subscript is refused, perl's being the
+  string.
+- **The harness**: `perl -c` runs a module's statements, so D10's check
+  that a `fault` test compiles is `perl -c` of each file by itself with
+  its `use` lines' modules stubbed, or is dropped for a test with
+  modules and said so; the choice of oracle (a role, `:repr`) reads
+  every file of the test, and `translate.pl` takes each; the modules'
+  directory is copied into the run's at the path the test names; a
+  module called `Warned` is refused, the oracle's own.
+
+##### How it is built
+
+- `compiler/src/load.ts`, a pass after the parser: from the main file's
+  tree, each `use` found, read, lexed and parsed, depth first; the cycle
+  and the missing file refused there; its result the files in perl's
+  order of running, each with its path as perl spells it. One file per
+  pass, and nothing mutated after.
+- The resolver's table of subs is keyed by package and name; its scope
+  of lexicals starts afresh for each file; each file carries the set of
+  names it may use. The C names are injective over package and name, as
+  17a's are over class and method.
+- Codegen runs the files' statements in the loader's order, then the
+  main file's; the runtime keeps the chain of `use` positions while a
+  module's statements run, for the `die`'s tail.
+- Tests: a golden test names a directory of modules in a header (`#
+  inc: NAME`), given as `-I` to the compiler and to perl by the oracle;
+  the `# file:` header is for a program's data, not its source. Each row
+  of the table above is a `refused` test from a table
+  (`briefs/step18-refusals.py`); a model writes the order of loading
+  (files, uses, a statement in each) against perl; breakages in
+  `step18-mutations.py`.
+
+##### How it moves the census and DIFFERENCES.md
+
+The census is single files, so little: of its 285 refusals none names a
+module of the program's own, and the probes with `package` in them
+mostly want `bless` or `our`; to be measured, expected under ten.
+`DIFFERENCES.md` gains rows for: no imports (until 18d), `use` only at
+the top, a cycle refused, a file naming only what it uses, and one
+package to a file; ratings to be given when built, each a judgement.
+`SURFACE.md`'s rows 42, 50, 51 and `__PACKAGE__` and `package Name { }`
+of row 52 become In at 18; row 43 and the imports of 52 move to 18d.
+
+#### 18a, as built (2026-12-02)
+
+Built as proposed and as the review amended it (D344, D345, D346), in one
+session. `use open` was Stevan's to confirm and he took the recommendation
+(D345).
+
+- **The loader**, `compiler/src/load.ts`, after the parser and before
+  `compose`: from the main file's tree each `use Name;` is found under the
+  `-I` directories, read, lexed and parsed, depth first, and the program
+  is one body, every file's statements together in perl's order of running
+  (T848), with `files` saying where each file's are, its path as perl
+  spells it, its package, the files it uses itself and the `use` lines
+  that led to it. Its own refusals: a file not found, a cycle, a `.pmc`,
+  `Warned`, a module's package line of another name, a module's sub with
+  no package, a package declared twice, `use open` in some files or below
+  a `use` (D345); and `incFault`, what is wrong with an `-I` directory
+  (T866 to T869, D346(a)), which reads directories through `Files`, the
+  file system as the driver gives it.
+- **Positions carry their file** (`Pos.file`, a module's number), so a
+  refusal names the module's path and every pass knows whose a node is.
+- **The parser**: `use Name;` (a capitalised name that is no pragma),
+  `package Name;` and `package Name { subs }`; a sub of a package has its
+  whole name, `Util::twice`, from the parser on, and a bare call or `\&`
+  is given the name of the package it stands in, so the resolver's one
+  table of subs needed no second key; `__PACKAGE__` a string; a module's
+  last `1;` skipped.
+- **The checker** reads each file's top by itself: `use v5.42;` first,
+  its pragmas, its `use` lines and its package line; a class needs its
+  own file's `use experimental 'class';`.
+- **The resolver**: a scope of file variables for each file; a role's
+  method or default composed into a class of another file is read against
+  the role's file (T864), which the review said D332's order would get
+  wrong and which came down to two lines, the copies carrying their
+  positions; one `@ARGV` and `%ENV` for the program; `sees`, the rule
+  that a file names what it uses itself, asked wherever a sub, a class or
+  a role is named; `dropped`, each module's variables that no sub names
+  (T872).
+- **The code generator**: a statement's line carries its file's number
+  above its 32 bits (`lineAt`), so every `cx->line = N;` already written
+  said the file too; each file's statements in the loader's order, a
+  module's between `rt_uses` of its chain of `use` lines.
+- **The runtime**: `RT_FILE` and `RT_LINE` take a line apart; an
+  uncaught `die` under a chain of `use` lines writes perl's two lines for
+  each (T855, T870), naming STDIN as a message does, and faults where a
+  file's handle that gave a line is alive (D279).
+- **The driver**: `-I DIR`, and a refusal in a module named by its path.
+- **The harness**: `# inc: DIR ...` in a golden test, given to the
+  compiler by `t/run.sh` and to perl by `t/checks.py`, which copies the
+  directories into the run's; a test with modules is run with perl's
+  warnings marked in place of `perl -c` (D346(f)); a refusal or a fault
+  may name a module's file; the roles perl referees a test whose module
+  declares a role.
+
+**Tests**: 105 golden tests, t/6700 to t/6804, written from a table
+(`briefs/step18-tests.py`): 20 `same`, 9 `dies`, 1 `warns`, 3 `fault`
+and 72 `refused`, each with its modules in a directory of its own. 46
+claims about perl (`briefs/claims18.py`), all as said. 70 breakages
+(`briefs/step18-mutations.py`), all caught; three were not at first, and
+each was a test missing or code that could not be seen to matter: a
+package block that ended the file's package, a main file's last `1;`,
+and a collection as a module ended, which was taken out (D346(e)). Six
+unit tests of the loader over a file system that is a table
+(`compiler/tests/load.test.ts`). Every program of the review
+(`briefs/step18a-review/`) run through the built compiler: each the same
+as perl, refused, or a fault; the one that differs is D67's standing
+exception, perl's warning at 100 calls deep in a module with no `no
+warnings 'recursion'`.
+
+**Not as proposed**: the `use` line asks only capitals of its name
+(D346(d)); `__PACKAGE__->m` is refused and `__PACKAGE__ =>` is in
+(D346(c)); a package `Geo::Point` beside a sub `Point` of `Geo` is not
+refused (D346(b)); a read handle a module lets go is D279's fault in a
+later message, as at a block's end, where the review asked for perl's
+answer (D346(e)); the model of the order of loading was not written,
+the table's tests of it being perl's own output for five shapes (a
+chain, a diamond, a module twice, two directories, a module's own subs
+below their use).
+
+**The census** moved by nothing: its probes are single files, and the
+programs with `package` in them want `bless` or `our` first.
+
+**The independent review of the build** (`briefs/step18a-build-review/`,
+a reader who wrote none of it, about 330 programs held to perl): no
+crash of the compiler, no warning on the generated C, no sanitizer
+finding, and three programs that ran to another answer than perl's,
+each mended and a test (T876 to T878, D346(h)): a package's sub named as
+a class (T407's refusal had become a comparison of whole names, and the
+sub's was `Mm::Kk`); files perl's preamble looks for that `%INC` never
+showed, and the `.pmc` of any of them; a thousand `use` lines deep. It
+found the counts of tests here wrong, and a sentence of `LANGUAGE.md`
+about a module's handle that the fault's own words contradicted; both
+mended. Held: the order of running over 60 random graphs and a chain of
+120, the tail in 45 shapes, lines and files in 70, the variables let
+go, 57 odd package names, classes and roles across files, the rule for
+what a file names, 28 spellings of `-I`.
+
+**Left**: 18d, imports and perl's own modules. A module with `:repr` has
+no referee. `examples/` is one file each still, and stays so: the ports are what
+`BENDS.md` and the decisions describe (D347). Imports wait until after
+the types (D347).
+
 ### 19, 20. Regexes
 
 Referee: perl. Size: large, twice.

@@ -1010,6 +1010,9 @@ CLAIMS += STEP21
 # And step 19's, docs/briefs/claims19.py.
 from claims19 import STEP19  # noqa: E402
 CLAIMS += STEP19
+# And step 18a's, docs/briefs/claims18.py.
+from claims18 import STEP18  # noqa: E402
+CLAIMS += STEP18
 
 def run(perl, prelude, code, flags, said=None):
     # Step 21: a row may give perl its stdin (bytes), its arguments and
@@ -1022,10 +1025,13 @@ def run(perl, prelude, code, flags, said=None):
         stdin = said.get('stdin')
         # Step 21b: and files (a dict of name to bytes), in the directory
         # perl runs in, which is its own.
+        # (Step 18a: a file may be in a directory, a module's; and `inc`
+        # names the directories perl is given as -I.)
         for name, content in said.get('files', {}).items():
+            os.makedirs(os.path.dirname(os.path.join(d, name)), exist_ok=True)
             open(os.path.join(d, name), 'wb').write(content)
         try:
-            r = subprocess.run([perl, *flags, 'claim.pl', *said.get('args', [])], cwd=d, env=env,
+            r = subprocess.run([perl, *flags, *[f'-I{i}' for i in said.get('inc', [])], 'claim.pl', *said.get('args', [])], cwd=d, env=env,
                                input=stdin if stdin is not None else b'', capture_output=True, timeout=10)
         except subprocess.TimeoutExpired:
             return None, b'', b'(no end in 10 seconds)'

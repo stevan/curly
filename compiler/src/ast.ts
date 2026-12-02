@@ -6,7 +6,9 @@ import type { Regex } from './regex.ts';
 // (docs/BACKGROUND.md), which had no positions and no record of brackets.
 
 // Lines and columns count from 1, columns in code points.
-export type Pos = { line: number; col: number };
+// `file` (step 18a): which of the program's files, by its number in the
+// loader's list; none for the main file, which is 0.
+export type Pos = { line: number; col: number; file?: number };
 
 // `text` is the literal as written, since `010` and `10` are different
 // things to perl; `value` is what it is worth: `0x1F` and `1_000` too.
@@ -236,6 +238,16 @@ export type Use = { kind: 'use'; version: string; pos: Pos };
 // (`no warnings ...;` is the pragma named `no warnings`, D67.)
 export type Pragma = { kind: 'pragma'; name: string; args: readonly Expr[]; pos: Pos };
 
+// Step 18a (D344). `use Name;` of one of the program's own files: `semi`
+// is its `;`, whose line perl names when the module dies as it loads
+// (T870). `package Name;`, the package of the file's subs; with `block`,
+// the mark of a `package Name { ... }`, whose subs follow it in the body
+// under their whole names.
+// `imports` is the list of a `use Name qw(a b);` (step 18d, D350), empty
+// for `use Name;` and `use Name ();`.
+export type UseMod = { kind: 'usemod'; name: string; pos: Pos; named: Pos; semi: Pos; imports: readonly { name: string; pos: Pos }[] };
+export type Package = { kind: 'package'; name: string; block?: true; subs?: readonly Sub[]; pos: Pos; named: Pos };
+
 // A builtin that is a statement, `say` and `print`, and its arguments.
 // With `handle`, `say STDERR LIST;` (15b), and STDOUT, and `printf` to
 // either (step 21a; D218).
@@ -303,7 +315,8 @@ export type Param = { my?: My; op?: string; default?: Expr; slurpy?: true; hash?
 // name's, and `end` the closing brace's.
 // A sub with no name (step 14) has `anon`, and a name made for it that no
 // named sub can have, for the generated C.
-export type Sub = { kind: 'sub'; name: string; params: readonly Param[]; body: readonly Stmt[]; pos: Pos; named: Pos; end: Pos; anon?: true; method?: Method };
+// `exported` is a module's `sub NAME :export` (step 18d, D350).
+export type Sub = { kind: 'sub'; name: string; params: readonly Param[]; body: readonly Stmt[]; pos: Pos; named: Pos; end: Pos; anon?: true; method?: Method; exported?: true };
 
 // Step 17a. What a sub of a class is: a `method`, a `my method`
 // (`lexical`), an `ADJUST` block, the reader or the writer of a field
@@ -354,7 +367,13 @@ export type Return = { kind: 'return'; value?: Expr; pos: Pos };
 export type Try = { kind: 'try'; body: readonly Stmt[]; var: My; handler: readonly Stmt[]; pos: Pos };
 
 export type Loop = While | For | Foreach;
-export type Stmt = Use | Pragma | Call | Do | Block | If | While | For | Foreach | Jump | Sub | Return | Try | Class | Role | Exit;
+export type Stmt = Use | Pragma | UseMod | Package | Call | Do | Block | If | While | For | Foreach | Jump | Sub | Return | Try | Class | Role | Exit;
 
 // `end` is where the file ends, for a diagnostic about what isn't there.
-export type Program = { kind: 'program'; body: readonly Stmt[]; end: Pos };
+// Step 18a: a program of several files is one body, each file's statements
+// together and in perl's order of running, the main file's last. `files`
+// says where each file's are (`from` to `to`), its path as perl spells it,
+// the package of its `package` line, the files it uses itself, and for a
+// module the `use`s that led to it, outermost first (T855).
+export type SourceFile = { path: string; from: number; to: number; package: string; uses: readonly number[]; chain: readonly Pos[]; end: Pos };
+export type Program = { kind: 'program'; body: readonly Stmt[]; end: Pos; files?: readonly SourceFile[] };

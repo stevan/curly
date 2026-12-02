@@ -1,0 +1,2 @@
+t/6801-mod-module-sub-named-as-class.lib/Mm.pm:5:5: sub Kk in package Mm and a class called Kk: in the package perl calls the sub for the bare name, and takes what it gives for the class (T407, T876)
+exit: 1

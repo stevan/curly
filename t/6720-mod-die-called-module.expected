@@ -1,0 +1,5 @@
+outer
+inner f at t/6720-mod-die-called-module.lib/Inner.pm line 4.
+Compilation failed in require at t/6720-mod-die-called-module.pl line 5.
+BEGIN failed--compilation aborted at t/6720-mod-die-called-module.pl line 5.
+exit: 255

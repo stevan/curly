@@ -1,0 +1,2 @@
+t/6774-mod-package-arrow.pl:7:16: __PACKAGE__->...: write the name, or __CLASS__ for the class of the object; a package has no methods (D19)
+exit: 1
