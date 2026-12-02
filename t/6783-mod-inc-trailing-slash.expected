@@ -1,0 +1,2 @@
+t/6783-mod-inc-trailing-slash.pl:1:1: -I t/6783-mod-inc-trailing-slash.lib/: perl names a module's file by another spelling of this directory (T869); name it with no leading ./ and no trailing slash, and not as .
+exit: 1

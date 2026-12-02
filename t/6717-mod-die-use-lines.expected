@@ -1,0 +1,4 @@
+empty at t/6717-mod-die-use-lines.lib/Empty.pm line 2.
+Compilation failed in require at t/6717-mod-die-use-lines.pl line 8.
+BEGIN failed--compilation aborted at t/6717-mod-die-use-lines.pl line 8.
+exit: 255

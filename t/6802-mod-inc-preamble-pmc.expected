@@ -1,0 +1,2 @@
+t/6802-mod-inc-preamble-pmc.pl:1:1: -I t/6802-mod-inc-preamble-pmc.lib: it holds t/6802-mod-inc-preamble-pmc.lib/strict.pmc, and perl's own preamble loads strict.pm, looking under -I first (T868)
+exit: 1

@@ -57,7 +57,8 @@ browser's Steps view.
 | 17a | Classes, as perl 5.42 has them, and class methods | built |
 | 17b | Roles | built |
 | 17c | Representations and the construction protocol | built |
-| 18 | Modules | outlined |
+| 18a | Modules: files, `use`, packages (D344 to D346) | built |
+| 18d | Modules: imports, for a Test module first (D349, which amends D347); the core modules | next |
 | 18b | Foreign functions (D329) | outlined |
 | 18c | Curly modules used from Perl (D343) | outlined |
 | 19 | Regexes: matching | built |
@@ -779,6 +780,33 @@ cut); `package Name { }` as a block; `__PACKAGE__`; core modules
 (`List::Util`, `Scalar::Util`, `POSIX`, `constant`). Crayon's four
 modules are the worked example of what a port has to bend: `use
 Exporter 'import'; our @EXPORT_OK`, and a trailing `1;`.
+
+#### 18a: files, `use`, packages (built)
+
+Built (D344 to D346). The proposal, its adversarial review (T861 to
+T875), how it was to be built and the account ("18a, as built") are in
+[`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under step 18.
+
+#### 18d: imports, and the core modules (outlined)
+
+**The next step to propose** (Stevan, 2026-12-02; D349, which amends
+D347's "after the types" the same day): imports are looked at again, if
+only so that a Test module can be written, its `ok(...)` and `is(...)`
+by their bare names in every file that uses it. **For the session that
+picks this up**: propose the least of imports that does that, with
+options and a recommendation, and have it reviewed before building;
+`examples/grey-util.pl` has the subs such a module would hold (`ok`,
+`is`, `isa_ok`), and its comment the `export_lexically` it bent away
+from. Which libraries the language ships with is a later question
+still, and no step (D347). The outline, as 18a left it:
+
+Imports: `builtin::export_lexically` in one spelling of `sub import`,
+which is what grey-static writes; it is lexical, so it needs no package
+variable and is seen inside a class (T848), and it warns `experimental`
+at each call, so D16 would take `no warnings 'experimental::builtin'`.
+`Exporter` and `our @EXPORT_OK` stay cut (D19). The core modules
+(`List::Util`, `Scalar::Util`, `POSIX`, `constant`) wait for imports and
+for step 23.
 
 #### Packages as classes: `bless`, withdrawn (D343)
 

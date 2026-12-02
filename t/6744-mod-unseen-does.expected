@@ -1,0 +1,2 @@
+t/6744-mod-unseen-does.pl:7:17: :does(Rr): it is declared in t/6744-mod-unseen-does.lib/B.pm, which the main file does not use itself; a file names what it and the files it uses declare (D344): say the use at its top
+exit: 1

@@ -39,17 +39,23 @@ comparison: *in*, *out*, or *n/a*.
 | A version literal hard against a comment, `use v5.42#c` | Cut | | | perl then asks for a module called `v5` (T75) |
 | A comment that is a line directive, `# line 100 "file"` | Cut | | | D147, T74, T311: it changes the line and file a `die` reports. A line whose first character is `#`, then blanks, `line`, blanks and a digit |
 | A carriage return, a form feed, any other control character; ^D or ^Z | Cut | | | perl takes the first two for white space, and ends the program at either of the last. Windows line endings are refused like any other carriage return; nothing converts them |
-| `use Module;` of the program's own | Later | 18 | in | Compile time only |
-| `use Module qw(names)`, `Exporter` | Later | 18 | in | To be proposed |
+| `use Module;` of the program's own | In | 18a | in | D344: a file under an `-I` directory, found as the program compiles; at the top of the file; each file once, its statements before the using file's (T848); a cycle refused (T858); a `.pmc`, a version's directory or a file of perl's preamble under `-I` refused (T866 to T868) |
+| `use Module qw(names)`, `use Module ();`, `use Module VERSION`, `Exporter`, a sub named `import` | Later | 18d | in | D344.4, D349: no imports yet; the next step to propose, `builtin::export_lexically` in one spelling |
+| `use lib`, `FindBin` | Cut | | | D344.1: `curlyc -I DIR`, as `perl -I`; perl reads `use lib` against the directory the program runs in |
+| A name of a file this file does not use itself: `Other::f(...)`, `Other->new`, `:isa(Other)`, `:does(Other)`, `isa Other`; `main::f(...)` in a module | Cut | 18a | | D344.3: perl takes it when some other file loaded it first, and dies when none did (T850, T859) |
 | A C library's functions, declared and called (FFI::Platypus in the erasure) | Later | 18b | | D329: perl with FFI::Platypus installed is the oracle; to be proposed after 18 |
 | `no strict`, `no warnings`, `use integer`, `use bytes` | Cut | | | D16 |
 | `use open ':std', ':encoding(UTF-8)';` | In | 3 | | D39: needed to print a character past ASCII, which faults without it (plain `perl` prints `é` as one byte). That one spelling, at the top |
 | `use open qw(:std :encoding(UTF-8))`, `':utf8'`, any other layers | Cut | | | D39: one spelling. `qw` itself is step 16 |
-| `use constant`, `List::Util`, `Scalar::Util`, `POSIX`, other core modules | Later | 18, 23 | | D16: refused until proposed |
+| `use constant`, `List::Util`, `Scalar::Util`, `POSIX`, other core modules | Later | 18d, 23 | | D16, D344.5: refused until proposed |
 | `require`, `do FILE` at run time | Cut | | out | D20 |
-| `package Name;` naming a file's subs | In | 18 | out | D19: a namespace and nothing more |
-| `Name::f($x)`, a sub of another package | In | 18 | in | |
-| `package Name { }`, `__PACKAGE__`, imports | Later | 18 | | |
+| `package Name;` naming a file's subs | In | 18a | out | D19, D344: a namespace and nothing more; once, at the top; in a module the name it is used by (T852) |
+| A second `package` line, one below a statement, `package main`, a package of a lower-case name or one perl holds, a package declared twice or beside a class of its name | Cut | 18a | | D344, T873: one package to a file, and a block says the rest |
+| `Name::f($x)`, a sub of another package; `\&Name::f`; a bare `f($x)` in the package itself | In | 18a | in | D344: brackets always; a bare name is the sub of the package it stands in (T854) |
+| `Name::f` with no brackets; `Name->f` of a package; `Name::f(...)` of a class's sub or method; `main::f(...)` in a file with a package line | Cut | 18a | | D21; T854, T865, T874 |
+| `package Name { subs }`, `__PACKAGE__` | In | 18a | | D344: the block holds subs and nothing else; `__PACKAGE__` a string known as the program compiles, a class's or role's name in its block |
+| `__PACKAGE__->m`; anything but a sub in `package Name { }` | Cut | 18a | | D346, T875 |
+| `use open` in some files of a program and not others, or below a file's first `use Name;` | Cut | 18a | | D345: perl's layer is on from where the line is compiled, and an `open()`'s is its own file's (T862, T863) |
 | `BEGIN`, `END`, `INIT`, `CHECK`, `UNITCHECK` | Cut | | in | D20; `BEGIN` as evaluation is parked |
 | `__DATA__`, `__END__`, POD | In | 16d | | D255: POD where a statement may begin (not after the block of a `do`, `map`, `grep` or `sort`, nor in a `for`'s brackets: T674), from `=` and a letter (T673) to a line `=cut` (T666: `=cut` alone begins it), a comment; a `# line N` in it refused (T667); `__END__` and `__DATA__` end the program there; `<DATA>` is out (D20) |
 | `my $x`, `my @a`, `my %h`, `my (...)` | In | 5, 9, 12 | in | D56: `my $x` at the head of a statement, or in the test of an `if`; a name is ASCII (D55) |
@@ -146,7 +152,7 @@ comparison: *in*, *out*, or *n/a*.
 | `eof(STDIN)` | In | 21a | | D214; `eof()` and `eof` alone: Cut (T509) |
 | `readline`, `<>`, `<<>>`, `<FH>`, a glob `<*.c>` | Cut | | | D211, T513 |
 | `chomp(my $x = EXPR)`, `chomp($x = EXPR)` | In | 21a | | D219, T512 |
-| `1;` ending a module | In | 18 | | Not needed under `use v5.42`; harmless |
+| `1;` ending a module | In | 18a | | T871: a literal `1;` as a module's last statement, and nothing else of the kind |
 
 ## Operators
 

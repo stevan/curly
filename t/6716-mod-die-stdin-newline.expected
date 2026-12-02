@@ -1,0 +1,4 @@
+bad input
+Compilation failed in require at t/6716-mod-die-stdin-newline.pl line 6, <STDIN> line 2.
+BEGIN failed--compilation aborted at t/6716-mod-die-stdin-newline.pl line 6, <STDIN> line 2.
+exit: 255

@@ -188,7 +188,10 @@ REASONS = [
     (r"^'bless' is not in the language$", 'design', 'D19'),
     (r"^expected a value, found 'bless'$", 'design', 'D19'),
     # (Since step 17a the message has the module's whole name, `use Scalar::Util`.)
-    (r"^'use [\w:]+' is not in the language$", 'later', '18'),
+    # (Since step 18a a capitalised name is a module of the program's own,
+    # looked for and not found: perl's own are step 18d's and 23's.)
+    (r"^'use [\w:]+' is not in the language(: no \S+ under any -I directory.*)?$", 'later', '18'),
+    (r"^use [\w:]+ and .*: a list of imports, an empty one or a version is not in the language", 'later', '18'),
     (r"^'use integer' is not in the language$", 'later', '22'),
     # Step 22's (D204, D207, D208); 22d is later (D200).
     (r"^expected a value, found '(localtime|gmtime)'$", 'later', '22'),

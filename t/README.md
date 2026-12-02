@@ -17,6 +17,13 @@ Header lines a test may carry, as comments before the first statement
 - `# file: NAME=bytes` (printf `%b` escapes), a file in the directory
   the test runs in; as many as the test wants, each with a name of its
   own (letters, digits, `_`, `.`, `-`).
+- `# inc: DIR ...`, the directories of the test's own modules, from
+  the repository's root (step 18a, D344): each is given to the compiler
+  as `-I`, and to perl the same. Step 18a's are `t/NNNN-mod-NAME.lib`,
+  written with the test by `docs/briefs/step18-tests.py`. A refusal or
+  a fault may then name a module's file. Such a test is not given to
+  `perl -c`, which would run its modules' statements: perl runs it with
+  its own warnings marked (D346).
 - `# model: t/models/name.py`, when a model wrote the test.
 - `# limit: seconds`, 1 to 60, how long perl may take over the test,
   where the usual ten isn't right.

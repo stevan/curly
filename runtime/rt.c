@@ -293,6 +293,15 @@ static uint64_t knob(const char *name, uint64_t most) {
     return n;
 }
 
+void rt_files(rt_ctx *cx, const char *const *files) {
+    cx->paths = files;
+}
+
+void rt_uses(rt_ctx *cx, const int64_t *uses, int64_t count) {
+    cx->uses = uses;
+    cx->use_count = count;
+}
+
 int rt_run(void (*body)(rt_ctx *cx), const char *file) {
     return rt_run_args(body, file, 0, NULL);
 }
@@ -1859,7 +1868,7 @@ rt_value rt_join(rt_ctx *cx, rt_value separator, rt_value list) {
 // start of perl's output, then the stop (D12).
 void rt_fault(rt_ctx *cx, const char *what) {
     fflush(stdout);
-    fprintf(stderr, "fault: %s at %s line %" PRId64 ".\n", what, cx->file, cx->line);
+    fprintf(stderr, "fault: %s at %s line %" PRId64 ".\n", what, RT_FILE(cx), RT_LINE(cx));
     release(cx);
     exit(1);
 }
@@ -1890,7 +1899,7 @@ void rt_fault_sub(rt_ctx *cx, const char *name, const char *what) {
 
 void rt_internal(rt_ctx *cx, const char *what) {
     fflush(stdout);
-    fprintf(stderr, "internal: %s at %s line %" PRId64 ".\n", what, cx->file, cx->line);
+    fprintf(stderr, "internal: %s at %s line %" PRId64 ".\n", what, RT_FILE(cx), RT_LINE(cx));
     release(cx);
     exit(2);
 }

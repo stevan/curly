@@ -1,0 +1,2 @@
+t/6757-mod-package-again-across.pl:6:9: package A again: a package is declared once in the program, by one package line or one block (D344)
+exit: 1

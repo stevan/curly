@@ -1,0 +1,2 @@
+t/6762-mod-package-version.pl:4:11: after package A comes ';' or its block, found 1.0: a version is not in the language
+exit: 1

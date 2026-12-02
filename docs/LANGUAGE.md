@@ -19,6 +19,8 @@ what comes out:
     node bin/curlyc.ts -o hello hello.pl
     ./hello
 
+(A program of several files is "Modules and packages", below.)
+
 Every program the compiler accepts is a program perl 5.42 accepts, and
 prints what perl prints. So `perl hello.pl` is always a second opinion,
 and the two never differ: where the language doesn't do what perl
@@ -3136,6 +3138,139 @@ a class without); a `field` or `:does` in such a class or a subclass of
 it; and `sub :isa(Class) () { ... }`, which perl refuses too.
 `BUILDARGS` and its kin, hooks into the construction, are not in the
 language until a program needs one (D340).
+
+## Modules and packages
+
+A program may be several files: the main file, `something.pl`, and the
+modules it uses, each a file whose name ends `.pm`. A module is found as
+the program compiles, never as it runs, and the binary is one program.
+
+    node bin/curlyc.ts -I lib -o shapes shapes.pl
+
+    # shapes.pl
+    use v5.42;
+    use Geo::Point;
+    use Util;
+    say Util::twice(4);
+    say Geo::Point->new(x => 3)->x;
+
+    # lib/Util.pm
+    use v5.42;
+    package Util;
+    my $calls = 0;
+    sub twice($x) {
+        $calls++;
+        return $x * 2;
+    }
+
+**`use Name;`** names a file of the program's own: `use Geo::Point;` is
+`Geo/Point.pm` under the first directory given with `-I` that has it,
+in the order given. No directory is looked in unless it is named, as
+perl looks in none of the program's own without `-I`. Every part of the
+name begins with a capital letter. The line stands at the top of the
+file, after `use v5.42;` and among the pragmas, and it is written with
+its name and a semicolon and nothing else: a list of names to import, an
+empty list or a version is refused, since there are no imports yet.
+
+**A module's file** is written as a program is: `use v5.42;` first,
+then its pragmas and its own `use` lines, then statements, subs,
+classes and roles. Its statements run once, when the first `use` of it
+is reached and after those of the modules it uses itself: so every
+module's statements have run before the main file's first. A module
+used by two files, or twice by one, is loaded once. A last `1;` in a
+module is taken and does nothing.
+
+**A file's variables are its own.** A `my` at the top level of a file
+is seen by that file's subs, classes and statements and by no other
+file's. A variable of a module that none of its subs or methods names
+ends when the module's statements end, and a file handle it held is
+closed before the next `open`. (One it had read a line from is, after
+that, the handle of "When a program stops": a `die` or a `warn` with no
+newline is a fault while perl may or may not still name it, as for a
+handle a block's end let go.)
+
+**`package Name;`** makes every sub of the file a sub of `Name`. It
+stands at the top, with the `use` lines, once in a file; in a module it
+says the name the module is used by, and a module with a sub in it has
+one. **`package Name { ... }`** stands anywhere at the top level of any
+file and holds subs, and nothing else: they are subs of `Name`. A
+package's name begins each part with a capital letter, is not `main`
+and is not one of perl's own; it is declared once in the program, and
+is not also a class's or a role's. No sub of a package has the name of a
+class or a role of the program: in the package perl would call the sub
+wherever the bare name stands before `->`. A package is a name for subs
+and nothing more: it has no variables and no methods.
+
+**A sub of a package is called by its whole name**, `Util::twice(4)`,
+with its brackets, and `\&Util::twice` is a reference to it. Where the
+call stands in the package itself, the bare name is enough: `twice(4)`
+in `Util.pm`, or in a `package Util { ... }` block. A bare name is
+always a sub of the package it stands in, so in a file with a package
+line `main::f(...)` is refused, the file having no sub of `main`. In a
+class a bare name is refused as before, and a sub of the file's package
+is called by its whole name there. `Name->f` of a package is refused:
+perl would hand the name over as the first argument.
+
+**A file names what it uses.** The packages, classes and roles a file
+may name are its own and those of the files it uses itself, with a `use`
+line of its own: not those of a file that some other file happened to
+load. And no module names a sub of the main file. A cycle of `use`
+lines is refused. Together these mean that whatever a file's code can
+reach by name has been loaded in full before any of that file runs,
+which is what perl needs and does not check.
+
+**`__PACKAGE__`** is the name of the package it stands in, a string
+fixed as the program compiles: `main`, the file's package, a block's,
+and in a class or a role the class's or the role's. `__PACKAGE__->m` is
+refused; `__CLASS__` is the class of the object. At the top level of a
+module that has no package line it is refused: perl compiles such a file
+in the package of whichever `use` loads it first, so the name would be
+another file's.
+
+**A role's method keeps its file.** A role declared in one file and
+done by a class of another reads its own file's variables, calls what
+its own file uses, and names its own file and lines in a `die`. One
+shape is refused: a class that does such a role after other fields, its
+parent's or an earlier role's, where the role's code reads a variable of
+the role's file. The roles perl loses the variable there. Name the role
+first in `:does`, or read the variable through a sub of the role's
+file.
+
+**`use open ':std', ':encoding(UTF-8)';`** is said by every file of a
+program or by none, and stands above a file's first `use` of a module.
+Every other pragma is its own file's: a module with a class says `use
+experimental 'class';` itself, and one with a character past ASCII
+`use utf8;`.
+
+**When a module's statements die**, and nothing catches it, the message
+is perl's: the `die`'s own, and then two lines for each `use` on the way
+in from the main file, innermost first,
+
+    boom at lib/In.pm line 4.
+    Compilation failed in require at lib/Out.pm line 3.
+    BEGIN failed--compilation aborted at lib/Out.pm line 3.
+    Compilation failed in require at main.pl line 2.
+    BEGIN failed--compilation aborted at main.pl line 2.
+
+and the program exits as for any uncaught `die`. A module's file is
+named in a message as perl names it, the `-I` directory, a slash and the
+module's path; so `-I` is written with no leading `./` and no trailing
+slash, and not as `.`, which perl would spell another way.
+
+**What a directory given with `-I` may not hold**, because perl would
+load it in place of what the program means: a `Name.pmc` beside a
+`Name.pm`; a directory named for a version of perl or a kind of machine
+(`5.42.0`, `x86_64-linux`); and a file with the name of one perl's own
+`use v5.42;` and the pragmas load (`strict.pm`, `open.pm`, `Carp.pm` and
+the rest, and the few it looks for and does not find, such as
+`Encode/ConfigLocal.pm`), whatever its case, or the `.pmc` of one. A
+directory named with `-I` is there: one that is not is refused, where
+perl passes over it. And a `use` inside a `use` goes 999 files deep and
+no further, perl's own limit.
+
+Not in the language: imports of any kind (`use Name qw(f)`, `Exporter`),
+perl's own modules (`List::Util`, `POSIX`), `require`, `use lib`, and a
+sub named `import` or `unimport`.
 
 ## Roles
 

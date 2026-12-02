@@ -184,7 +184,14 @@ typedef struct rt_sort rt_sort;
 // nothing is global and a second context can one day run beside this one.
 typedef struct rt_ctx {
     const char *file;       // the program's path, as the compiler was given it
-    int64_t line;           // the line of the statement that is running
+    int64_t line;           // the line of the statement that is running, and above its 32 bits the file's number (step 18a)
+    // Step 18a (D344). `files`: each file's path as perl spells it, by its
+    // number, for a program of more than one. `uses`: while a module's
+    // statements run, the `use` lines on the way to it from the main file,
+    // outermost first, which a `die` out of them names (T855).
+    const char *const *paths;
+    const int64_t *uses;
+    int64_t use_count;
     int out_utf8;           // `use open ':std', ':encoding(UTF-8)';` was said (D39)
     rt_frame *frames;       // the roots: the newest frame, and through it the rest
     rt_value *shared;       // the file's variables, which a sub reaches through here
@@ -322,6 +329,14 @@ uint64_t rt_file_count(rt_ctx *cx);
 // `use open ':std', ':encoding(UTF-8)';` (D39): from here a character
 // past ASCII may be printed.
 void rt_use_open(rt_ctx *cx);
+// Step 18a: the program's files; the `use` lines a module's statements run
+// under, none for the main file's; and the file and line a statement is at.
+void rt_files(rt_ctx *cx, const char *const *files);
+void rt_uses(rt_ctx *cx, const int64_t *uses, int64_t count);
+#define RT_LINE_OF(at) ((int64_t)((uint64_t)(at) & 0xffffffffu))
+#define RT_FILE_OF(cx, at) ((cx)->paths != NULL ? (cx)->paths[(uint64_t)(at) >> 32] : (cx)->file)
+#define RT_LINE(cx) RT_LINE_OF((cx)->line)
+#define RT_FILE(cx) RT_FILE_OF(cx, (cx)->line)
 
 // `say`: the value as a string, and a newline; `print`: without one. The
 // bytes are UTF-8. Faults: a character past ASCII without `use open`

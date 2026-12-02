@@ -1,0 +1,2 @@
+t/6755-mod-package-held.pl:4:9: package UNIVERSAL: perl holds the package UNIVERSAL by the end of the preamble, and a sub put in it is put in perl's own (T873)
+exit: 1

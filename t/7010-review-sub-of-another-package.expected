@@ -1,2 +1,2 @@
-t/7010-review-sub-of-another-package.pl:6:5: sub A::f: a sub of another package is not in the language (D19): a sub has a plain name, and a class has methods
+t/7010-review-sub-of-another-package.pl:6:5: sub A::f: a sub of another package is not in the language (D19): a sub has a plain name, and its package is the file's package line's or the package NAME { } block it stands in
 exit: 1

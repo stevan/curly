@@ -1,0 +1,2 @@
+print "PERL LOADED strict.pmc\n";
+1;

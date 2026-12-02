@@ -1,0 +1,2 @@
+t/6750-mod-package-twice.pl:5:1: a second package line: a file has one package, and a package NAME { ... } block says the rest (D344)
+exit: 1

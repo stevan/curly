@@ -102,6 +102,8 @@ every one under both.
 | Program | perl 5.42 | Curly |
 |---|---|---|
 | `my @a = (1, 2); say for @a;` | `1` `2` | Same |
+| `package Q { sub f() { return "Q" } sub g() { return f() . __PACKAGE__ } } say Q::g();` | `QQ` | Same |
+| `sub f() { return 1 } package Q { sub g() { return f() } } say Q::g();` | dies: `Undefined subroutine &Q::f` | Refused |
 | `my @w = ("A", "B"); my @l = map lc, @w; say "@l";` | `a b` | Same |
 | `my @a = (1, 2, 3); $_ *= 2 for @a; say "@a";` | `2 4 6` | Refused |
 | `my @a = (1, 2, 3); for my $x (@a) { $x *= 2 } say "@a";` | `2 4 6` | Refused |
@@ -217,6 +219,7 @@ is where the feel changes.
 
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
+| `use List::Util qw(sum);`, `use POSIX;`, `use Module qw(names);`, `use Exporter 'import'; our @EXPORT_OK` | No imports yet, and none of perl's own modules: a module is a file of the program's own, and its subs are called by their whole names, `Util::twice($x)` (a guess at how often: the census is single files). Imports are the next step to propose | idiom | often | layout, old code | D344, D347, D349 |
 | A loop variable or `$_` is the element itself: `$_ *= 2 for @a;`, `for my $x (@a) { $x *= 2 }`, `chomp` or `s///` on one | Read-only (108 and 58 of the census's programs). `@a = map { $_ * 2 } @a;`, or `for my $i (0 .. $n) { $a[$i] *= 2 }` | idiom | often | loops | D17 |
 | `last` and `next` are expressions: `my $x = ($done and last);`, `say 1 if $ok or next;` | Statements: alone, under `if` or `unless`, or after a statement and `or` or `and`: `$done and last;` is in (D260) | idiom | often | control | D62 † |
 | `my ($x, $y) = @_;`, `my $self = shift;`, `$_[0]` | A sub names its arguments in a signature. With none, `sub f { ... }`, it takes any arguments and sees none (about 900 of the census's programs use `@_`) | idiom | often | subs, old code | D17, D105 |
@@ -256,6 +259,9 @@ feels like.
 
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
+| `use lib 'lib';`, `use FindBin;`, `require`: a program that finds its own modules | `curlyc -I lib`, as `perl -I lib`; nothing is looked for as the program runs | habit | often | layout | D344, D20 |
+| `use Name;` anywhere in a file; two modules that use each other; a class or a sub named because some other file loaded it | `use` at the top, with the pragmas; a cycle refused; a file names what it uses itself, with a `use` line of its own (ratings a guess) | habit | sometimes | layout | D344 † |
+| `package A; ... package B; ...` in one file; `package main;` to come back | One package line to a file, at the top; `package B { ... }` holds B's subs anywhere, and holds nothing else | habit | sometimes | layout, old code | D344 † |
 | `$!` read whenever: after an `open` that worked, as a number (`$! + 0`, `$! == 2`), `$!{ENOENT}`; and anywhere: `die "no: ", $!;`, `"no: " . $!`, `if ($!)` | `$!` is a string, the system's words, and is read only while the last `open` is one that failed, else a fault (perl gives what was left there: `Inappropriate ioctl for device` after an `open` that worked). It stands in a string, `"no: $!"`, or alone on the right of `my $why = $!;`: perl reads it late, as it reads any variable, and `say $!, f();` says what `f` left | habit | sometimes | errors | D273, D284 † |
 | `use strict; use warnings;`, and any pragma | Refused: `use v5.42;` is both. Then `use utf8;`, `use open ':std', ':encoding(UTF-8)';`, `no warnings 'recursion';`, `use experimental 'class';`, and nothing else (57 of the census's programs) | habit | often | layout, old code | D16 |
 | A call of the program's sub from a method: `helper($x)` in a class | `main::helper($x)`: to perl a bare name in a class is the class's own sub, and the call dies (a guess at how often) | habit | sometimes | objects | D178 |
@@ -305,6 +311,7 @@ someone.
 
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
+| `use open ':std', ':encoding(UTF-8)';` in the main file alone, for the whole program | In every file of the program, above its first `use` of a module, or in none | habit | rarely | printing, layout | D345 † |
 | `$_` left out before an operator, `length == 1`, `defined ? 1 : 0`, `ref eq ""`, or in empty brackets, `lc()`, `say()` | Refused: write the `$_`. Left out where the expression ends it is read, `say for @a`, `map { lc } @w` (a guess at Met) | idiom | rarely | loops | D330 † |
 | A dereference without braces and a blank before its subscript, `@$r [0]`, or through a scalar a reference holds, `@$$r`, `$$$r`, `$$r->[0]` | Refused: hard against, `@$r[0]`; through the scalar, a `my` first | habit | rarely | data, old code | D330 |
 | A reader of an array or a hash field where one value is wanted: `my $n = $p->items;` | Fault: `P->items returned a list where one value is wanted`; `my @l = $p->items; my $n = scalar(@l);` | habit | rarely | objects | D18, D172 |
@@ -370,6 +377,9 @@ quiet has met few of them.
 
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
+| A `Name.pmc` beside `Name.pm`; a directory `5.42.0` or `x86_64-linux` under `-I`; a file of the program's called `open.pm` or `Strict.pm` there; `-I ./lib`, `-I lib/` | Each refused: perl would load another file than the one meant, or spell its name another way in a message | accident | rarely | layout | D346 |
+| A sub `Point` in package `Geo` beside a class `Geo::Point` or a class `Point` (perl calls the sub for the class's name); `__PACKAGE__->new`; `Name->f` of a package; a sub named `import` | Each refused | accident | rarely | layout, objects | D346 |
+| `__PACKAGE__` at the top of a module that has no package line (perl gives the package of whichever file loaded it first); a role of another file that reads its file's `my` variable, done by a class after other fields (the roles perl loses the variable) | Each refused | accident | rarely | layout, objects | D348 |
 | `map $_ => 1, @a`: the fat comma ends `map`'s expression, so the list is `(1, @a)` and each maps to itself; `print $$s "a"`, `$$s` taken for a file handle | Refused: `map { ($_ => 1) } @a`; `print {$$s} "a"` for the handle, `$s->$*` for its value | accident | rarely | data, printing | D330, D85 |
 | `P->new(x => 1, x => 2)`; `P->new("x")`; a name that is no parameter; a required one missing | Each a fault, found before any of the construction runs: perl lets the last win in silence, warns of the odd count, and dies of the others only after the defaults and `ADJUST` blocks have run | accident | rarely | objects | D178, D187 |
 | An object printed or made a hash's key: `say $obj;`, `$seen{$obj} = 1` | Fault: `a reference where a string is wanted`, where perl uses its address | accident | sometimes | objects | D176 |

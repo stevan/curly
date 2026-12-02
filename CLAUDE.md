@@ -18,7 +18,7 @@ and its numbers are stale on arrival. Current numbers live in
 **Built**: steps 0 to 16 (16d and what the census's reading asked for
 with it), 17a (classes, and class methods, D323), 17b (roles, refereed
 by the roles perl, mended, D332 to D337), 17c (representations,
-refereed by a translation to blessed packages, D338 to D341), 19 (regex matching), 21a (stdin, `@ARGV`,
+refereed by a translation to blessed packages, D338 to D341), 18a (modules: the program's own files, `use`, packages, D344 to D346), 19 (regex matching), 21a (stdin, `@ARGV`,
 `%ENV`, `exit`) and 21b (files and handles), and 22a to 22c (numbers
 and the virtual clock); the examples of step 24 that do not wait, and
 ports of grey-static (`functional/`, `stream/`, `datatypes/util/`,
@@ -28,13 +28,13 @@ fuzzer and several independent reviews; the benchmarks against perl
 (D325, `make bench`), with six of grey-static's ports (Stream, Flow
 and its scaling, two networks; `make grey-bench`); D330, a dereference
 without braces and `$_` where perl reads it unwritten. **Not built**:
-18 (modules), 18b (foreign functions, D329,
+18d (imports, for a Test module first, D349, and the core modules), 18b (foreign functions, D329,
 after 18) and 18c (Curly modules used from Perl, D343), 20 (`s///`, `split`, `tr`, `qr`),
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward
 (the prelude, types, the metaobject protocol, concurrency, tooling).
 
-**Next**: no step is chosen; which comes after representations is Stevan's to say
-(`docs/PLAN.md`, "Where the steps stand").
+**Next**: 18d, imports, to be proposed: the least that lets a Test module
+be written and used (D349; `docs/PLAN.md`, "18d").
 
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).
@@ -208,8 +208,13 @@ in `pmmc-labs/esoteric-language-workbench`.
 - **The roles perl** (D181, D186), for a program with a role in it
   and nothing else: `tools/perl-roles/build.sh [PREFIX]` (default
   `/opt/perl-5.42-roles`), about three minutes, or perlbrew with the
-  plugin (`tools/perl-roles/README.md`). The environment's setup script
-  builds it after 5.42 (D334), and names it `CURLY_PERL_ROLES`;
+  plugin (`tools/perl-roles/README.md`). A build is stamped with its
+  patch's checksum: `build.sh --if-stale` builds only when the perl
+  there is not the patch's as it is now, `--check` says so and builds
+  nothing, and `make doctor` fails on a stale one. The environment's
+  setup script calls `--if-stale` after 5.42 (D334), so that a machine
+  kept between sessions cannot referee with an old patch's perl, and
+  names it `CURLY_PERL_ROLES`;
   `claims.py`'s `roles` rows run under it, and so does every golden
   test that declares a role (`t/checks.py`'s oracle, D334).
 - Python 3 for `t/checks.py` and the models.
@@ -220,7 +225,7 @@ in `pmmc-labs/esoteric-language-workbench`.
 
 | Path | |
 |---|---|
-| `bin/curlyc.ts` | The driver: `curlyc -o out file.pl` |
+| `bin/curlyc.ts` | The driver: `curlyc [-I dir]... -o out file.pl` |
 | `compiler/src/` | One file per pass, and `format.ts`, a format's conversions (step 16b), and `regex.ts`, a pattern's parser and its program for the matcher (step 19) ... (full text in `docs/LAYOUT.md`) |
 | `compiler/tests/` | Unit tests, per pass |
 | `runtime/` | `rt.h`, `rt.c` ... (full text in `docs/LAYOUT.md`) |
@@ -231,7 +236,7 @@ in `pmmc-labs/esoteric-language-workbench`.
 | `examples/` | Step 24's programs, each `NAME.pl` and `NAME.expected`, a `same` test held to perl; `BENDS.md`, every refusal or fault the programs met and what was written instead, by decision, and the five refusals it would loosen |
 | `compiler/src/regex.ts` | Step 19's pattern compiler: a pattern to the matcher's instructions and classes (D225 to D244) |
 | `exp/`, `tools/decisions/` | The workbench's: its experiments (`MODELS.md` cites them) and the decision-log browser |
-| `docs/briefs/fuzz/` | The differential fuzzer: `gen.py`, `run.py`, `front.ts`, `reduce.py`, `breakages.py`, `refusals.py` (D246's and D247's refusal tests), and `README.md`, how to run it, what it found and its totals |
+| `docs/briefs/fuzz/` | The differential fuzzer: `modgen.py` and `modrun.py`, programs of several files (step 18a), `gen.py`, `run.py`, `front.ts`, `reduce.py`, `breakages.py`, `refusals.py` (D246's and D247's refusal tests), and `README.md`, how to run it, what it found and its totals |
 | `tools/repr-referee/` | The referee of representations (D338): `translate.pl` writes a program's `:repr` classes as blessed packages for perl to run; `check.sh` its own tests |
 | `tools/perl-roles/` | The roles perl (D181, D186): `roles-5.42.0.patch`, `build.sh`, a `Devel::PatchPerl` plugin, and `README.md`, what the patch is made of and how it was checked |
 | `docs/briefs/census-open/` | The census's open refusals read (2026-11-27) ... (full text in `docs/LAYOUT.md`) |
@@ -246,6 +251,7 @@ in `pmmc-labs/esoteric-language-workbench`.
 | `docs/briefs/step21b-refusals.py`, `step21b-mutations.py`, `step21b-review/` | Step 21b's refusals' table, its breakages, and its review ... (full text in `docs/LAYOUT.md`) |
 | `docs/briefs/step17a-review/` | The independent review of step 17a ... (full text in `docs/LAYOUT.md`) |
 | `compiler/src/compose.ts`, `docs/briefs/step17b-refusals.py`, `step17b-review/` | Step 17b: roles composed into the classes that do them before the resolver reads anything (D332), its refusals' table, and its reviews ... (full text in `docs/LAYOUT.md`) |
+| `compiler/src/load.ts`, `docs/briefs/step18-tests.py`, `step18-mutations.py`, `claims18.py`, `step18a-review/` | Step 18a: the loader, which finds and reads a program's own modules and makes one program of them (D344); the table its golden tests are written from, each with a directory of modules, `t/NNNN-mod-NAME.lib`; its breakages; its claims about perl; the review of its proposal |
 | `build/` | Output (ignored) |
 
 `docs/PLAN.md` has what is still to come: `lib/`, `examples/`.
@@ -277,7 +283,9 @@ in `pmmc-labs/esoteric-language-workbench`.
   about perl, rerun. Not part of `make test`.
 - `make decisions`: `build/decisions-curly.html`, a browser of the
   decision log.
-- `node bin/curlyc.ts -o out file.pl`: compile and link. It writes
+- `node bin/curlyc.ts [-I dir]... -o out file.pl`: compile and link;
+  `-I` names a directory of the program's own modules, as perl's does
+  (D344), with no leading `./` and no trailing slash. It writes
   `out.c` and `out.rt.o` (the runtime, compiled) next to `out`. Exit codes: 0 ok; 1 a refusal, `FILE:LINE:COL:
   message` on stderr and no binary; 2 usage, the toolchain, or a file
   it can't read or write; a fault in the compiler itself is `curlyc:

@@ -83,7 +83,7 @@ export const compileRegex = (body: string, at: Pos, flags: string, flagsAt: Pos)
     }
     const end = cs.length;
     let i = 0;
-    const here = (k = i): Pos => ps[k] ?? (ps.length ? { line: ps.at(-1)!.line, col: ps.at(-1)!.col + 1 } : at);
+    const here = (k = i): Pos => ps[k] ?? (ps.length ? { ...ps.at(-1)!, col: ps.at(-1)!.col + 1 } : at);
     const peek = (k = 0): number => cs[i + k] ?? -1;
     let groups = 0;
     const closed = new Set<number>();

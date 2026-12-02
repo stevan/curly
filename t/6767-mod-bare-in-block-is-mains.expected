@@ -1,0 +1,2 @@
+t/6767-mod-bare-in-block-is-mains.pl:9:16: package Q has no sub called helper: perl dies "Undefined subroutine &Q::helper" at the call (T854)
+exit: 1

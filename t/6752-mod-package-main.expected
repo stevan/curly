@@ -1,0 +1,2 @@
+t/6752-mod-package-main.pl:4:9: package main: the subs of a file with no package line are main's already, and no file takes the name (D344, T873)
+exit: 1

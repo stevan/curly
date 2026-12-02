@@ -1,0 +1,2 @@
+t/6809-mod-role-fields-after-role.pl:10:7: class Thing does role R, of t/6809-mod-role-fields-after-role.lib/R.pm, after other fields, a parent's or another role's, and the role reads $count, a variable of its file: the roles perl compiles the role again for the class, where "Variable "$count" is not available", and reads undef (T880); do the role first, or read the variable through a sub of its file
+exit: 1

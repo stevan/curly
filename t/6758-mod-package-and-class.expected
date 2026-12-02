@@ -1,0 +1,2 @@
+t/6758-mod-package-and-class.pl:10:7: class A and a package of the same name: perl makes them one, the package's subs the class's (D344); a name is declared once
+exit: 1

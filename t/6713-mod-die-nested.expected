@@ -1,0 +1,7 @@
+In body
+boom at t/6713-mod-die-nested.lib/In.pm line 4.
+Compilation failed in require at t/6713-mod-die-nested.lib/Out.pm line 3.
+BEGIN failed--compilation aborted at t/6713-mod-die-nested.lib/Out.pm line 3.
+Compilation failed in require at t/6713-mod-die-nested.pl line 5.
+BEGIN failed--compilation aborted at t/6713-mod-die-nested.pl line 5.
+exit: 255

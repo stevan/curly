@@ -1,0 +1,2 @@
+t/6740-mod-unseen-sub.pl:6:5: B::g(...): it is declared in t/6740-mod-unseen-sub.lib/B.pm, which the main file does not use itself; a file names what it and the files it uses declare (D344): say the use at its top
+exit: 1

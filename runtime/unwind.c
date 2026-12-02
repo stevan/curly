@@ -101,7 +101,22 @@ void rt_throw(rt_ctx *cx, rt_value v) {
         if (rt_ref_tag(v.tag)) rt_fault(cx, "a reference where a string is wanted");
         // Uncaught: the message on stderr, and 255 (D12); or perl's
         // errno, when it is not 0 (step 21b; D272, T680).
+        // Out of a module's statements (step 18a; T855, T870): perl adds
+        // two lines for each `use` on the way in, innermost first, each
+        // ended as a message with no newline is, so naming STDIN once a
+        // line of it was read; and a file's handle while it lives, which a
+        // collector cannot know (D279).
+        if (cx->use_count > 0 && cx->last_read >= 2 && file_lines(cx) != 0) {
+            rt_fault(cx, "a die out of a module's statements while a file a line was read from is open");
+        }
         to_stderr(cx, v);
+        for (int64_t k = cx->use_count - 1; k >= 0; k--) {
+            char read[48] = "";
+            if (cx->last_read == 1 && cx->stdin_lines != 0) snprintf(read, sizeof read, ", <STDIN> line %" PRIu64, cx->stdin_lines);
+            const char *file = RT_FILE_OF(cx, cx->uses[k]);
+            int64_t line = RT_LINE_OF(cx->uses[k]);
+            fprintf(stderr, "Compilation failed in require at %s line %" PRId64 "%s.\nBEGIN failed--compilation aborted at %s line %" PRId64 "%s.\n", file, line, read, file, line, read);
+        }
         int status = (cx->perl_errno & 255) != 0 ? cx->perl_errno & 255 : 255;
         release(cx);
         exit(status);
@@ -160,12 +175,13 @@ static rt_value message(rt_ctx *cx, rt_value list, const char *empty) {
         rt_fault(cx, "a die or a warn with no newline at its end while a file a line was read from is open");
     }
     char tail[96];
-    int taillen = newline ? 0 : cx->last_read != 1 || cx->stdin_lines == 0 ? snprintf(tail, sizeof tail, " line %" PRId64 ".\n", cx->line)
-        : snprintf(tail, sizeof tail, " line %" PRId64 ", <STDIN> line %" PRIu64 ".\n", cx->line, cx->stdin_lines);
-    uint64_t filelen = newline ? 0 : strlen(cx->file) + 4;
+    int taillen = newline ? 0 : cx->last_read != 1 || cx->stdin_lines == 0 ? snprintf(tail, sizeof tail, " line %" PRId64 ".\n", RT_LINE(cx))
+        : snprintf(tail, sizeof tail, " line %" PRId64 ", <STDIN> line %" PRIu64 ".\n", RT_LINE(cx), cx->stdin_lines);
+    const char *file = RT_FILE(cx);
+    uint64_t filelen = newline ? 0 : strlen(file) + 4;
     uint64_t filechars = 0;
     if (!newline) {
-        for (const char *p = cx->file; *p; p++) filechars += !continues(*p);
+        for (const char *p = file; *p; p++) filechars += !continues(*p);
         filechars += 4;
     }
     char *bytes;
@@ -180,7 +196,7 @@ static rt_value message(rt_ctx *cx, rt_value list, const char *empty) {
     }
     if (!newline) {
         memcpy(bytes, " at ", 4);
-        memcpy(bytes + 4, cx->file, filelen - 4);
+        memcpy(bytes + 4, file, filelen - 4);
         memcpy(bytes + filelen, tail, (size_t)taillen);
     }
     cx->path_tail = !newline && filechars != filelen ? filelen + (uint64_t)taillen : 0;

@@ -1,0 +1,13 @@
+use v5.42;
+use utf8;
+use open ':std', ':encoding(UTF-8)';
+use Slurp;
+open(my $out, '>', 'data.txt');
+print {$out} "é\n";
+close($out);
+say length(Slurp::first_line('data.txt'));
+open(my $in, '<', 'data.txt');
+my $mine = <$in>;
+close($in);
+say length($mine);
+Slurp::put('data2.txt', "é\n");

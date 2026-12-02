@@ -1,0 +1,8 @@
+main f
+main f
+Q f
+Q f!
+R::S f R::S
+2
+main
+main f, Q f, R::S f R::S

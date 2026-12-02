@@ -1318,7 +1318,74 @@ packages as classes, withdrawn for step 18c (D343; `PLAN-ARCHIVE.md`).
 | T845 | `bless {}, "C"` for a `class C`; a package whose `@ISA` names a `class`, calling an inherited method (`T845-isa-class`) | `Attempt to bless into a class`; `Cannot invoke method "m" on a non-instance` | 18 | Withdrawn (D343); was: both refused |
 | T846 | `bless {@_}, ref($c) \|\| $c`, then `$p->new(...)` and `$cls->new(...)` with `$cls = "P"` | `2`, `3`: a class named by what a value holds | 18 | Withdrawn (D343); was: the class a literal name, `__PACKAGE__`, or the constructor's first parameter (as D323); not `ref($c) \|\| $c` (D173's line) |
 
-## The checks themselves
+## Found proposing step 18a
+
+What perl 5.42.0 does with a program of several files, run 2026-12-02
+with `-I` naming the modules' directory, for D344 and the proposal
+(`PLAN.md`, "18a, the proposal").
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T847 | `use Geo::Point;` with `lib/Geo/Point.pm` there and no `-I`; `use lib 'lib'` run from another directory | `Can't locate Geo/Point.pm in @INC`, the list having no `.`; found from one directory and not from the other | 18a | D344.1: `-I`, none by default; `use lib` refused |
+| T848 | `say "main starts"; use Geo::Point; use Util;` on lines 2 to 4, `Geo/Point.pm` using `Util` too, each module with a `say` at its top level; a class's method calling a lexically imported sub, and `__PACKAGE__` in it | `loading Util`, `loading Geo::Point`, `main starts`: each module's statements once, depth first, before the main file's first; the import is seen in the class; `Geo::Point`, and `main` in the main file | 18a | The loader's order; `use` at the top (D344.2) |
+| T849 | `say "first"; if (0) { use Util; } use Util;`, `Util.pm` saying `body` | `body`, `first`: the `use` in a block that never runs loads it | 18a | Refused below a statement or in a block |
+| T850 | `use M;` then `sub helper() { "h" }`, `M.pm` calling `main::helper()` at its top level | `Undefined subroutine &main::helper called at d/M.pm line 3.` | 18a | No module names `main::` (D344.3) |
+| T851 | A module with no trailing `1;`; one without `use v5.42` ending `0;`; `use W 1.0;` | loads; `Z.pm did not return a true value`; `W does not define $W::VERSION--version check failed` | 18a | `1;` a statement; `use v5.42;` first in every file; a version refused |
+| T852 | `Util.pm` saying `package Other; sub f`, then `Other::f()` and `Util::f()`; `X.pm` and `Y.pm` both `package X; sub f` | `1`, then `Undefined subroutine &Util::f`; `Subroutine f redefined at h/Y.pm line 3.` and `Y.pm`'s | 18a | A file's `package` is its name; a sub once |
+| T853 | `Np.pm` with no `package`: `sub f`, `my $x = 5; sub g() { $x }`; the main file `f()`, `main::g()`, and its own `my $x` | `main's f from Np.pm`, `5`, `u`: the subs are `main`'s, the lexical the file's | 18a | A module's subs need a `package`; lexicals by file |
+| T854 | `sub f` in `main` and in `package Q;`, `g` in `Q` calling `f()`; `package R { ... }`; a class in a file whose package is `Qq`, its method calling `helper()`; `P1::f;`, `P1::f . "y"`, `P1->f` for `sub f()` | `Q f`; `__PACKAGE__` is `R` in the block and `Q` after it; `Undefined subroutine &Kk::helper`; `x`, `xy`, `Too many arguments for subroutine 'P1::f' (got 1; expected 0)` | 18a | A bare call is its package's; T422 stands in a class; parentheses; no `Name->f` of a package |
+| T855 | `main.pl` uses `Out`, which uses `In`, which says `die "boom"` at its top level; the same with `"boom\n"`; with `-In/` | `boom at n/In.pm line 4.`, then `Compilation failed in require at n/Out.pm line 3.`, `BEGIN failed--compilation aborted at n/Out.pm line 3.`, and the same two for `n/main.pl line 2.`; exit 255; the file named `n/In.pm` either way | 18a | The runtime keeps the chain of `use` while a module's statements run |
+| T856 | A module's top level: an undef in `+`, a `warn`, `__FILE__`, `exit 3` | The two warnings name `n/In.pm line 3`; `n/In.pm 3`; exit 3 | 18a | perl's path for the file; `exit` exits |
+| T857 | `-Iu/a -Iu/b`, an `M.pm` in each, `use M; use M;` | `a`: the first directory's, loaded once | 18a | The first `-I` that has it |
+| T858 | `A.pm` uses `B`, `B.pm` uses `A` and says whether `A::f` is defined at its top level; main uses `A` | `B body; A::f is not defined`, `A body`, and `B::g()` later calls `A::f`: `10` | 18a | A cycle refused (D344.3) |
+| T859 | `class Kid :isa(Base) { }` with no `use Base;`, `Base.pm` under `-I` | `Base loaded`, `hi`: `:isa` loads the file | 18a | Refused: a file names what it uses |
+| T860 | `Imp.pm` with `sub import` and `sub unimport`, `use Imp; use Imp ();`; `class Foo` in `Imp.pm` and in `Foo.pm`, both used | `import: Imp` once, for the first `use`; `Cannot reopen existing class "Foo" at o/Foo.pm line 2.` | 18a | No sub or method named `import` or `unimport`; a class once |
+
+## Found by the review of step 18a's proposal
+
+An adversarial reader's (`briefs/step18a-review/`, each finding's files
+and command there), every one rerun by the proposer, 2026-12-02.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T861 | `Geo.pm`: `package Geo; sub Point() { "Other" }`; `Geo/Point.pm`: `class Geo::Point`; `Other.pm`: `class Other`; main uses all three, `say Geo::Point->new->hi` | `Other hi`, in either order of `use`: the sub is called and its value names the class | 18a | Refused: a sub `N` of package `P` where the program has a class or role `P::N`, which is T407's refusal, the sub's whole name being `P::N` (D346(b)) |
+| T862 | `use Loud; use open ':std', ':encoding(UTF-8)';`, `Loud.pm` printing `é`; the two lines the other way round; `use open` in a module alone | `é` from Loud as the byte E9 and from main as UTF-8; both UTF-8; main's UTF-8: the layer is on from where perl compiles the line, for every file | 18a | D345: `use open` in every file of a program or in none, above its first `use Name;` |
+| T863 | main under `use open` writes `é` to a file; a sub of `Slurp.pm`, which has no `use open`, reads the line, and main reads it | `3`, `2`: `open()`'s layer is the file's the `open` is written in. And each pragma is its file's: a class without `use experimental 'class'` in a module is a syntax error, `é` without `use utf8` dies, `no warnings 'recursion'` in main does not quiet `Deep recursion on subroutine "Deep::down" at lib/Deep.pm line 3.` | 18a | T862's rule; every other pragma by file |
+| T864 | `Counted.pm`: `my $count = 100; role Counted { method tick { ++$count } method where { __PACKAGE__, __FILE__, __LINE__ } method help { Helper::name() } method boom { die "boom" } }`; main has its own `my $count = 5` and `class Thing :does(Counted)` (the roles perl) | `101`, `5`, `Counted lib/Counted.pm 7`, `helper of Helper`, `boom at lib/Counted.pm line 9.` | 18a | A composed method keeps its role's file: lexicals, what it may name, its position; `__PACKAGE__` in a role is the role's name |
+| T865 | A main file with `package App; sub f`, then `f()`, `App::f()`, `main::f()` | `f of App` twice, then `Undefined subroutine &main::f called at main.pl line 6.` | 18a | `main::f` is a sub of package `main`: refused in a file with a `package` line; T422's message names the file's package |
+| T866 | `lib/Menu.pm` and `lib/Menu.pmc`; a `.pmc` alone in an earlier `-I`; a dangling symlink `Menu.pm` | `Menu.pmc lib/Menu.pm`: the `.pmc` is run and named as the `.pm`; the earlier directory's wins; the symlink is passed over | 18a | Refused: a `Name.pmc` in any `-I` directory up to the one with the `.pm`; "has it" is a regular file |
+| T867 | `-I lib` with `lib/Menu.pm` and `lib/5.42.0/x86_64-linux/Menu.pm`; `@INC` printed | `Menu from lib/5.42.0/x86_64-linux`; `lib/5.42.0/x86_64-linux\|lib/5.42.0\|lib/x86_64-linux\|lib` | 18a | Refused: an `-I` directory holding a directory named for a perl version or an architecture |
+| T868 | `lib/open.pm` of the program's, never named; main with D39's `use open` line, `use Menu;`, `say "é"`; the same with `strict.pm`, `warnings.pm`, `utf8.pm` | `Attempt to call undefined import method with arguments (":std" ...) via package "open"`, `my own Open module`, `Menu`, and `é` as one byte: `-I` comes before perl's own directories for perl's pragmas too | 18a | Refused: an `-I` directory holding, compared without case (a Mac's `Open.pm`, not run), a file the preamble loads; the list from a run of perl, in `names.ts` |
+| T869 | `say __FILE__` and a `warn` in `Geo/Where.pm`, under `-I lib`, `-Ilib/`, `-I./lib`, `-Ilib//`, `-I lib/.`, `-I sub/../lib`, `-I.`, `-I./.` | `lib/Geo/Where.pm` for the first three; `lib//`, `lib/./`, `sub/../lib/` as written; `Where.pm` and `./Where.pm`: one leading `./` and one trailing slash are dropped | 18a | Refused: an `-I` that is `.`, begins `./` or ends in a slash; the rest joined as written |
+| T870 | A module that reads a line of STDIN and dies, used through another; `die "bad input\n"` the same; a module that opens a file and dies; `use\n Empty\n\n ;` | Every line of the tail ends `, <STDIN> line 1.`, with the newline too; exit 25 after the `open`, errno's; the tail names the line of the `;` | 18a | The tail's lines made by the runtime's own suffix; 21b's rule for the status; the `use`'s position is its `;` |
+| T871 | Modules ending `1;`, `0;`, `"ok";`, and one with `5;` in the middle | Quiet for the first three; `Useless use of a constant (5) in void context at lib/Five.pm line 2.` | 18a | A literal `1;` as a module's last statement is in, doing nothing; every other such statement refused as today |
+| T872 | `Setup.pm` reads a line through `my $in` and writes through `my $out`, closing neither; main then `warn`s and reads the file; the same statements in one file | `main warns at main.pl line 3.` and `written by Setup`; in one file `main warns at single.pl line 6, <$in> line 1.` and the file empty: a module's lexicals end with its statements | 18a | A module's top-level variables that no sub names are let go when its statements end, and a handle one held is closed at the next collection, before the next `open` (D346(e)); a read handle let go so is D279's fault in a later message with no newline, as at a block's end |
+| T873 | A module with `package main { sub helper ... sub Util() { "Other" } }` and `package UNIVERSAL { sub describe ... }` | `Sneak's helper`, `Other hi` for `Util->new->hi`, `any object` for a method no class has | 18a | A package's name, wherever written, by the rule for a module's: capitals, not `main`, not one perl holds |
+| T874 | `class Shape { sub make($class) { $class->new } }`, `Shape::make("Other")->name`, `Shape::name(Shape->new)` | `other`, `shape` | 18a | `Name::f(...)` and `\&Name::f` are of a package's subs alone; T411 stands for a class's |
+| T875 | `B.pm` a symlink to `A.pm`, both used; `__PACKAGE__->m` in a class sub called through a subclass; `__PACKAGE__ => 1`, `$h{__PACKAGE__}`; `return` at a module's top level | The body twice; the declaring class's; the string `__PACKAGE__` both times; `Early 1`, and the program goes on | 18a | Once by name; `__PACKAGE__->m` refused (D346(c)); before `=>` and alone in a subscript a string, as `__FILE__` is; `return` there refused still |
+
+## Found by the review of step 18a's build
+
+An independent reader's (`briefs/step18a-build-review/`), about 330
+programs held to perl, 2026-12-02; each rerun by the builder.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T876 | Under `package Mm;`: `class Kk`, `class Other`, `sub Kk() { "Other" }`, then `Kk->new->hi` and `Kk->cm`; the same in a `package Pp { }` block and in a module; `$o isa Third` with a sub `Third`; `$o does Rr` with a sub `Rr` (the roles perl) | `hi from Other`, `Other cm of Other`; `isa Third`; `does not Rr`: in the package the bare name is a call of the package's sub | 18a | Refused: a package's sub whose plain name is a class's or a role's. T407 compared whole names, and the sub's is `Mm::Kk` |
+| T877 | `-I lib` with `lib/Encode/ConfigLocal.pm`, `lib/Log/Agent.pm` or `lib/strict.pmc`, each printing its name; the program D39's `use open` line and a `say` | Each is loaded, before `main`: Encode::Config and Storable try the first two and `%INC` never showed them, and a `.pmc` is run for any `.pm` | 18a | The two join the list of the preamble's files, with `Errno.pm`, `Config.pm` and `File/Glob.pm`, which constructs refused today look for; each file's `.pmc` is refused as the file is |
+| T878 | `M0.pm` to `M999.pm`, each using the next, and `use M0;` | `Too many nested BEGIN blocks, maximum of 1000 allowed at lib/M999.pm line 1.`, and the tail; 999 deep runs | 18a | Refused: the thousandth `use` inside a `use` |
+
+## Found by the fuzzer of modules
+
+`briefs/fuzz/modgen.py` and `modrun.py`, 2026-12-02: programs of several
+files, generated and mutated, held to perl. Each reduced and rerun by
+hand.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T879 | `main.pl`: `use Early; package App; use Bare;`; `Early.pm` and `Bare.pm`, neither with a package line, each `say __PACKAGE__`; `Bare.pm` calling a bare `helper()` | `Early: main`, `Bare: App`, and `Undefined subroutine &App::helper called at lib/Bare.pm`: a module with no package line is compiled in the package of the `use` that first loads it, the using file's when the line stands below its package line | 18a | Refused: `__PACKAGE__` at the top level of a module with no package line (in a class, a role or a package block it is theirs). A bare call there was refused already, the module naming nothing of the main file's |
+| T880 | `R.pm`: `my $count = 14; role R { field $rk = 9; method m($x) { $count = $count + $rk; $count } }`; main: `class Impl { field $z = 1; } class Thing :isa(Impl) :does(R) { }`, `Thing->new->m(1)`; the same with `:does(Q, R)` for a role `Q` with a field; with `field $rk = $count` (the roles perl) | `Variable "$count" is not available at main.pl line 5.`, `Use of uninitialized value $count in addition (+)`, and `9` where one file gives `23`. With the role's fields first in the class (`:does(R, Q)`, no parent's fields, the class's own after), `23`; with no field in the role, `15`; read through a sub of the role's file, `23`; all in one file, `23` | 18a | Refused: a class that does a role of another file whose fields stand after others in it, where the role's code reads a variable of its file. The roles perl compiles the role's code again when its fields' places move, and the role's file has been loaded and left by then. Refused by decision, a bad use of a role, and the roles perl is left as it is (D348) |
+
 
 - A `fault` test that perl can't compile passes a check that only
   compares stdout, whenever nothing was printed first. Hence `perl -c`

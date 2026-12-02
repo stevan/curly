@@ -1,0 +1,2 @@
+t/6800-mod-package-sub-named-as-role.pl:9:5: sub Rr in package Mm and a role called Rr: in the package perl calls the sub for the bare name, and takes what it gives for the role (T407, T876)
+exit: 1
