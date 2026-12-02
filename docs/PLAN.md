@@ -792,8 +792,8 @@ T875), how it was to be built and the account ("18a, as built") are in
 **As built**: as proposed and as the review amended it, below. The parser
 reads `:export` and a `use`'s list and gives a bare call its import's
 whole name (`parser.ts`, `calls`); the resolver holds each listed name to
-a sub its module marks; nothing else changed. Tests t/6920 to t/6954
-(`briefs/step18d-tests.py`), `examples/test-module.pl` with its `Test.pm`,
+a sub its module marks; nothing else changed. Tests t/6920 to t/6955
+(`briefs/step18d-tests.py`), their breakages (`briefs/step18d-mutations.py`), `examples/test-module.pl` with its `Test.pm`,
 and the referee, `t/oracle/importer.pm`. The proposal:
 
 Referee: perl 5.42 with `t/oracle/importer.pm` (`-Mimporter`), a

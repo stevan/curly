@@ -251,7 +251,7 @@ in `pmmc-labs/esoteric-language-workbench`.
 | `docs/briefs/step17a-review/` | The independent review of step 17a ... (full text in `docs/LAYOUT.md`) |
 | `compiler/src/compose.ts`, `docs/briefs/step17b-refusals.py`, `step17b-review/` | Step 17b: roles composed into the classes that do them before the resolver reads anything (D332), its refusals' table, and its reviews ... (full text in `docs/LAYOUT.md`) |
 | `compiler/src/load.ts`, `docs/briefs/step18-tests.py`, `step18-mutations.py`, `claims18.py`, `step18a-review/` | Step 18a: the loader, which finds and reads a program's own modules and makes one program of them (D344); the table its golden tests are written from, each with a directory of modules, `t/NNNN-mod-NAME.lib`; its breakages; its claims about perl; the review of its proposal |
-| `t/oracle/importer.pm`, `docs/briefs/step18d-tests.py`, `step18d-review/` | Step 18d: the referee of imports (D350), which gives perl `:export` and a lexical import and which the oracle loads for a test that exports; the table its golden tests are written from; the review of its proposal |
+| `t/oracle/importer.pm`, `docs/briefs/step18d-tests.py`, `step18d-mutations.py`, `step18d-review/` | Step 18d: the referee of imports (D350), which gives perl `:export` and a lexical import and which the oracle loads for a test that exports; the table its golden tests are written from; its breakages; the review of its proposal |
 | `build/` | Output (ignored) |
 
 `docs/PLAN.md` has what is still to come: `lib/`, `examples/`.

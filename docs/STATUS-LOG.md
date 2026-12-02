@@ -695,7 +695,10 @@ finding a module of the program's (T889). Built in the parser and the
 resolver alone; 35 golden tests, and `examples/test-module.pl`, a Test
 module with `ok`, `is`, `isnt`, `is_deeply` and `done_testing`. The
 oracle run without the referee turns every one of the import tests red.
-Not done: there are no mutations for the step.
+Its breakages came after (`docs/briefs/step18d-mutations.py`): 24 ways
+of breaking the parser's and the resolver's part, each caught by a test;
+one was not at first, a module looked for after its list is read, and
+t/6955 is the test it lacked.
 
 ## Step 18d: the fuzzer of modules writes imports (2026-12-02)
 

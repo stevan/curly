@@ -113,6 +113,8 @@ r('export-other-attribute', 'perl takes :method, an attribute of its own; the la
 r('export-blank-after-colon', 'perl takes ": export" as it takes ":export".',
   V + 'use Sp;\n', ':', "an attribute is written hard against its colon, :export; perl takes ': export' too, and the language does not",
   {'Sp.pm': V + 'package Sp;\nsub f : export ($x) {\n    return $x;\n}\n1;\n'}, where='Sp.pm')
+r('import-missing-module', "perl dies (T847): Can't locate Nope.pm in @INC; the module that is not there is what is refused, whatever its list.",
+  V + 'use Test;\nuse Nope qw(:all);\n', 'Nope', "'use Nope' is not in the language: no Nope.pm under -I t/{n}-mod-import-missing-module.lib; a module is a file of the program's own (D344), and perl's are not in the language", TEST)
 
 if __name__ == '__main__':
     if sys.argv[1] == '--perl':
