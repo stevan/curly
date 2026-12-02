@@ -1,0 +1,190 @@
+# Every census program with `bless` in it (2026-12-01): the compiler's first refusal today, whether it uses @_, and what it has
+# that stays out once package (step 18), the proposed bless, one parent and a signature rewrite are allowed (a regex reading: at most).
+# program	first refusal	uses @_	still out
+by-design/pvm/bless-dispatch-08.pl	'package' is not in the language	no	->can / UNIVERSAL::can
+by-design/pvm/tie-02.pl	'package' is not in the language	no	tie
+by-design/pvm/bless-dispatch-05.pl	'package' is not in the language	no	-
+by-design/pvm/tie-01.pl	'package' is not in the language	no	tie
+by-design/son-audit/q/vp20.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/q/vp19.pl	'bless' is not in the language (D19)	no	bless of a reference already held, ref($x) || $x as the class
+by-design/son-audit/w/c2.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	$obj->$method / ->$coderef
+by-design/son-audit/f/p12.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	package variable
+by-design/son-audit/f/o18.pl	'::' hard after $A in a string: perl reads a variable of another package; write ${A}:: or $A\::	yes	package variable
+by-design/son-audit/f/p06.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/f/o01.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/f/o09.pl	'package' is not in the language	no	-
+by-design/son-audit/f/p10.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/f/p03.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/f/p09.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/f/o15.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/f/p07.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/f/o06.pl	'package' is not in the language	yes	-
+by-design/son-audit/f/p08.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	$obj->$method / ->$coderef
+by-design/son-audit/f/o03.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/f/g57.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/f/e22.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/f/d12.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	local, package variable
+by-design/son-audit/f/o12.pl	'package' is not in the language	no	->isa / UNIVERSAL::isa
+by-design/son-audit/f/g56.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/f/p05.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/f/o19.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/f/o20.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/f/p11.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/f/o16.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/f/o13.pl	'bless' is not in the language (D19)	no	bless of a reference already held
+by-design/son-audit/f/p02.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/f/b35.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/f/o05.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/f/g58.pl	'package' is not in the language	yes	-
+by-design/son-audit/f/o08.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/f/o17.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/f/o02.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/f/b33.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	$obj->$method / ->$coderef
+by-design/son-audit/f/o14.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/f/o10.pl	'::' hard after $D in a string: perl reads a variable of another package; write ${D}:: or $D\::	no	DESTROY, package variable
+by-design/son-audit/f/g59.pl	'package' is not in the language	yes	-
+by-design/son-audit/p/im4.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	tie
+by-design/son-audit/p/dyn1.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	$obj->$method / ->$coderef
+by-design/son-audit/p/st6.pl	'bless' is not in the language (D19)	no	bless of a reference already held
+by-design/son-audit/p/st14.pl	$a is not a name a program may declare: $a and $b are the two values a sort gives its block	no	bless of a reference already held
+by-design/son-audit/p/cr8.pl	'bless' is not in the language	no	bless of a reference already held, ref($x) || $x as the class
+by-design/son-audit/p/cr5.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	bless of a reference already held
+by-design/son-audit/p/cr2.pl	'bless' is not in the language	no	bless of a reference already held
+by-design/son-audit/p/st17.pl	'bless' is not in the language	no	bless of a reference already held, ref($x) || $x as the class
+by-design/son-audit/p/dyn2.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	$obj->$method / ->$coderef
+by-design/son-audit/p/st4.pl	'package' is not in the language	no	->can / UNIVERSAL::can, bless of a reference already held
+by-design/son-audit/p/ex3.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/p/st7.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	bless of a reference already held
+by-design/son-audit/p/im1.pl	'package' is not in the language	no	use overload
+by-design/son-audit/p/ef9.pl	'bless' is not in the language	no	bless of a reference already held
+by-design/son-audit/p/im5.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	tie
+by-design/son-audit/p/bless2.pl	'bless' is not in the language (D19)	no	bless of a reference already held
+by-design/son-audit/p/im3.pl	'package' is not in the language	no	use overload
+by-design/son-audit/p/ef30.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/p/im6.pl	'package' is not in the language	no	DESTROY
+by-design/son-audit/p/cr4.pl	'bless' is not in the language	no	bless of a reference already held
+by-design/son-audit/p/bless1.pl	'bless' is not in the language	no	bless of a reference already held
+by-design/son-audit/p/cr1.pl	'bless' is not in the language	no	bless of a reference already held
+by-design/son-audit/p/cr6.pl	'bless' is not in the language	no	bless of a reference already held
+by-design/son-audit/p/ef11.pl	'package' is not in the language	no	bless of a reference already held
+by-design/son-audit/p/ca29.pl	a sub may not be called DESTROY: perl has a meaning of its own for the word	no	DESTROY
+by-design/son-audit/p/ef10.pl	'bless' is not in the language (D19)	no	bless of a reference already held
+by-design/son-audit/p/st15.pl	'bless' is not in the language	no	bless of a reference already held
+by-design/son-audit/p/pg12.pl	'::' hard after $Cnt in a string: perl reads a variable of another package; write ${Cnt}:: or $Cnt\::	no	package variable
+by-design/son-audit/p/st16.pl	'bless' is not in the language	no	bless of a reference already held
+by-design/son-audit/p/im2.pl	'package' is not in the language	no	use overload
+by-design/son-audit/p/pl8.pl	'our' is not in the language	no	package variable
+by-design/son-audit/p/ag35.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/p/ca11.pl	'package' is not in the language	yes	-
+by-design/son-audit/p/st3.pl	'package' is not in the language	no	bless of a reference already held
+by-design/son-audit/al/c07.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/al/c15.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/z/un72.pl	'::' hard after $C in a string: perl reads a variable of another package; write ${C}:: or $C\::	no	local, package variable
+by-design/son-audit/z/qa25.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/z/cp85.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/z/pa40.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/z/qc16.pl	'package' is not in the language	no	-
+by-design/son-audit/z/pa41.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	$obj->$method / ->$coderef
+by-design/son-audit/y/yk10.pl	'package' is not in the language	no	DESTROY
+by-design/son-audit/y/yk23.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/y/yk22.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/y/yk25.pl	'package' is not in the language	no	->isa / UNIVERSAL::isa
+by-design/son-audit/y/yp151.pl	@_ is not in the language: a sub has a signature (D17)	yes	package variable
+by-design/son-audit/y/ye20.pl	@_ is not in the language: a sub has a signature (D17)	yes	package variable
+by-design/son-audit/y/yp150.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/y/yk20.pl	@_ is not in the language: a sub has a signature (D17)	yes	$obj->$method / ->$coderef, ->can / UNIVERSAL::can
+by-design/son-audit/y/yk03.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	DESTROY
+by-design/son-audit/y/yk19.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/y/yn02.pl	after '$' comes a name: a letter or '_', then letters, digits and '_'	no	-
+by-design/son-audit/y/yk04.pl	'package' is not in the language	no	DESTROY
+by-design/son-audit/y/yk24.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/y/yk14.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/y/yk05.pl	'package' is not in the language	no	DESTROY
+by-design/son-audit/y/yp154.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/y/yc122.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/y/yk12.pl	@_ is not in the language: a sub has a signature (D17)	yes	DESTROY
+by-design/son-audit/y/yk18.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/y/yk13.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	->can / UNIVERSAL::can, ->isa / UNIVERSAL::isa
+by-design/son-audit/y/yk06.pl	'package' is not in the language	no	DESTROY
+by-design/son-audit/y/yk15.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/y/yk28.pl	after '$' comes a name: a letter or '_', then letters, digits and '_'	no	-
+by-design/son-audit/y/ya29.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/y/yb03.pl	'package' is not in the language	no	-
+by-design/son-audit/y/yk11.pl	'package' is not in the language	no	DESTROY
+by-design/son-audit/y/yp155.pl	@_ is not in the language: a sub has a signature (D17)	yes	package variable
+by-design/son-audit/y/yk08.pl	'package' is not in the language	no	DESTROY
+by-design/son-audit/y/yp153.pl	@_ is not in the language: a sub has a signature (D17)	yes	package variable
+by-design/son-audit/y/yk27.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	use overload
+by-design/son-audit/y/yp152.pl	@_ is not in the language: a sub has a signature (D17)	yes	package variable
+by-design/son-audit/y/yk17.pl	@_ is not in the language: a sub has a signature (D17)	yes	ref($x) || $x, ref($x) || $x as the class
+by-design/son-audit/y/yk21.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/y/ya28.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/y/yk07.pl	'package' is not in the language	no	DESTROY
+by-design/son-audit/y/yk09.pl	'package' is not in the language	no	DESTROY
+by-design/son-audit/y/yk01.pl	'package' is not in the language	no	DESTROY
+by-design/son-audit/y/yk02.pl	'package' is not in the language	no	DESTROY
+by-design/son-audit/a/aum61.pl	'package' is not in the language	no	AUTOLOAD
+by-design/son-audit/a/aun161.pl	a sub may not be called AUTOLOAD: perl has a meaning of its own for the word	no	AUTOLOAD, package variable
+by-design/son-audit/a/aum62.pl	'package' is not in the language	no	DESTROY
+by-design/son-audit/a/aun60.pl	'bless' is not in the language	no	bless of a reference already held, ref($x) || $x as the class
+by-design/son-audit/a/aun62.pl	'bless' is not in the language (D19)	no	->isa / UNIVERSAL::isa, bless of a reference already held
+by-design/son-audit/a/aun40.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	$obj->$method / ->$coderef
+by-design/son-audit/a/aux8.pl	'our' is not in the language	no	local, package variable
+by-design/son-audit/a/aun61.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	bless of a reference already held
+by-design/son-audit/a/aun16e.pl	'package' is not in the language	no	DESTROY, package variable
+by-design/son-audit/a/aun64.pl	'package' is not in the language	no	bless of a reference already held
+by-design/son-audit/a/aum63.pl	'package' is not in the language	no	DESTROY
+by-design/son-audit/a/aun160.pl	'package' is not in the language	no	DESTROY
+by-design/son-audit/a/aun16f.pl	sub T::DESTROY: a sub of another package is not in the language (D19): a sub has a plain name, and a class has methods	no	-
+by-design/son-audit/a/aun16d.pl	a sub may not be called DESTROY: perl has a meaning of its own for the word	no	DESTROY
+by-design/son-audit/a/aum60.pl	a sub may not be called AUTOLOAD: perl has a meaning of its own for the word	no	AUTOLOAD, package variable
+by-design/son-audit/a/aun63.pl	'package' is not in the language	no	bless of a reference already held
+by-design/son-audit/a/aun41.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	$obj->$method / ->$coderef, ->can / UNIVERSAL::can
+by-design/son-audit/r/q29.pl	'package' is not in the language	yes	-
+by-design/son-audit/r/m03.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/r/m06.pl	'package' is not in the language	yes	-
+by-design/son-audit/r/m10.pl	'package' is not in the language	no	-
+by-design/son-audit/r/m02.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-audit/r/m07.pl	'package' is not in the language	yes	-
+by-design/son-audit/r/m04.pl	'package' is not in the language	no	-
+by-design/son-audit/r/q28.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	package variable
+by-design/son-audit/r/m09.pl	'package' is not in the language	no	package variable
+by-design/son-audit/r/m05.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-audit/r/m08.pl	'package' is not in the language	yes	-
+by-design/son-audit/r/m01.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-more/t/corpus/isa_operator.pl	'package' is not in the language	no	-
+by-design/chalk/fk6.pl	'bless' is not in the language	no	bless of a reference already held
+by-design/son-corpus/bl-c1.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-corpus/lr-s175.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-corpus/mc-m2.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-corpus/bl-c052.pl	'bless' is not in the language (D19)	no	-
+by-design/son-corpus/bl-c053.pl	'bless' is not in the language (D19)	no	-
+by-design/son-corpus/pp-m224.pl	@_ is not in the language: a sub has a signature (D17)	yes	local
+by-design/son-corpus/lr-rt1.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-corpus/lr-km2.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-corpus/sw2-u21.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-corpus/bl-b1.pl	'bless' is not in the language (D19)	no	-
+by-design/son-corpus/lt-hd2.pl	'package' is not in the language	no	-
+by-design/son-corpus/lr-km.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-corpus/ch-p2.pl	@_ is not in the language: a sub has a signature (D17)	yes	-
+by-design/son-corpus/ch-p1.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-corpus/bl-dp2.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	AUTOLOAD
+by-design/son-corpus/bl-dp1.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-corpus/lr-km3.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-corpus/pp-m146.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-corpus/pp-m208.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-corpus/bl-rd1.pl	$_[ is an element of perl's own @_ or %_, which are not in the language	yes	-
+by-design/son-corpus/bl-c054.pl	'package' is not in the language	no	-
+by-design/perlonjava/unit/utf8_downgrade_references.pl	'bless' is not in the language (D19)	no	-
+by-design/perlonjava/unit/hash_literal_anonymous_ref_cleanup.pl	@_ is not in the language: a sub has a signature (D17)	yes	DESTROY, package variable
+by-design/perlonjava/unit/refcount/map_return_destroy.pl	'package' is not in the language	yes	DESTROY, package variable
+run/pvm/adjacency-11_oo-01.pl	'->' and a variable: a method chosen by what a variable holds is not in the language yet	yes	$obj->$method / ->$coderef, ->can / UNIVERSAL::can, class (5.38+), tie
+run/pvm/bless-dispatch-04.pl	'->' and a variable: a method chosen by what a variable holds is not in the language yet	no	$obj->$method / ->$coderef
+run/son-audit/p/st2.pl	'use Scalar::Util' is not in the language	no	bless of a reference already held, require / use of a non-pragma module
+run/son-audit/p/ca12.pl	s/// is not in the language yet (step 20)	no	AUTOLOAD, package variable
+run/son-audit/p/cr3.pl	'use Scalar::Util' is not in the language	no	bless of a reference already held, require / use of a non-pragma module
+run/son-audit/p/cr7.pl	'use Scalar::Util' is not in the language	no	bless of a reference already held, require / use of a non-pragma module
+run/son-audit/y/yk26.pl	s/// is not in the language yet (step 20)	no	AUTOLOAD, package variable
+run/son-audit/y/yo16.pl	'use Scalar::Util' is not in the language	no	require / use of a non-pragma module
+run/son-audit/a/aum64.pl	'use parent' is not in the language	no	DESTROY
+run/chalk/cr10.pl	'use Scalar::Util' is not in the language	no	ref($x) || $x as the class, require / use of a non-pragma module

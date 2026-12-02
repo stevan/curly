@@ -1304,6 +1304,20 @@ messages and holes in the checks. D342 answers them.
 | T840 | `my $r = [1, 2]`: `\$r->@*`, `\@{$r}`, `\$r->@[0, 1]` each into an array, counted; `\%$h`; `\@$s` of a blessed array (2) | `1`, `1`, `2`; the one reference is `$r` itself (`same`), and of a blessed array is the object (`1 Stack same`); only the slice is a list of a reference to each element (`SCALAR`) | 13b, 17c | Refused as before (D110), with a true message (D342): 13b said perl makes a list of a reference to each element, true of a slice alone. The whole forms stay refused (Stevan, D342(e)) |
 | T841 | `$r isa UNIVERSAL`, `$r isa main::Row` of a `Row`, `qr/x/ isa Regexp`, `[] isa UNIVERSAL`, `$r isa Nope` (3) | `1 1 1 0 0`: perl's `isa` is true of UNIVERSAL for every object, and of a class's name written with `main::` | 17a | Refused as before, with true messages (D342): no more "perl gives false for any other name"; `Regexp` is named the class of `qr//`, not a reftype |
 
+## Found proposing `bless` (step 18)
+
+Run 2026-12-01 under perl 5.42.0, each a row of `briefs/claims17.py`:
+what perl does with a package's blessed objects, for the proposal of
+packages as classes, withdrawn for step 18c (D343; `PLAN-ARCHIVE.md`).
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T842 | `my $h = {}; my $o = bless $h, "P"`, then `ref $h` and `$o == $h` | `P same`: `bless` changes what everyone holding the reference sees (D19's objection) | 18 | Withdrawn (D343); was: `bless` takes only a reference made on the spot, `{ ... }`, `[ ... ]` or `sub { ... }`, which nothing else holds |
+| T843 | An object of `P`, then `bless $o, "Q"` | `Q same`: re-blessing moves the object to another class under everyone holding it | 18 | Withdrawn (D343); was: impossible, by T842's way out |
+| T844 | `Base::new` with one-argument `bless {@_}`, called as `Kid->new` where `Kid` inherits from `Base`; and `Kid::new` calling `$c->SUPER::new(%a)` with two-argument `bless {%a}, $c` (`T844-super`) | `Base Base`: one-argument `bless` uses the package it is written in, so the subclass's methods are never reached; `Kid`: the two-argument idiom needs no re-blessing | 18 | Withdrawn (D343); was: two arguments only |
+| T845 | `bless {}, "C"` for a `class C`; a package whose `@ISA` names a `class`, calling an inherited method (`T845-isa-class`) | `Attempt to bless into a class`; `Cannot invoke method "m" on a non-instance` | 18 | Withdrawn (D343); was: both refused |
+| T846 | `bless {@_}, ref($c) \|\| $c`, then `$p->new(...)` and `$cls->new(...)` with `$cls = "P"` | `2`, `3`: a class named by what a value holds | 18 | Withdrawn (D343); was: the class a literal name, `__PACKAGE__`, or the constructor's first parameter (as D323); not `ref($c) \|\| $c` (D173's line) |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only
