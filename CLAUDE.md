@@ -236,7 +236,7 @@ in `pmmc-labs/esoteric-language-workbench`.
 | `examples/` | Step 24's programs, each `NAME.pl` and `NAME.expected`, a `same` test held to perl; `BENDS.md`, every refusal or fault the programs met and what was written instead, by decision, and the five refusals it would loosen |
 | `compiler/src/regex.ts` | Step 19's pattern compiler: a pattern to the matcher's instructions and classes (D225 to D244) |
 | `exp/`, `tools/decisions/` | The workbench's: its experiments (`MODELS.md` cites them) and the decision-log browser |
-| `docs/briefs/fuzz/` | The differential fuzzer: `gen.py`, `run.py`, `front.ts`, `reduce.py`, `breakages.py`, `refusals.py` (D246's and D247's refusal tests), and `README.md`, how to run it, what it found and its totals |
+| `docs/briefs/fuzz/` | The differential fuzzer: `modgen.py` and `modrun.py`, programs of several files (step 18a), `gen.py`, `run.py`, `front.ts`, `reduce.py`, `breakages.py`, `refusals.py` (D246's and D247's refusal tests), and `README.md`, how to run it, what it found and its totals |
 | `tools/repr-referee/` | The referee of representations (D338): `translate.pl` writes a program's `:repr` classes as blessed packages for perl to run; `check.sh` its own tests |
 | `tools/perl-roles/` | The roles perl (D181, D186): `roles-5.42.0.patch`, `build.sh`, a `Devel::PatchPerl` plugin, and `README.md`, what the patch is made of and how it was checked |
 | `docs/briefs/census-open/` | The census's open refusals read (2026-11-27) ... (full text in `docs/LAYOUT.md`) |

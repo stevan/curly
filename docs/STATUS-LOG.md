@@ -664,3 +664,16 @@ preamble looks for and `%INC` never showed, with the `.pmc` of any
 (T877), and a thousand `use` lines deep (T878). Each is refused now and
 a test (D346(h)). No crash, no warning on the generated C, no sanitizer
 finding. It also found this log's counts of tests wrong, mended above.
+
+## Step 18a: the fuzzer of modules (2026-12-02)
+
+Stevan asked whether modules had a fuzzer; they had not. `modgen.py` and
+`modrun.py` (`docs/briefs/fuzz/README.md`, "Modules") write a main file
+and a graph of modules, mutate two in three into what 18a's rules are
+about, and hold each to perl. In its first two hundred programs it found
+two WRONGs that two reviews and 105 tests had not: `__PACKAGE__` in a
+module with no package line (T879), and a role of another file whose
+fields move in the class, where the roles perl loses the role's file's
+variables (T880, a defect of the roles perl; D348). Both refused, with
+tests and breakages. Then 20,000 programs: 12,767 the same as perl,
+7,213 refused, 19 faults, 1 unjudged, none WRONG.
