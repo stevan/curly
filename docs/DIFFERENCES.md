@@ -219,7 +219,7 @@ is where the feel changes.
 
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
-| `use List::Util qw(sum);`, `use POSIX;`, `use Module qw(names);`, `use Exporter 'import'; our @EXPORT_OK` | No imports yet, and none of perl's own modules: a module is a file of the program's own, and its subs are called by their whole names, `Util::twice($x)` (a guess at how often: the census is single files). Imports wait until after the types | idiom | often | layout, old code | D344, D347 |
+| `use List::Util qw(sum);`, `use POSIX;`, `use Module qw(names);`, `use Exporter 'import'; our @EXPORT_OK` | No imports yet, and none of perl's own modules: a module is a file of the program's own, and its subs are called by their whole names, `Util::twice($x)` (a guess at how often: the census is single files). Imports are the next step to propose | idiom | often | layout, old code | D344, D347, D349 |
 | A loop variable or `$_` is the element itself: `$_ *= 2 for @a;`, `for my $x (@a) { $x *= 2 }`, `chomp` or `s///` on one | Read-only (108 and 58 of the census's programs). `@a = map { $_ * 2 } @a;`, or `for my $i (0 .. $n) { $a[$i] *= 2 }` | idiom | often | loops | D17 |
 | `last` and `next` are expressions: `my $x = ($done and last);`, `say 1 if $ok or next;` | Statements: alone, under `if` or `unless`, or after a statement and `or` or `and`: `$done and last;` is in (D260) | idiom | often | control | D62 † |
 | `my ($x, $y) = @_;`, `my $self = shift;`, `$_[0]` | A sub names its arguments in a signature. With none, `sub f { ... }`, it takes any arguments and sees none (about 900 of the census's programs use `@_`) | idiom | often | subs, old code | D17, D105 |

@@ -28,13 +28,13 @@ fuzzer and several independent reviews; the benchmarks against perl
 (D325, `make bench`), with six of grey-static's ports (Stream, Flow
 and its scaling, two networks; `make grey-bench`); D330, a dereference
 without braces and `$_` where perl reads it unwritten. **Not built**:
-18d (imports and the core modules, after the types, D347), 18b (foreign functions, D329,
+18d (imports, for a Test module first, D349, and the core modules), 18b (foreign functions, D329,
 after 18) and 18c (Curly modules used from Perl, D343), 20 (`s///`, `split`, `tr`, `qr`),
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward
 (the prelude, types, the metaobject protocol, concurrency, tooling).
 
-**Next**: no step is chosen; which comes after representations is Stevan's to say
-(`docs/PLAN.md`, "Where the steps stand").
+**Next**: 18d, imports, to be proposed: the least that lets a Test module
+be written and used (D349; `docs/PLAN.md`, "18d").
 
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).

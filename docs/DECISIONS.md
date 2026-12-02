@@ -3104,7 +3104,27 @@ answer, not a stand-in for one. Rejected: mending the roles perl so
 that the recompiled method keeps its file's variables (the builder's
 question; the shape is not one to make work). What stays in, because the
 roles perl gets it right: such a role done first in the class, and a
-role that reads the variable through a sub of its file.
+role that reads the variable through a sub of its file. The refusal is
+kept this narrow (Stevan, 2026-12-02: "lets keep it narrow"); rejected,
+a refusal of any role that reads its file's variables when a class of
+another file does it.
+
+**D349. Imports are looked at again, sooner than D347 said: step 18d is
+the next to propose, if only so that a Test module can be written.**
+*(Stevan, 2026-12-02, the same day as D347: "I think we should revisit
+18c (imports) if only so that we can write a Test module. Make a note of
+that for the next session." He said 18c; imports are 18d, and 18c is
+Curly modules used from Perl.)* A module of tests wants its subs by
+their bare names, `ok(...)`, `is(...)`, in every file that uses it, and
+18a gives only `Test::ok(...)`. So 18d is proposed next, with that as
+its worked example and its measure: the least of imports that lets a
+Test module be written and used, with options and a recommendation, and
+reviewed before it is built. D347's other parts stand: the grey-static
+ports stay as they are, and a set of libraries is for later. Not
+decided: the mechanism (18a's outline has `builtin::export_lexically` in
+one spelling, which warns `experimental` at each call and would bring
+`no warnings 'experimental::builtin'` into D16), and whether perl's own
+modules come with it or stay with step 23.
 
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
