@@ -1,2 +1,0 @@
-t/6935-mod-import-sub-same-name.pl:6:5: sub ok in a file that imports Test::ok: perl takes it for a new body of the import, in this file alone, and makes no sub of the package (D350, T881); one of them has another name
-exit: 1

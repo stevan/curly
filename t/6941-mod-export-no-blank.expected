@@ -1,2 +1,0 @@
-t/6941-mod-export-no-blank.lib/Tight.pm:3:14: :export hard against a bracket: perl reads the signature as the attribute's argument (T882); a blank stands between them, sub f :export (...) { ... }
-exit: 1

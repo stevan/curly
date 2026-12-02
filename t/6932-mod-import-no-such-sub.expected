@@ -1,2 +1,0 @@
-t/6932-mod-import-no-such-sub.pl:5:16: use Test with nope in its list: package Test has no sub called nope (D350)
-exit: 1

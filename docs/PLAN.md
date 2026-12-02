@@ -58,7 +58,7 @@ browser's Steps view.
 | 17b | Roles | built |
 | 17c | Representations and the construction protocol | built |
 | 18a | Modules: files, `use`, packages (D344 to D346) | built |
-| 18d | Modules: imports, for a Test module first (D349, which amends D347); the core modules | next |
+| 18d | Modules: imports, `:export` and a list on the `use` (D349, D350) | built |
 | 18b | Foreign functions (D329) | outlined |
 | 18c | Curly modules used from Perl (D343) | outlined |
 | 19 | Regexes: matching | built |
@@ -787,7 +787,14 @@ Built (D344 to D346). The proposal, its adversarial review (T861 to
 T875), how it was to be built and the account ("18a, as built") are in
 [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under step 18.
 
-#### 18d: imports (proposed 2026-12-02, D350)
+#### 18d: imports (built 2026-12-02, D350)
+
+**As built**: as proposed and as the review amended it, below. The parser
+reads `:export` and a `use`'s list and gives a bare call its import's
+whole name (`parser.ts`, `calls`); the resolver holds each listed name to
+a sub its module marks; nothing else changed. Tests t/6920 to t/6954
+(`briefs/step18d-tests.py`), `examples/test-module.pl` with its `Test.pm`,
+and the referee, `t/oracle/importer.pm`. The proposal:
 
 Referee: perl 5.42 with `t/oracle/importer.pm` (`-Mimporter`), a
 variation of grey-static's. **Size**: small. The parser takes `:export`

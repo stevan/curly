@@ -18,7 +18,7 @@ and its numbers are stale on arrival. Current numbers live in
 **Built**: steps 0 to 16 (16d and what the census's reading asked for
 with it), 17a (classes, and class methods, D323), 17b (roles, refereed
 by the roles perl, mended, D332 to D337), 17c (representations,
-refereed by a translation to blessed packages, D338 to D341), 18a (modules: the program's own files, `use`, packages, D344 to D346), 19 (regex matching), 21a (stdin, `@ARGV`,
+refereed by a translation to blessed packages, D338 to D341), 18a (modules: the program's own files, `use`, packages, D344 to D346), 18d (imports: `:export` and a list on the `use`, refereed by `t/oracle/importer.pm`, D350), 19 (regex matching), 21a (stdin, `@ARGV`,
 `%ENV`, `exit`) and 21b (files and handles), and 22a to 22c (numbers
 and the virtual clock); the examples of step 24 that do not wait, and
 ports of grey-static (`functional/`, `stream/`, `datatypes/util/`,
@@ -28,13 +28,12 @@ fuzzer and several independent reviews; the benchmarks against perl
 (D325, `make bench`), with six of grey-static's ports (Stream, Flow
 and its scaling, two networks; `make grey-bench`); D330, a dereference
 without braces and `$_` where perl reads it unwritten. **Not built**:
-18d (imports, for a Test module first, D349, and the core modules), 18b (foreign functions, D329,
+the core modules (`List::Util` and the rest, D347), 18b (foreign functions, D329,
 after 18) and 18c (Curly modules used from Perl, D343), 20 (`s///`, `split`, `tr`, `qr`),
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward
 (the prelude, types, the metaobject protocol, concurrency, tooling).
 
-**Next**: 18d, imports, to be proposed: the least that lets a Test module
-be written and used (D349; `docs/PLAN.md`, "18d").
+**Next**: not chosen; Stevan's to say.
 
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).
@@ -252,6 +251,7 @@ in `pmmc-labs/esoteric-language-workbench`.
 | `docs/briefs/step17a-review/` | The independent review of step 17a ... (full text in `docs/LAYOUT.md`) |
 | `compiler/src/compose.ts`, `docs/briefs/step17b-refusals.py`, `step17b-review/` | Step 17b: roles composed into the classes that do them before the resolver reads anything (D332), its refusals' table, and its reviews ... (full text in `docs/LAYOUT.md`) |
 | `compiler/src/load.ts`, `docs/briefs/step18-tests.py`, `step18-mutations.py`, `claims18.py`, `step18a-review/` | Step 18a: the loader, which finds and reads a program's own modules and makes one program of them (D344); the table its golden tests are written from, each with a directory of modules, `t/NNNN-mod-NAME.lib`; its breakages; its claims about perl; the review of its proposal |
+| `t/oracle/importer.pm`, `docs/briefs/step18d-tests.py`, `step18d-review/` | Step 18d: the referee of imports (D350), which gives perl `:export` and a lexical import and which the oracle loads for a test that exports; the table its golden tests are written from; the review of its proposal |
 | `build/` | Output (ignored) |
 
 `docs/PLAN.md` has what is still to come: `lib/`, `examples/`.

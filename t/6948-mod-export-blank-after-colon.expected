@@ -1,2 +1,0 @@
-t/6948-mod-export-blank-after-colon.lib/Sp.pm:3:7: an attribute is written hard against its colon, :export; perl takes ': export' too, and the language does not
-exit: 1

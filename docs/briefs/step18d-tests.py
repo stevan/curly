@@ -52,6 +52,12 @@ t('import-die', 'dies', 'D350: a die in an import names the module\'s file and l
 t('import-two-modules', 'same', 'D350: two modules with a sub of one name, one imported and the other called by its whole name.',
   V + 'use Test qw(ok);\nuse Other;\nok(1, "Test\'s");\nsay Other::ok(2);\n', {**TEST, **OTHER})
 
+t('import-module-named-b', 'same', 'T889: a module of the program\'s called B beside an export; the referee loads no B of its own.',
+  V + 'use A qw(f);\nsay f(1);\n',
+  {'A.pm': V + 'package A;\nuse B;\nsub f :export ($x) {\n    return "A::f " . B::g($x);\n}\n1;\n', 'B.pm': V + 'package B;\nsub g ($x) {\n    return "B::g $x";\n}\n1;\n'})
+t('import-reader-same-name', 'same', 'T881: a :reader of an import\'s name is the class\'s method, and the import the bare call.',
+  C + 'use Test qw(ok);\nclass K {\n    field $ok :param :reader;\n    method m {\n        return ok($ok, "the field is true");\n    }\n}\nmy $k = K->new(ok => 1);\n$k->m;\nsay $k->ok;\n', TEST)
+
 # ---- what is refused
 r('import-not-marked', 'The referee dies as perl compiles the line: "hidden" is not exported by Test.',
   V + 'use Test qw(ok hidden);\n', 'qw', 'use Test with hidden in its list: sub hidden of Test is not marked :export (D350); mark it, or call it Test::hidden(...)', TEST)
@@ -74,6 +80,16 @@ r('import-list-worked-out', 'perl works the list out as it compiles the line: no
   V + 'use Test @ARGV;\n', '@ARGV', "use Test and '@ARGV': the names of an import are written out, use Test qw(a b); or use Test 'a', 'b'; perl works any list out as it compiles, and nothing runs then here (D350)", TEST)
 r('import-tag', 'The referee dies: ":all" is not exported by Test; Exporter\'s tags are not the language\'s.',
   V + 'use Test qw(:all);\n', 'qw', "use Test with ':all' in its list: an import is a sub's plain name (D350); a sigil, a tag or another package's name is Exporter's, which is not in the language (D19)", TEST)
+r('sub-underscore-in-package', 'T888: perl keeps _ in main, and Q::_(2) dies: Undefined subroutine &Q::_ called.',
+  V + 'package Q {\n    sub _ ($t) {\n        return "Q::_ $t";\n    }\n}\nsay Q::_(2);\n', '_', "sub _ in package Q: perl keeps the name _ in main, whatever the package, so Q::_(...) dies and every package's _ is one sub (T888)")
+r('export-underscore', 'T888: the sub is main\'s, U has no import, and perl warns: Attempt to call undefined import method with arguments ("_") via package "U".',
+  V + 'use U qw(_);\nsay _(1);\n', '_', "sub _ in package U: perl keeps the name _ in main, whatever the package, so U::_(...) dies and every package's _ is one sub (T888)",
+  {'U.pm': V + 'package U;\nsub _ :export ($t) {\n    return "U::_ $t";\n}\n1;\n'}, where='U.pm')
+r('import-class-name', 'T890: perl calls the import for the bare name: Point->new->hi prints Other hi.',
+  C + 'use Shapes qw(Point);\nclass Point {\n    method hi {\n        return "Point hi";\n    }\n}\nclass Other {\n    method hi {\n        return "Other hi";\n    }\n}\nsay Point->new->hi;\n', 'Point', 'sub Point in package Shapes and a class called Point: in the package perl calls the sub for the bare name, and takes what it gives for the class (T407, T876)',
+  {'Shapes.pm': V + 'package Shapes;\nsub Point :export () {\n    return "Other";\n}\n1;\n'}, where='Shapes.pm')
+r('import-main-name', 'perl dies as it runs: Undefined subroutine &main::ok called; nothing is made in the using package.',
+  V + 'use Test qw(ok);\nmain::ok(1, "x");\n', 'main::ok', 'the program has no sub called ok', TEST)
 r('export-no-blank', 'T882: perl reads ($x) as the attribute\'s argument, and the sub has no signature: Global symbol "$x" requires explicit package name; with no $x in the body, Invalid CODE attribute: export($x).',
   V + 'use Tight qw(f);\n', '(', ":export hard against a bracket: perl reads the signature as the attribute's argument (T882); a blank stands between them, sub f :export (...) { ... }",
   {'Tight.pm': V + 'package Tight;\nsub f :export($x) {\n    return $x;\n}\n1;\n'}, where='Tight.pm')

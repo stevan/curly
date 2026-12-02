@@ -1,7 +1,0 @@
-ok 1 - one
-ok 2 - two
-not ok 3 - three
-ok 4 - by its whole name
-hidden 3
-not ok 5 - the value of a call
-false

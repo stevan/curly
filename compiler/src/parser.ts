@@ -2113,6 +2113,10 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
             if (named.text.length > NAME_MAX_LENGTH) refuse(`a name of more than ${NAME_MAX_LENGTH} characters: perl refuses it as too long`, named.pos);
             // (`sub A::f`: a sub of another package, which nothing here could call; T734.)
             if (named.text.includes('::')) refuse(`sub ${named.text}: a sub of another package is not in the language (D19): a sub has a plain name, and its package is the file's package line's or the package NAME { } block it stands in`, named.pos);
+            // perl keeps `_` in main whatever package it is written in, as it
+            // does a method of the name (T732): `Q::_(...)` dies, and a bare
+            // `_(...)` anywhere is the one sub (T888).
+            if (named.text === '_' && pkg !== 'main') refuse(`sub _ in package ${pkg}: perl keeps the name _ in main, whatever the package, so ${pkg}::_(...) dies and every package's _ is one sub (T888)`, named.pos);
             notImported('sub', named);
             // `sub NAME :export` (step 18d, D350): a sub of a module's own
             // package that a file using the module may import.
