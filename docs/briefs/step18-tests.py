@@ -224,6 +224,22 @@ r('inc-preamble-pmc', "perl runs the program's strict.pmc for its own strict.pm 
 r('inc-preamble-tried', "perl's Encode::Config tries Encode::ConfigLocal, and finds the program's (T877).", V + 'say 1;\n', 'use v5.42', "-I t/{n}-mod-inc-preamble-tried.lib: it holds t/{n}-mod-inc-preamble-tried.lib/Encode/ConfigLocal.pm, and perl's own preamble loads Encode/ConfigLocal.pm, looking under -I first (T868)", extra={'Encode/ConfigLocal.pm': '1;\n'}, nth=0)
 r('module-return', "perl ends the module's statements there, and goes on (T875).", V + 'use M;\n', 'return', "return outside a sub: in a module perl ends the file's statements there (T875), which the language does not do", {'M.pm': V + 'package M;\nsay "z";\nreturn;\n'}, where='M.pm')
 
+# ---- found by the fuzzer of modules (T879)
+r('package-word-no-package-line', "perl compiles the module in the package of the use that loads it: App (T879).", V + 'package App;\nuse Bare;\n', '__PACKAGE__', '__PACKAGE__ in a module with no package line: perl compiles the file in the package of the use that loads it, so the name is the using file\'s (T879); say package Bare; at the top, or write the name', {'Bare.pm': V + 'say "Bare: ", __PACKAGE__;\n'}, where='Bare.pm')
+t('package-word-in-class-module', 'same', 'T879: in a class, a role or a package block of a module with no package line, __PACKAGE__ is theirs, whatever package uses the module.',
+  C + 'package App;\nuse Bare;\nsay Bare->new->where;\nsay Bare::Fn::where();\nsay __PACKAGE__;\n', {'Bare.pm': C + 'class Bare {\n    method where {\n        return __PACKAGE__;\n    }\n}\npackage Bare::Fn {\n    sub where() {\n        return __PACKAGE__;\n    }\n}\n'})
+
+# ---- found by the fuzzer of modules (T880): a role of another file whose
+# fields move in the class, and its file's variables
+ROLE = {'R.pm': C + 'my $count = 14;\npackage R::Fn {\n    sub count() {\n        return $count;\n    }\n}\nrole R {\n    field $rk = 9;\n    method m($x) {\n        $count = $count + $rk;\n        return $count;\n    }\n    method through($x) {\n        return R::Fn::count() + $rk + $x;\n    }\n}\n'}
+MOVED = 'class Thing does role R, of t/{n}-mod-%s.lib/R.pm, after other fields, a parent\'s or another role\'s, and the role reads $count, a variable of its file: the roles perl compiles the role again for the class, where "Variable "$count" is not available", and reads undef (T880); do the role first, or read the variable through a sub of its file'
+t('role-fields-first', 'same', 'T880: a role of another file whose fields stand first in the class reads its file\'s variable; the class\'s own fields come after, and so does a second role\'s.',
+  C + 'use R;\nrole Q {\n    field $q = 1;\n    method q {\n        return $q;\n    }\n}\nclass Thing :does(R, Q) {\n    field $own = 5;\n    method own {\n        return $own;\n    }\n}\nmy $t = Thing->new;\nsay $t->m(1);\nsay $t->m(1);\nsay $t->through(2);\nsay $t->q + $t->own;\n', ROLE, roles=True)
+r('role-fields-after-parent', 'the roles perl warns: Variable "$count" is not available, and the method reads undef (T880).', C + 'use R;\nclass Impl {\n    field $z = 1;\n}\nclass Thing :isa(Impl) :does(R) { }\nsay Thing->new->m(1);\n', 'Thing', MOVED % 'role-fields-after-parent', ROLE)
+r('role-fields-after-role', 'the roles perl warns: Variable "$count" is not available (T880).', C + 'use R;\nrole Q {\n    field $q = 1;\n}\nclass Thing :does(Q, R) { }\nsay Thing->new->m(1);\n', 'Thing', MOVED % 'role-fields-after-role', ROLE)
+r('role-default-after-parent', 'the roles perl warns: Variable "$count" is not available, and the default is undef (T880).', C + 'use D;\nclass Impl {\n    field $z = 1;\n}\nclass Thing :isa(Impl) :does(D) { }\nsay Thing->new->m;\n', 'Thing', 'class Thing does role D, of t/{n}-mod-role-default-after-parent.lib/D.pm, after other fields, a parent\'s or another role\'s, and the role reads $count, a variable of its file: the roles perl compiles the role again for the class, where "Variable "$count" is not available", and reads undef (T880); do the role first, or read the variable through a sub of its file',
+  {'D.pm': C + 'my $count = 14;\nrole D {\n    field $rk = $count;\n    method m {\n        return $rk;\n    }\n}\n'})
+
 def write(first):
     n = first
     for x in T:

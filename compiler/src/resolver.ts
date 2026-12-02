@@ -280,6 +280,7 @@ export const resolve = (program: Program): Resolution => {
     const fileAt = (p: Pos): number => p.file ?? 0;
     // Each module's top-level variables, by its number, and of all the
     // files' the ones a sub names (T872).
+    const roleReads: { cls: number; origin: string; id: number }[] = [];
     const declaredIn = new Map<number, number[]>();
     const heldBySub = new Set<number>();
     const sees = (from: Pos, declared: Pos): boolean => fileAt(from) === fileAt(declared) || program.files === undefined || program.files[fileAt(from)]!.uses.includes(fileAt(declared));
@@ -597,6 +598,9 @@ export const resolve = (program: Program): Resolution => {
         // (A file's variable that a sub names outlives the file's
         // statements: step 18a, T872.)
         if (o === 0 && fn !== 0) heldBySub.add(id);
+        // A role's code that names a variable of its file, read in a class
+        // (T880): which class, which role, which variable.
+        if (o === 0 && inClass >= 0 && inOrigin !== '' && !builtins.has(id)) roleReads.push({ cls: inClass, origin: inOrigin, id });
         if (o === fn) return;
         for (const f of nest.slice(nest.lastIndexOf(o) + 1)) {
             if (!isAnon[f]) continue;
@@ -1352,6 +1356,21 @@ export const resolve = (program: Program): Resolution => {
             scopes = [fileScope];
         }
         statement(s);
+    }
+    // A role of another file whose fields stand, in a class, after other
+    // fields, a parent's or an earlier role's (T880; found by the fuzzer of
+    // modules): the roles perl compiles the role's code again for the
+    // class, the fields' places having moved, and by then the role's file
+    // has been loaded and its variables are gone, `Variable "$x" is not
+    // available`, undef from there on. In one file the variables are
+    // there still, and it works. Refused until the roles perl keeps them.
+    for (const read of roleReads) {
+        const [c, r] = [classes[read.cls]!, classes[roleOf.get(read.origin)!]!];
+        if (fileAt(c.decl.pos) === fileAt(r.decl.pos)) continue;
+        const [here, alone] = [c.fields.find(f => f.field.origin === read.origin), r.fields.find(f => f.field.origin === read.origin)];
+        if (here === undefined || alone === undefined || here.index === alone.index) continue;
+        const sigil = isHash[read.id] ? '%' : isArray[read.id] ? '@' : '$';
+        refuse(`class ${c.name} does role ${read.origin}, of ${pathOf(r.decl.pos)}, after other fields, a parent's or another role's, and the role reads ${sigil}${names[read.id]}, a variable of its file: the roles perl compiles the role again for the class, where "Variable "${sigil}${names[read.id]}" is not available", and reads undef (T880); do the role first, or read the variable through a sub of its file`, c.decl.named);
     }
     // Each class's slot (step 17a): a file variable's, which the program
     // fills as it starts, before anything else runs.

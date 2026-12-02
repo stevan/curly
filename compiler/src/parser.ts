@@ -242,6 +242,10 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
             // `->` perl calls a method on the string (T875).
             if (head.text === '__PACKAGE__') {
                 if (peek().kind === 'op' && peek().text.startsWith('->')) refuse(`__PACKAGE__->...: write the name${inClassNamed !== undefined ? ', or __CLASS__ for the class of the object' : ''}; a package has no methods (D19)`, head.pos);
+                // A module with no package line is compiled in the package
+                // of the `use` that first loads it (T879): the using file's,
+                // when the line stands below its package line.
+                if (module !== undefined && !filePkg && pkg === 'main' && inClassNamed === undefined) refuse(`__PACKAGE__ in a module with no package line: perl compiles the file in the package of the use that loads it, so the name is the using file's (T879); say package ${module}; at the top, or write the name`, head.pos);
                 const value = inClassNamed ?? pkg;
                 return { kind: 'str', text: '__PACKAGE__', value, pos: head.pos };
             }

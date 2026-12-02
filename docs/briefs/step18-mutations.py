@@ -67,6 +67,7 @@ MUTATIONS = [
     ('a bare call in a class is the package\'s', PARSE, "        if (name.includes('::') || inClassNamed !== undefined) return name;", "        if (name.includes('::')) return name;"),
     ('__PACKAGE__ in a class is the file\'s', PARSE, "                const value = inClassNamed ?? pkg;", "                const value = pkg;"),
     ('__PACKAGE__-> is read on', PARSE, "                if (peek().kind === 'op' && peek().text.startsWith('->')) refuse(`__PACKAGE__->...", "                if (false) refuse(`__PACKAGE__->..."),
+    ('__PACKAGE__ in a module with no package line', PARSE, "                if (module !== undefined && !filePkg && pkg === 'main' && inClassNamed === undefined) refuse(", "                if (false) refuse("),
     ('use in a block', PARSE, "                if (depth > 0) refuse(`use ${what.text} in a block", "                if (false) refuse(`use ${what.text} in a block"),
     ('use with a list', PARSE, "                if (after.kind !== ';') refuse(`use ${what.text} and ${show(after)}", "                if (false) refuse(`use ${what.text} and ${show(after)}"),
     ('package main', PARSE, "            if (named.text === 'main') refuse(", "            if (false) refuse("),
@@ -99,6 +100,8 @@ MUTATIONS = [
     (':isa is not looked for in the file\'s uses', RESOLVE, "                if (!sees(c.isa.pos, classes[found!]!.decl.pos)) unseen(", "                if (false) unseen("),
     (':does is not looked for in the file\'s uses', RESOLVE, "                if (r !== undefined && !sees(a.pos, classes[r]!.decl.pos)) unseen(", "                if (false) unseen("),
     ('isa is not looked for in the file\'s uses', RESOLVE, "            if (!sees(e.pos, classes[c]!.decl.pos)) return unseen(`${op} ${e.cls}`", "            if (false) return unseen(`${op} ${e.cls}`"),
+    ('a role\'s moved fields and its file\'s variable', RESOLVE, "        if (here === undefined || alone === undefined || here.index === alone.index) continue;", "        if (true) continue;"),
+    ('a role\'s fields that did not move are refused', RESOLVE, "        if (here === undefined || alone === undefined || here.index === alone.index) continue;", "        if (here === undefined || alone === undefined) continue;"),
     # ---- the code generator
     ('a line has no file', GEN, "const lineAt = (p: Pos): number => (p.file ?? 0) * 4294967296 + p.line;", "const lineAt = (p: Pos): number => p.line;"),
     ('the files run in the order found', GEN, ".sort((x, y) => x.f.from - y.f.from)", ""),
