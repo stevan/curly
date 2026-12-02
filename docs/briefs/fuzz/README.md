@@ -20,7 +20,7 @@ one file, and what 18a changed is what files do to each other.
     python3 docs/briefs/fuzz/modgen.py SEED [DIR]      # one program, to read
 
 `modgen.py` writes a main file and a graph of one to eight modules with no
-cycle, each a package of subs, a file of classes, or a role (a third of
+cycle (and, since step 18d, their imports: "Imports", below), each a package of subs, a file of classes, or a role (a third of
 the programs have one, and go to the roles perl), with `package NAME { }`
 blocks, variables of its own that its subs, methods, `ADJUST` blocks and
 closures change, and statements that run as it loads: prints, objects
@@ -84,6 +84,50 @@ of memory. Every mutation ran several hundred times, and each but
 **Not covered**: `:repr` classes in modules; stdin; files; a module's
 `die` under several `use` lines deep (the golden tests have it); more
 than eight modules; names that differ only in case.
+
+### Imports (step 18d, 2026-12-02)
+
+`modgen.py` writes imports too (D350). A module marks about six in ten
+of its own package's subs `:export`; a file takes about six in ten of
+what each file it uses exports, a name once, and says so on the `use` as
+`qw(...)`, as strings, or as strings in brackets; no sub of the file
+then has an import's name. An import is called by its bare name three
+times in four, at the top level, in a sub, in a class's method and field
+default, in a role's method and in a `package NAME { }` block, and a
+`\&` is taken of it. `modrun.py` gives perl the referee, `-It/oracle
+-Mimporter`, for a program with `:export` in it.
+
+Nine mutations more, the first five twice as likely: an export no longer
+marked; a name added to a list, marked, not marked or not there; a name
+taken out of one; a sub of the file, or of a block in it, with an
+import's name (T881); a method with one; `:export(` hard against the
+signature (T882); `:export` on a sub that had none, wherever it stands;
+a name listed again, from its module or another; and a list that is not
+names (`@ARGV`, `:all`, `'1.0'`, a version and a list, a name with a
+newline, another package's name, `'calc' x 2`, an empty one).
+
+**The run**: seeds 1000 to 20,999, 47 minutes on four cores.
+
+| | Not mutated | Mutated |
+|---|---|---|
+| SAME | 10,554 | 3,108 |
+| REFUSED | 568 | 5,751 |
+| LOUD (a fault where perl dies or goes on) | 0 | 19 |
+| WRONG, WARNS, CRASH, UNJUDGED | 0 | 0 |
+
+It found nothing. The 568 refusals of programs nothing was done to are
+the two kinds of the run before: 535 of T880's shape and 33 of D76's
+order of a concatenation. The 19 faults are a call that reached a sub
+with other parameters, as before, now also by a name taken out of a
+list. Of the new mutations, the three that only break a rule were
+refused every time (a sub with an import's name 196 times and once a
+fault of the kind above, a method with one 102, `:export(` 184); the
+other six went both ways, refused, and taken and the same as perl, each
+at least 37 times.
+
+**Not covered**: an import whose name is a class's (T890); `sub _`
+(T888); a module called `B` (T889), which a golden test has; `: export`
+and a second attribute, which perl takes and the language refuses.
 
 ## Roles (step 17b, 2026-12-01)
 

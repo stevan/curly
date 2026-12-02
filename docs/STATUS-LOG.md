@@ -695,5 +695,13 @@ finding a module of the program's (T889). Built in the parser and the
 resolver alone; 35 golden tests, and `examples/test-module.pl`, a Test
 module with `ok`, `is`, `isnt`, `is_deeply` and `done_testing`. The
 oracle run without the referee turns every one of the import tests red.
-Not done: the fuzzer of modules does not write imports yet, and there
-are no mutations for the step.
+Not done: there are no mutations for the step.
+
+## Step 18d: the fuzzer of modules writes imports (2026-12-02)
+
+Stevan asked for it next. `modgen.py` marks subs `:export`, lists them
+on a `use` and calls them bare, with nine mutations of what D350's rules
+are about; `modrun.py` gives perl the referee
+(`docs/briefs/fuzz/README.md`, "Imports"). 20,000 programs: 13,662 the
+same as perl, 6,319 refused, 19 faults, none WRONG. It found nothing
+the review had not.
