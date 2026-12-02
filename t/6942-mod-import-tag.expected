@@ -1,0 +1,2 @@
+t/6942-mod-import-tag.pl:5:10: use Test with ':all' in its list: an import is a sub's plain name (D350); a sigil, a tag or another package's name is Exporter's, which is not in the language (D19)
+exit: 1

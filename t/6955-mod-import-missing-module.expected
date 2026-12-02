@@ -1,0 +1,2 @@
+t/6955-mod-import-missing-module.pl:6:5: 'use Nope' is not in the language: no Nope.pm under -I t/6955-mod-import-missing-module.lib; a module is a file of the program's own (D344), and perl's are not in the language
+exit: 1

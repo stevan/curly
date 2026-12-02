@@ -1,0 +1,2 @@
+t/6943-mod-sub-underscore-in-package.pl:5:9: sub _ in package Q: perl keeps the name _ in main, whatever the package, so Q::_(...) dies and every package's _ is one sub (T888)
+exit: 1

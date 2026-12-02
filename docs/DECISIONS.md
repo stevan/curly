@@ -3126,6 +3126,51 @@ one spelling, which warns `experimental` at each call and would bring
 `no warnings 'experimental::builtin'` into D16), and whether perl's own
 modules come with it or stay with step 23.
 
+**D350. Imports: subs alone, lexical, named in a list on the `use`, and
+marked `:export` where they are declared; perl referees it with a
+variation of grey-static's `importer.pm`.** *(Stevan, 2026-12-02: "all
+sub imports should be lexical, the perl oracle can use the 'importer.pm'
+module in the grey-static repo (or a variation of it). As for how to tag
+something for export, perhaps we should introduce an :export attribute,
+which could also be implemented in perl. Classes should always be
+visible, as in Perl, so this would only cover exported subs"; and "as
+recommended for all three" to the three questions below.)* A module
+marks a sub `sub ok :export ($t, $name) { ... }`, and a file that says
+`use Test qw(ok is);` calls them by their bare names from there to its
+end, in every package and class of the file and in no other file. A
+class is named by every file that uses its file, as at 18a, and is never
+in a list. Stock perl refuses the attribute (`Invalid CODE attribute:
+export`), so a program with it has a referee, as `:repr` and a role
+have: `t/oracle/importer.pm`, which the oracle loads with `-Mimporter`.
+It records each `:export` sub, gives the sub's package an `import` that
+calls `builtin::export_lexically`, and takes `export` out of the
+attributes before perl's own check, which would warn `CODE package
+attribute may clash with future reserved word: export`. The three
+questions: (1) the spelling where a module is used is `use Test qw(ok
+is);`, what a Perl programmer writes. Rejected: grey-static's `use
+importer 'Test' => qw(ok is);`, which is lexical in a stock perl for
+perl's own modules too; so when the core modules come, `use List::Util
+qw(sum);` is a package import in perl and lexical here, and that step
+answers for the difference (a sub imported into a class is a method of
+it in perl). (2) `use Test;` with no list imports nothing, as at 18a.
+Rejected: everything marked, with which a module that gains an export
+could clash with a sub of a file that uses it. (3) `:export` in a class
+or a role, and in a package that has a class's name, is refused for now:
+in perl such a sub is a method of the class as well (`Opt->Some`).
+Rejected, and fair to revisit when a port wants `Some` beside `class
+Option`: allowing it and refusing the call as a method. Also rejected:
+`:Export`, which perl does not warn of, and `no warnings 'reserved'` in
+D16; `builtin::export_lexically` written out in a `sub import` (18a's
+outline), which warns `experimental` in the program's own file. What the
+build refuses, each from a program run under perl, is in the step's
+proposal (`PLAN.md`, "18d"). After the review (T888 to T890): no sub is
+called `_`, which perl keeps in `main` whatever package it is written
+in, and which ran WRONG at 18a (the builder's refusal, under "never
+WRONG"; Stevan's to overturn); the referee loads no module as the
+program compiles; and a name imported twice is quiet by the referee's
+own `no warnings 'shadow'`, as in grey-static's, where perl's
+`export_lexically` warns that the second masks the first.
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

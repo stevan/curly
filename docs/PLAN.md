@@ -58,7 +58,7 @@ browser's Steps view.
 | 17b | Roles | built |
 | 17c | Representations and the construction protocol | built |
 | 18a | Modules: files, `use`, packages (D344 to D346) | built |
-| 18d | Modules: imports, for a Test module first (D349, which amends D347); the core modules | next |
+| 18d | Modules: imports, `:export` and a list on the `use` (D349, D350) | built |
 | 18b | Foreign functions (D329) | outlined |
 | 18c | Curly modules used from Perl (D343) | outlined |
 | 19 | Regexes: matching | built |
@@ -787,26 +787,101 @@ Built (D344 to D346). The proposal, its adversarial review (T861 to
 T875), how it was to be built and the account ("18a, as built") are in
 [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under step 18.
 
-#### 18d: imports, and the core modules (outlined)
+#### 18d: imports (built 2026-12-02, D350)
 
-**The next step to propose** (Stevan, 2026-12-02; D349, which amends
-D347's "after the types" the same day): imports are looked at again, if
-only so that a Test module can be written, its `ok(...)` and `is(...)`
-by their bare names in every file that uses it. **For the session that
-picks this up**: propose the least of imports that does that, with
-options and a recommendation, and have it reviewed before building;
-`examples/grey-util.pl` has the subs such a module would hold (`ok`,
-`is`, `isa_ok`), and its comment the `export_lexically` it bent away
-from. Which libraries the language ships with is a later question
-still, and no step (D347). The outline, as 18a left it:
+**As built**: as proposed and as the review amended it, below. The parser
+reads `:export` and a `use`'s list and gives a bare call its import's
+whole name (`parser.ts`, `calls`); the resolver holds each listed name to
+a sub its module marks; nothing else changed. Tests t/6920 to t/6955
+(`briefs/step18d-tests.py`), their breakages (`briefs/step18d-mutations.py`), `examples/test-module.pl` with its `Test.pm`,
+and the referee, `t/oracle/importer.pm`. The proposal:
 
-Imports: `builtin::export_lexically` in one spelling of `sub import`,
-which is what grey-static writes; it is lexical, so it needs no package
-variable and is seen inside a class (T848), and it warns `experimental`
-at each call, so D16 would take `no warnings 'experimental::builtin'`.
-`Exporter` and `our @EXPORT_OK` stay cut (D19). The core modules
-(`List::Util`, `Scalar::Util`, `POSIX`, `constant`) wait for imports and
-for step 23.
+Referee: perl 5.42 with `t/oracle/importer.pm` (`-Mimporter`), a
+variation of grey-static's. **Size**: small. The parser takes `:export`
+on a sub and a list on a `use`; the resolver gives a bare call the sub of
+another file's package; the loader, the checker, the generator and the
+runtime do not change. The core modules are not part of it and wait, as
+D347 has them, with D350's note of what they will have to answer.
+
+**The picture.**
+
+```
+lib/Test.pm                                 main.pl
+  package Test;                               use v5.42;
+  sub ok :export ($t, $name) { ... }          use Test qw(ok is);
+  sub is :export ($g, $w, $name) { ... }      ok(1, "one");        # Test::ok
+  sub helper ($x) { ... }      # not marked   Test::helper(3);     # as at 18a
+```
+
+A name in the list is the module's sub, from the `use` to the end of the
+file, in every package and class block of it. Nothing is made in the
+using package: the sub is not `main::ok`, not a method of a class that
+calls it, and not seen by a file that uses this one. `use` stands only
+at the top of a file (D344.2), so the scope of an import is its file and
+there is no import of a block.
+
+**What is in**, each run under perl 5.42 with the referee on 2026-12-02:
+
+- `sub NAME :export SIGNATURE BLOCK`, in the package a module's file is
+  named for; `:export` hard against its colon, as the class attributes.
+- `use Name qw(a b);`, `use Name 'a';`, `use Name ('a', "b");`: `qw` or
+  plain string literals. `use Name ();` is `use Name;`.
+- The imported name called with parentheses, as any sub; `\&ok`; the
+  call inside a `package` block, a class's method, an interpolation, a
+  `map` block. `Test::ok(...)` still names it.
+- A name imported twice, by one list or two of the same module: perl
+  takes both, quietly under the referee, and so does the language.
+
+**What is refused**, with what perl does:
+
+| The program | perl 5.42, with the referee | Why refused |
+|---|---|---|
+| A name in the list that the module does not mark, or a module that marks nothing | the referee dies as it compiles; with no `:export` at all perl warns `Attempt to call undefined import method with arguments ("f") via package "Plain"` and runs | a list names exports |
+| `use Test qw(ok);` and a `sub ok`, a class's `sub ok`, a `method ok` or a `my method ok` anywhere in the file (T881) | `Subroutine ok redefined`: it is a new body of the lexical in this file, there is no `main::ok`, and a bare `ok(...)` is then `Cannot invoke method "ok" on a non-instance` for a method. (A sub above the `use`, where the import would win silently, cannot be written: D344.2.) A `:reader` of the name, and a method of the name in a class of another file, are fine in perl and in | one meaning for a name in a file |
+| The same name imported from two modules | the later one, silently | the same |
+| `sub h :export($x) { }`, no blank before the signature | `Invalid CODE attribute: export($x)`: the signature is read as the attribute's argument | says to put a blank there |
+| An exported `say`, `length`, `uc` | the import is called in place of perl's own | refused already: "a sub may not be called say" |
+| `use Test @names;`, a list that is not literals | works, the list worked out as the program compiles | nothing runs as the program compiles |
+| `Two.pm` holding `package Three; sub b :export` | `use Two qw(b)` does not reach it: `Two` has no `import` | `:export` in the file's own package |
+| `:export` in the main file, on a `method`, on `sub { }` or `my sub`, in a class or a role, or in a package that has a class's name | varies; in a class the sub is a method too (`Opt->Some` runs) | D350.3 |
+| A call of an import of a file this file uses, not listed here | `Undefined subroutine &main::ok called` as it runs | "the program has no sub called ok", as today |
+| `Name->import(...)`, a sub named `import` | the referee's `import` is a sub of the package | cut already (D19, T860) |
+
+**The tests**: golden tests `mod-import-*`, each a `same` test under the
+referee or a `refused` one worked by hand; `t/checks.py` gives perl
+`-Mimporter` for a test whose modules or main file say `:export` or
+give a `use` a list, and a test of the check itself: the referee taken
+away, a test goes red. `examples/`: a `Test` module and a program that
+uses it. The ports stay one file each (D347).
+
+**How it moves the documents**: `SURFACE.md`'s row for `use Module
+qw(names)` splits, the program's own modules In, perl's own Later, and
+`:export` gains a row; `DIFFERENCES.md`'s row for imports keeps perl's
+own modules and `Exporter` and gains what an import here is not (a
+package sub, a method, a default list); `LANGUAGE.md` gains imports. The
+census does not move: no probe has a module of its own.
+
+**What the review found** (2026-12-02; `briefs/step18d-review/`, T888 to
+T890). Two programs that ran and differed, neither in the rules above:
+a sub called `_` is `main::_` to perl whatever its package, which was
+WRONG at 18a before any import (`Q::_(2)` ran where perl dies) and is
+refused now, `_` among perl's own names; and the referee's `require B`
+found a module of the program's called `B`, so the referee now loads
+nothing as the program compiles. What the rules did not say and the
+build does: a method of an import's name is refused as a sub is, in any
+class of the file; an import named for a class is refused by 18a's rule
+that no sub has a class's name (T890); `:export` in a module with no
+package line is refused with the others not in the file's package; a
+number after the module's name is refused however spelled (`1.0` is a
+version to perl and `'1.0'` a name); a string of a list is its value,
+escapes read; `main::ok(...)` after an import is refused, as perl dies
+of it; and the scope is the whole file only because D344.2 puts `use`
+above every declaration. The quiet of a name imported twice is the
+referee's (`no warnings 'shadow'`): perl's own `export_lexically` warns
+`"state" subroutine &ok masks earlier declaration in same scope`. Left
+as limits: a test with `:repr` and an import has no referee (D338
+translates one file), and a module called `Importer` on a file system
+that folds case would be the referee's.
 
 #### Packages as classes: `bless`, withdrawn (D343)
 

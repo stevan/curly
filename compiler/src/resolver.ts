@@ -329,6 +329,18 @@ export const resolve = (program: Program): Resolution => {
         called.set(s.name, n + 1);
     }
     const calls = new Map<Invoke, number>();
+    // Step 18d (D350): every name a `use` lists is a sub its module marks
+    // `:export`. (The referee dies as perl compiles the line; with nothing
+    // marked in the module perl warns of an import method that is not
+    // there, and runs.)
+    for (const u of program.body) {
+        if (u.kind !== 'usemod') continue;
+        for (const f of u.imports) {
+            const found = called.get(`${u.name}::${f.name}`);
+            if (found === undefined) refuse(`use ${u.name} with ${f.name} in its list: package ${u.name} has no sub called ${f.name} (D350)`, f.pos);
+            if (!named[found! - 1]!.exported) refuse(`use ${u.name} with ${f.name} in its list: sub ${f.name} of ${u.name} is not marked :export (D350); mark it, or call it ${u.name}::${f.name}(...)`, f.pos);
+        }
+    }
     // Step 18a: the program's packages, by name, and what to say of a sub
     // that is not there: `Name::f` of a class is a method called as a
     // function (T411, T874), and of nothing is of a package nobody

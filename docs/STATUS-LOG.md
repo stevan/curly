@@ -678,3 +678,33 @@ variables (T880; D348). Both refused, with tests and breakages, and
 both refusals confirmed by Stevan: the first is probably a mistake in
 the program, the second a bad use of roles. Then 20,000 programs: 12,767 the same as perl,
 7,213 refused, 19 faults, 1 unjudged, none WRONG.
+
+## Step 18d: imports (2026-12-02)
+
+Stevan set the shape (D350): imports are of subs alone and lexical, a
+sub is marked `:export` where it is declared, classes are seen as they
+were, and perl referees with a variation of grey-static's `importer.pm`;
+then "as recommended" to three questions (`use Test qw(ok is);` for the
+spelling, nothing imported without a list, no `:export` in a class).
+Seven traps from running perl with the referee (T881 to T887), the
+worst that a `sub` or a `method` with an import's name becomes a new
+body of the import. An adversarial review (`docs/briefs/step18d-review/`)
+found two programs that differed: a sub called `_` in a package, WRONG
+since 18a and refused now (T888), and the referee's own `require B`
+finding a module of the program's (T889). Built in the parser and the
+resolver alone; 35 golden tests, and `examples/test-module.pl`, a Test
+module with `ok`, `is`, `isnt`, `is_deeply` and `done_testing`. The
+oracle run without the referee turns every one of the import tests red.
+Its breakages came after (`docs/briefs/step18d-mutations.py`): 24 ways
+of breaking the parser's and the resolver's part, each caught by a test;
+one was not at first, a module looked for after its list is read, and
+t/6955 is the test it lacked.
+
+## Step 18d: the fuzzer of modules writes imports (2026-12-02)
+
+Stevan asked for it next. `modgen.py` marks subs `:export`, lists them
+on a `use` and calls them bare, with nine mutations of what D350's rules
+are about; `modrun.py` gives perl the referee
+(`docs/briefs/fuzz/README.md`, "Imports"). 20,000 programs: 13,662 the
+same as perl, 6,319 refused, 19 faults, none WRONG. It found nothing
+the review had not.

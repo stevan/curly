@@ -119,9 +119,11 @@ t('fault-in-sub', 'fault', 'A fault in a module\'s sub, called from the main fil
 MOD = {'M.pm': V + 'package M;\nsub f() {\n    return 1;\n}\n'}
 r('use-below', 'perl loads M before the first statement (T849).', V + 'say "first";\nuse M;\n', 'use M', 'use M below a statement: perl loads the module before the first statement of the file wherever the line stands (T849); it goes at the top, with the pragmas (D344)', MOD)
 r('use-in-block', 'perl loads M though the block never runs (T849).', V + 'if (0) {\n    use M;\n}\n', 'use M', 'use M in a block: perl loads the module as it compiles the line, whether or not the block ever runs (T849); it stands at the top of the file (D344)', MOD)
-r('use-list', 'perl calls M->import with the list: nothing here, M having none.', V + 'use M qw(f);\n', 'qw', "use M and 'qw(f)': a list of imports, an empty one or a version is not in the language (D344; imports are step 18d): use M;", MOD)
-r('use-empty-list', 'perl loads M and imports nothing.', V + 'use M ();\n', '(', "use M and '(': a list of imports, an empty one or a version is not in the language (D344; imports are step 18d): use M;", MOD)
-r('use-version', 'perl dies (T851): M does not define $M::VERSION--version check failed.', V + 'use M 1.0;\n', '1.0', 'use M and 1.0: a list of imports, an empty one or a version is not in the language (D344; imports are step 18d): use M;', MOD)
+# (Since step 18d, D350: a list names what the module marks :export; an
+# empty one is `use M;`.)
+r('use-list', 'perl calls M->import with the list: M has none, and perl warns "Attempt to call undefined import method with arguments" and runs.', V + 'use M qw(f);\n', 'qw', "use M with f in its list: sub f of M is not marked :export (D350); mark it, or call it M::f(...)", MOD)
+t('use-empty-list', 'same', 'perl loads M and imports nothing (D350).', V + 'use M ();\nsay M::f();\n', MOD)
+r('use-version', 'perl dies (T851): M does not define $M::VERSION--version check failed.', V + 'use M 1.0;\n', '1.0', 'use M 1.0: a version of a module is not in the language (D344, T851)', MOD)
 r('use-missing', "perl dies (T847): Can't locate Nope.pm in @INC.", V + 'use M;\nuse Nope;\n', 'Nope', "'use Nope' is not in the language: no Nope.pm under -I t/{n}-mod-use-missing.lib; a module is a file of the program's own (D344), and perl's are not in the language", MOD)
 r('use-no-inc', "perl dies (T847): Can't locate M.pm in @INC, which has no '.'.", V + 'use M;\n', 'M', "'use M' is not in the language: no M.pm under any -I directory, none being given; a module is a file of the program's own (D344), and perl's are not in the language", incs=[])
 r('use-warned', 'The oracle\'s own module, which its marked run loads.', V + 'use Warned;\n', 'Warned', "use Warned: the name is the oracle's own, for the module that marks perl's warnings", {'Warned.pm': V})

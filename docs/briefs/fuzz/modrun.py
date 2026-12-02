@@ -54,7 +54,9 @@ def one(seed, out, env, rt, tally):
     which = 'mutated' if done else 'plain'
     built = subprocess.run(['node', DRIVER, *flags, '-o', 'prog', 'main.pl'], cwd=d, capture_output=True, text=True, env={**os.environ, 'CURLY_RT_OBJ': rt})
     perl = fuzz.PERL_ROLES if roles else fuzz.PERL
-    said = [fuzz.run([perl, *flags, 'main.pl'], {**fuzz.BASE_ENV, **env, 'PERL_HASH_SEED': s}, fuzz.PERL_LIMIT, cwd=d) for s in fuzz.SEEDS]
+    # The referee of imports (D350), for a program with an export in it.
+    referee = ['-I' + os.path.join(ROOT, 't', 'oracle'), '-Mimporter'] if any(':export' in text for text in files.values()) else []
+    said = [fuzz.run([perl, *referee, *flags, 'main.pl'], {**fuzz.BASE_ENV, **env, 'PERL_HASH_SEED': s}, fuzz.PERL_LIMIT, cwd=d) for s in fuzz.SEEDS]
     keep = None
     if built.returncode == 1:
         msg = built.stderr.strip().split('\n')[0]
@@ -87,7 +89,7 @@ def one(seed, out, env, rt, tally):
         for m in done:
             tally['mutations'][f'{m}: {verdict}'] += 1
     if keep:
-        open(os.path.join(d, 'run.sh'), 'w').write(f'# seed {seed}; {keep}; mutations: {done}\ncd "$(dirname "$0")"\n{"$CURLY_PERL_ROLES" if roles else "$CURLY_PERL"} {" ".join(flags)} main.pl\nnode {DRIVER} {" ".join(flags)} -o prog main.pl && ./prog\n')
+        open(os.path.join(d, 'run.sh'), 'w').write(f'# seed {seed}; {keep}; mutations: {done}\ncd "$(dirname "$0")"\n{"$CURLY_PERL_ROLES" if roles else "$CURLY_PERL"} {" ".join(referee + flags)} main.pl\nnode {DRIVER} {" ".join(flags)} -o prog main.pl && ./prog\n')
         open(os.path.join(d, 'perl.txt'), 'w').write(repr(said[0]) + '\n')
         open(os.path.join(d, 'compile.txt'), 'w').write(built.stdout + built.stderr)
         for junk in ('prog', 'prog.c', 'prog.rt.o'):

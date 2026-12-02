@@ -28,8 +28,10 @@ WORDS = ['red', 'green', 'blue', 'north', 'south', 'left', 'right', 'up', 'down'
 
 
 class Sub:
-    def __init__(self, whole, pkg, plain, nparams, kind, file):
+    def __init__(self, whole, pkg, plain, nparams, kind, file, exported=False):
         self.whole, self.pkg, self.plain, self.nparams, self.kind, self.file = whole, pkg, plain, nparams, kind, file
+        # Marked `:export` (step 18d, D350).
+        self.exported = exported
 
 
 class Cls:
@@ -46,6 +48,7 @@ class File:
     def __init__(self, name, path):
         self.name, self.path = name, path
         self.uses = []          # Files
+        self.imports = {}       # a plain name -> the Sub of a used file it is here (step 18d)
         self.package = 'main'
         self.subs = []          # Sub, in the order written
         self.classes = []
@@ -79,7 +82,11 @@ class Gen:
     # ---- expressions: a small whole number, or a string
     def call(self, f, s, where, depth):
         args = ', '.join(self.num(f, where, depth + 1) for _ in range(s.nparams))
-        if where['class'] is not None:
+        if f.imports.get(s.plain) is s and self.r.random() < 0.75:
+            # An import is its bare name anywhere in the file: in a class
+            # and in a block of another package too (D350).
+            name = s.plain
+        elif where['class'] is not None:
             # In a class a bare name is the class's package's (T422).
             name = s.whole if '::' in s.whole else 'main::' + s.whole
         elif s.pkg == where['pkg'] and self.r.random() < 0.6:
@@ -168,10 +175,12 @@ class Gen:
             body.append(f'my $v = {self.num(f, where)};')
             where = {**where, 'params': params + ['v']}
         body.append(f'return {self.value(f, where, kind)};')
-        f.lines.append(f'{indent}sub {plain}({", ".join("$" + p for p in params)}) {{')
+        # A sub of a module's own package may be exported (D350).
+        exported = f.path != 'main.pl' and pkg == f.name and indent == '' and r.random() < 0.6
+        f.lines.append(f'{indent}sub {plain}{" :export " if exported else ""}({", ".join("$" + p for p in params)}) {{')
         f.lines += [f'{indent}    {b}' for b in body]
         f.lines.append(f'{indent}}}')
-        s = Sub(whole, pkg, plain, nparams, kind, f)
+        s = Sub(whole, pkg, plain, nparams, kind, f, exported)
         f.subs.append(s)
         return s
 
@@ -290,6 +299,8 @@ class Gen:
                 if s.pkg != 'main' or f.package == 'main':
                     f.tmp += 1
                     name = s.whole if s.pkg != 'main' else ('main::' + s.plain if r.random() < 0.5 else s.plain)
+                    if f.imports.get(s.plain) is s and r.random() < 0.7:
+                        name = s.plain
                     if s.pkg == f.package and s.pkg != 'main' and r.random() < 0.5:
                         name = s.plain
                     args = ', '.join(str(r.randint(0, 9)) for _ in range(s.nparams))
@@ -306,6 +317,13 @@ class Gen:
         f.kind = kind
         if kind == 'pkg':
             f.package = 'App' if main else f.name
+        # What the file imports (step 18d): some of what each file it uses
+        # exports, a name once; no sub of the file then has such a name.
+        for u in f.uses:
+            for s in u.subs:
+                if s.exported and s.plain not in f.imports and r.random() < 0.6:
+                    f.imports[s.plain] = s
+        free = [x for x in SUBS if x not in f.imports]
         f.has_count = r.random() < 0.8
         if f.has_count:
             f.lines += [f'my $count = {r.randint(0, 20)};', 'my @log = ();']
@@ -316,7 +334,7 @@ class Gen:
             if r.random() < 0.5:
                 self.cls(f, f.name + '::Impl')
         # A file of classes has no package line, so its subs are in blocks.
-        plains = r.sample(SUBS, r.randint(1, 4))
+        plains = r.sample(free, min(len(free), r.randint(1, 4)))
         if kind in ('pkg', 'plain'):
             for p in plains:
                 self.sub(f, f.package, p)
@@ -331,12 +349,13 @@ class Gen:
         if r.random() < (0.7 if kind == 'cls' else 0.3):
             pkg = f'{f.name if not main else "Local"}::Fn'
             f.lines.append(f'package {pkg} {{')
-            for p in r.sample(SUBS, r.randint(1, 2)):
+            for p in r.sample(free, min(len(free), r.randint(1, 2))):
                 self.sub(f, pkg, p, '    ')
             f.lines.append('}')
-        if f.has_count and kind in ('pkg', 'plain') and 'tally' not in [s.plain for s in f.subs if s.pkg == f.package]:
-            f.lines += ['sub tally() {', '    return $count . "/" . scalar(@log);', '}']
-            f.subs.append(Sub('tally' if f.package == 'main' else f'{f.package}::tally', f.package, 'tally', 0, 'str', f))
+        if f.has_count and kind in ('pkg', 'plain') and 'tally' not in f.imports and 'tally' not in [s.plain for s in f.subs]:
+            exported = not main and kind == 'pkg' and r.random() < 0.5
+            f.lines += [f'sub tally{" :export " if exported else ""}() {{', '    return $count . "/" . scalar(@log);', '}']
+            f.subs.append(Sub('tally' if f.package == 'main' else f'{f.package}::tally', f.package, 'tally', 0, 'str', f, exported))
         self.statements(f, r.randint(2, 6) if not main else r.randint(5, 12))
         if main:
             where = {'pkg': f.package, 'class': None, 'params': [], 'fields': [], 'subs': self.subs_for(f)}
@@ -346,6 +365,16 @@ class Gen:
             if r.random() < 0.15:
                 f.lines.append(r.choice(['die "the end\\n";', 'die "the end";', 'exit 3;']))
 
+    def use_line(self, f, u):
+        names = [n for n, s in f.imports.items() if s.file is u]
+        if not names:
+            return f'use {u.name};' if self.r.random() < 0.9 else f'use {u.name} ();'
+        k = self.r.choice(['qw', 'qw', 'qw', 'str', 'bracket'])
+        if k == 'qw':
+            return f'use {u.name} qw({" ".join(names)});'
+        quoted = ', '.join(f"'{n}'" if self.r.random() < 0.5 else f'"{n}"' for n in names)
+        return f'use {u.name} {quoted};' if k == 'str' else f'use {u.name} ({quoted});'
+
     def render(self, f, main=False):
         head = ['use v5.42;']
         if self.open:
@@ -353,7 +382,7 @@ class Gen:
         if f.classes or f.roles or any(l.startswith(('class ', 'role ')) for l in f.lines):
             head.append("use experimental 'class';")
         pkg = [f'package {f.package};'] if f.package != 'main' else []
-        uses = [f'use {u.name};' for u in f.uses]
+        uses = [self.use_line(f, u) for u in f.uses]
         # perl takes the package line before or after the `use` lines.
         top = pkg + uses if self.r.random() < 0.5 else uses + pkg
         return '\n'.join(head + top + f.lines) + '\n'
@@ -396,7 +425,10 @@ class Gen:
             return [i for i, l in enumerate(lines(p)) if l.startswith('use ') and l[4:5].isupper()]
         for _ in range(r.choice([1, 1, 2])):
             k = r.choice(['drop-use', 'use-below', 'cycle', 'swap-uses', 'shadow', 'rename-package', 'drop-package', 'sub-as-class',
-                          'names-main', 'bare-call', 'tail', 'open-in-one', 'unseen', 'die-at-load', 'reopen-package', 'same-plain-name', 'use-list', 'second-package'])
+                          'names-main', 'bare-call', 'tail', 'open-in-one', 'unseen', 'die-at-load', 'reopen-package', 'same-plain-name', 'use-list', 'second-package',
+                          # Step 18d's (D350).
+                          'drop-export', 'import-more', 'import-less', 'import-clash', 'import-clash-method', 'export-tight', 'export-elsewhere', 'import-twice', 'list-odd',
+                          'drop-export', 'import-more', 'import-less', 'import-clash', 'import-twice'])
             p = r.choice(paths + ['main.pl'])
             ls = lines(p)
             if k == 'drop-use' and uses_in(p):
@@ -470,6 +502,68 @@ class Gen:
             elif k == 'use-list' and uses_in(p):
                 i = r.choice(uses_in(p))
                 ls[i] = ls[i][:-1] + r.choice([' ();', ' qw(calc);', ' 1.0;'])
+            elif k == 'drop-export' and any(' :export ' in l for l in ls):
+                # A sub some file may list is no longer marked.
+                i = r.choice([i for i, l in enumerate(ls) if ' :export ' in l])
+                ls[i] = ls[i].replace(' :export ', '')
+            elif k == 'import-more' and uses_in(p):
+                # A name added to a list: a sub of the module that is not
+                # marked, one that is, or one that is not there.
+                i = r.choice(uses_in(p))
+                mod = ls[i].split()[1].rstrip(';')
+                f = next((f for f in mods if f.name == mod), None)
+                pool = [s.plain for s in f.subs] if f and f.subs else []
+                name = r.choice(pool + ['nope']) if pool else 'nope'
+                ls[i] = f'use {mod} qw({name});' if ls[i].rstrip().endswith((mod + ';', '();')) else ls[i].replace(mod + ' ', f"{mod} '{name}', ", 1)
+            elif k == 'import-less' and any('qw(' in ls[i] for i in uses_in(p)):
+                # A name taken out of a list: its bare calls are no sub's,
+                # or another's.
+                i = r.choice([i for i in uses_in(p) if 'qw(' in ls[i]])
+                head, rest = ls[i].split('qw(', 1)
+                names = rest.split(')')[0].split()
+                names.pop(r.randrange(len(names)))
+                ls[i] = f'{head}qw({" ".join(names)});'
+            elif k in ('import-clash', 'import-clash-method') and any('qw(' in ls[i] for i in uses_in(p)):
+                # A sub or a method of the file with an import's name (T881).
+                i = r.choice([i for i in uses_in(p) if 'qw(' in ls[i]])
+                names = ls[i].split('qw(', 1)[1].split(')')[0].split()
+                if not names:
+                    continue
+                name = r.choice(names)
+                at = max(uses_in(p) + [i for i, l in enumerate(ls) if l.startswith('package ') and l.endswith(';')]) + 1
+                if k == 'import-clash':
+                    ls.insert(at, r.choice([f'sub {name}($x, $y, $z) {{\n    return "the file\'s own";\n}}', f'package Clash::Fn {{\n    sub {name}() {{\n        return 5;\n    }}\n}}']))
+                else:
+                    if not any('experimental' in l for l in ls):
+                        ls.insert(1, "use experimental 'class';")
+                        at += 1
+                    ls.insert(at, f'class Clash::K {{\n    method {name} {{\n        return 5;\n    }}\n}}')
+            elif k == 'export-tight' and any(' :export (' in l for l in ls):
+                # The signature read as the attribute's argument (T882).
+                i = r.choice([i for i, l in enumerate(ls) if ' :export (' in l])
+                ls[i] = ls[i].replace(' :export (', ' :export(')
+            elif k == 'export-elsewhere':
+                # :export where it does not belong: a sub of the main file,
+                # of a block, or a class's.
+                at = [i for i, l in enumerate(ls) if l.lstrip().startswith('sub ') and ':export' not in l and '(' in l]
+                if not at:
+                    continue
+                i = r.choice(at)
+                ls[i] = ls[i].replace('(', ' :export (', 1)
+            elif k == 'import-twice' and uses_in(p):
+                # One name from two modules, or one module's twice.
+                at = [i for i in uses_in(p) if 'qw(' in ls[i]]
+                if not at:
+                    continue
+                i = r.choice(at)
+                name = r.choice(ls[i].split('qw(', 1)[1].split(')')[0].split() or ['calc'])
+                j = r.choice(uses_in(p))
+                mod = ls[j].split()[1].rstrip(';')
+                ls.insert(max(uses_in(p)) + 1, f'use {mod} qw({name});')
+            elif k == 'list-odd' and uses_in(p):
+                i = r.choice(uses_in(p))
+                mod = ls[i].split()[1].rstrip(';')
+                ls[i] = f'use {mod} ' + r.choice(['@ARGV;', 'qw(:all);', "'1.0';", '1.0 qw(calc);', '"calc\\n";', 'qw(Calc::calc);', "'calc' x 2;", 'qw();', "('calc',);"])
             elif k == 'second-package':
                 ls.insert(len(ls) - 1, 'package Second;\nsub second() {\n    return 2;\n}')
             else:

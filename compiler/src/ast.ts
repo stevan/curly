@@ -243,7 +243,9 @@ export type Pragma = { kind: 'pragma'; name: string; args: readonly Expr[]; pos:
 // (T870). `package Name;`, the package of the file's subs; with `block`,
 // the mark of a `package Name { ... }`, whose subs follow it in the body
 // under their whole names.
-export type UseMod = { kind: 'usemod'; name: string; pos: Pos; named: Pos; semi: Pos };
+// `imports` is the list of a `use Name qw(a b);` (step 18d, D350), empty
+// for `use Name;` and `use Name ();`.
+export type UseMod = { kind: 'usemod'; name: string; pos: Pos; named: Pos; semi: Pos; imports: readonly { name: string; pos: Pos }[] };
 export type Package = { kind: 'package'; name: string; block?: true; subs?: readonly Sub[]; pos: Pos; named: Pos };
 
 // A builtin that is a statement, `say` and `print`, and its arguments.
@@ -313,7 +315,8 @@ export type Param = { my?: My; op?: string; default?: Expr; slurpy?: true; hash?
 // name's, and `end` the closing brace's.
 // A sub with no name (step 14) has `anon`, and a name made for it that no
 // named sub can have, for the generated C.
-export type Sub = { kind: 'sub'; name: string; params: readonly Param[]; body: readonly Stmt[]; pos: Pos; named: Pos; end: Pos; anon?: true; method?: Method };
+// `exported` is a module's `sub NAME :export` (step 18d, D350).
+export type Sub = { kind: 'sub'; name: string; params: readonly Param[]; body: readonly Stmt[]; pos: Pos; named: Pos; end: Pos; anon?: true; method?: Method; exported?: true };
 
 // Step 17a. What a sub of a class is: a `method`, a `my method`
 // (`lexical`), an `ADJUST` block, the reader or the writer of a field

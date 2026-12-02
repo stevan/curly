@@ -145,6 +145,21 @@ def oracle_for(path):
         except (OSError, UnicodeDecodeError):
             pass
     return PERL
+# The referee of imports (D350): a test with a sub marked `:export`, in its
+# own file or a module's, is run with t/oracle/importer.pm loaded first,
+# which makes the attribute perl's and an import lexical. Stock perl dies
+# of the attribute, `Invalid CODE attribute: export`.
+EXPORT_DECLARED = re.compile(r'\bsub\s+\w+\s*:\s*export\b')
+
+def importer_flags(path):
+    for p in [path, *module_files(path)]:
+        try:
+            if EXPORT_DECLARED.search(open(p, encoding='utf-8').read()):
+                return ['-I' + os.path.join(ROOT, 't', 'oracle'), '-Mimporter']
+        except (OSError, UnicodeDecodeError):
+            pass
+    return []
+
 # Eight seeds of the full 256 bits. PERL_HASH_SEED=1 to 8 look like eight
 # and are nearly one: a short seed sets the first byte and leaves the rest
 # zero, and the part of perl's hash function that short keys go through
@@ -387,7 +402,7 @@ def run_perl(flags, path, hdr, seed, limit):
     perl = shutil_which(oracle_for(path))
     with run_dir(path, hdr) as d:
         if not has_repr(path):
-            return run_capped([perl, *flags, *inc_flags(path), path, *words(hdr.get('args', ''))], env, printf_b(hdr.get('stdin', '')), limit, cwd=d)
+            return run_capped([perl, *flags, *importer_flags(path), *inc_flags(path), path, *words(hdr.get('args', ''))], env, printf_b(hdr.get('stdin', '')), limit, cwd=d)
         # (D338: translated, by perl 5.42, outside the run's directory so
         # that a test that lists it sees its own files; a `#line` keeps the
         # test's path in every message. A translation refused is the run.)
