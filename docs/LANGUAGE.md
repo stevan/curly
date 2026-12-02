@@ -3184,7 +3184,10 @@ module is taken and does nothing.
 is seen by that file's subs, classes and statements and by no other
 file's. A variable of a module that none of its subs or methods names
 ends when the module's statements end, and a file handle it held is
-closed.
+closed before the next `open`. (One it had read a line from is, after
+that, the handle of "When a program stops": a `die` or a `warn` with no
+newline is a fault while perl may or may not still name it, as for a
+handle a block's end let go.)
 
 **`package Name;`** makes every sub of the file a sub of `Name`. It
 stands at the top, with the `use` lines, once in a file; in a module it
@@ -3193,8 +3196,10 @@ one. **`package Name { ... }`** stands anywhere at the top level of any
 file and holds subs, and nothing else: they are subs of `Name`. A
 package's name begins each part with a capital letter, is not `main`
 and is not one of perl's own; it is declared once in the program, and
-is not also a class's or a role's. A package is a name for subs and
-nothing more: it has no variables and no methods.
+is not also a class's or a role's. No sub of a package has the name of a
+class or a role of the program: in the package perl would call the sub
+wherever the bare name stands before `->`. A package is a name for subs
+and nothing more: it has no variables and no methods.
 
 **A sub of a package is called by its whole name**, `Util::twice(4)`,
 with its brackets, and `\&Util::twice` is a reference to it. Where the
@@ -3249,7 +3254,11 @@ load it in place of what the program means: a `Name.pmc` beside a
 `Name.pm`; a directory named for a version of perl or a kind of machine
 (`5.42.0`, `x86_64-linux`); and a file with the name of one perl's own
 `use v5.42;` and the pragmas load (`strict.pm`, `open.pm`, `Carp.pm` and
-the rest), whatever its case.
+the rest, and the few it looks for and does not find, such as
+`Encode/ConfigLocal.pm`), whatever its case, or the `.pmc` of one. A
+directory named with `-I` is there: one that is not is refused, where
+perl passes over it. And a `use` inside a `use` goes 999 files deep and
+no further, perl's own limit.
 
 Not in the language: imports of any kind (`use Name qw(f)`, `Exporter`),
 perl's own modules (`List::Util`, `POSIX`), `require`, `use lib`, and a

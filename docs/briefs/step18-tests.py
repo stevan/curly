@@ -214,6 +214,16 @@ t('package-line-and-block', 'same', 'A package line and a block of another packa
   V + 'package App;\nsub name() {\n    return "App";\n}\npackage Q {\n    sub name() {\n        return "Q";\n    }\n}\nsub after() {\n    return name() . " " . __PACKAGE__;\n}\nsay after();\nsay App::after();\nsay name(), " ", Q::name();\n')
 r('main-one-last', 'perl takes it in silence; the language takes a last 1; in a module alone (T871).', V + 'say 1;\n1;\n', '1;', 'this statement only has a value, and nothing is done with it: perl warns that it is useless', nth=2)
 
+# ---- added for the review of the build (T876 to T878)
+r('package-sub-named-as-class', "perl calls the sub for the bare name in its package: Kk->new makes an Other (T876).", C + 'package Mm;\nclass Kk { }\nclass Other { }\nsub Kk() {\n    return "Other";\n}\nsay ref(Kk->new);\n', 'Kk', 'sub Kk in package Mm and a class called Kk: in the package perl calls the sub for the bare name, and takes what it gives for the class (T407, T876)', nth=2)
+r('block-sub-named-as-class', "perl calls the sub for the bare name in the block (T876).", C + 'class Kk { }\nclass Other { }\npackage Pp {\n    sub Kk() {\n        return "Other";\n    }\n    sub mk() {\n        return Kk->new;\n    }\n}\n', 'Kk', 'sub Kk in package Pp and a class called Kk: in the package perl calls the sub for the bare name, and takes what it gives for the class (T407, T876)', nth=2)
+r('package-sub-named-as-role', "the roles perl calls the sub for the name after does (T876).", C + 'package Mm;\nrole Rr { }\nrole Qq { }\nclass Kk :does(Rr) { }\nsub Rr() {\n    return "Qq";\n}\n', 'Rr', 'sub Rr in package Mm and a role called Rr: in the package perl calls the sub for the bare name, and takes what it gives for the role (T407, T876)', nth=3)
+r('module-sub-named-as-class', "perl calls the sub for the bare name in the module's package (T876).", C + 'use Mm;\n', 'Kk', 'sub Kk in package Mm and a class called Kk: in the package perl calls the sub for the bare name, and takes what it gives for the class (T407, T876)',
+  {'Mm.pm': C + 'package Mm;\nuse Kk;\nsub Kk() {\n    return "Other";\n}\nsub mk() {\n    return Kk->new;\n}\n', 'Kk.pm': C + 'class Kk { }\nclass Other { }\n'}, where='Mm.pm', nth=2)
+r('inc-preamble-pmc', "perl runs the program's strict.pmc for its own strict.pm (T877).", V + 'say 1;\n', 'use v5.42', "-I t/{n}-mod-inc-preamble-pmc.lib: it holds t/{n}-mod-inc-preamble-pmc.lib/strict.pmc, and perl's own preamble loads strict.pm, looking under -I first (T868)", extra={'strict.pmc': '1;\n'}, nth=0)
+r('inc-preamble-tried', "perl's Encode::Config tries Encode::ConfigLocal, and finds the program's (T877).", V + 'say 1;\n', 'use v5.42', "-I t/{n}-mod-inc-preamble-tried.lib: it holds t/{n}-mod-inc-preamble-tried.lib/Encode/ConfigLocal.pm, and perl's own preamble loads Encode/ConfigLocal.pm, looking under -I first (T868)", extra={'Encode/ConfigLocal.pm': '1;\n'}, nth=0)
+r('module-return', "perl ends the module's statements there, and goes on (T875).", V + 'use M;\n', 'return', "return outside a sub: in a module perl ends the file's statements there (T875), which the language does not do", {'M.pm': V + 'package M;\nsay "z";\nreturn;\n'}, where='M.pm')
+
 def write(first):
     n = first
     for x in T:

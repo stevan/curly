@@ -1710,7 +1710,7 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
         }
         if (name?.kind === 'return') {
             next();
-            if (!inSub) refuse("return outside a sub: perl dies there, when it gets to it", head.pos);
+            if (!inSub) refuse(module === undefined ? "return outside a sub: perl dies there, when it gets to it" : "return outside a sub: in a module perl ends the file's statements there (T875), which the language does not do", head.pos);
             // perl's `return` in a `map` block ends the sub, and in a
             // `sort` block the comparison (T174).
             if (blocks > 0) refuse('return in the block of a map, a grep or a sort: perl ends the sub from the first two and the comparison from the third', head.pos);

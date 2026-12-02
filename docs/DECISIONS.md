@@ -3034,7 +3034,7 @@ two, which is an accident more often than a wish).
 2026-11-27; his to overturn.)* (a) A fault of an `-I` directory, as it
 is written or for what it holds (T866 to T869), is a refusal at the main
 file's first line, `FILE:1:1:`, exit 1: it is the program as it is set
-up that is refused, and a test can hold it. (b) T861 is T407's refusal
+up that is refused, and a test can hold it; an `-I` that is no directory is refused too, where perl passes over it. (b) T861 is T407's refusal
 with whole names: a sub `Point` of package `Geo` is the sub
 `Geo::Point`, and a class or role of that name is refused beside it. A
 *package* `Geo::Point` beside it is not refused: `Geo::Point::f(...)`
@@ -3057,7 +3057,13 @@ finding 15). A module with `:repr` is not refereed: the translation
 takes one file. (g) An existing message was untrue and is left: `1;` is
 refused as "perl warns that it is useless", and perl warns of no `1;` or
 `0;` anywhere (T871); the refusal stands, a statement that does nothing,
-and its words are for whoever next touches D15's list.
+and its words are for whoever next touches D15's list; the same goes
+for a module's last `0;` or `"true";`. (h) After the review of the build
+(T876 to T878): no sub of a package is named as a class or a role of
+the program; the preamble's list has what perl looks for and does not
+find, and each file's `.pmc`; the thousandth `use` inside a `use` is
+refused. A `return` at a module's top level stays refused, and its
+message says what perl does there.
 
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**

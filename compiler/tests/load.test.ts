@@ -73,3 +73,10 @@ test('an -I directory as it is written and as it stands', () => {
     assert.match(incFault('pre', fs)!, /it holds pre\/Strict\.pm, and perl's own preamble loads strict\.pm/);
     assert.match(incFault('nested', fs)!, /it holds nested\/Encode\/alias\.pm/);
 });
+
+test('a thousand uses deep is refused, and 999 is not (T878)', () => {
+    const chain = (n: number): Record<string, string> => Object.fromEntries(Array.from({ length: n }, (_, i) =>
+        [`lib/M${i}.pm`, V + `package M${i};\n` + (i + 1 < n ? `use M${i + 1};\n` : '')]));
+    assert.equal(run(V + 'use M0;\n', chain(999)).files!.length, 1000);
+    assert.match(said(() => run(V + 'use M0;\n', chain(1000))), /^lib\/M998\.pm:3:5: use M999: the thousandth use inside a use; perl dies "Too many nested BEGIN blocks/);
+});

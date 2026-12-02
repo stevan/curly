@@ -650,8 +650,17 @@ and the rule for what a file may name held. Then the build
 (`PLAN-ARCHIVE.md`, "18a, as built"): `compiler/src/load.ts`, a file's
 number on every position, a sub's whole name from the parser on, a scope
 for each file in the resolver, the file's number above a line's 32 bits
-in the generated C, and perl's tail on a `die` out of a module. 98
-golden tests (30 run, 68 refused), 46 claims, 66 breakages all caught,
-5 unit tests of the loader; every program of the review the same as
+in the generated C, and perl's tail on a `die` out of a module. 105 golden tests (33 run, 72 refused), 46 claims, 70 breakages all caught,
+6 unit tests of the loader; every program of the review the same as
 perl, refused or a fault. The census did not move. D346 records what the
 build chose where the proposal left room.
+
+## Step 18a: the independent review of the build (2026-12-02)
+
+A reader who wrote none of it (`docs/briefs/step18a-build-review/`, about
+330 programs held to perl) found three programs that ran to another
+answer: a package's sub named as a class or a role (T876), files perl's
+preamble looks for and `%INC` never showed, with the `.pmc` of any
+(T877), and a thousand `use` lines deep (T878). Each is refused now and
+a test (D346(h)). No crash, no warning on the generated C, no sanitizer
+finding. It also found this log's counts of tests wrong, mended above.

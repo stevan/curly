@@ -49,15 +49,16 @@ export const incFault = (dir: string, fs: Files): string | undefined => {
     // where they are there (T867).
     const own = entries.find(e => fs.kind(`${dir}/${e}`) === 'dir' && (/^5\.\d+(\.\d+)?$/.test(e) || /^(x86_64|aarch64|arm64|amd64|i[3-6]86|darwin|MSWin32|cygwin)([-.].*)?$/.test(e)));
     if (own !== undefined) return `-I ${dir}: it holds a directory ${own}, named as perl names a version's or a machine's, which perl searches before ${dir} itself (T867)`;
-    // A file perl's own preamble loads, whatever its case (T868).
-    for (const path of PREAMBLE_FILES) {
+    // A file perl's own preamble loads, whatever its case (T868), or the
+    // .pmc perl would run in its place (T877).
+    for (const path of PREAMBLE_FILES.flatMap(p => [p, p + 'c'])) {
         let [at, found]: [string, boolean] = [dir, true];
         for (const part of path.split('/')) {
             const entry = (found ? fs.list(at) : []).find(e => e.toLowerCase() === part.toLowerCase());
             if (entry === undefined) { found = false; break; }
             at = `${at}/${entry}`;
         }
-        if (found) return `-I ${dir}: it holds ${at}, and perl's own preamble loads ${path}, looking under -I first (T868)`;
+        if (found) return `-I ${dir}: it holds ${at}, and perl's own preamble loads ${path.replace(/\.pmc$/, '.pm')}, looking under -I first (T868)`;
     }
     return undefined;
 };
@@ -118,6 +119,9 @@ const loadAll = (main: Program, mainPath: string, incs: readonly string[], fs: F
                 if (!file.uses.includes(seen.id)) file.uses.push(seen.id);
                 continue;
             }
+            // perl counts the `use` lines it is inside of, and stops at a
+            // thousand: `Too many nested BEGIN blocks` (T878).
+            if (chain.length >= 999) refuse(`use ${u.name}: the thousandth use inside a use; perl dies "Too many nested BEGIN blocks, maximum of 1000 allowed" (T878)`, u.named);
             const path = find(u);
             if (/[^\x20-\x7e]/.test(path)) refuse(`use ${u.name}: ${path} is not printable ASCII, and perl names a file by its bytes`, u.named);
             const id = ids++;

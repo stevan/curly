@@ -1364,6 +1364,17 @@ and command there), every one rerun by the proposer, 2026-12-02.
 | T874 | `class Shape { sub make($class) { $class->new } }`, `Shape::make("Other")->name`, `Shape::name(Shape->new)` | `other`, `shape` | 18a | `Name::f(...)` and `\&Name::f` are of a package's subs alone; T411 stands for a class's |
 | T875 | `B.pm` a symlink to `A.pm`, both used; `__PACKAGE__->m` in a class sub called through a subclass; `__PACKAGE__ => 1`, `$h{__PACKAGE__}`; `return` at a module's top level | The body twice; the declaring class's; the string `__PACKAGE__` both times; `Early 1`, and the program goes on | 18a | Once by name; `__PACKAGE__->m` refused (D346(c)); before `=>` and alone in a subscript a string, as `__FILE__` is; `return` there refused still |
 
+## Found by the review of step 18a's build
+
+An independent reader's (`briefs/step18a-build-review/`), about 330
+programs held to perl, 2026-12-02; each rerun by the builder.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T876 | Under `package Mm;`: `class Kk`, `class Other`, `sub Kk() { "Other" }`, then `Kk->new->hi` and `Kk->cm`; the same in a `package Pp { }` block and in a module; `$o isa Third` with a sub `Third`; `$o does Rr` with a sub `Rr` (the roles perl) | `hi from Other`, `Other cm of Other`; `isa Third`; `does not Rr`: in the package the bare name is a call of the package's sub | 18a | Refused: a package's sub whose plain name is a class's or a role's. T407 compared whole names, and the sub's is `Mm::Kk` |
+| T877 | `-I lib` with `lib/Encode/ConfigLocal.pm`, `lib/Log/Agent.pm` or `lib/strict.pmc`, each printing its name; the program D39's `use open` line and a `say` | Each is loaded, before `main`: Encode::Config and Storable try the first two and `%INC` never showed them, and a `.pmc` is run for any `.pm` | 18a | The two join the list of the preamble's files, with `Errno.pm`, `Config.pm` and `File/Glob.pm`, which constructs refused today look for; each file's `.pmc` is refused as the file is |
+| T878 | `M0.pm` to `M999.pm`, each using the next, and `use M0;` | `Too many nested BEGIN blocks, maximum of 1000 allowed at lib/M999.pm line 1.`, and the tail; 999 deep runs | 18a | Refused: the thousandth `use` inside a `use` |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only

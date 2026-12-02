@@ -471,6 +471,16 @@ export const resolve = (program: Program): Resolution => {
             else classOf.set(c.name, index);
         }
         // Every role a class does (step 17b), by its class.
+        // A package's sub named as a class or a role (step 18a, the review
+        // of the build): in that package perl reads the bare name before
+        // `->`, and after `isa` and `does`, as a call of the sub, and takes
+        // what it gives for the class (T876). T407's refusal, for a sub
+        // whose whole name is longer than the class's.
+        for (const s of named) {
+            const last = s.name.slice(s.name.lastIndexOf('::') + 2);
+            if (!s.name.includes('::') || !(classOf.has(last) || roleOf.has(last))) continue;
+            refuse(`sub ${last} in package ${s.name.slice(0, s.name.lastIndexOf('::'))} and a ${classOf.has(last) ? 'class' : 'role'} called ${last}: in the package perl calls the sub for the bare name, and takes what it gives for the ${classOf.has(last) ? 'class' : 'role'} (T407, T876)`, s.named);
+        }
         for (const info of classes) info.does = (info.decl.roles ?? []).map(r => roleOf.get(r)!);
         // (A role named by `:does` is one of a file this one uses: step 18a.)
         for (const info of classes) {

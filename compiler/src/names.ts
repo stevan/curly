@@ -378,6 +378,12 @@ export const PREAMBLE_FILES: readonly string[] = [
     'Carp.pm', 'Encode.pm', 'Encode/Alias.pm', 'Encode/Config.pm', 'Encode/Encoding.pm', 'Encode/MIME/Name.pm', 'Exporter.pm', 'Fcntl.pm',
     'PerlIO.pm', 'PerlIO/encoding.pm', 'Storable.pm', 'XSLoader.pm', 'bytes.pm', 'constant.pm', 'experimental.pm', 'feature.pm', 'open.pm',
     'overloading.pm', 'parent.pm', 'strict.pm', 'utf8.pm', 'version.pm', 'version/regex.pm', 'warnings.pm', 'warnings/register.pm',
+    // And what the preamble looks for and does not find in perl's own
+    // directories, so that `%INC` never shows it (T877): Encode::Config
+    // tries Encode::ConfigLocal, and Storable Log::Agent. `Errno`,
+    // `Config` and `File::Glob` are looked for by constructs the language
+    // refuses today, and are here against the day it takes one.
+    'Encode/ConfigLocal.pm', 'Log/Agent.pm', 'Errno.pm', 'Config.pm', 'File/Glob.pm',
 ];
 
 export const HELD_PACKAGES: ReadonlySet<string> = new Set([

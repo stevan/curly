@@ -8083,14 +8083,14 @@ session. `use open` was Stevan's to confirm and he took the recommendation
   may name a module's file; the roles perl referees a test whose module
   declares a role.
 
-**Tests**: 98 golden tests, t/6700 to t/6797, written from a table
-(`briefs/step18-tests.py`): 30 `same`, `dies`, `warns` and `fault`, and
-68 `refused`, each with its modules in a directory of its own. 46 claims
-about perl (`briefs/claims18.py`), all as said. 66 breakages
+**Tests**: 105 golden tests, t/6700 to t/6804, written from a table
+(`briefs/step18-tests.py`): 20 `same`, 9 `dies`, 1 `warns`, 3 `fault`
+and 72 `refused`, each with its modules in a directory of its own. 46
+claims about perl (`briefs/claims18.py`), all as said. 70 breakages
 (`briefs/step18-mutations.py`), all caught; three were not at first, and
 each was a test missing or code that could not be seen to matter: a
 package block that ended the file's package, a main file's last `1;`,
-and a collection as a module ended, which was taken out (D346(e)). Five
+and a collection as a module ended, which was taken out (D346(e)). Six
 unit tests of the loader over a file system that is a table
 (`compiler/tests/load.test.ts`). Every program of the review
 (`briefs/step18a-review/`) run through the built compiler: each the same
@@ -8110,6 +8110,21 @@ below their use).
 
 **The census** moved by nothing: its probes are single files, and the
 programs with `package` in them want `bless` or `our` first.
+
+**The independent review of the build** (`briefs/step18a-build-review/`,
+a reader who wrote none of it, about 330 programs held to perl): no
+crash of the compiler, no warning on the generated C, no sanitizer
+finding, and three programs that ran to another answer than perl's,
+each mended and a test (T876 to T878, D346(h)): a package's sub named as
+a class (T407's refusal had become a comparison of whole names, and the
+sub's was `Mm::Kk`); files perl's preamble looks for that `%INC` never
+showed, and the `.pmc` of any of them; a thousand `use` lines deep. It
+found the counts of tests here wrong, and a sentence of `LANGUAGE.md`
+about a module's handle that the fault's own words contradicted; both
+mended. Held: the order of running over 60 random graphs and a chain of
+120, the tail in 45 shapes, lines and files in 70, the variables let
+go, 57 odd package names, classes and roles across files, the rule for
+what a file names, 28 spellings of `-I`.
 
 **Left**: 18d, imports and perl's own modules. A module with `:repr` has
 no referee. `examples/` is one file each still; the grey-static ports

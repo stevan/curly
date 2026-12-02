@@ -378,7 +378,7 @@ quiet has met few of them.
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
 | A `Name.pmc` beside `Name.pm`; a directory `5.42.0` or `x86_64-linux` under `-I`; a file of the program's called `open.pm` or `Strict.pm` there; `-I ./lib`, `-I lib/` | Each refused: perl would load another file than the one meant, or spell its name another way in a message | accident | rarely | layout | D346 |
-| A sub `Point` in package `Geo` beside a class `Geo::Point` (perl calls the sub for the class's name); `__PACKAGE__->new`; `Name->f` of a package; a sub named `import` | Each refused | accident | rarely | layout, objects | D346 |
+| A sub `Point` in package `Geo` beside a class `Geo::Point` or a class `Point` (perl calls the sub for the class's name); `__PACKAGE__->new`; `Name->f` of a package; a sub named `import` | Each refused | accident | rarely | layout, objects | D346 |
 | `map $_ => 1, @a`: the fat comma ends `map`'s expression, so the list is `(1, @a)` and each maps to itself; `print $$s "a"`, `$$s` taken for a file handle | Refused: `map { ($_ => 1) } @a`; `print {$$s} "a"` for the handle, `$s->$*` for its value | accident | rarely | data, printing | D330, D85 |
 | `P->new(x => 1, x => 2)`; `P->new("x")`; a name that is no parameter; a required one missing | Each a fault, found before any of the construction runs: perl lets the last win in silence, warns of the odd count, and dies of the others only after the defaults and `ADJUST` blocks have run | accident | rarely | objects | D178, D187 |
 | An object printed or made a hash's key: `say $obj;`, `$seen{$obj} = 1` | Fault: `a reference where a string is wanted`, where perl uses its address | accident | sometimes | objects | D176 |

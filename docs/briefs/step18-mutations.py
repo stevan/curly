@@ -9,7 +9,8 @@ the compiler and the runtime, and see that a test goes red each time
 
 Nothing in the tree is written: a broken compiler or runtime is a copy of
 bin/, compiler/src/ and runtime/ under build/mut18/tree/. Each breakage is
-run over every test of step 18a, t/67*-mod-*.pl, the refused ones too, each
+run over the loader's unit tests and every test of step 18a, t/67*-mod-*.pl
+and t/68*-mod-*.pl, the refused ones too, each
 with its `# inc:` directories and in a directory of its own (D282), until
 one fails.
 
@@ -55,6 +56,10 @@ MUTATIONS = [
     ('a machine\'s directory is not looked for', LOAD, " || /^(x86_64|aarch64|arm64|amd64|i[3-6]86|darwin|MSWin32|cygwin)([-.].*)?$/.test(e))", ")"),
     ('a preamble file is found by its case', LOAD, "e.toLowerCase() === part.toLowerCase()", "e === part"),
     ('a preamble file under -I is taken', LOAD, "        if (found) return `-I ${dir}: it holds ${at}", "        if (false) return `-I ${dir}: it holds ${at}"),
+    ('a preamble file\'s .pmc under -I is taken', LOAD, "    for (const path of PREAMBLE_FILES.flatMap(p => [p, p + 'c'])) {", "    for (const path of PREAMBLE_FILES) {"),
+    ('a thousand uses deep', LOAD, "            if (chain.length >= 999) refuse(", "            if (false) refuse("),
+    ('a package\'s sub named as a class', RESOLVE, "            if (!s.name.includes('::') || !(classOf.has(last) || roleOf.has(last))) continue;", "            if (true) continue;"),
+    ('what the preamble tries and does not find', 'compiler/src/names.ts', "    'Encode/ConfigLocal.pm', 'Log/Agent.pm', 'Errno.pm', 'Config.pm', 'File/Glob.pm',\n", ""),
     # ---- the parser
     ('a sub has its plain name in a package', PARSE, "    const whole = (name: string): string => (pkg === 'main' ? name : `${pkg}::${name}`);", "    const whole = (name: string): string => name;"),
     ('main::f in a module', PARSE, "            if (module !== undefined) refuse(`${name}: a module does not name", "            if (false) refuse(`${name}: a module does not name"),
@@ -144,9 +149,19 @@ def passes(test, driver):
     return run.stdout + run.stderr + (f'exit: {run.returncode}\n'.encode() if run.returncode else b'') == expected
 
 
+def unit(tree):
+    """The loader's own tests, against the copy's loader."""
+    test = f'{tree}/compiler/tests/load.test.ts'
+    os.makedirs(os.path.dirname(test), exist_ok=True)
+    shutil.copyfile('compiler/tests/load.test.ts', test)
+    return [] if subprocess.run(['node', '--test', test], capture_output=True).returncode == 0 else ['unit']
+
+
 def golden(driver, whole=False):
     """The tests that fail: the first few found, unless `whole`."""
-    failed = []
+    failed = unit(os.path.dirname(os.path.dirname(driver)))
+    if failed and not whole:
+        return failed
     with ThreadPoolExecutor(int(os.environ.get('JOBS', '4'))) as pool:
         for k in range(0, len(tests), 24):
             batch = tests[k:k + 24]
