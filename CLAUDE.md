@@ -28,7 +28,7 @@ fuzzer and several independent reviews; the benchmarks against perl
 (D325, `make bench`), with six of grey-static's ports (Stream, Flow
 and its scaling, two networks; `make grey-bench`); D330, a dereference
 without braces and `$_` where perl reads it unwritten. **Not built**:
-18d (imports and the core modules), 18b (foreign functions, D329,
+18d (imports and the core modules, after the types, D347), 18b (foreign functions, D329,
 after 18) and 18c (Curly modules used from Perl, D343), 20 (`s///`, `split`, `tr`, `qr`),
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward
 (the prelude, types, the metaobject protocol, concurrency, tooling).
@@ -208,8 +208,13 @@ in `pmmc-labs/esoteric-language-workbench`.
 - **The roles perl** (D181, D186), for a program with a role in it
   and nothing else: `tools/perl-roles/build.sh [PREFIX]` (default
   `/opt/perl-5.42-roles`), about three minutes, or perlbrew with the
-  plugin (`tools/perl-roles/README.md`). The environment's setup script
-  builds it after 5.42 (D334), and names it `CURLY_PERL_ROLES`;
+  plugin (`tools/perl-roles/README.md`). A build is stamped with its
+  patch's checksum: `build.sh --if-stale` builds only when the perl
+  there is not the patch's as it is now, `--check` says so and builds
+  nothing, and `make doctor` fails on a stale one. The environment's
+  setup script calls `--if-stale` after 5.42 (D334), so that a machine
+  kept between sessions cannot referee with an old patch's perl, and
+  names it `CURLY_PERL_ROLES`;
   `claims.py`'s `roles` rows run under it, and so does every golden
   test that declares a role (`t/checks.py`'s oracle, D334).
 - Python 3 for `t/checks.py` and the models.

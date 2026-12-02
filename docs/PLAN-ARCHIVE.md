@@ -8127,9 +8127,9 @@ go, 57 odd package names, classes and roles across files, the rule for
 what a file names, 28 spellings of `-I`.
 
 **Left**: 18d, imports and perl's own modules. A module with `:repr` has
-no referee. `examples/` is one file each still; the grey-static ports
-can now be split into the files they came from, which is a change to the
-ports and not to the language.
+no referee. `examples/` is one file each still, and stays so: the ports are what
+`BENDS.md` and the decisions describe (D347). Imports wait until after
+the types (D347).
 
 ### 19, 20. Regexes
 

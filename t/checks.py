@@ -1003,6 +1003,14 @@ def doctor():
     print(f'perl    {perl} (CURLY_PERL={PERL})')
     roles = first_line([PERL_ROLES, '-e', 'print "$^V"'])
     print(f'roles   {roles} (CURLY_PERL_ROLES={PERL_ROLES})')
+    # The roles perl is the patch's as it is now (tools/perl-roles/build.sh
+    # stamps a build): a machine that keeps one between sessions would go
+    # on refereeing with an old patch's.
+    if roles is not None:
+        prefix = os.path.dirname(os.path.dirname(shutil_which(PERL_ROLES) or PERL_ROLES))
+        stale = subprocess.run(['sh', 'tools/perl-roles/build.sh', '--check', prefix], capture_output=True, text=True)
+        if stale.returncode != 0:
+            bad.append(f'roles perl: {stale.stderr.strip()}')
     problem = perl_problem()
     if problem:
         bad.append(problem)

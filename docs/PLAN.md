@@ -58,7 +58,7 @@ browser's Steps view.
 | 17b | Roles | built |
 | 17c | Representations and the construction protocol | built |
 | 18a | Modules: files, `use`, packages (D344 to D346) | built |
-| 18d | Modules: imports, and the core modules | outlined |
+| 18d | Modules: imports, and the core modules; after the types, steps 25 and 26 (D347) | outlined |
 | 18b | Foreign functions (D329) | outlined |
 | 18c | Curly modules used from Perl (D343) | outlined |
 | 19 | Regexes: matching | built |
@@ -788,6 +788,10 @@ T875), how it was to be built and the account ("18a, as built") are in
 [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md), under step 18.
 
 #### 18d: imports, and the core modules (outlined)
+
+**Not before steps 25 and 26 are built** (Stevan, 2026-12-02; D347).
+Which libraries the language ships with is a later question still, and
+no step. The outline, as 18a left it:
 
 Imports: `builtin::export_lexically` in one spelling of `sub import`,
 which is what grey-static writes; it is lexical, so it needs no package

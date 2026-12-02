@@ -3031,7 +3031,7 @@ two, which is an accident more often than a wish).
 
 **D346. What the build of 18a chose where the proposal left room.**
 *(The builder's recommendations, under Stevan's standing instruction of
-2026-11-27; his to overturn.)* (a) A fault of an `-I` directory, as it
+2026-11-27; confirmed by Stevan, 2026-12-02: "D346 is fine".)* (a) A fault of an `-I` directory, as it
 is written or for what it holds (T866 to T869), is a refusal at the main
 file's first line, `FILE:1:1:`, exit 1: it is the program as it is set
 up that is refused, and a test can hold it; an `-I` that is no directory is refused too, where perl passes over it. (b) T861 is T407's refusal
@@ -3064,6 +3064,22 @@ the program; the preamble's list has what perl looks for and does not
 find, and each file's `.pmc`; the thousandth `use` inside a `use` is
 refused. A `return` at a module's top level stays refused, and its
 message says what perl does there.
+
+**D347. Imports wait until after the types; the grey-static ports stay
+one file each; a set of libraries is thought about when the language is
+nearer done.** *(Stevan, 2026-12-02: "Lets move imports to a later step,
+perhaps after the types"; "Leave the grey-static ports as they are, they
+are parts of the decisions... We can think about a batteries included
+set of libraries once the language is closer to done (and probably
+after types)".)* Step 18d, imports and perl's own modules (`List::Util`,
+`Scalar::Util`, `POSIX`, `constant`), is proposed no sooner than steps 25
+and 26 are built: until then a sub of another file is called by its
+whole name (D344.4). The ports of `examples/` are what `BENDS.md` and
+the decisions that cite them describe, and are not split into the files
+they came from now that modules are built. Which libraries the language
+ships with is a question for later, with step 23's prelude, and no step
+yet. Rejected for now: `builtin::export_lexically` in one spelling, next
+(18a's outline of 18d, which stands as the outline).
 
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
