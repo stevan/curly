@@ -211,6 +211,8 @@ every one under both.
 | `my $p = "b"; say "abc" =~ /$p/ ? 1 : 0;` | `1` | Refused |
 | `my $s = "hello"; (my $t = $s) =~ tr/a-z/A-Z/; say "$s $t";` | `hello HELLO` | Same |
 | `my @w = ("ab"); tr/a-z/A-Z/ for @w; say "@w";` | `AB` | Refused |
+| `my ($x, $y, $z) = split /,/, "a,b,,,"; say defined $z ? "defined" : "undef";` | `defined` | Same |
+| `my @f = split ".", "a.b"; say scalar(@f);` | `0` | Refused |
 
 ## 1. Idioms you will miss
 
@@ -315,6 +317,7 @@ someone.
 |---|---|---|---|---|---|
 | `tr#a#b#`, `y\|a\|b\|`, `tr {a}{b}`: other delimiters for `tr`, or a blank before the first | Refused: `tr/.../.../`, or each part in brackets, `tr{a-z}{A-Z}` (a guess at how often) | habit | rarely | strings | D358 |
 | `($h{$k} .= "!") =~ tr/a-z/A-Z/`, an assigning operator to an element, in brackets, before a `tr` that changes | Refused: the assignment as a statement of its own first; to a scalar variable any operator is in, `($s .= "!") =~ tr/a/b/` | habit | rarely | strings | D362 |
+| `split "."`, `split "|"`, `split '\t'`, `split $sep, $s`: a string, or a variable, as `split`'s pattern | Refused for a string with any of `\ ^ $ . \| ? * + ( ) [ {` in it, which perl reads as a pattern (`split "."` gives nothing at all), and for a variable; `split ","`, `split "\t"` and awk's `' '` are in; write the pattern, `split /\./`; and after the pattern a comma, `split "," . "", $s` being one pattern to perl (a guess at how often) | habit | rarely | strings | D356, D363 |
 | `tr/0-9/0-9/`, a replacement that copies the search list, to count | Refused: perl leaves its place as it is, where any other `tr` makes it a string; `tr/0-9//` counts | habit | rarely | strings | D358 |
 | `use open ':std', ':encoding(UTF-8)';` in the main file alone, for the whole program | In every file of the program, above its first `use` of a module, or in none | habit | rarely | printing, layout | D345 † |
 | `$_` left out before an operator, `length == 1`, `defined ? 1 : 0`, `ref eq ""`, or in empty brackets, `lc()`, `say()` | Refused: write the `$_`. Left out where the expression ends it is read, `say for @a`, `map { lc } @w` (a guess at Met) | idiom | rarely | loops | D330 † |
@@ -384,6 +387,8 @@ quiet has met few of them.
 |---|---|---|---|---|---|
 | `tr/$x/y/`, `tr/a/@/`: a `$` or `@` in a `tr` list, which perl takes for the character and a reader for a variable | Refused: `\$`, `\@` | accident | rarely | strings | D358 |
 | `tr/a-z/XY/c`, `tr/a-z/_/cd`, `tr/\xe9/\x{100}/`, `tr/a-c-e//`, `tr/a/xyz/`, `tr/\U...//` | Refused: perl maps by places among the characters the list does not hold, answers by how it holds the string, dies, or warns | accident | rarely | strings | D358 |
+| `my $n = split /(,)/, $s;`, `if (split /(a)?./, $s)`: the count of a split whose pattern captures | Refused, and from a sub to a caller that wants one value a fault: perl's count takes a group a quantifier gave back for one that holds something, 2 for a list of one | accident | rarely | strings | D359 |
+| `split /,/, $s, "2"`, `split /,/, $s, 1 - 1`, a limit of `2.5` in a variable | A limit of constants not written as a number is refused, and one that is not an Int a fault: perl takes each for a number in silence, and folds `1 - 1` to the 0 that gives a split assigned to a list a limit of its own | accident | rarely | strings | D357 |
 | `$s !~ tr/a/b/`; `$s =~ tr/a/b/r;` or a count alone as a statement | Refused: perl makes the change and turns its count round; a value nothing takes is refused, as any is | accident | rarely | strings | D355 |
 | A `Name.pmc` beside `Name.pm`; a directory `5.42.0` or `x86_64-linux` under `-I`; a file of the program's called `open.pm` or `Strict.pm` there; `-I ./lib`, `-I lib/` | Each refused: perl would load another file than the one meant, or spell its name another way in a message | accident | rarely | layout | D346 |
 | A sub `Point` in package `Geo` beside a class `Geo::Point` or a class `Point` (perl calls the sub for the class's name); `__PACKAGE__->new`; `Name->f` of a package; a sub named `import` | Each refused | accident | rarely | layout, objects | D346 |
@@ -616,14 +621,11 @@ full when its step is, and its rows join the sections above then.
 - **Regexes** (steps 19, 20; 20 cut in three, and `qr` with named
   captures left for a 20d, D351). Perl's syntax and matching order, a
   subset, compiled. No `(?{ })`, no string interpolated as a pattern.
-  Built at 20a: `tr` and `y`, in the rows above. Agreed and not built:
-  in a replacement, and nowhere else, `$1` to `$9`
+  Built at 20a and 20b: `tr`, `y` and `split`, in the rows above.
+  Agreed and not built: in a replacement, and nowhere else, `$1` to `$9`
   and `$&` (D352); `s///e` as one expression, `/ee` cut (D353); a place
-  on the left of a changing `s///` or `tr` (D354); `s///` an expression,
-  and `!~` with it refused (D355); `split ","` and awk's `' '`, and no
-  string a pattern reads (D356); a limit that is an Int, and perl's
-  unseen one (D357); `split`'s count where one value is wanted, refused
-  when its pattern captures (D359). The open question of the feel is
+  on the left of a changing `s///` (D354); `s///` an expression, and `!~`
+  with it refused (D355). The open question of the feel is
   answered: `$_` and a loop's variable stay read-only, so only `/r` and
   a count stand there, `map { s/^\s+//r } @lines` (D360). And the
   refusal of `1 while COND;` stays, its words made true (D361).

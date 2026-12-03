@@ -33,7 +33,8 @@
 // (D28: nothing is global). After every call the caller's line is stored
 // again (D34).
 import { NAMES, PRAGMAS, REPRESENTATIONS, infixOp, prefixOp, stepOp } from './names.ts';
-import type { ArrayOp, Binder, CallRef, Chain, Class, Deref, Expr, If, Invoke, Match, Pos, Program, Sderef, Sort, Stmt, Sub, Trans } from './ast.ts';
+import type { ArrayOp, Binder, CallRef, Chain, Class, Deref, Expr, If, Invoke, Pos, Program, Sderef, Sort, Split, Stmt, Sub, Trans } from './ast.ts';
+import type { Regex } from './regex.ts';
 import type { ClassInfo, ClassReach } from './resolver.ts';
 import { behind } from './shapes.ts';
 import type { Resolution } from './resolver.ts';
@@ -187,7 +188,7 @@ const isFile = (b: Code, e: Expr): boolean => {
 
 // A pattern's program (step 19), a constant at the top of the C file, as a
 // string literal is.
-const regexOf = (e: Match, b: Code): string => {
+const regexOf = (e: { regex: Regex }, b: Code): string => {
     const n = b.strings.length + 1;
     const r = e.regex;
     const classes = r.classes.length ? r.classes : [0];
@@ -203,6 +204,19 @@ const transOf = (e: Trans, b: Code): string => {
     const ranges = t.ranges.length ? t.ranges : [0];
     b.strings.push(`static const int32_t tr${n}r[] = { ${ranges.join(', ')} }; static const rt_trans tr${n} = { tr${n}r, ${t.ranges.length / 4}, ${t.complement ? 1 : 0}, ${t.ckind}, ${t.cto}, ${t.squeeze ? 1 : 0} };`);
     return `tr${n}`;
+};
+
+// `split`'s string and limit, worked out in that order, the string read
+// where the split runs if it is a variable (D14); and what the runtime is
+// told of its way and its limit: the one written, or the unseen one of a
+// list assignment (T891), which takes the place of none or a written 0.
+const splitArgs = (e: Split, b: Code): string => {
+    const subject = genExpr(e.subject, b);
+    // (The parser gives the unseen limit only where none, or a written 0,
+    // stands: T891.)
+    const limit = e.unseen !== undefined ? `rt_int(${e.unseen})` : e.limit !== undefined ? genExpr(e.limit, b).c : 'rt_undef()';
+    const how = (e.awk ? 1 : 0) | (e.unseen !== undefined || e.limit !== undefined ? 2 : 0);
+    return `&${regexOf(e, b)}, ${subject.c}, ${limit}, ${how}`;
 };
 
 // ---- lists (D76, D80)
@@ -342,6 +356,9 @@ const addItem = (in_: Expr, list: string, b: Code, strict: Strict, given = false
         b.lines.push(`rt_list_add_repeat(cx, ${list}, ${values.c}, ${count.c});`);
     } else if (e.kind === 'arrayop' && e.op === 'splice') {
         genSplice(e, b, list);
+    } else if (e.kind === 'split') {
+        // Its fields, and between them the captures (step 20b).
+        b.lines.push(`rt_split(cx, ${list}, ${splitArgs(e, b)});`);
     } else if (e.kind === 'match' && e.negate !== true) {
         // What it captured (step 19; D235).
         const subject = genExpr(e.subject, b);
@@ -1048,6 +1065,8 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
         const v = variable(b, target);
         return change(v, now => b.lines.push(`${v} = ${now};`));
     }
+    // `split` where one value is wanted: how many values (D359).
+    case 'split': return temp(b, `rt_split_count(cx, ${splitArgs(e, b)})`);
     // A match where one value is wanted: a boolean (step 19; D235).
     case 'match': {
         const subject = genExpr(e.subject, b);

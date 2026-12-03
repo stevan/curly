@@ -4061,8 +4061,8 @@ wants one value is a fault, as for every list-shaped `return`.
 - Not in the language yet: lookaround, possessive quantifiers,
   `(?i)` and the other `(?...)` forms but `(?:...)`, named captures,
   POSIX classes, `\p{...}`, `\h \v \R \N \X \K \G`, `\g` and `\k`, and
-  the flags `a u l n p o xx`; and step 20's `s///` and `split`
-  (20b, 20c), and `qr` (20d).
+  the flags `a u l n p o xx`; and step 20's `s///` (20c) and `qr`
+  (20d).
 
 ### tr
 
@@ -4154,6 +4154,72 @@ Refused, each by name:
 A tr that changes an element of an array or a hash a `foreach` is over
 is the fault `an array was changed while a foreach is over it`, whether
 or not a character changed.
+
+### split
+
+`split /PATTERN/, STRING` gives the pieces of a string between the
+matches of a pattern: its fields.
+
+    my @fields = split /,/, "a,b,,c";        # ("a", "b", "", "c")
+    my ($key, $value) = split /\s*=\s*/, $line;
+    my @words = split ' ', "  two  words ";  # ("two", "words")
+    my @chars = split //, "abc";             # ("a", "b", "c")
+
+**The pattern** is written out, `/.../` or `m{...}`, a pattern as any
+other (the flags `i`, `m`, `s`, `x`), or it is a string literal:
+
+- **a string of one space**, `' '` or `" "`, is awk's way: the blanks the
+  string begins with are skipped, and the fields are what lies between
+  runs of blanks (perl's `\s`, past ASCII too). `split / /` is not that:
+  it splits at each single space;
+- a string none of whose characters means anything in a pattern, `split
+  ","`, `split "::"`, `split "\t"`, is the pattern of its characters; one
+  with any of `\ ^ $ . | ? * + ( ) [ {` in it is refused, since perl
+  reads it as a pattern and `split "."` gives nothing at all; write the
+  pattern, `split /\./`.
+
+`//` splits between characters. A pattern that is `^` and nothing more
+splits at the start of each line, as if written `/^/m`.
+
+**The fields**: a field ends where a match begins and the next begins
+where it ends. A match of no length is never where a field begins, so
+`split /x*/, "axxb"` is `("a", "b")`. A string that begins with a match
+of some length begins with an empty field: `split /,/, ",a"` is `("",
+"a")`. When the pattern has groups, what each captured stands between
+the fields, undef for a group that took no part: `split /(,)/, "a,b"` is
+`("a", ",", "b")`.
+
+**The limit**, a third argument, is an Int. Above 0 it is the most
+fields there are: `split /,/, "a,b,c", 2` is `("a", "b,c")`. Without
+one, or 0, **every value at the end that is the empty string or undef is
+taken away**, fields and captures alike: `split /,/, "a,b,,,"` is `("a",
+"b")`. A limit below 0 keeps them, and sets no bound. A limit that is
+not an Int is a fault, where perl takes `"2"` and `2.5` for numbers in
+silence; one written as constants, `1 + 1`, is refused: write the
+number.
+
+**Assigned to a list of scalars**, `my ($a, $b, $c) = split ...`, a
+split with no limit has one more than the number of scalars, as perl
+gives it: so `$c` is `""` for `"a,b,,,"`, not undef. Not with an array
+or a hash among the targets, and not when anything else stands with the
+split on the right.
+
+**Where one value is wanted**, a split is how many values its list has:
+`my $n = split /,/, "a,b,c";` is 3, and `if (split ...)` tests whether
+there are any. One whose pattern captures is refused there, perl's count
+then being wrong for some patterns; a sub that gives such a split back to
+a caller that wants one value faults.
+
+Without a string a split splits `$_`, and `split` alone is awk's way of
+`$_`, where a `for`, a `map` or a `grep` gives `$_`: `map { [split /=/]
+} split /,/, $s`.
+
+The string is made a string as `=~` makes one: undef and a reference
+are faults. What the split gives are new strings. A split as a statement
+alone is refused, its value going nowhere; so is a fourth argument, a
+pattern in a variable, `/g` on the pattern, and anything but a comma
+after the pattern (`split "," . "", $s` is a pattern made as the
+program runs, to perl).
 
 ## Memory
 

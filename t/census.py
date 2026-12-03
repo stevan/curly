@@ -106,6 +106,8 @@ REASONS = [
     (r"starts with a zero: perl reads that as octal", 'design', 'D38'),
     (r"ends with a point", 'design', 'D38'),
     (r"is not a number in the language", 'design', 'D38'),
+    # (Before the line below, which would take it: step 20b.)
+    (r"^split where one value is wanted, with a pattern that captures", 'design', 'D359'),
     (r"where one value is wanted", 'design', 'D80'),
     (r"^else after unless", 'design', 'D54'),
     (r"^a sub may not be called", 'design', 'D21'),
@@ -231,6 +233,9 @@ REASONS = [
     # (Step 20a took tr and y in, D351 to D361: what it refuses.)
     (r"is no place, and this (tr|y) changes what it is given|in brackets before a (tr|y) that changes it", 'design', 'D354'),
     (r"^'!~' with (tr|y)|^'\*\*' after the (tr|y) of|^this tr///r makes a new string|^this tr counts and changes nothing", 'design', 'D355'),
+    # (Step 20b took split in, D356, D357, D359.)
+    (r"^a string as split's pattern with|^split's pattern is written out|after split's pattern: perl takes|^/g on split's pattern|^a fourth argument of split", 'design', 'D356'),
+    (r"^split's limit is made of constants", 'design', 'D357'),
     (r"of a (tr|y)\b|after (tr|y)/// is no flag|^(tr|y).\.\.\.: a (tr|y)'s delimiters|a blank between (tr|y) and its lists|^a replacement list longer than the search list|^/d with a replacement as long|^under /c |^a (tr|y) that makes|^a replacement that makes every character itself|^a (tr|y) that never ends|^a (tr|y) whose first part is in brackets", 'design', 'D358'),
     (r"^expected a value, found 'qr'$", 'later', '20'),
     (r"^expected a value, found 'pos'$", 'design', 'D233'),
@@ -603,6 +608,8 @@ def self_test():
         ("s/// is not in the language yet (step 20c)", 'later 20'),
         ("'$' in the search list of a tr: tr interpolates nothing, so perl takes it for the character (T902); write \\$ for it", 'design D358'),
         ("this tr counts and changes nothing, and nothing is done with its count", 'design D355'),
+        ("a string as split's pattern with '.' in it: perl reads the string as a pattern, where '.' means something (D356, E24-split-dot); write the pattern, /.../", 'design D356'),
+        ("split where one value is wanted, with a pattern that captures: perl's count is not its list's (T912, D359); take the list into an array and count that", 'design D359'),
         ("lookaround is not in the language yet (D226)", 'later 19'),
         ("$1, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)", 'design D228'),
         ("a '$' in a pattern that is not at its end, or before ')' or '|': perl may take it for a variable (D229, T550); write \\$ for the character", 'design D229'),

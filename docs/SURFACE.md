@@ -381,7 +381,9 @@ that names it.
 | A changing `tr` or `s///` with no place on the left; `!~` with either; `**` after either; a count or an `r` alone as a statement | Cut | D354, D355, T918, T921, T935 |
 | A changing `tr` or `s///` on `$_` or a loop's variable | Cut: read-only; `/r` and `map` | D360 |
 | `s///`, `s///g`, `s///r`, the place, the value | In | 20c (D352 to D355) |
-| `split`, a string of one space or of characters no pattern reads as its pattern, an Int limit, perl's unseen limit | In | 20b (D356, D357, D359) |
+| `split`, its pattern `/.../` or `m{...}`, a string of one space (awk's way) or of characters no pattern reads; `//`; `^` alone as `/^/m`; an Int limit; perl's unseen limit of a list assignment; where one value is wanted, how many; of `$_` with no string | In | 20b (D356, D357, D359; T891 to T895, T915, T919, T923, T924) |
+| `split` with a string a pattern reads (`"."`, `"\\."`), a pattern in a variable, `/g`, anything but a comma after the pattern, a fourth argument; a limit of constants not written as a number; where one value is wanted, a pattern that captures; alone as a statement | Cut | D229, D356, D357, D359, T912, T916, T939 |
+| A limit of `split` that is not an Int | Fault | D357, T908 |
 | `qr//`, `\Q$x\E` in a pattern, and interpolating one into a pattern | Later | 20d (D351, T909) |
 | A variable in a pattern; a string interpolated as a pattern | Cut | D229 |
 | `while ($s =~ /x/g)`, a `/g` match where one value is wanted, `pos`, `\G` | Cut | D233 |

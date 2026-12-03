@@ -96,6 +96,8 @@ export type Name =
     // `chomp` and `chop` (step 16c, D130): a statement on one scalar
     // variable, built as the variable assigned what `rt` makes of it.
     | { kind: 'changer'; rt: string }
+    // `split` (step 20b): a pattern, then a string and a limit (D356, D357).
+    | { kind: 'split' }
     // `__SUB__` (step 14): in a sub with no name, its own reference.
     | { kind: 'cursub' }
     // Step 17a (D19, D170 to D178): `class NAME { ... }`, and the words of
@@ -219,6 +221,7 @@ export const NAMES: ReadonlyMap<string, Name> = new Map<string, Name>([
     ['exit', { kind: 'exit', rt: 'rt_exit' }],
     ['index', { kind: 'function', min: 2, rt: ['rt_index2', 'rt_index3'] }],
     ['rindex', { kind: 'function', min: 2, rt: ['rt_rindex2', 'rt_rindex3'] }],
+    ['split', { kind: 'split' }],
     ['chomp', { kind: 'changer', rt: 'rt_chomp' }],
     ['chop', { kind: 'changer', rt: 'rt_chop' }],
     ['__SUB__', { kind: 'cursub' }],

@@ -81,6 +81,8 @@ STEP20 = [
     c('T938-warns', 'TRAPS; PLAN 20', r"""my $m = 3; 2 while $m-- > 0; say $m;""", out='-1\n', err=r'Useless use of a constant \(2\) in void context'),
     c('20-copy-after-assignment', 'PLAN 20', r"""my $s = "abc"; (my $w = $s) =~ tr/a/x/r; (my $v = $s) =~ tr/a//; say "$w $v";""", out='abc abc\n'),
     c('20-e-statements-silent', 'PLAN 20', r"""sub f { 1 } my $s = "ab"; $s =~ s/(a)/f(); "x"/e; say $s;""", out='xb\n'),
+    # ---- found building step 20b
+    c('T939', 'TRAPS; PLAN 20b', r"""my $s = "a,b"; for ("q,r") { my @f = split "," . "", $s; say "@f"; } my @g = split "" . "-", "x-y"; say "@g";""", out='a b\nx y\n'),
     # ---- the rest the proposal stands on
     c('20-scalar', 'PLAN 20', r"""my $c = split /,/, "a,b,c"; say $c; say scalar(split /,/, "a,b,,,");""", out='3\n2\n'),
     c('20-topic', 'PLAN 20', r"""for ("a b") { my @w = split; say scalar(@w) } for ("a,b") { my @w = split /,/; say "@w" } my @w = map { split /,/ } ("a,b", "c,,"); say scalar(@w);""", out='2\na b\n3\n'),

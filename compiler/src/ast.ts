@@ -45,7 +45,7 @@ export type Binary = { kind: 'binary'; op: string; left: Expr; right: Expr; pos:
 export type Expr = Int | Num | Str | Interp | Constant | Var | My | Assign | Step | Unary | Binary | Ternary | Apply | Invoke
     | ArrayVar | MyArray | Elem | LastIndex | List | Slice | ArrayOp | ListAssign | ListOp | Binder | Sort | HashOp
     | Chain | Anon | Ref | Deref | Sderef | AnonSub | CallRef | SubRef | CurSub
-    | MethCall | ClassCall | New | CurClass | Isa | Readline | StdinEof | Match | Trans;
+    | MethCall | ClassCall | New | CurClass | Isa | Readline | StdinEof | Match | Trans | Split;
 
 // Step 17a (D170 to D178, D187). A method call, `EXPR->NAME(ARGS)` or
 // `EXPR->NAME`: the invocant is worked out first, then the arguments, and
@@ -98,6 +98,14 @@ export type Match = { kind: 'match'; subject: Expr; negate?: true; regex: Regex;
 // stores the new string in its subject, a place or a bracketed assignment
 // of one (D354), and is worth the count (D355). `pos` is the tr's.
 export type Trans = { kind: 'trans'; subject: Expr; table: TransTable; pos: Pos; bracketed?: true };
+
+// `split` (step 20b; D356, D357, D359): its pattern compiled, or with `awk`
+// awk's way, `\s+` after the blanks the string begins with; the string,
+// `$_` when none is written (D330); the limit, when one is; and `unseen`,
+// the limit perl gives a split that is all of a list assignment's right
+// side, one more than its scalars (T891, T919), set by the parser. Where a
+// list is wanted its fields and captures, where one value is how many.
+export type Split = { kind: 'split'; regex: Regex; awk: boolean; subject: Expr; limit?: Expr; unseen?: number; pos: Pos; bracketed?: true };
 
 // A sub with no name, where a value may begin (step 14; D161): `sub
 // (PARAMETERS) { ... }` and `sub { ... }`. Its value is a reference to the

@@ -144,6 +144,13 @@ takes a pattern (`split /./` is every character a separator,
 E24-split-dot), so even that is a proposal with a list of what counts
 as a literal.
 
+**Taken in since**: `=~` at step 19, and `split` at step 20b (D356,
+D357): every form these programs met is in, `split //`, `split /,/`,
+`split /\./`, `split /\n/`, `split " "` and `split / +/`, and a string
+like `"."` that perl reads as a pattern is refused by name. The helpers
+are left as they were written, a record of what the bend cost; a program
+written now uses `split`.
+
 ### Not yet: `int` and `abs` (step 22)
 
 11 programs refused (`expected a value, found 'int'`), 21 places, and

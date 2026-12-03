@@ -1,0 +1,2 @@
+t/8950-split-ref-four-arguments.pl:5:25: a fourth argument of split: perl does not compile it, "Too many arguments for split"
+exit: 1

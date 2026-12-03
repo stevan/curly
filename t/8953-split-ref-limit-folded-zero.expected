@@ -1,0 +1,2 @@
+t/8953-split-ref-limit-folded-zero.pl:5:32: split's limit is made of constants and is not a whole number written out: perl works it out as it compiles, and a 0 gives a split assigned to a list a limit of its own (T916, D357); write the number
+exit: 1

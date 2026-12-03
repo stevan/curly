@@ -1,0 +1,2 @@
+t/8940-split-ref-global.pl:5:18: /g on split's pattern: perl warns that it is meaningless there
+exit: 1

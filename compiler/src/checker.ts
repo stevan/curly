@@ -82,6 +82,8 @@ const parts = (e: Expr): readonly Expr[] =>
     : e.kind === 'match' ? [e.subject]
     // A transliteration works its subject out once (step 20a).
     : e.kind === 'trans' ? [e.subject]
+    // `split` its string, then its limit (step 20b).
+    : e.kind === 'split' ? [e.subject, ...(e.limit !== undefined ? [e.limit] : [])]
     // A call through a reference works out its arguments, then what stands
     // before the arrow (step 14; T370, D166). A sub with no name is a
     // value, made where it stands: its body is its own function's.
@@ -168,7 +170,7 @@ const folds = (e: Expr): boolean =>
     : e.kind === 'array' || e.kind === 'myarray' || e.kind === 'elem' || e.kind === 'lastindex' || e.kind === 'arrayop' || e.kind === 'hashop' || e.kind === 'listassign' ? false
     : e.kind === 'slice' && e.name !== undefined ? false
     // (A match is worked out as the program runs: step 19.)
-    : e.kind === 'match' || e.kind === 'trans' ? false
+    : e.kind === 'match' || e.kind === 'trans' || e.kind === 'split' ? false
     : e.kind === 'ternary' ? folds(e.test)
     // (`rand`, `srand` and `time` are worked out as the program runs, and
     // perl does not warn of `if ($x = rand(1))`, T482.)
@@ -495,6 +497,9 @@ const checkOneValue = (w: World, e: Expr): void => {
     if (e.kind === 'arrayop' && e.op === 'splice') refuse('splice where one value is wanted: perl gives the last element it removed; assign it to an array', e.pos);
     // `pos` is cut (D233, T543).
     if (e.kind === 'match' && e.regex.global) refuse('a match under /g where one value is wanted: perl goes on from where the last one left off (pos), which is cut (D233, T543); take the matches as a list', e.pos);
+    // perl 5.42's count there takes a group a quantifier gave back for one
+    // that holds something, and is not its list's (T912, D359).
+    if (e.kind === 'split' && e.regex.groups > 0) refuse("split where one value is wanted, with a pattern that captures: perl's count is not its list's (T912, D359); take the list into an array and count that", e.pos);
 };
 
 // What an expression's parts are, each with where it stands.
@@ -510,6 +515,7 @@ const children = (e: Expr, ctx: Ctx): [Expr, Ctx][] => {
     case 'apply': return all(e.args, 'scalar');
     case 'match': return [[e.subject, 'scalar']];
     case 'trans': return [[e.subject, 'scalar']];
+    case 'split': return [[e.subject, 'scalar'], ...(e.limit !== undefined ? [[e.limit, 'scalar'] as [Expr, Ctx]] : [])];
     case 'invoke': return all(e.args, 'list');
     // Step 14 (a sub with no name is checked as a sub, by `checkExpr`).
     case 'callref': return [...all(e.args, 'list'), [e.head, 'scalar']];
@@ -817,6 +823,17 @@ const checkExpr = (w: World, e: Expr, my: boolean, ctx: Ctx = 'scalar', root = f
     // D76, for what this node works out in order.
     if (e.kind === 'binary' && !infixOp(e.op)?.when) checkOrder(w, `'${e.op}'`, [e.left, e.right], ctx === 'list' && isRepeat(e));
     if (e.kind === 'apply') checkOrder(w, e.name, e.args, false);
+    if (e.kind === 'split') {
+        checkOrder(w, "split's arguments", [e.subject, ...(e.limit !== undefined ? [e.limit] : [])], false);
+        // A limit perl folds as it compiles is 0 to it when its value is,
+        // and a split assigned to a list then has a limit of its own (T916,
+        // D357): a limit of constants is a number written out.
+        const l = e.limit;
+        const written = l !== undefined && (l.kind === 'int' || (l.kind === 'unary' && l.op === '-' && l.operand.kind === 'int' && l.operand.value !== 0n));
+        if (l !== undefined && !written && folds(l)) {
+            refuse("split's limit is made of constants and is not a whole number written out: perl works it out as it compiles, and a 0 gives a split assigned to a list a limit of its own (T916, D357); write the number", l.pos);
+        }
+    }
     if (e.kind === 'list') checkOrder(w, 'this list', e.items, true);
     // (`[ LIST ]` and `{ LIST }` copy their items as the container is
     // made, after every one is worked out: T733, D302.)

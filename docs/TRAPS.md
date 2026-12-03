@@ -1479,6 +1479,14 @@ agreed.
 | T937 | `$x =~ s{a}#X#;`, newline, `{ say "hi" };`; `s{a} # c`, newline, `{b}` | `hi` then `Xbc`: a `#` hard after the pattern's bracket is the replacement's delimiter; after a blank, a comment, `bbc` | 20 | Refuse a `#` between the two parts |
 | T938 | `1 while $n =~ s/^(\d+)(\d{3})/$1,$2/;`, `"x" =~ /x/;`, `0 while 0;`; `2 while ...` | `1,234,567` and nothing on stderr: perl does not warn of 0 or 1, or of a lone match, as a statement's value; it warns of 2 | 10, 19 | The refusal "this statement only has a value ... perl warns that it is useless" says what perl does not for these; its words, or `1 while COND;`, are Stevan's to say |
 
+## Found building step 20b
+
+Run 2026-12-03 under perl 5.42.0; the row is in `briefs/claims20.py`.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T939 | `for ("q,r") { my @f = split "," . "", $s; say "@f"; }` with `$s` `"a,b"`; `split "" . "-", "x-y"` | `a b`; `x y`: split's first argument is an expression, and a string with more after it is the pattern the whole makes as the program runs. A build that reads the string alone as the pattern splits `$_`, `q,r`, and joins its count | 20b | Refuse anything but a comma, or the end, after split's pattern (found writing 20b's refusals, before any program met it) |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only

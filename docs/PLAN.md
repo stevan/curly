@@ -63,8 +63,8 @@ browser's Steps view.
 | 18c | Curly modules used from Perl (D343) | outlined |
 | 19 | Regexes: matching | built |
 | 20a | Regexes: `tr` (D351, D358, D362) | built |
-| 20b | Regexes: `split` (D351, D356, D357) | next |
-| 20c | Regexes: `s///` (D351 to D353) | next |
+| 20b | Regexes: `split` (D351, D356, D357, D359, D363) | built |
+| 20c | Regexes: `s///` (D351 to D355, D361) | next |
 | 20d | Regexes: `qr`, `\Q$x\E`, named captures (D351) | outlined |
 | 21a | stdin, `@ARGV`, `%ENV`, `exit` | built |
 | 21b | Files and handles | built |
@@ -969,7 +969,7 @@ backtracking matcher with perl's order of trying. Decides: the subset
 on backtracking, since a regex is the one place a small program can
 run for ever by accident. Traps: T66, T67.
 
-**Step 19 is built** (matching, with the step limit, D225 to D244). Its proposal, review and "as built" accounts are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md). **Step 20 (substitution, `split`, `tr`) is agreed** (2026-12-03, D351 to D361: Stevan took every recommendation below), cut in 20a, 20b and 20c, with `qr` and named captures left for a 20d, outlined there. **20a, `tr`, is built** ("20a, as built", below); 20b and 20c are next.
+**Step 19 is built** (matching, with the step limit, D225 to D244). Its proposal, review and "as built" accounts are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md). **Step 20 (substitution, `split`, `tr`) is agreed** (2026-12-03, D351 to D361: Stevan took every recommendation below), cut in 20a, 20b and 20c, with `qr` and named captures left for a 20d, outlined there. **20a, `tr`, and 20b, `split`, are built** ("20a, as built" and "20b, as built", below); 20c is next.
 
 #### 20, the proposal (2026-12-03)
 
@@ -1567,6 +1567,67 @@ every pass touched, each lightly, and medium as the proposal had it.
   (D362, t/8854, a row of `claims20.py`).
 - **Left for 20b and 20c**: `split` and `s///`, agreed (D352 to D357,
   D359); D361's words for `1 while COND;` come with 20c.
+
+#### 20b, as built (2026-12-03)
+
+**Built** the same day as 20a (D356, D357, D359; D363 has what the build
+chose where they left room). Medium, as the proposal had it: the parser
+gained one builtin, the regex compiler two things for split, the runtime
+one file over the matcher.
+
+- **What is in**: `split` with a pattern written out (step 19's subset,
+  the flags `i m s x`), a string of one space for awk's way, or a string
+  of characters no pattern reads; `//` between characters; `^` alone as
+  `/^/m`, however written (T915); a third argument, the limit, an Int;
+  the unseen limit of a split that is the whole right side of a list
+  assignment to scalars, through any brackets (T891, T919); where one
+  value is wanted, how many values, and a sub that gives a split back
+  giving a list (D363); `split /.../` of `$_`, and `split` alone awk's
+  way of `$_` (D330). Every refusal of D356, D357 and D359, and T939's.
+- **How**: the parser reads `split`'s pattern itself (the list reader
+  would take `/,/` for a match of `$_`), then up to two items; a string
+  pattern is compiled character for character; `compileRegex` takes a
+  `split` flag, which allows the empty pattern and makes `^` alone `^`
+  under `/m`. A list assignment from a split gives it its unseen limit
+  in the parser. `shapes.ts` has a split as a list in a list and not
+  list-shaped (D359), and a sub that gives one back as a list sub.
+  `runtime/split.c` is perl's walk on step 19's matcher: from where a
+  field begins, the next match that ends past it (`notempty`, the
+  field's start, every time: T894), what each group captured, the field
+  after the last match kept or the trailing empty values taken away;
+  awk's way skips perl's `\s` first. One split is one operation for the
+  step limit, its offsets counted against the cap.
+- **Found building it**: a WRONG of the build's own, `my ($p, $q, $r) =
+  (split /,/, "a,b,,,");` leaving `$r` undef where perl has `""`, the
+  brackets making a list of one (mended: the unseen limit looks through
+  them; T919's row had the shape); a sub giving back a split stopped
+  with an internal error, the resolver taking it for a sub of one value
+  (mended, D363); and T939, `split "," . "", $s`, which the parser read
+  as a pattern of `","` splitting `$_` (refused).
+- **Tests**: t/8900 to t/8913 and t/8921, `same`, and t/8914 to t/8920,
+  faults, from `briefs/step20b-tests.py`; t/8940 to t/8961, refusals, from
+  `briefs/step20b-refusals.py`; t/8990 to t/8992 from `t/models/split.py`,
+  split's walk written by the definition over step 19's model of the
+  matcher, 480 cases of patterns, limits, counts, the unseen limit,
+  awk's way, strings, `^` alone and `//`, which perl was held to before
+  the compiler was (the model's own two mistakes were found that way).
+  Broken on purpose (`briefs/step20b-mutations.py`): 30 ways, in the
+  regex compiler, the parser, the checker, `shapes.ts`, the generator and
+  the runtime. Two were not caught at first: an unseen limit given in
+  place of a written one changed nothing, the generator preferring the
+  written limit too (now the parser alone decides it, and the breakage is
+  caught); and what the matcher remembers having tried, and failed, at
+  the byte the last match ended (D240), kept into the next search, which
+  begins there under another rule of what may be empty: an argument that
+  a match from where a field begins cannot end there said keeping it
+  could change nothing, and 3,000 generated splits showed it changes 11,
+  each with a lazy quantifier. `split.c` forgets it; t/8921 holds four
+  of the 11 and two written by hand, from perl. All 30 caught after.
+- **The census**: of the probes that waited for step 20, the 29 that met `split` first moved: 19 SAME, 1 LOUD (a reference where a string is wanted), and 9 refused by other decisions (4 `scalar(...)` of a list assignment or of a `split`, which `scalar` does not take, one of them still open; 2 `$_` or `$b`; 1 `split "."`, D356; 1 a list on the left of `=~`; 1 a loop's variable assigned). In all **1,686 SAME, 199 LOUD, 239 REFUSED, 4 UNJUDGED, no WRONG**.
+- **Examples**: the helpers that stood in for `split` are left as they
+  were written; `BENDS.md` says the forms they needed are in.
+- **Left for 20c**: `s///`, agreed (D352 to D355), and D361's words for
+  `1 while COND;`.
 
 ### 21. Files and the outside
 

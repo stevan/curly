@@ -800,5 +800,11 @@ typedef struct rt_trans {
 } rt_trans;
 rt_value rt_trans_count(rt_ctx *cx, const rt_trans *t, rt_value subject);
 rt_value rt_trans_apply(rt_ctx *cx, const rt_trans *t, rt_value subject);
+// ---- step 20b: split (runtime/split.c; D356, D357, D359): the fields of
+// a string by a pattern, where a list is wanted, or how many there are.
+// `how`: 1, awk's way, the blanks the string begins with skipped first; 2,
+// a limit is given (an Int, else a fault), or the unseen one (T891).
+void rt_split(rt_ctx *cx, rt_value list, const rt_regex *re, rt_value subject, rt_value limit, int64_t how);
+rt_value rt_split_count(rt_ctx *cx, const rt_regex *re, rt_value subject, rt_value limit, int64_t how);
 
 #endif

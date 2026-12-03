@@ -1,0 +1,2 @@
+t/8948-split-ref-expression-pattern.pl:6:23: '.' after split's pattern: perl takes the pattern and what follows it for one expression, a pattern made as the program runs (D229, D356); a comma, then the string
+exit: 1

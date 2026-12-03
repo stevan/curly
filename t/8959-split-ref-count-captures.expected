@@ -1,0 +1,2 @@
+t/8959-split-ref-count-captures.pl:4:9: split where one value is wanted, with a pattern that captures: perl's count is not its list's (T912, D359); take the list into an array and count that
+exit: 1

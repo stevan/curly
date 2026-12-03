@@ -941,6 +941,9 @@ export const resolve = (program: Program): Resolution => {
         // (Step 19: a pattern has no variable in it, D229.)
         case 'match': return walk(e.subject, declared);
         case 'trans': return walk(e.subject, declared);
+        case 'split':
+            walk(e.subject, declared);
+            return e.limit === undefined ? undefined : walk(e.limit, declared);
         case 'invoke': {
             sites?.push(e);
             e.args.forEach(a => walk(a, declared));

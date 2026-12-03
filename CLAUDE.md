@@ -18,7 +18,7 @@ and its numbers are stale on arrival. Current numbers live in
 **Built**: steps 0 to 16 (16d and what the census's reading asked for
 with it), 17a (classes, and class methods, D323), 17b (roles, refereed
 by the roles perl, mended, D332 to D337), 17c (representations,
-refereed by a translation to blessed packages, D338 to D341), 18a (modules: the program's own files, `use`, packages, D344 to D346), 18d (imports: `:export` and a list on the `use`, refereed by `t/oracle/importer.pm`, D350), 19 (regex matching), 20a (`tr` and `y`, D351 to D362), 21a (stdin, `@ARGV`,
+refereed by a translation to blessed packages, D338 to D341), 18a (modules: the program's own files, `use`, packages, D344 to D346), 18d (imports: `:export` and a list on the `use`, refereed by `t/oracle/importer.pm`, D350), 19 (regex matching), 20a (`tr` and `y`, D351 to D362), 20b (`split`, D363), 21a (stdin, `@ARGV`,
 `%ENV`, `exit`) and 21b (files and handles), and 22a to 22c (numbers
 and the virtual clock); the examples of step 24 that do not wait, and
 ports of grey-static (`functional/`, `stream/`, `datatypes/util/`,
@@ -29,11 +29,11 @@ fuzzer and several independent reviews; the benchmarks against perl
 and its scaling, two networks; `make grey-bench`); D330, a dereference
 without braces and `$_` where perl reads it unwritten. **Not built**:
 the core modules (`List::Util` and the rest, D347), 18b (foreign functions, D329,
-after 18) and 18c (Curly modules used from Perl, D343), 20b to 20d (`split`, `s///`, then `qr`: D351 to D361),
+after 18) and 18c (Curly modules used from Perl, D343), 20c and 20d (`s///`, then `qr`: D351 to D361),
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward
 (the prelude, types, the metaobject protocol, concurrency, tooling).
 
-**Next**: 20b and 20c (`split`, then `s///`), agreed (D351 to D361).
+**Next**: 20c (`s///`), agreed (D352 to D355, D361).
 
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).
@@ -235,6 +235,7 @@ in `pmmc-labs/esoteric-language-workbench`.
 | `examples/` | Step 24's programs, each `NAME.pl` and `NAME.expected`, a `same` test held to perl; `BENDS.md`, every refusal or fault the programs met and what was written instead, by decision, and the five refusals it would loosen |
 | `compiler/src/regex.ts` | Step 19's pattern compiler: a pattern to the matcher's instructions and classes (D225 to D244) |
 | `compiler/src/trans.ts`, `runtime/trans.c`, `t/models/trans.py`, `docs/briefs/step20a-tests.py`, `step20a-refusals.py`, `step20a-mutations.py`, `step20-review/` | Step 20a: a `tr`'s lists made a table of ranges (D358), the runtime's count and new string, the model (t/8890 to t/8893), the tables of its golden tests, its breakages, and the review of step 20's proposal |
+| `runtime/split.c`, `t/models/split.py`, `docs/briefs/step20b-tests.py`, `step20b-refusals.py`, `step20b-mutations.py` | Step 20b: `split`'s walk on step 19's matcher (D356, D357, D359), the model over `rematch.py` (t/8990 to t/8992), the tables of its golden tests, its breakages |
 | `exp/`, `tools/decisions/` | The workbench's: its experiments (`MODELS.md` cites them) and the decision-log browser |
 | `docs/briefs/fuzz/` | The differential fuzzer: `modgen.py` and `modrun.py`, programs of several files (step 18a), `gen.py`, `run.py`, `front.ts`, `reduce.py`, `breakages.py`, `refusals.py` (D246's and D247's refusal tests), and `README.md`, how to run it, what it found and its totals |
 | `tools/repr-referee/` | The referee of representations (D338): `translate.pl` writes a program's `:repr` classes as blessed packages for perl to run; `check.sh` its own tests |

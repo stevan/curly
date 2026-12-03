@@ -6,6 +6,7 @@ import { refuse } from './errors.ts';
 import { AND_ROW, COMMA_ROW, CUT_WORDS, HELD_PACKAGES, NAMED_UNARY_ROW, NAMES, NAME_MAX_LENGTH, OPERATORS, PERL_KEYWORDS, PERL_WORDS, PRAGMAS, PRECEDENCE, REPRESENTATIONS, TERNARY_ROW, infixOp, isLabel, isVersionString, prefixOp, stepOp } from './names.ts';
 import type { Index, Key, Piece, Token } from './lexer.ts';
 import { compileRegex } from './regex.ts';
+import type { Regex } from './regex.ts';
 import { compileTrans } from './trans.ts';
 import type { Arm, ArrayVar, Attribute, CallRef, Chain, Class, Deref, Elem, Expr, Field, HashOp, Label, Param, Pos, Program, Role, Sderef, Stmt, Sub, Var } from './ast.ts';
 
@@ -925,6 +926,81 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
     // (D330), marked with the word that left it out.
     const topic = (head: Token): Var => ({ kind: 'var', name: '_', pos: head.pos, implicit: head.kind === 'match' ? 'a pattern alone' : head.kind === 'trans' ? `${head.word} alone` : `${head.text} with no argument` });
 
+    // `split` (step 20b; D356, D357, D359), the word just read: its pattern,
+    // written out, or a string; then the string to split and a limit, in
+    // brackets or without. `split /.../` splits `$_`, and `split` alone is
+    // awk's way, of `$_` (D330).
+    const splitOf = (head: Token): Expr => {
+        const bracket = peek().kind === '(' ? next() : undefined;
+        const first = peek();
+        const over = (t: Token): boolean => (bracket !== undefined ? t.kind === ')' : ends(t) || t.kind === ')' || t.kind === ']' || t.kind === '}' || t.kind === 'eof' || isModifier(t));
+        const AWK = (): Regex => compileRegex('\\s+', head.pos, '', head.pos, true);
+        let regex: Regex;
+        let awk = false;
+        let alone = false;
+        if (over(first)) {
+            regex = AWK();
+            awk = true;
+            alone = true;
+        } else if (first.kind === 'match') {
+            next();
+            if (first.flags.includes('g')) refuse("/g on split's pattern: perl warns that it is meaningless there", first.flagsPos);
+            regex = compileRegex(first.body, first.bodyPos, first.flags, first.flagsPos, true);
+        } else if (first.kind === 'str' && first.pieces === undefined) {
+            next();
+            // One space is awk's way, however written (T893); a string none
+            // of whose characters a pattern reads is the pattern of them;
+            // any other is refused, perl taking it for a pattern (D356,
+            // E24-split-dot).
+            const v = first.value;
+            const meta = [...v].find(c => '\\^$.|?*+()[{'.includes(c));
+            if (v === ' ') {
+                regex = AWK();
+                awk = true;
+            } else if (meta !== undefined) {
+                return refuse(`a string as split's pattern with '${meta}' in it: perl reads the string as a pattern, where '${meta}' means something (D356, E24-split-dot); write the pattern, /.../`, first.pos);
+            } else {
+                const literal = [...v].map(c => (/^[A-Za-z0-9_]$/.test(c) ? c : `\\x{${c.codePointAt(0)!.toString(16)}}`)).join('');
+                regex = compileRegex(literal, first.pos, '', first.pos, true);
+            }
+        } else {
+            return refuse("split's pattern is written out, /.../ or m{...}, or is a string: anything else is a pattern made as the program runs, which is cut (D229, D356)", first.pos);
+        }
+        let subject: Expr | undefined;
+        let limit: Expr | undefined;
+        // perl takes a pattern or a string with more after it for one
+        // expression, a pattern made as the program runs: `split "," . "",
+        // $s` splits $s on what the concatenation gives.
+        const after = peek();
+        if (!alone && after.kind !== ',' && !over(after)) {
+            refuse(`${show(after)} after split's pattern: perl takes the pattern and what follows it for one expression, a pattern made as the program runs (D229, D356); a comma, then the string`, after.pos);
+        }
+        if (!alone) {
+            const outer = inList;
+            inList = true;
+            if (peek().kind === ',') {
+                next();
+                subject = expression(COMMA_ROW);
+                if (peek().kind === ',') {
+                    next();
+                    limit = expression(COMMA_ROW);
+                    if (peek().kind === ',') refuse('a fourth argument of split: perl does not compile it, "Too many arguments for split"', peek().pos);
+                }
+            }
+            inList = outer;
+            const t = peek();
+            if (bracket === undefined && t.kind === 'op' && (infixOp(t.text)?.row ?? 0) > COMMA_ROW) {
+                refuse(`'${t.text}' after split's arguments takes them for its left side, to perl: bracket them, split(...)`, t.pos);
+            }
+        }
+        if (bracket !== undefined) {
+            const close = next();
+            if (close.kind !== ')') unexpected(close, "')'");
+        }
+        const topicOf: Var = { kind: 'var', name: '_', pos: head.pos, implicit: alone ? 'split with no argument' : 'split with no string' };
+        return { kind: 'split', regex, awk, subject: subject ?? topicOf, ...(limit !== undefined ? { limit } : {}), pos: head.pos };
+    };
+
     // A transliteration (step 20a): its lists made a table, and what it is
     // given held to what it does with it (D354, D355).
     const transOf = (subject: Expr, t: Token & { kind: 'trans' }, op: string): Expr => {
@@ -1144,6 +1220,8 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
         const t = next();
         // `tr/.../.../` alone is of `$_` (step 20a, D330).
         if (t.kind === 'trans') return transOf(topic(t), t, '=~');
+        // `split` (step 20b).
+        if (t.kind === 'word' && NAMES.get(t.text)?.kind === 'split') return splitOf(t);
         // A pattern alone matches `$_` (D330, amending D234 and D85).
         if (t.kind === 'match') {
             const regex = compileRegex(t.body, t.bodyPos, t.flags, t.flagsPos);
@@ -1578,7 +1656,20 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
                     // the list's.)
                     const { bracketed: _, ...one } = left;
                     const targets: readonly Expr[] = left.kind === 'list' ? left.items : [one as Expr];
-                    const value = expression(infix.row + 1);
+                    let value = expression(infix.row + 1);
+                    // perl gives a split that is the whole of the right side,
+                    // assigned to scalars alone, one more than their number
+                    // for its limit when it has none, or a written 0 (T891,
+                    // T919).
+                    const scalars = targets.every(x => x.kind === 'var' || x.kind === 'my' || x.kind === 'elem' || x.kind === 'chain' || x.kind === 'sderef' || (x.kind === 'constant' && x.name === 'undef'));
+                    // (In any number of brackets, which make a list of one.)
+                    const unseen = (v: Expr): Expr | undefined => {
+                        if (v.kind === 'split') return v.limit === undefined || (v.limit.kind === 'int' && v.limit.value === 0n) ? { ...v, unseen: targets.length + 1 } : undefined;
+                        if (v.kind !== 'list' || v.items.length !== 1) return undefined;
+                        const inner = unseen(v.items[0]!);
+                        return inner === undefined ? undefined : { ...v, items: [inner] };
+                    };
+                    if (scalars) value = unseen(value) ?? value;
                     left = left.kind === 'list' && left.my ? { kind: 'listassign', targets, my: true, value, pos: t.pos } : { kind: 'listassign', targets, value, pos: t.pos };
                     continue;
                 }

@@ -3342,6 +3342,29 @@ program sees the difference, but on an element of an array a `foreach` is
 over it is D80's fault. (5) The count is a walk of the old string of its
 own, before the new string is made: nothing a program sees.
 
+**D363. What the build of 20b chose where D356, D357 and D359 left
+room.** *(The builder's defaults, 2026-12-03, building 20b at Stevan's
+word; each his to overturn.)* (1) After `split`'s pattern stands a comma
+or the end, and nothing else: to perl the first argument is an
+expression, and `split "," . "", $s` splits on what the concatenation
+makes as the program runs, where reading the string alone split `$_`
+and joined its count (T939, found writing 20b's refusals; never WRONG in
+a program, the build refusing it before any ran). (2) A limit "written
+out" is an integer literal, in any base, or `-` and a literal that is not
+0; a string, a float or anything else made of constants is refused there
+("write the number"), which D357 had as a fault for what is not an Int:
+the refusal comes first, perl folding each, and the fault stays for a
+limit that is a variable. (3) A sub that gives back a `split`, alone or
+as an arm of `? :` or after `|| && //`, gives a list: its fields to a
+caller that wants a list, how many to one that wants one value; given
+back with a pattern that captures to a caller that wants one value, it
+is the fault D359's refusal is for, where it can only be known as the
+program runs. (4) A string as the pattern is matched character for
+character, so that `split "}"` and `split "]"`, which perl takes as
+themselves, are not the pattern's refusals; the empty string is `//`.
+(5) `split` reads `$_` with the words "split with no string" when a
+pattern is written and "split with no argument" when it stands alone.
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

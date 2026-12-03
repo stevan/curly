@@ -748,3 +748,18 @@ LOUD, 14 refused by other decisions; **1,667 SAME, 198 LOUD, 259 REFUSED,
 4 UNJUDGED, no WRONG**. One of them showed that D361's words claimed perl
 warns of a `tr///r` alone after an assignment, where perl is silent; the
 words were mended (D362).
+
+## Step 20b: split (2026-12-03)
+
+Built at Stevan's word after 20a (`PLAN.md`, "20b, as built"; D356,
+D357, D359, D363). `split` with a pattern written out, awk's `' '`, a
+string no pattern reads, `//`, `^` alone as `/^/m`, an Int limit, perl's
+unseen limit of a list assignment, its count where one value is wanted
+and from a sub; `runtime/split.c`, perl's walk on step 19's matcher. The
+build found a WRONG of its own before it was committed (the unseen limit
+missed through brackets) and T939 (`split "," . "", $s`, refused). 46
+golden tests (t/8900 to t/8921 and t/8940 to t/8961) and 3 from
+`t/models/split.py` over step 19's model of the matcher (480 cases); 30
+breakages, two not caught at first and closed (one by t/8921, from 3,000
+generated splits). The census: 29 probes moved, 19 SAME; **1,686 SAME,
+199 LOUD, 239 REFUSED, 4 UNJUDGED, no WRONG**.
