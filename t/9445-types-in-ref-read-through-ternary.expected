@@ -1,0 +1,2 @@
+t/9445-types-in-ref-read-through-ternary.pl:6:11: $x is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int (D368)
+exit: 1

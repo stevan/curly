@@ -1,0 +1,3 @@
+2
+fault: type: an element of an Int array was given a Num at t/9470-types-in-fault-element-add.pl line 8.
+exit: 1

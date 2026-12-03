@@ -1,0 +1,3 @@
+2
+fault: type: an element of an Int array was given a Str at t/9477-types-in-fault-slurpy.pl line 9.
+exit: 1

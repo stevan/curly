@@ -667,6 +667,21 @@ const typeTest = (names: Resolution, fn: number, value: string, t: Test): string
     const cls = info === undefined ? 'rt_undef()' : slotOfId(names, fn, t.role ? info.roleSlot : info.slot);
     return `rt_type_test(cx, ${value}, ${mask}, ${cls}, ${t.cls === undefined ? 0 : t.role ? 2 : 1}, ${cString(t.shown)}, ${cString(t.what)}, ${t.proven ? 1 : 0});`;
 };
+// Step 25b (D374): a typed array's or hash's block given its stamp, the
+// tags its elements may have and for a class's or a role's name the class,
+// as the block is made (T959). `stamped` holds this to types.ts as `tested`
+// holds the tests: a typed container with no stamp is one nothing guards.
+const stamped = new WeakSet<object>();
+const stamp = (names: Resolution, fn: number, id: number, at: string): string[] => {
+    const t = names.types?.stamps.get(id);
+    if (t === undefined) return [];
+    stamped.add(t);
+    const mask = t.mask.length ? t.mask.map(m => `(1u << RT_TAG_${m})`).join(' | ') : '0u';
+    const info = t.cls === undefined ? undefined : names.classes[t.cls]!;
+    const cls = info === undefined ? 'rt_undef()' : slotOfId(names, fn, t.role ? info.roleSlot : info.slot);
+    return [`rt_stamp(cx, ${at}, ${mask}, ${cls}, ${t.cls === undefined ? 0 : t.role ? 2 : 1});`];
+};
+
 // Where a declaration's value is, in the function that declares it.
 const declValue = (names: Resolution, d: Expr): string => {
     const id = names.of.get(d)!;
@@ -739,7 +754,7 @@ const genExprOf = (e: Expr, b: Code, want: Want = 'scalar'): C => {
     // `my @a`: a new array each time the `my` is reached; the file's are
     // made as the program starts (T156).
     case 'myarray':
-        if (!isFile(b, e)) b.vars.push(`${variable(b, e)} = ${e.hash ? `rt_hash_new(cx); // my %${e.name}` : `rt_array_new(cx); // my @${e.name}`}`);
+        if (!isFile(b, e)) b.vars.push(`${variable(b, e)} = ${e.hash ? `rt_hash_new(cx); // my %${e.name}` : `rt_array_new(cx); // my @${e.name}`}`, ...stamp(b.names, b.fn, b.names.of.get(e)!, variable(b, e)));
         if (!isFile(b, e)) b.out.declared?.push(variable(b, e));
         return { c: variable(b, e), place: true };
     // Where one value is wanted, an array is its count, at once (T21),
@@ -1746,7 +1761,10 @@ const genSub = (s: Sub, fn: number, strings: string[], names: Resolution): strin
             // Filled now, at its turn, from where the arguments are (T191).
             if (p.rest !== undefined) {
                 const rest = `f[${names.slots[names.of.get(p.rest)!]}]`;
+                // (A typed one is stamped and then filled, each argument
+                // held to it as it is stored: step 25b, D380.)
                 lines.push(p.hash ? `${rest} = rt_hash_new(cx); // %${p.rest.name}` : `${rest} = rt_array_new(cx); // @${p.rest.name}`,
+                    ...stamp(names, fn, names.of.get(p.rest)!, rest),
                     `${p.hash ? 'rt_slurp_hash' : 'rt_slurp'}(cx, ${rest}, argc, argv, flat, ${n});`);
             }
         } else if (p.op === undefined) {
@@ -1877,10 +1895,10 @@ const genInit = (s: Sub, fn: number, out: Out, lines: string[]): string[] => {
         } else {
             const make = v.hash ? 'rt_hash' : 'rt_array';
             if (field.default === undefined) {
-                lines.push(`${place} = ${make}_new(cx); // ${v.hash ? '%' : '@'}${v.name}`);
+                lines.push(`${place} = ${make}_new(cx); // ${v.hash ? '%' : '@'}${v.name}`, ...stamp(names, fn, names.of.get(v)!, place));
             } else {
                 // The list first, in a temporary, then the container.
-                const list = genListWhole([field.default], line, out, c => [`${place} = ${make}_new(cx);`, `${make}_assign(cx, ${place}, ${c});`]);
+                const list = genListWhole([field.default], line, out, c => [`${place} = ${make}_new(cx);`, ...stamp(names, fn, names.of.get(v)!, place), `${make}_assign(cx, ${place}, ${c});`]);
                 lines.push('{', ...indent(list.code), '}');
             }
         }
@@ -1975,6 +1993,7 @@ const untested = (names: Resolution): string[] => {
     for (const [e, tests] of t.after) if (!tested.has(e)) throw new Error(`a type's test was not generated: ${tests[0]!.test.what} at line ${e.pos.line}`);
     for (const [d, test] of t.decls) if (!tested.has(d)) throw new Error(`a type's test was not generated: ${test.what} at line ${d.pos.line}`);
     for (const [s, test] of t.returns) if (!tested.has(s)) throw new Error(`a type's test was not generated: what ${test.what} returns`);
+    for (const test of t.stamps.values()) if (!stamped.has(test)) throw new Error(`a typed container was not stamped: ${test.what}`);
     return [];
 };
 
@@ -2058,6 +2077,9 @@ export const generate = (program: Program, names: Resolution, file: string): str
         ...(names.classes.length ? ['    rt_core(cx);'] : []),
         ...roles,
         ...made,
+        // The file's typed arrays and hashes, stamped before anything of
+        // the program runs (step 25b, T959), a class being there by now.
+        ...names.names.flatMap((_, id) => (names.owner[id] === 0 && names.slots[id]! < names.file && isFileSlot(names, id) ? indent(stamp(names, 0, id, `f[${names.slots[id]}]`)) : [])),
         '    cx->shared = f;',
         ...indent(body),
         '    rt_leave(cx, &frame);',

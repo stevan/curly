@@ -1,0 +1,2 @@
+fault: type: an element of an Int array was given a Str at t/9486-types-in-fault-before-its-my.pl line 8.
+exit: 1

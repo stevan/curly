@@ -1,0 +1,2 @@
+t/9434-types-in-ref-list-item.pl:4:17: an element of @a is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+exit: 1

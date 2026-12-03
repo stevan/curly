@@ -1,0 +1,2 @@
+t/9437-types-in-ref-unshift.pl:5:13: an element of @a is Num, and this is a Bool: a Bool is no Str and no Int here (D366); say which it is to be, ? 1 : 0 (D368)
+exit: 1

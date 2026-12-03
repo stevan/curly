@@ -463,7 +463,8 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
                 const after = peek();
                 if (after.kind === 'op' && (after.text === '=' || after.text === '//=' || after.text === '||=')) refuse('a slurpy parameter has no default: perl refuses one', after.pos);
                 if (after.kind !== ')') refuse(`${v.text} takes every argument that is left, so it is the last parameter: perl refuses one after it`, after.pos);
-                params.push(v.name === '' ? { slurpy: true, pos: v.pos } : { slurpy: true, rest: { kind: 'myarray', name: v.name, pos: v.pos }, pos: v.pos });
+                if (type !== undefined && v.name === '') refuse(`the type ${type.name} before a parameter with no name: a type is of a variable`, type.pos);
+                params.push(v.name === '' ? { slurpy: true, pos: v.pos } : { slurpy: true, rest: { kind: 'myarray', name: v.name, pos: v.pos, ...(type ? { type } : {}) }, pos: v.pos });
                 continue;
             }
             // A last parameter that is a hash, `%opts` or `%` alone
@@ -473,7 +474,8 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
                 const after = peek();
                 if (after.kind === 'op' && (after.text === '=' || after.text === '//=' || after.text === '||=')) refuse('a slurpy parameter has no default: perl refuses one', after.pos);
                 if (after.kind !== ')') refuse(`${v.text} takes every argument that is left, so it is the last parameter: perl refuses one after it`, after.pos);
-                params.push(v.name === '' ? { slurpy: true, hash: true, pos: v.pos } : { slurpy: true, hash: true, rest: { kind: 'myarray', name: v.name, hash: true, pos: v.pos }, pos: v.pos });
+                if (type !== undefined && v.name === '') refuse(`the type ${type.name} before a parameter with no name: a type is of a variable`, type.pos);
+                params.push(v.name === '' ? { slurpy: true, hash: true, pos: v.pos } : { slurpy: true, hash: true, rest: { kind: 'myarray', name: v.name, hash: true, pos: v.pos, ...(type ? { type } : {}) }, pos: v.pos });
                 continue;
             }
             if (v.kind !== 'var') return refuse(`a parameter is $name or, last, @name, found ${show(v)}`, v.pos);
@@ -947,15 +949,16 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
         erased.push({ pos: open.pos, length: 1 }, { pos: close.pos, length: 1 });
         return { name: name.text, arg, pos: name.pos };
     };
-    // The type before a variable being declared, if one is written. What
-    // is in a container waits (D372): `my Int @a` is refused by name.
-    const typeBefore = (said: string): TypeAnn | undefined => {
+    // The type before a variable being declared, if one is written:
+    // before a scalar its own (D365), before an array or a hash what
+    // each element may be (step 25b, D374). `scalarOnly`: a place that
+    // declares a scalar and nothing else, a loop's variable.
+    const typeBefore = (said: string, scalarOnly = false): TypeAnn | undefined => {
         if (!isTypeWord(peek())) return undefined;
         const type = typeAnn();
         const v = peek();
         if (v.kind === '(') refuse(`${said} ${type.name} (...): perl's own list of typed variables; here each variable has its type before it, my (${type.name} $a, ${type.name} $b) (D365, T945)`, v.pos);
-        if (v.kind === 'array' || v.kind === 'hash') refuse(`the type ${type.name} before ${v.text}: what is in an array or a hash has no type yet (step 25b, D372); a scalar has one`, type.pos);
-        if (v.kind !== 'var') refuse(`after the type ${type.name} comes the scalar variable it is the type of, found ${show(v)}`, v.pos);
+        if (scalarOnly ? v.kind !== 'var' : v.kind !== 'var' && v.kind !== 'array' && v.kind !== 'hash') refuse(`after the type ${type.name} comes the variable it is the type of, found ${show(v)}`, v.pos);
         return type;
     };
     // `returns T`, after a signature or after the name of a sub that has
@@ -1565,8 +1568,8 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
         if (t.kind === 'word' && NAMES.get(t.text)?.kind === 'my') {
             const type = typeBefore('my');
             const v = next();
-            if (v.kind === 'array') return { kind: 'myarray', name: v.name, pos: t.pos };
-            if (v.kind === 'hash') return { kind: 'myarray', name: v.name, hash: true, pos: t.pos };
+            if (v.kind === 'array') return { kind: 'myarray', name: v.name, pos: t.pos, ...(type ? { type } : {}) };
+            if (v.kind === 'hash') return { kind: 'myarray', name: v.name, hash: true, pos: t.pos, ...(type ? { type } : {}) };
             // `my ($x, undef, @rest)`: each a declaration, or a value to
             // skip.
             if (v.kind === '(') {
@@ -1575,8 +1578,8 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
                     const itemType = typeBefore('my');
                     const d = next();
                     if (d.kind === 'var' && peek().kind !== '[' && peek().kind !== '{') items.push({ kind: 'my', name: own(d), pos: d.pos, ...(itemType ? { type: itemType } : {}) });
-                    else if (d.kind === 'array') items.push({ kind: 'myarray', name: d.name, pos: d.pos });
-                    else if (d.kind === 'hash') items.push({ kind: 'myarray', name: d.name, hash: true, pos: d.pos });
+                    else if (d.kind === 'array') items.push({ kind: 'myarray', name: d.name, pos: d.pos, ...(itemType ? { type: itemType } : {}) });
+                    else if (d.kind === 'hash') items.push({ kind: 'myarray', name: d.name, hash: true, pos: d.pos, ...(itemType ? { type: itemType } : {}) });
                     else if (d.kind === 'word' && d.text === 'undef') items.push({ kind: 'constant', name: 'undef', pos: d.pos });
                     else return refuse(`in my (...), expected a variable, an array, a hash or undef, found ${show(d)}`, d.pos);
                     if (peek().kind === ',') next();
@@ -2251,7 +2254,7 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
         const open = next();
         // `for my $x (LIST) { }`, a loop over a list (step 9b).
         if (name?.kind === 'for' && open.kind === 'word' && NAMES.get(open.text)?.kind === 'my') {
-            const type = typeBefore(`${head.text} my`);
+            const type = typeBefore(`${head.text} my`, true);
             const v = next();
             if (v.kind === '(') refuse(`${head.text} my (...) takes a list several values at a time, which is not in the language`, v.pos);
             if (v.kind !== 'var') return refuse(`after '${head.text} my', expected a variable, found ${show(v)}`, v.pos);
@@ -2758,7 +2761,7 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
         if (v.name === '' ) return refuse('a field has a name', v.pos);
         if (v.kind === 'var') own(v);
         if (v.name === 'self') refuse(`field ${v.text}: perl hides the object behind it, in silence (D178, T430); choose another name`, v.pos);
-        const variable = v.kind === 'var' ? { kind: 'my' as const, name: v.name, pos: v.pos, ...(type ? { type } : {}) } : v.kind === 'hash' ? { kind: 'myarray' as const, name: v.name, hash: true as const, pos: v.pos } : { kind: 'myarray' as const, name: v.name, pos: v.pos };
+        const variable = v.kind === 'var' ? { kind: 'my' as const, name: v.name, pos: v.pos, ...(type ? { type } : {}) } : v.kind === 'hash' ? { kind: 'myarray' as const, name: v.name, hash: true as const, pos: v.pos, ...(type ? { type } : {}) } : { kind: 'myarray' as const, name: v.name, pos: v.pos, ...(type ? { type } : {}) };
         let param: Attribute | undefined;
         let reader: Attribute | undefined;
         let writer: Attribute | undefined;

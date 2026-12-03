@@ -30,6 +30,15 @@
 //   a store through an undef one     the variable, where the container
 //                                    is made in it (T956)
 //
+// A container is another matter (step 25b; D374 to D380). It is written
+// through any reference to it, so its writes are not in the tree to be
+// found: it carries a stamp, what its elements may be, which the runtime
+// holds every store to. This pass says which declarations have one
+// (`stamps`), and refuses, for the programmer and not for soundness, a
+// plain value written where it cannot go (D379). An element is of its
+// type or undef (D375), so a read of one is a `Maybe[T]`; and a read
+// written at a typed place is tested there and not refused (D376).
+//
 // A type is the value's tag (D367), so each test is a mask of tags, or
 // `isa` for a class's name; nothing is converted.
 //
@@ -70,6 +79,10 @@ export type Types = {
     // which is a write no node of the tree is, so the generator tests the
     // variable where the runtime makes the container.
     vivified: ReadonlyMap<number, Test>;
+    // Step 25b (D374): each typed array and hash, by its declaration's
+    // number, and what its elements may be: the stamp its block is given
+    // as it is made.
+    stamps: ReadonlyMap<number, Test>;
 };
 
 const ATOMS: ReadonlyMap<string, Atom> = new Map([['Int', 'int'], ['Num', 'num'], ['Str', 'str'], ['Bool', 'bool'], ['Any', 'any'], ['ArrayRef', 'aref'], ['HashRef', 'href'], ['CodeRef', 'code']]);
@@ -94,7 +107,7 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
             return { k: 'maybe', of: resolveType(a.arg, true) };
         }
         if (a.arg !== undefined) {
-            return refuse(TYPE_NAMES.has(a.name) ? `${a.name}[${a.arg.name}]: what is in a container has no type yet (step 25b, D372); ${a.name} alone says what it is` : `${a.name}[...]: Maybe alone takes a type in brackets (D366)`, a.pos);
+            return refuse(TYPE_NAMES.has(a.name) ? `${a.name}[${a.arg.name}]: what a reference's container holds has no type yet (step 25b-ii, D377); ${a.name} alone says what it is` : `${a.name}[...]: Maybe alone takes a type in brackets (D366)`, a.pos);
         }
         const k = ATOMS.get(a.name);
         if (k !== undefined) return atom(k);
@@ -185,6 +198,48 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         if (type.k !== 'any') declared.set(id, type);
     }
 
+    // Each typed array and hash, by its number, and its elements' type
+    // (D374). `Maybe[T]` says nothing there that `T` does not: an element
+    // is of its type or undef (D375). `Any` is no stamp at all.
+    const elements = new Map<number, Type>();
+    for (const [node, id] of names.of) {
+        if (node.kind !== 'myarray' || node.type === undefined) continue;
+        const said = `${node.hash ? '%' : '@'}${node.name}`;
+        if (node.type.name === 'Maybe') refuse(`my Maybe[...] ${said}: an element of a typed ${node.hash ? 'hash' : 'array'} is of its type or undef already (D375); write the type alone`, node.type.pos);
+        const type = resolveType(node.type);
+        if (type.k !== 'any') elements.set(id, type);
+    }
+    const container = (id: number): string => `${names.isHash[id] ? '%' : '@'}${names.names[id]}`;
+    // The typed container a node names, if it names one: an element, a
+    // builtin on an array or a hash, the container itself.
+    const typedIn = (e: Expr): { id: number; type: Type } | undefined => {
+        if (e.kind !== 'elem' && e.kind !== 'array' && e.kind !== 'myarray' && !((e.kind === 'arrayop' || e.kind === 'hashop') && e.deref === undefined && (e.kind !== 'hashop' || e.chain === undefined))) return undefined;
+        const id = names.of.get(e);
+        const type = id === undefined ? undefined : elements.get(id);
+        return type === undefined ? undefined : { id: id!, type };
+    };
+    // A read of an element, written where it stands with nothing round it
+    // (D376): `$a[$i]`, `pop @a`, `shift @a`, `delete $h{$k}`.
+    const direct = (in_: Expr): boolean => {
+        const e = behind(in_);
+        return typedIn(e) !== undefined && (e.kind === 'elem' || (e.kind === 'arrayop' && (e.op === 'pop' || e.op === 'shift')) || (e.kind === 'hashop' && e.op === 'delete' && e.keys === undefined));
+    };
+    // A value reaching a typed place: D368's three judgements, but that a
+    // direct read of an element, a `Maybe[T]`, is tested at a `T` and not
+    // refused (D376). Through `?:` or `||` it is a Maybe like any other
+    // (T958).
+    const reaches = (e: Expr, s: Type, t: Type, what: string, at: Pos): boolean => {
+        if (direct(e) && s.k === 'maybe' && !sub(s, t)) { judge(s.of, t, what, at); return false; }
+        return judge(s, t, what, at);
+    };
+    // A plain value written into a typed container where it cannot go
+    // (D379): refused, for the programmer; the runtime tests every store.
+    const stored = (e: Expr, s: Type, into: { id: number; type: Type }): void => {
+        // (Undef is in every container's type, D375.)
+        judge(s.k === 'undef' ? atom('none') : s.k === 'maybe' ? s.of : s, into.type, `an element of ${container(into.id)}`, e.pos);
+    };
+    const plainItem = (x: Expr): boolean => x.kind === 'int' || x.kind === 'num' || x.kind === 'str' || x.kind === 'interp' || x.kind === 'var' || x.kind === 'constant';
+
     const fnOf = new Map<Sub, number>(names.subs.map((s, k) => [s, k + 1]));
     type Ctx = { fn: number; root?: number; returns?: Type; sub?: Sub };
 
@@ -258,7 +313,7 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         if (b.kind === 'list' || b.kind === 'array' || b.kind === 'slice' || (b.kind === 'deref' && !b.last)) {
             refuse(`${said} returns ${show(ctx.returns!)}, one value, and this is a list (D368): where a list is wanted perl gives back every value of it`, e.pos);
         }
-        judge(s, ctx.returns!, `what ${said} returns`, e.pos);
+        reaches(e, s, ctx.returns!, `what ${said} returns`, e.pos);
     };
     // The type each expression that is a statement was given, for a sub's
     // last.
@@ -343,15 +398,28 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
             const target = e.target;
             const given = typeOf(e.value, ctx);
             const t = typedVar(target);
+            const op = e.op === '=' ? undefined : e.op.slice(0, -1);
             if (t === undefined) {
-                if (target.kind !== 'var' && target.kind !== 'my') typeOf(target, ctx);
+                // A typed container's element, or the whole of it, assigned
+                // a plain value (D379).
+                const c = typedIn(target);
+                if (target.kind !== 'var' && target.kind !== 'my' && target.kind !== 'array' && target.kind !== 'myarray') typeOf(target, ctx);
+                if (c !== undefined && target.kind === 'elem') {
+                    stored(e.value, op === undefined ? given : row(RESULTS.get(`infix ${op}`), [maybe(c.type), given]), c);
+                } else if (c !== undefined && op === undefined) {
+                    const from = behind(e.value);
+                    const items = from.kind === 'list' ? from.items : [from];
+                    // A hash's values are every second item, when each
+                    // item before is one value.
+                    const hash = names.isHash[c.id] === true;
+                    if (!hash || items.every(plainItem)) items.forEach((item, k) => { if (plainItem(item) && (!hash || k % 2 === 1)) stored(item, typeOfPlain(item, ctx), c); });
+                }
                 return e.op === '=' ? given : ANY;
             }
-            const op = e.op === '=' ? undefined : e.op.slice(0, -1);
             // `$v OP= e` is `$v = $v OP e` (T950).
             const made = op === undefined ? given : row(RESULTS.get(`infix ${op}`), [t.type, given]);
             const what = sigil(t.id);
-            mark(e, target, testOf(t.type, what, judge(made, t.type, what, e.pos)));
+            mark(e, target, testOf(t.type, what, op === undefined ? reaches(e.value, made, t.type, what, e.pos) : judge(made, t.type, what, e.pos)));
             return t.type;
         }
         case 'step': {
@@ -397,7 +465,7 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
                 // (An undef or a false given to a `//=` or `||=` parameter
                 // is its default's.)
                 const t = p.my === undefined || p.slurpy || p.op === '//=' || p.op === '||=' ? undefined : typedVar(p.my);
-                if (t !== undefined) judge(args[k]!, t.type, `the parameter ${sigil(t.id)} of ${called.name}`, e.args[k]!.pos);
+                if (t !== undefined) reaches(e.args[k]!, args[k]!, t.type, `the parameter ${sigil(t.id)} of ${called.name}`, e.args[k]!.pos);
             }
             return called.returns === undefined ? ANY : resolveType(called.returns);
         }
@@ -407,7 +475,11 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         }
         case 'arrayop': {
             if (e.deref !== undefined) typeOf(e.deref, ctx);
-            each(e.args);
+            const args = each(e.args);
+            const c = typedIn(e);
+            if (c !== undefined && (e.op === 'push' || e.op === 'unshift')) e.args.forEach((a, k) => { if (plainItem(a)) stored(a, args[k]!, c); });
+            // What `pop` and `shift` give is an element, or undef of none.
+            if (c !== undefined && (e.op === 'pop' || e.op === 'shift')) return maybe(c.type);
             return row(RESULTS.get(`array ${e.op}`), []);
         }
         case 'hashop': {
@@ -415,12 +487,19 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
             each(e.keys ?? []);
             if (e.chain !== undefined) typeOf(e.chain, ctx);
             if (e.deref !== undefined) typeOf(e.deref, ctx);
+            const c = typedIn(e);
+            if (c !== undefined && e.op === 'delete' && e.keys === undefined) return maybe(c.type);
             return row(RESULTS.get(`hash ${e.op}`), []);
         }
         case 'lastindex': return atom('int');
         case 'array': case 'myarray': case 'subref': case 'cursub': case 'curclass': case 'stdineof': case 'group':
             return e.kind === 'subref' || e.kind === 'cursub' ? atom('code') : e.kind === 'curclass' ? atom('str') : ANY;
-        case 'elem': typeOf(e.index, ctx); return ANY;
+        // An element of a typed container is of its type or undef (D375).
+        case 'elem': {
+            typeOf(e.index, ctx);
+            const c = typedIn(e);
+            return c === undefined ? ANY : maybe(c.type);
+        }
         case 'list': {
             // `my (Int $a, Str $b);`, nothing assigned: each is undef.
             each(e.items);
@@ -496,7 +575,7 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         const e = behind(in_);
         if (e.kind === 'binary') { const op = infixOp(e.op); return op !== undefined && op.when === undefined && op.range !== true && op.list !== true; }
         return e.kind === 'int' || e.kind === 'num' || e.kind === 'str' || e.kind === 'interp' || e.kind === 'constant' || e.kind === 'var'
-            || e.kind === 'anon' || e.kind === 'anonsub' || e.kind === 'subref' || e.kind === 'new' || e.kind === 'isa' || e.kind === 'unary';
+            || e.kind === 'elem' || (e.kind === 'arrayop' && (e.op === 'pop' || e.op === 'shift')) || e.kind === 'anon' || e.kind === 'anonsub' || e.kind === 'subref' || e.kind === 'new' || e.kind === 'isa' || e.kind === 'unary';
     };
     // A plain item of a written list, read again for its type alone: a
     // literal or a variable, which has no parts.
@@ -507,6 +586,10 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
     const changed = (e: Expr, subject: Expr, said: string): void => {
         const place = behind(subject);
         const t = typedVar(place.kind === 'assign' ? place.target : place);
+        // (Of an element of a typed container: the string must be one its
+        // elements may be.)
+        const c = place.kind === 'elem' ? typedIn(place) : undefined;
+        if (c !== undefined) stored(e, atom('str'), c);
         if (t === undefined) return;
         const what = sigil(t.id);
         if (!sub(atom('str'), t.type)) refuse(`${said} of ${what}, which is ${show(t.type)}: it stores a string there, whatever was there before (T955, D368)`, e.pos);
@@ -515,5 +598,6 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
 
     walkBody(program.body, { fn: 0 });
     const vivified = new Map<number, Test>([...declared].map(([id, type]) => [id, testOf(type, sigil(id), false)]));
-    return { ...names, types: { after, decls, returns, vivified } };
+    const stamps = new Map<number, Test>([...elements].map(([id, type]) => [id, testOf(type, container(id), false)]));
+    return { ...names, types: { after, decls, returns, vivified, stamps } };
 };

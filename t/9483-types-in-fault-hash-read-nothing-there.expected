@@ -1,0 +1,3 @@
+v
+fault: type: $w is Str, and was given undef at t/9483-types-in-fault-hash-read-nothing-there.pl line 7.
+exit: 1

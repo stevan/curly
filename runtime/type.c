@@ -71,3 +71,34 @@ void rt_type_returned(rt_ctx *cx, int want, rt_value r, uint32_t mask, rt_value 
     snprintf(both, sizeof both, "type: %.200s returns %.200s, and gave back %s", what, shown, given);
     rt_fault(cx, both);
 }
+
+// Step 25b (D374 to D380). What a stamp says, for a fault: the type's
+// name, from the tags it has a bit for, or the class's or role's.
+static void stamp_shown(rt_ctx *cx, const rt_array *a, char *into, size_t size) {
+    if (a->holds_of != NULL) {
+        const rt_str *s = alive(cx, a->holds_of->items[CLASS_NAME].as.s);
+        snprintf(into, size, "%.*s", (int)(s->len > 200 ? 200 : s->len), s->bytes);
+        return;
+    }
+    uint32_t m = a->holds & ~((uint32_t)1 << RT_TAG_UNDEF);
+    const uint32_t I = 1u << RT_TAG_INT, N = 1u << RT_TAG_NUM, S = 1u << RT_TAG_STR;
+    snprintf(into, size, "%s", m == I ? "Int" : m == (I | N) ? "Num" : m == (I | N | S) ? "Str" : m == 1u << RT_TAG_BOOL ? "Bool"
+        : m == 1u << RT_TAG_AREF ? "ArrayRef" : m == 1u << RT_TAG_HREF ? "HashRef" : m == (1u << RT_TAG_CODE | 1u << RT_TAG_FN) ? "CodeRef" : "typed");
+}
+
+// A value that a stamped container does not take (D374): a fault, where
+// it was to be stored; and where it was read under the knob (D380),
+// `internal:`, since then some store did not look.
+static void stamp_fault(rt_ctx *cx, const rt_array *a, rt_value v, int read) {
+    char shown[256], given[256], both[768];
+    stamp_shown(cx, a, shown, sizeof shown);
+    type_given(cx, v, given, sizeof given);
+    const char *what = (a->holds_how & 4) ? "a value of" : "an element of";
+    const char *kind = (a->holds_how & 4) ? "hash" : "array";
+    if (read) {
+        snprintf(both, sizeof both, "type: %s %s %.200s %s holds %s, which no store of it was held to", what, (shown[0] == 'A' || shown[0] == 'E' || shown[0] == 'I' || shown[0] == 'O' || shown[0] == 'U') ? "an" : "a", shown, kind, given);
+        rt_internal(cx, both);
+    }
+    snprintf(both, sizeof both, "type: %s %s %.200s %s was given %s", what, (shown[0] == 'A' || shown[0] == 'E' || shown[0] == 'I' || shown[0] == 'O' || shown[0] == 'U') ? "an" : "a", shown, kind, given);
+    rt_fault(cx, both);
+}

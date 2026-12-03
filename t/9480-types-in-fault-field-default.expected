@@ -1,0 +1,3 @@
+before
+fault: type: an element of an Int array was given a Str at t/9480-types-in-fault-field-default.pl line 7.
+exit: 1

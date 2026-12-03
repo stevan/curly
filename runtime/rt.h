@@ -68,6 +68,17 @@ typedef struct rt_array {
     // instance (T829). NULL for every other block. It is set once, as `new`
     // makes the block, and nothing copies it: a copy is a new block.
     struct rt_array *blessed;
+    // What its elements may be (step 25b; D374, D378): the stamp of a
+    // container declared with a type, a bit for each tag an element may
+    // have, undef's among them always (D375), and for a class's or a
+    // role's name the class's or the role's block, asked as `isa` and
+    // `does` ask (`holds_how` 1 and 2; and 4 says the block is a hash,
+    // for a fault's words). All zero for a container with no type, which
+    // is every one a program with no annotation has. Put on as the block
+    // is made and never changed (T959); a copy is a new block with none.
+    uint32_t holds;
+    uint32_t holds_how;
+    struct rt_array *holds_of;
 } rt_array;
 
 // A Str (D24): Unicode characters, held as UTF-8, and never changed once
@@ -743,6 +754,9 @@ void rt_new_args(rt_ctx *cx, const char *cls, int64_t argc, rt_value **argv, rt_
 // own; then the generated constructor runs each `ADJUST`.
 enum { RT_REPR_SCALAR = 1, RT_REPR_ARRAY = 2, RT_REPR_HASH = 3, RT_REPR_CODE = 4 };
 void rt_repr_new(rt_ctx *cx, rt_value *place, rt_value cls, int64_t kind, int64_t argc, rt_value **argv, rt_value *flat);
+
+// Step 25b (D374): a container given its stamp, as it is made.
+void rt_stamp(rt_ctx *cx, rt_value container, uint32_t mask, rt_value cls, int how);
 
 // Step 25a (runtime/type.c): a typed place held to its type, and what a
 // sub with `returns` gives back.

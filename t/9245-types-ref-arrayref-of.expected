@@ -1,2 +1,2 @@
-t/9245-types-ref-arrayref-of.pl:4:4: ArrayRef[Int]: what is in a container has no type yet (step 25b, D372); ArrayRef alone says what it is
+t/9245-types-ref-arrayref-of.pl:4:4: ArrayRef[Int]: what a reference's container holds has no type yet (step 25b-ii, D377); ArrayRef alone says what it is
 exit: 1

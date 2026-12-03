@@ -167,7 +167,7 @@ def importer_flags(path):
 # `returns` and a type: it chooses the files to erase, and the `erasure`
 # check holds it and the parser to each other over every file there is.
 TYPE = r'[A-Z]\w*(?:::\w+)*(?:\[[A-Z][\w:\[\]]*\])?'
-TYPED = re.compile(r'\b(?:my|field)\s+' + TYPE + r'\s+\$|[(,]\s*' + TYPE + r'\s+\$|\breturns\s+' + TYPE + r'\s*\{')
+TYPED = re.compile(r'\b(?:my|field)\s+' + TYPE + r'\s+[$@%]|[(,]\s*' + TYPE + r'\s+[$@%]|\breturns\s+' + TYPE + r'\s*\{')
 ERASED = {}
 
 def module_name(path, inc):
@@ -758,7 +758,10 @@ def counted(code, m):
 def hash_order_shown(path):
     """Where a test shows a hash's order, by the reading rule: a list of
     `line N: what`."""
-    code = strip_strings_and_comments(open(path, encoding='utf-8', errors='replace').read())
+    # (Of an annotated test, its erasure: `my Int %h` declares a hash, as
+    # `my %h` does, and the erasure keeps every line. Step 25b.)
+    text = erased(path).decode('utf-8', errors='replace') if erased(path) is not None else open(path, encoding='utf-8', errors='replace').read()
+    code = strip_strings_and_comments(text)
     found = [f'line {code.count(chr(10), 0, m.start()) + 1}: a string with code in it, which the check can\'t read, without sort'
              for m in re.finditer('"\0"', code)]
     for m in ORDERED.finditer(code):

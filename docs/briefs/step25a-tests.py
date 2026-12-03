@@ -547,15 +547,15 @@ r('unknown-lower-parameter', 'A type is the name of a class or a role when it is
 r('maybe-alone', 'Maybe says a type may be undef, and takes the type.', 'my Maybe $x;', 'Maybe', 'Maybe takes the type it may be, Maybe[Int] (D366)')
 r('maybe-maybe', 'One Maybe says it.', 'my Maybe[Maybe[Int]] $x;', 'Maybe[Int]', 'Maybe[Maybe[...]]: one Maybe says a value may be undef (D366)')
 r('maybe-any', 'Any holds undef already.', 'my Maybe[Any] $x;', 'Maybe', 'Maybe[Any]: Any holds undef already (D366)')
-r('arrayref-of', 'What is in a container waits for 25b (D372).', 'my ArrayRef[Int] $r = [1];', 'ArrayRef', 'ArrayRef[Int]: what is in a container has no type yet (step 25b, D372); ArrayRef alone says what it is')
+r('arrayref-of', 'What is in a container waits for 25b (D372).', 'my ArrayRef[Int] $r = [1];', 'ArrayRef', "ArrayRef[Int]: what a reference's container holds has no type yet (step 25b-ii, D377); ArrayRef alone says what it is")
 r('class-of', 'Maybe alone takes a type in brackets.', CLASS + 'class Box { }\nmy Box[Int] $bx = Box->new;', 'Box[', 'Box[...]: Maybe alone takes a type in brackets (D366)')
-r('array', 'What is in a container waits for 25b (D372).', 'my Int @a = (1);', 'Int', CONTAINER.format('Int', '@a'))
-r('hash', 'What is in a container waits for 25b (D372).', 'my Str %h = (a => "b");', 'Str', CONTAINER.format('Str', '%h'))
-r('slurpy', 'What is in a container waits for 25b (D372).', 'sub f(Int @rest) { return 1; }', 'Int', CONTAINER.format('Int', '@rest'))
-r('field-array', 'What is in a container waits for 25b (D372).', CLASS + 'class C { field Int @items; }', 'Int', CONTAINER.format('Int', '@items'))
+r('array', 'What is in a container waits for 25b (D372).', 'my Int @a = (1);', 'Int', None)   # in since 25b-i (D374): its number is kept, and no test is written
+r('hash', 'What is in a container waits for 25b (D372).', 'my Str %h = (a => "b");', 'Str', None)   # in since 25b-i (D374): its number is kept, and no test is written
+r('slurpy', 'What is in a container waits for 25b (D372).', 'sub f(Int @rest) { return 1; }', 'Int', None)   # in since 25b-i (D374): its number is kept, and no test is written
+r('field-array', 'What is in a container waits for 25b (D372).', CLASS + 'class C { field Int @items; }', 'Int', None)   # in since 25b-i (D374): its number is kept, and no test is written
 r('perl-list-form', 'perl\'s own list of typed variables, my CLASS (...), which runs under perl (T945); each variable has its type here.', CLASS + 'class Point { }\nmy Point ($a1, $b1) = (Point->new, Point->new);', '($a1', "my Point (...): perl's own list of typed variables; here each variable has its type before it, my (Point $a, Point $b) (D365, T945)")
 r('nameless-parameter', 'A type is of a variable.', 'sub f(Int $) { return 1; }', 'Int', 'the type Int before a parameter with no name: a type is of a variable')
-r('type-no-variable', 'After a type comes its variable.', 'my Int = 5;', '=', "after the type Int comes the scalar variable it is the type of, found '='")
+r('type-no-variable', 'After a type comes its variable.', 'my Int = 5;', '=', "after the type Int comes the variable it is the type of, found '='")
 r('over-lines', 'A type is written on one line, so that no newline is inside what is erased (T944).', 'my Maybe[\n    Int] $m;', 'Maybe', 'the type Maybe[...] over more than one line: a type is written on one line, so that erased it leaves every line where it was (D365, T944)')
 r('returns-no-type', 'After returns comes a type.', 'sub f() returns { return 1; }', '{', "after returns comes the type of what the sub gives back, found '{'")
 r('class-named-int', 'A class is not named for a type (D366).', CLASS + 'class Int { }', 'Int', "class Int: Int is a type's name (D366), and my Int $x; would then be the class's to perl and the type's here (T946); choose another name")
@@ -689,6 +689,9 @@ def write(first):
         n += 1
     n = r0
     for name, why, body, at, message, nth in REFUSED:
+        if message is None:
+            n += 1
+            continue
         program = f'# kind: refused\n# {why}\nuse v5.42;\n{body}\n'
         path = f't/{n}-types-ref-{name}'
         open(path + '.pl', 'w', encoding='utf-8').write(program)

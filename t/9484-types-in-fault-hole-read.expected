@@ -1,0 +1,3 @@
+3
+fault: type: $n is Int, and was given undef at t/9484-types-in-fault-hole-read.pl line 7.
+exit: 1

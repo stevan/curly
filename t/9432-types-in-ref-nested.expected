@@ -1,0 +1,2 @@
+t/9432-types-in-ref-nested.pl:4:4: ArrayRef[Int]: what a reference's container holds has no type yet (step 25b-ii, D377); ArrayRef alone says what it is
+exit: 1

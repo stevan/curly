@@ -180,7 +180,8 @@ export type Ref = { kind: 'ref'; of: ArrayVar | Var; pos: Pos; bracketed?: true 
 // because every rule about what an expression names, what is a list and
 // the order things are worked out in is an array's (T218).
 export type ArrayVar = { kind: 'array'; name: string; hash?: true; pos: Pos; bracketed?: true };
-export type MyArray = { kind: 'myarray'; name: string; hash?: true; pos: Pos; bracketed?: true };
+// `type` (step 25b, D374): `my Int @a`, what each element may be.
+export type MyArray = { kind: 'myarray'; name: string; hash?: true; pos: Pos; bracketed?: true; type?: TypeAnn };
 
 // An element, `$name[index]`, of the array `@name`; and `$#name`.
 // With `hash`, `$name{key}`, of the hash `%name`, `index` its key.

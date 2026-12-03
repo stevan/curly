@@ -1,2 +1,0 @@
-t/9250-types-ref-field-array.pl:5:17: the type Int before @items: what is in an array or a hash has no type yet (step 25b, D372); a scalar has one
-exit: 1
