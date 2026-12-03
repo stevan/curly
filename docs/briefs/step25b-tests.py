@@ -244,6 +244,7 @@ r('class-element', 'What is no object of the class (D378).', CLASS + 'class P { 
 r('read-through-ternary', 'A read through ?: is a Maybe like any other (T958).', 'my Int @a = (1);\nmy $c = 1;\nmy Int $x = $c ? $a[5] : 0;', '=', IS.format('$x', 'Int', 'a Maybe[Int]', MAYBE_HINT('Int')), 3)
 r('read-through-or', 'A read through || is a Maybe like any other (T958).', 'my Int @a = (1);\nmy Int $y = $a[5] || $a[6];', '=', IS.format('$y', 'Int', 'a Maybe[Int]', MAYBE_HINT('Int')), 2)
 r('read-wrong-type', 'A read written at a typed place is still held to the type (D376).', 'my Int @a = (1);\nmy Bool $b1 = $a[0];', '=', IS.format('$b1', 'Bool', 'an Int', BOOL_HINT), 2)
+r('delete-wrong-type', 'What delete gives is an element too (D376).', 'my Int %h = (a => 1);\nmy Bool $b1 = delete $h{a};', '=', IS.format('$b1', 'Bool', 'an Int', BOOL_HINT), 3)
 r('read-returned', 'What a sub returns, read from a container of another type (D376).', 'my Str @s = ("a");\nsub f() returns Int {\n    return $s[0];\n}', '$s[0]', IS.format('what f returns', 'Int', 'a Str', STR_HINT))
 r('read-passed', 'An element passed to a parameter of another type (D373, D376).', 'my Str @s = ("a");\nsub f(Int $n) {\n    return $n;\n}\nsay f($s[0]);', '$s[0]', IS.format('the parameter $n of f', 'Int', 'a Str', STR_HINT))
 r('before-its-my', 'A named sub\'s store in a file\'s typed array is held like any other (T959).', 'f();\nmy Int @a;\nsub f {\n    push @a, "x";\n}', '"x"', IS.format(EL.format('@a'), 'Int', 'a Str', STR_HINT))

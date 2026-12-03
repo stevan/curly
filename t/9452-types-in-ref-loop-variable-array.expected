@@ -1,0 +1,2 @@
+t/9452-types-in-ref-loop-variable-array.pl:4:12: after the type Int comes the variable it is the type of, found '@a'
+exit: 1

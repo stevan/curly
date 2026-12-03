@@ -1,2 +1,0 @@
-t/9449-types-in-ref-read-passed.pl:8:7: the parameter $n of f is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
-exit: 1
