@@ -1,0 +1,2 @@
+fault: a hash was changed while a foreach is over it at t/8821-tr-fault-frozen-hash.pl line 6.
+exit: 1

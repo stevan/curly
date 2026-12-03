@@ -4061,8 +4061,99 @@ wants one value is a fault, as for every list-shaped `return`.
 - Not in the language yet: lookaround, possessive quantifiers,
   `(?i)` and the other `(?...)` forms but `(?:...)`, named captures,
   POSIX classes, `\p{...}`, `\h \v \R \N \X \K \G`, `\g` and `\k`, and
-  the flags `a u l n p o xx`; and step 20's `s///`, `split`, `tr` and
-  `qr`.
+  the flags `a u l n p o xx`; and step 20's `s///` and `split`
+  (20b, 20c), and `qr` (20d).
+
+### tr
+
+`tr` changes characters one for one: `$s =~ tr/SEARCH/REPLACEMENT/`
+makes each character of the search list in `$s` the character at the
+same place in the replacement list, and is worth how many it found.
+`y` is another spelling of `tr`. It is not a pattern: the two lists are
+characters, and nothing in them is interpolated.
+
+    my $word = "hello";
+    my $n = ($word =~ tr/a-y/b-z/);     # "ifmmp", 5
+    (my $upper = $word) =~ tr/a-z/A-Z/;  # a copy, changed
+    my $commas = ($line =~ tr/,//);      # a count: nothing changes
+
+**The lists** are characters; a range `a-z`, upward, by code point;
+the escapes a double-quoted string has for characters (`\n`, `\t`,
+`\x41`, `\x{263A}`, `\o{101}`, `\101`, `\0`, `\N{U+41}`); and a
+backslash before any other punctuation, or a blank, is that character:
+`\-`, `\\`, `\/`. A `-` first or last in a list is itself, and only a
+`-` written as itself makes a range, so `\-` and `\x2d` are the
+character. A list is written `tr/.../.../`, or each part in brackets,
+any of the four, with blanks or new lines between: `tr{a-z}{A-Z}`,
+`tr[a-z] [A-Z]`.
+
+**What each character becomes**: the one at its place in the
+replacement; past the replacement's end, the replacement's last
+character again. A character given twice in the search list takes its
+first place. An empty replacement is the search list again, so the
+characters stay as they are and are only counted. The flags change
+that:
+
+- `d` deletes the characters past the replacement's end, and with an
+  empty replacement every character of the search list: `tr/a-zA-Z//cd`
+  keeps the letters alone;
+- `s` makes a run of one character that the table made into one
+  character: `tr/ //s` squeezes blanks; a character `d` deleted does not
+  end a run, and a character the table does not take does;
+- `c` is every character the search list does not hold, which all
+  become the replacement's one character, or are deleted with `d`, or
+  are counted: `tr/a-z/_/c`;
+- `r` leaves its subject as it was and gives the new string: `my $up =
+  $word =~ tr/a-z/A-Z/r;`, `map { tr/a-z/A-Z/r } @words`.
+
+**What it is worth**: how many characters it found, an Int, `0` for
+none (not false, as a match is). Under `r`, the new string, which is a
+string even if nothing changed.
+
+**What it changes** is a place: a scalar variable, an element, by name
+or through references, the scalar through a reference, or one of those
+assigned in brackets, `(my $copy = $s) =~ tr/.../.../;`. Its index or
+key is worked out once, before the tr. A tr that changes stores the
+string it made whether or not a character changed, as perl does, so a
+number becomes the string it prints as: `my $x = 1/3; $x =~ tr/z/y/;`
+leaves the string `0.333333333333333` in `$x`. A count (an empty
+replacement, and neither `d` nor `s`) changes nothing, and may be of any
+one value: `"banana" =~ tr/a//` is 3. Under `r` too, any value.
+
+Without `=~` a tr is of `$_`, which is read-only, as a loop's own
+variable is: so only a count and `r` stand there, `grep { tr/a// }
+@words`. `tr/a-z/A-Z/ for @words;` is refused; write `@words = map {
+tr/a-z/A-Z/r } @words;`.
+
+Refused, each by name:
+
+- in a list, an unescaped `$` or `@` (perl takes it for the character,
+  and a reader for a variable: write `\$`), an escape perl does not know
+  there, the case escapes `\U \L \u \l \Q \E \F` among them, a range
+  downward, and a `-` hard after a range that is not last (`a-c-e`);
+- a replacement longer than the search list, and `d` with a replacement
+  as long, where perl warns;
+- under `c`, a replacement of more than one character, and with `d` one
+  of any length: perl maps each character by its place among those the
+  list does not hold, which nobody means;
+- a table that makes a character below U+0100 one past U+00FF, without
+  `c`: perl 5.42 answers some of those by how it holds the string, which
+  a string here does not have;
+- a written replacement that makes every character itself,
+  `tr/0-9/0-9/`: perl leaves its place alone where every other tr makes
+  it a string; write `tr/0-9//` to count;
+- a tr that changes, with no place on its left, `"abc" =~ tr/a/b/`
+  (perl does not compile it); `!~` with a tr; `**` after one, which
+  binds tighter; a count or an `r` whose value nothing takes, alone as a
+  statement; other delimiters than `/` and the brackets, a `#` between
+  the two parts, and a blank between `tr` and its first delimiter;
+- a tr that changes a variable an earlier part of the same expression
+  names, `say $s . ($s =~ tr/a/b/);`: perl reads `$s` after the change.
+  A change in an earlier part, read in a later one, is fine.
+
+A tr that changes an element of an array or a hash a `foreach` is over
+is the fault `an array was changed while a foreach is over it`, whether
+or not a character changed.
 
 ## Memory
 

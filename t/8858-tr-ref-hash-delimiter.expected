@@ -1,0 +1,2 @@
+t/8858-tr-ref-hash-delimiter.pl:5:7: tr#...: a tr's delimiters are '/' and, around each part, a bracket (D227's rule, T901): tr/.../.../ or tr{...}{...}
+exit: 1

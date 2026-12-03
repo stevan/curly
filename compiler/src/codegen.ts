@@ -33,7 +33,7 @@
 // (D28: nothing is global). After every call the caller's line is stored
 // again (D34).
 import { NAMES, PRAGMAS, REPRESENTATIONS, infixOp, prefixOp, stepOp } from './names.ts';
-import type { ArrayOp, Binder, CallRef, Chain, Class, Deref, Expr, If, Invoke, Match, Pos, Program, Sderef, Sort, Stmt, Sub } from './ast.ts';
+import type { ArrayOp, Binder, CallRef, Chain, Class, Deref, Expr, If, Invoke, Match, Pos, Program, Sderef, Sort, Stmt, Sub, Trans } from './ast.ts';
 import type { ClassInfo, ClassReach } from './resolver.ts';
 import { behind } from './shapes.ts';
 import type { Resolution } from './resolver.ts';
@@ -193,6 +193,16 @@ const regexOf = (e: Match, b: Code): string => {
     const classes = r.classes.length ? r.classes : [0];
     b.strings.push(`static const int32_t re${n}c[] = { ${r.code.join(', ')} }; static const int32_t re${n}k[] = { ${classes.join(', ')} }; static const rt_regex re${n} = { re${n}c, re${n}k, ${r.groups}, ${r.icase ? 1 : 0}, ${r.global ? 1 : 0}, ${r.code.length}, ${r.marks}, ${r.backrefs ? 1 : 0} };`);
     return `re${n}`;
+};
+
+// A transliteration's table (step 20a), a constant at the top of the C
+// file: its ranges, four words each, and what /c and /s say.
+const transOf = (e: Trans, b: Code): string => {
+    const n = b.strings.length + 1;
+    const t = e.table;
+    const ranges = t.ranges.length ? t.ranges : [0];
+    b.strings.push(`static const int32_t tr${n}r[] = { ${ranges.join(', ')} }; static const rt_trans tr${n} = { tr${n}r, ${t.ranges.length / 4}, ${t.complement ? 1 : 0}, ${t.ckind}, ${t.cto}, ${t.squeeze ? 1 : 0} };`);
+    return `tr${n}`;
 };
 
 // ---- lists (D76, D80)
@@ -990,6 +1000,53 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
         b.lines.push(`${p} = ${pointTo(b, genExpr(e.then, b, want))};`, '} else {');
         b.lines.push(`${p} = ${pointTo(b, genExpr(e.else, b, want))};`, '}');
         return { c: `(*${p})`, place: true };
+    }
+    // A transliteration (step 20a; D354, D355, D358). A count or a copy
+    // reads its subject's value. A change works its place out once (T928),
+    // reads it, counts, makes the new string and stores it, changed or not
+    // (T911), and is worth the count. A bracketed assignment is done first,
+    // and its target is the place.
+    case 'trans': {
+        const table = transOf(e, b);
+        if (e.table.mode !== 'change') {
+            const subject = genExpr(e.subject, b);
+            return temp(b, `${e.table.mode === 'count' ? 'rt_trans_count' : 'rt_trans_apply'}(cx, &${table}, ${subject.c})`);
+        }
+        const change = (held: string, store: (now: string) => void): C => {
+            const count = temp(b, `rt_trans_count(cx, &${table}, ${held})`);
+            const now = temp(b, `rt_trans_apply(cx, &${table}, ${held})`);
+            store(now.c);
+            return count;
+        };
+        let target: Expr = e.subject;
+        let value: C | undefined;
+        if (target.kind === 'assign') {
+            if (target.target.kind === 'var' || target.target.kind === 'my') {
+                genExpr(target, b);
+                target = target.target;
+            } else {
+                // `($a[$i] = $x) =~ tr/...//` (only `=`, the parser's rule):
+                // the right side first, then the place, once, as `=` has it.
+                value = genExpr(target.value, b);
+                target = target.target;
+            }
+        }
+        if (target.kind === 'elem' || target.kind === 'chain') {
+            const t = target;
+            const { array, last } = t.kind === 'elem' ? { array: variable(b, t), last: t.index } : (({ container, last }) => ({ array: container, last }))(genChain(t, b, true));
+            const at = made(b, t, array, last);
+            if (value !== undefined) b.lines.push(`${elem(t)}_put(cx, ${array}, ${at}, ${value.c});`);
+            const held = temp(b, `${elem(t)}_get(cx, ${array}, ${at})`);
+            return change(held.c, now => b.lines.push(`${elem(t)}_put(cx, ${array}, ${at}, ${now});`));
+        }
+        if (target.kind === 'sderef') {
+            const cell = genCell(target, b, true);
+            if (value !== undefined) b.lines.push(`RT_CELL(${cell}) = ${value.c};`);
+            const held = temp(b, `RT_CELL(${cell})`);
+            return change(held.c, now => b.lines.push(`RT_CELL(${cell}) = ${now};`));
+        }
+        const v = variable(b, target);
+        return change(v, now => b.lines.push(`${v} = ${now};`));
     }
     // A match where one value is wanted: a boolean (step 19; D235).
     case 'match': {

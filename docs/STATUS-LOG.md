@@ -708,3 +708,43 @@ are about; `modrun.py` gives perl the referee
 (`docs/briefs/fuzz/README.md`, "Imports"). 20,000 programs: 13,662 the
 same as perl, 6,319 refused, 19 faults, none WRONG. It found nothing
 the review had not.
+
+## Step 20: the proposal, its review and its decisions (2026-12-03)
+
+Stevan asked for step 20's proposal after 18d, then for its review, then
+took every recommendation (D351 to D361). The proposal (`PLAN.md`, step
+20) cut the step in 20a `tr`, 20b `split` and 20c `s///`, with `qr`,
+`\Q$x\E` and named captures left for an outlined 20d; `$1` to `$9` and
+`$&` in an `s///` replacement only (D352); `s///e` in, as one expression
+(D353, moving a Cut row of `SURFACE.md`); a place on the left of a change
+(D354); `s///` an expression, counted as a change (D355); `$_` and a
+loop's variable left read-only (D360), which answers what
+`DIFFERENCES.md` called the largest open question of the feel. Writing it
+found T891 to T909 (`split`'s unseen limit in a list assignment, awk's way
+for a string of one space, `split`'s empty-match rule against `/g`'s, the
+place stored once at the end, a match inside `/e` changing `$1`, a `qr`'s
+backreferences renumbered as text). Two readers who did not write it
+reviewed it the same day (`briefs/step20-review/`, T910 to T938): every
+finding stood when the proposer ran it again; among them `tr` on a number
+(perl stores a string changed or not, and an identical table never),
+`s///r` that finds nothing (the value as it is), a sub made in `/e`
+reading `$1` when called, `$1[0]` an element of `@1`, and two bugs of perl
+5.42's, refused (a `tr` across U+0100, `split`'s count with a group given
+back). Models of the proposal held to perl: `s///g` over 20,000 patterns,
+382,468 lines, no difference; `split` 37,970 cases and `tr` 22,000, none
+but perl's own bugs. `claims20.py`, 95 rows, all as said.
+
+## Step 20a: tr (2026-12-03)
+
+Built at Stevan's word the same day (`PLAN.md`, "20a, as built"; D351 to
+D362). `tr` and `y` with `c d s r`; the lists a table of ranges made as the
+program compiles (`compiler/src/trans.ts`), two runtime functions, the
+count and the new string (`runtime/trans.c`); a change worked out once and
+stored always, counted as `++` of its place for D17, D69 and D76. 74
+golden tests (t/8800 to t/8893: 17 `same`, 6 faults, 47 refusals, 4 from
+`t/models/trans.py`, 480 cases), t/5467 now `same`; 41 breakages, each
+caught. The census: the 40 probes that met `tr` first moved, 25 SAME, 1
+LOUD, 14 refused by other decisions; **1,667 SAME, 198 LOUD, 259 REFUSED,
+4 UNJUDGED, no WRONG**. One of them showed that D361's words claimed perl
+warns of a `tr///r` alone after an assignment, where perl is silent; the
+words were mended (D362).

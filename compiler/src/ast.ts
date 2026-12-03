@@ -1,4 +1,5 @@
 import type { Regex } from './regex.ts';
+import type { TransTable } from './trans.ts';
 
 // The syntax tree: the one data structure the passes share (D29). Plain
 // objects with a `kind`, a position on every node, and nothing changed
@@ -44,7 +45,7 @@ export type Binary = { kind: 'binary'; op: string; left: Expr; right: Expr; pos:
 export type Expr = Int | Num | Str | Interp | Constant | Var | My | Assign | Step | Unary | Binary | Ternary | Apply | Invoke
     | ArrayVar | MyArray | Elem | LastIndex | List | Slice | ArrayOp | ListAssign | ListOp | Binder | Sort | HashOp
     | Chain | Anon | Ref | Deref | Sderef | AnonSub | CallRef | SubRef | CurSub
-    | MethCall | ClassCall | New | CurClass | Isa | Readline | StdinEof | Match;
+    | MethCall | ClassCall | New | CurClass | Isa | Readline | StdinEof | Match | Trans;
 
 // Step 17a (D170 to D178, D187). A method call, `EXPR->NAME(ARGS)` or
 // `EXPR->NAME`: the invocant is worked out first, then the arguments, and
@@ -89,6 +90,14 @@ export type StdinEof = { kind: 'stdineof'; pos: Pos; bracketed?: true };
 // and makes copies: it names nothing for the walks. `pos` is the
 // operator's.
 export type Match = { kind: 'match'; subject: Expr; negate?: true; regex: Regex; pos: Pos; bracketed?: true };
+
+// A transliteration (step 20a; D351, D358): `subject =~ tr/.../.../`, or
+// of `$_` alone (D330). `table` is its two lists made a table
+// (compiler/src/trans.ts), whose `mode` says what it is: a count reads its
+// subject, any one value; a copy (`/r`) makes a new string of it; a change
+// stores the new string in its subject, a place or a bracketed assignment
+// of one (D354), and is worth the count (D355). `pos` is the tr's.
+export type Trans = { kind: 'trans'; subject: Expr; table: TransTable; pos: Pos; bracketed?: true };
 
 // A sub with no name, where a value may begin (step 14; D161): `sub
 // (PARAMETERS) { ... }` and `sub { ... }`. Its value is a reference to the

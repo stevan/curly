@@ -783,5 +783,22 @@ typedef struct rt_regex {
 rt_value rt_match(rt_ctx *cx, const rt_regex *re, rt_value subject);
 rt_value rt_match_not(rt_ctx *cx, const rt_regex *re, rt_value subject);
 void rt_match_list(rt_ctx *cx, rt_value list, const rt_regex *re, rt_value subject);
+// ---- step 20a: a transliteration (runtime/trans.c; D351, D358). The
+// table the compiler made of its two lists: `ranges`, four words each, the
+// first and last character, a kind, and for RT_TR_LINEAR the character the
+// first becomes, for RT_TR_CONSTANT the one each becomes; sorted, apart.
+// Under /c the table takes every character no range holds, and does
+// `ckind` and `cto` with it; under /s it squeezes.
+enum { RT_TR_IDENTITY = 0, RT_TR_LINEAR = 1, RT_TR_CONSTANT = 2, RT_TR_DELETE = 3 };
+typedef struct rt_trans {
+    const int32_t *ranges;
+    int32_t count;
+    int32_t complement;
+    int32_t ckind;
+    int32_t cto;
+    int32_t squeeze;
+} rt_trans;
+rt_value rt_trans_count(rt_ctx *cx, const rt_trans *t, rt_value subject);
+rt_value rt_trans_apply(rt_ctx *cx, const rt_trans *t, rt_value subject);
 
 #endif

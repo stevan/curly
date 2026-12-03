@@ -3322,6 +3322,26 @@ words where perl says nothing, and `while (COND) { }` named; mended with
 `1 while COND;` (one more shape of statement, for what `while (COND) { }`
 says as well); leaving the words.
 
+**D362. What the build of 20a chose where D351 to D361 left room.**
+*(The builder's defaults, 2026-12-03, building 20a at Stevan's word;
+each his to overturn.)* (1) A bracketed assignment on the left of a `tr`
+that changes is to a scalar variable or a `my`, with any assigning
+operator, or to an element or the scalar through a reference with `=`
+alone: `($a[0] .= "x") =~ tr/a/b/` is refused, "make the assignment a
+statement of its own first", since the element would otherwise be worked
+out once for the `.=` and again for the `tr` (T928), and the generator
+keeps one way of working an element out. (2) The `my` of `(my $t = $s)
+=~ tr/.../.../` stands where a statement begins, as every `my` does:
+`my $c = (my $u = $t) =~ tr/a/b/;` stays refused by that older rule.
+(3) A `tr///r` alone as a statement after a bracketed assignment, `(my
+$w = $s) =~ tr/a/b/r;`, is refused, nothing taking the new string, with
+words that say perl is silent of it (D361: perl warns only when nothing
+else is done; found by the census, son-audit/y/yl32.pl). (4) A `tr` that
+changes stores the empty string too, where perl returns before it: no
+program sees the difference, but on an element of an array a `foreach` is
+over it is D80's fault. (5) The count is a walk of the old string of its
+own, before the new string is made: nothing a program sees.
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

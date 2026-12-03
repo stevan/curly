@@ -209,6 +209,8 @@ every one under both.
 | `my @w = ("a bc" =~ /(\w+)/g); say scalar(@w), $w[1];` | `2bc` | Same |
 | `say "\x{212A}" =~ /k/i ? 1 : 0;` | `1` | Fault: `a match without regard to case of a string with a character past ASCII` |
 | `my $p = "b"; say "abc" =~ /$p/ ? 1 : 0;` | `1` | Refused |
+| `my $s = "hello"; (my $t = $s) =~ tr/a-z/A-Z/; say "$s $t";` | `hello HELLO` | Same |
+| `my @w = ("ab"); tr/a-z/A-Z/ for @w; say "@w";` | `AB` | Refused |
 
 ## 1. Idioms you will miss
 
@@ -220,7 +222,7 @@ is where the feel changes.
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
 | `use List::Util qw(sum);`, `use POSIX;`, `use Exporter 'import'; our @EXPORT_OK`, `use Test;` giving `ok` unasked | None of perl's own modules, and no `Exporter`: a module is a file of the program's own, it marks what it exports, `sub ok :export (...)`, and the file that uses it lists what it takes, `use Test qw(ok is);`. An import is the file's alone: not a sub of its package, not a method of a class that calls it, not passed on to a file that uses this one; and no sub or method of the file has its name (a guess at how often: the census is single files) | idiom | often | layout, old code | D344, D347, D349, D350 |
-| A loop variable or `$_` is the element itself: `$_ *= 2 for @a;`, `for my $x (@a) { $x *= 2 }`, `chomp` or `s///` on one | Read-only (108 and 58 of the census's programs). `@a = map { $_ * 2 } @a;`, or `for my $i (0 .. $n) { $a[$i] *= 2 }` | idiom | often | loops | D17 |
+| A loop variable or `$_` is the element itself: `$_ *= 2 for @a;`, `for my $x (@a) { $x *= 2 }`, `chomp`, `s///` or `tr/a-z/A-Z/` on one | Read-only (108 and 58 of the census's programs). `@a = map { $_ * 2 } @a;`, `@w = map { tr/a-z/A-Z/r } @w;`, or `for my $i (0 .. $n) { $a[$i] *= 2 }` | idiom | often | loops | D17, D360 |
 | `last` and `next` are expressions: `my $x = ($done and last);`, `say 1 if $ok or next;` | Statements: alone, under `if` or `unless`, or after a statement and `or` or `and`: `$done and last;` is in (D260) | idiom | often | control | D62 † |
 | `my ($x, $y) = @_;`, `my $self = shift;`, `$_[0]` | A sub names its arguments in a signature. With none, `sub f { ... }`, it takes any arguments and sees none (about 900 of the census's programs use `@_`) | idiom | often | subs, old code | D17, D105 |
 | `eval { ... }; if ($@) { ... }` | Cut, for `try` and `catch` (step 15) | idiom | often | errors, old code | D20 |
@@ -311,6 +313,9 @@ someone.
 
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
+| `tr#a#b#`, `y\|a\|b\|`, `tr {a}{b}`: other delimiters for `tr`, or a blank before the first | Refused: `tr/.../.../`, or each part in brackets, `tr{a-z}{A-Z}` (a guess at how often) | habit | rarely | strings | D358 |
+| `($h{$k} .= "!") =~ tr/a-z/A-Z/`, an assigning operator to an element, in brackets, before a `tr` that changes | Refused: the assignment as a statement of its own first; to a scalar variable any operator is in, `($s .= "!") =~ tr/a/b/` | habit | rarely | strings | D362 |
+| `tr/0-9/0-9/`, a replacement that copies the search list, to count | Refused: perl leaves its place as it is, where any other `tr` makes it a string; `tr/0-9//` counts | habit | rarely | strings | D358 |
 | `use open ':std', ':encoding(UTF-8)';` in the main file alone, for the whole program | In every file of the program, above its first `use` of a module, or in none | habit | rarely | printing, layout | D345 † |
 | `$_` left out before an operator, `length == 1`, `defined ? 1 : 0`, `ref eq ""`, or in empty brackets, `lc()`, `say()` | Refused: write the `$_`. Left out where the expression ends it is read, `say for @a`, `map { lc } @w` (a guess at Met) | idiom | rarely | loops | D330 † |
 | A dereference without braces and a blank before its subscript, `@$r [0]`, or through a scalar a reference holds, `@$$r`, `$$$r`, `$$r->[0]` | Refused: hard against, `@$r[0]`; through the scalar, a `my` first | habit | rarely | data, old code | D330 |
@@ -377,6 +382,9 @@ quiet has met few of them.
 
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
+| `tr/$x/y/`, `tr/a/@/`: a `$` or `@` in a `tr` list, which perl takes for the character and a reader for a variable | Refused: `\$`, `\@` | accident | rarely | strings | D358 |
+| `tr/a-z/XY/c`, `tr/a-z/_/cd`, `tr/\xe9/\x{100}/`, `tr/a-c-e//`, `tr/a/xyz/`, `tr/\U...//` | Refused: perl maps by places among the characters the list does not hold, answers by how it holds the string, dies, or warns | accident | rarely | strings | D358 |
+| `$s !~ tr/a/b/`; `$s =~ tr/a/b/r;` or a count alone as a statement | Refused: perl makes the change and turns its count round; a value nothing takes is refused, as any is | accident | rarely | strings | D355 |
 | A `Name.pmc` beside `Name.pm`; a directory `5.42.0` or `x86_64-linux` under `-I`; a file of the program's called `open.pm` or `Strict.pm` there; `-I ./lib`, `-I lib/` | Each refused: perl would load another file than the one meant, or spell its name another way in a message | accident | rarely | layout | D346 |
 | A sub `Point` in package `Geo` beside a class `Geo::Point` or a class `Point` (perl calls the sub for the class's name); `__PACKAGE__->new`; `Name->f` of a package; a sub named `import` | Each refused | accident | rarely | layout, objects | D346 |
 | `__PACKAGE__` at the top of a module that has no package line (perl gives the package of whichever file loaded it first); a role of another file that reads its file's `my` variable, done by a class after other fields (the roles perl loses the variable) | Each refused | accident | rarely | layout, objects | D348 |
@@ -608,9 +616,8 @@ full when its step is, and its rows join the sections above then.
 - **Regexes** (steps 19, 20; 20 cut in three, and `qr` with named
   captures left for a 20d, D351). Perl's syntax and matching order, a
   subset, compiled. No `(?{ })`, no string interpolated as a pattern.
-  Agreed and not built: `tr` with perl's lists, and refused where perl
-  warns, maps by places in a complement, or answers by how it holds the
-  string (D358, 20a); in a replacement, and nowhere else, `$1` to `$9`
+  Built at 20a: `tr` and `y`, in the rows above. Agreed and not built:
+  in a replacement, and nowhere else, `$1` to `$9`
   and `$&` (D352); `s///e` as one expression, `/ee` cut (D353); a place
   on the left of a changing `s///` or `tr` (D354); `s///` an expression,
   and `!~` with it refused (D355); `split ","` and awk's `' '`, and no

@@ -1,0 +1,2 @@
+t/8873-tr-ref-octal-cut-short.pl:5:10: \08: an octal escape that 8 cuts short, and perl warns: write \000
+exit: 1

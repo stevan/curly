@@ -365,7 +365,13 @@ test("the longest of perl's operators is the token, in the language or not (T27)
     assert.deepEqual(lex('$s =~ /a\\/b/i; 1 / 2; $s !~ m{x}').map(t => [t.kind, t.text]),
         [['var', '$s'], ['op', '=~'], ['match', '/a\\/b/i'], [';', ';'], ['int', '1'], ['op', '/'], ['int', '2'], [';', ';'], ['var', '$s'], ['op', '!~'], ['match', 'm{x}'], ['eof', '']]);
     refused('say 1 =~ m!x!;', "m!...: a pattern's delimiters are '/' and, after m, a bracket hard against it (D227, T541): m{...}", 1, 10);
-    refused('$s =~ s/a/b/;', 's/// is not in the language yet (step 20)', 1, 7);
+    refused('$s =~ s/a/b/;', 's/// is not in the language yet (step 20c)', 1, 7);
+    // `tr` and `y` are a token of their own since step 20a: their two lists
+    // as written, for trans.ts to read (D358).
+    assert.deepEqual(lex('$s =~ tr/a-c/A-C/d; $t =~ y{x}\n {y};').map(t => t.kind === 'trans' ? [t.kind, t.word, t.search, t.replacement, t.flags] : [t.kind, t.text]),
+        [['var', '$s'], ['op', '=~'], ['trans', 'tr', 'a-c', 'A-C', 'd'], [';', ';'], ['var', '$t'], ['op', '=~'], ['trans', 'y', 'x', 'y', ''], [';', ';'], ['eof', '']]);
+    refused('$s =~ tr#a#b#;', "tr#...: a tr's delimiters are '/' and, around each part, a bracket (D227's rule, T901): tr/.../.../ or tr{...}{...}", 1, 7);
+    refused('$s =~ tr{a}#b#;', "a '#' between the two parts of a tr: perl takes it for the second part's delimiter when it is hard against the first, and for a comment after a blank (T937); write the second part in brackets", 1, 12);
     refused('say 1 -> 2;', "after '->' comes '[', '{', '(' or a method's name, hard against it: $r->[0], $r->{k}, $f->(...), $o->m", 1, 7);
     refused('say 1 ... 5;', "'...' is not in the language yet", 1, 7);
     refused('say 1 |.= 2;', "'|.=' is perl's string bitwise operator, which is cut (D204): the bit operators here are numeric", 1, 7);

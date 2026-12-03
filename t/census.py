@@ -227,7 +227,11 @@ REASONS = [
     # (Step 19 took `=~`, `!~` and m// in: these are step 20's.)
     (r"^'(s|tr|y|split)' is not in the language$", 'later', '20'),
     (r"^expected a value, found '(split|s|tr|y)'$", 'later', '20'),
-    (r"^(s|tr|y)/// is not in the language yet \(step 20\)", 'later', '20'),
+    (r"^(s|tr|y)/// is not in the language yet \(step 20c?\)", 'later', '20'),
+    # (Step 20a took tr and y in, D351 to D361: what it refuses.)
+    (r"is no place, and this (tr|y) changes what it is given|in brackets before a (tr|y) that changes it", 'design', 'D354'),
+    (r"^'!~' with (tr|y)|^'\*\*' after the (tr|y) of|^this tr///r makes a new string|^this tr counts and changes nothing", 'design', 'D355'),
+    (r"of a (tr|y)\b|after (tr|y)/// is no flag|^(tr|y).\.\.\.: a (tr|y)'s delimiters|a blank between (tr|y) and its lists|^a replacement list longer than the search list|^/d with a replacement as long|^under /c |^a (tr|y) that makes|^a replacement that makes every character itself|^a (tr|y) that never ends|^a (tr|y) whose first part is in brackets", 'design', 'D358'),
     (r"^expected a value, found 'qr'$", 'later', '20'),
     (r"^expected a value, found 'pos'$", 'design', 'D233'),
     (r"is not in the language yet \(D226\)$|is not in the language: of its forms, \(\?:\.\.\.\) is \(D226\)|in a pattern is not in the language yet \(D226\)|is not in the language yet: write \\1 to \\9 \(D226\)|\\N\{NAME\}, in a pattern are not in the language|the flag /\w.* is not in the language \(D226\)", 'later', '19'),
@@ -596,7 +600,9 @@ def self_test():
         ('@_ is not in the language: a sub has a signature (D17)', 'design D17'),
         ('in a string a key is a word or a scalar variable, hard against its braces (D99): take the key into a my first', 'design D99'),
         ("a comma in the block of a map, a grep or a sort: put the list in brackets, map { ($_ => 1) } ...", 'design D102'),
-        ("s/// is not in the language yet (step 20)", 'later 20'),
+        ("s/// is not in the language yet (step 20c)", 'later 20'),
+        ("'$' in the search list of a tr: tr interpolates nothing, so perl takes it for the character (T902); write \\$ for it", 'design D358'),
+        ("this tr counts and changes nothing, and nothing is done with its count", 'design D355'),
         ("lookaround is not in the language yet (D226)", 'later 19'),
         ("$1, a variable a match sets, is not in the language: a match where a list is wanted gives what it captured, my ($x) = $s =~ /(...)/; (D228, T554)", 'design D228'),
         ("a '$' in a pattern that is not at its end, or before ')' or '|': perl may take it for a variable (D229, T550); write \\$ for the character", 'design D229'),

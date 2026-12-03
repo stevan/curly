@@ -62,7 +62,7 @@ browser's Steps view.
 | 18b | Foreign functions (D329) | outlined |
 | 18c | Curly modules used from Perl (D343) | outlined |
 | 19 | Regexes: matching | built |
-| 20a | Regexes: `tr` (D351, D358) | next |
+| 20a | Regexes: `tr` (D351, D358, D362) | built |
 | 20b | Regexes: `split` (D351, D356, D357) | next |
 | 20c | Regexes: `s///` (D351 to D353) | next |
 | 20d | Regexes: `qr`, `\Q$x\E`, named captures (D351) | outlined |
@@ -969,7 +969,7 @@ backtracking matcher with perl's order of trying. Decides: the subset
 on backtracking, since a regex is the one place a small program can
 run for ever by accident. Traps: T66, T67.
 
-**Step 19 is built** (matching, with the step limit, D225 to D244). Its proposal, review and "as built" accounts are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md). **Step 20 (substitution, `split`, `tr`) is agreed** (2026-12-03, D351 to D361: Stevan took every recommendation below), cut in 20a, 20b and 20c, with `qr` and named captures left for a 20d, outlined there.
+**Step 19 is built** (matching, with the step limit, D225 to D244). Its proposal, review and "as built" accounts are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md). **Step 20 (substitution, `split`, `tr`) is agreed** (2026-12-03, D351 to D361: Stevan took every recommendation below), cut in 20a, 20b and 20c, with `qr` and named captures left for a 20d, outlined there. **20a, `tr`, is built** ("20a, as built", below); 20b and 20c are next.
 
 #### 20, the proposal (2026-12-03)
 
@@ -1518,6 +1518,55 @@ with the empty-match rule of T894 (`st-models/split_model.py`: 37,970
 cases, no difference but T912); `tr`'s table (`tr_model.py`: 22,000 cases,
 none but T910). perl held against itself, bytes against upgraded, found
 nothing else: 62,000 cases.
+
+#### 20a, as built (2026-12-03)
+
+**Built** the same day as its decisions (D351 to D361; D362 has what the
+build chose where they left room). The step's Size, by its own reading:
+every pass touched, each lightly, and medium as the proposal had it.
+
+- **What is in**: `tr/SEARCH/REPLACEMENT/FLAGS` and `y`, with `/` or two
+  bracketed parts (blanks and new lines between, no `#`); the flags `c d
+  s r`; the lists' characters, ranges, a string's escapes for characters,
+  and a backslash before any other punctuation; the count, an Int; `/r`'s
+  new string, always a string; a change of a place (a scalar variable,
+  an element by name or through references, the scalar through a
+  reference, a bracketed assignment to one, D354, D362), worked out once,
+  stored always (T911, T928); a count or a copy of any one value; `tr`
+  alone of `$_`, which is read-only (D360), so only a count and `/r`
+  stand there. Every refusal of D355 and D358.
+- **How**: the lexer reads `tr` and `y` into a token that holds both lists
+  as written, a part's end found by perl's rule (T936); `compiler/src/
+  trans.ts` reads the lists, refuses what D358 refuses where it stands,
+  and makes the table, ranges of characters sorted and apart, each to
+  itself, to a range, to one character, or deleted, a character given
+  twice its first place (T907), and for `/c` the ranges the table does
+  not take. The parser gives a `trans` node, which the checker counts as
+  `++` of its place for D69, D76 and D17 (D355) and the generator makes
+  as `++` of a place is made: the place worked out once, the value read,
+  counted, made anew and stored. `runtime/trans.c` is two functions, the
+  count and the new string, each a walk of the string with a lookup by
+  halving; the new string is measured, then made once.
+- **Tests**: t/8800 to t/8816, `same`, and t/8817 to t/8822, faults, from
+  `briefs/step20a-tests.py`; t/8840 to t/8886, refusals, from
+  `briefs/step20a-refusals.py`; t/8890 to t/8893 from `t/models/trans.py`,
+  a table of its own by the definition, 480 cases drawn over lists,
+  ranges, the flags, copies and characters past ASCII, which perl was held
+  to before the compiler was; t/5467, step 19's refusal of `tr`, now a
+  `same` test. The lexer's unit tests read the token. Broken on purpose
+  (`briefs/step20a-mutations.py`): 41 ways, in the lexer, the tr compiler,
+  the parser, the checker, the generator and the runtime, each caught.
+- **The census**, run again: of the 156 probes that waited for step 20,
+  the 40 that met `tr` first moved: 25 SAME, 1 LOUD (a sub that changes
+  an element of the array its caller's `foreach` is over, D80), and 14
+  refused by other decisions (6 `our`, 3 a loop's variable changed, D360,
+  1 `@_`, 2 D76, 1 D57, 1 a `tr///r` alone after an assignment, D362). In
+  all **1,667 SAME, 198 LOUD, 259 REFUSED, 4 UNJUDGED, no WRONG**. That
+  one probe found that the words of D361's refusal claimed perl warns of
+  `(my $w = $s) =~ tr/a/x/r;`, and perl is silent: the words now say so
+  (D362, t/8854, a row of `claims20.py`).
+- **Left for 20b and 20c**: `split` and `s///`, agreed (D352 to D357,
+  D359); D361's words for `1 while COND;` come with 20c.
 
 ### 21. Files and the outside
 

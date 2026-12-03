@@ -1,0 +1,2 @@
+t/8848-tr-ref-assigned-element-op.pl:5:8: an assignment .= to an element, in brackets before a tr that changes it: make the assignment a statement of its own first
+exit: 1

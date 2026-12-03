@@ -1,0 +1,26 @@
+# T925, T922: under /s a character /d deletes does not end a run, and one the table does not take does; under /d an empty replacement deletes.
+use v5.42;
+my $s = "aba";
+$s =~ tr/ab/x/ds;
+say $s;
+$s = "aqa";
+$s =~ tr/ab/x/ds;
+say $s;
+$s = "abab";
+$s =~ tr/ab/xx/s;
+say $s;
+$s = "aa a";
+$s =~ tr/a/x/s;
+say $s;
+$s = "abcabc";
+my $n = ($s =~ tr/a//d);
+say "$n $s";
+$s = "abcabc";
+$n = ($s =~ tr/abc//d);
+say "$n [$s]";
+$s = "abc";
+$n = ($s =~ tr///d);
+say "$n $s";
+$s = "aabb";
+$n = ($s =~ tr/a//s);
+say "$n $s";

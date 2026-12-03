@@ -1,0 +1,2 @@
+t/8869-tr-ref-at-sign.pl:5:12: '@' in the replacement list of a tr: tr interpolates nothing, so perl takes it for the character (T902); write \@ for it
+exit: 1

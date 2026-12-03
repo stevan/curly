@@ -6,6 +6,7 @@ import { refuse } from './errors.ts';
 import { AND_ROW, COMMA_ROW, CUT_WORDS, HELD_PACKAGES, NAMED_UNARY_ROW, NAMES, NAME_MAX_LENGTH, OPERATORS, PERL_KEYWORDS, PERL_WORDS, PRAGMAS, PRECEDENCE, REPRESENTATIONS, TERNARY_ROW, infixOp, isLabel, isVersionString, prefixOp, stepOp } from './names.ts';
 import type { Index, Key, Piece, Token } from './lexer.ts';
 import { compileRegex } from './regex.ts';
+import { compileTrans } from './trans.ts';
 import type { Arm, ArrayVar, Attribute, CallRef, Chain, Class, Deref, Elem, Expr, Field, HashOp, Label, Param, Pos, Program, Role, Sderef, Stmt, Sub, Var } from './ast.ts';
 
 // A token as a diagnostic names it. A string is shown if it is short.
@@ -922,7 +923,31 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
 
     // The `$_` a builtin reads when the program leaves its argument out
     // (D330), marked with the word that left it out.
-    const topic = (head: Token): Var => ({ kind: 'var', name: '_', pos: head.pos, implicit: head.kind === 'match' ? 'a pattern alone' : `${head.text} with no argument` });
+    const topic = (head: Token): Var => ({ kind: 'var', name: '_', pos: head.pos, implicit: head.kind === 'match' ? 'a pattern alone' : head.kind === 'trans' ? `${head.word} alone` : `${head.text} with no argument` });
+
+    // A transliteration (step 20a): its lists made a table, and what it is
+    // given held to what it does with it (D354, D355).
+    const transOf = (subject: Expr, t: Token & { kind: 'trans' }, op: string): Expr => {
+        const table = compileTrans(t.word, t.search, t.searchPos, t.replacement, t.replacementPos, t.flags, t.flagsPos);
+        // `**` binds tighter than `=~`: to perl the right side is then the
+        // tr of $_, raised (T918, as T561).
+        if (peek().kind === 'op' && peek().text === '**') {
+            refuse(`'**' after the ${t.word} of '${op}': it binds tighter, so perl works the ${t.word} on $_ and raises that (T918, T561); bracket it, (... ${op} ${t.word}/.../.../) ** ...`, peek().pos);
+        }
+        if (table.mode === 'change') {
+            const s = subject;
+            const place = s.kind === 'var' || s.kind === 'elem' || s.kind === 'chain' || s.kind === 'sderef';
+            if (!place && s.kind === 'assign' && s.bracketed) {
+                const target = s.target;
+                if (!(target.kind === 'var' || target.kind === 'my') && !((target.kind === 'elem' || target.kind === 'chain' || target.kind === 'sderef') && s.op === '=')) {
+                    refuse(`an assignment ${s.op} to ${target.kind === 'array' || target.kind === 'myarray' || target.kind === 'deref' ? 'an array or a hash' : 'an element'}, in brackets before a ${t.word} that changes it: make the assignment a statement of its own first`, s.pos);
+                }
+            } else if (!place) {
+                refuse(`what stands left of '${op}' is no place, and this ${t.word} changes what it is given: perl does not compile it, "Can't modify" (D354); /r gives the new string, ${t.word}/.../.../r`, t.pos);
+            }
+        }
+        return { kind: 'trans', subject, table, pos: t.pos };
+    };
 
     // `map { ... } LIST` and `grep { ... } LIST`, the word just read.
     const binder = (head: Token): Expr => {
@@ -1117,6 +1142,8 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
     // a prefix operator and its operand.
     const primary = (): Expr => {
         const t = next();
+        // `tr/.../.../` alone is of `$_` (step 20a, D330).
+        if (t.kind === 'trans') return transOf(topic(t), t, '=~');
         // A pattern alone matches `$_` (D330, amending D234 and D85).
         if (t.kind === 'match') {
             const regex = compileRegex(t.body, t.bodyPos, t.flags, t.flagsPos);
@@ -1464,8 +1491,14 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
             || left.kind === 'binder' || left.kind === 'sort' || (left.kind === 'hashop' && (left.op === 'keys' || left.op === 'values'));
         if (many) refuse(`${left.kind === 'list' ? 'a list' : (left as { hash?: true }).hash ? 'a hash' : 'more than one value'} on the left of '${t.text}': perl matches one value, a count or the last (T547)`, t.pos);
         const right = next();
+        if (right.kind === 'trans') {
+            // perl makes the change and turns its count round, and with /r
+            // does not compile it (T935).
+            if (t.text === '!~') refuse(`'!~' with ${right.word}: perl makes the change and gives the opposite of its count, or with /r does not compile it (T935); write !(... =~ ${right.word}/.../.../)`, t.pos);
+            return transOf(left, right, t.text);
+        }
         if (right.kind !== 'match') {
-            if (right.kind === 'word' && ['s', 'tr', 'y'].includes(right.text)) refuse(`${right.text}/// is not in the language yet (step 20)`, right.pos);
+            if (right.kind === 'word' && right.text === 's') refuse('s/// is not in the language yet (step 20c)', right.pos);
             return refuse(`the right side of '${t.text}' is a pattern, /.../ or m{...}: anything else is matched as a pattern made as the program runs, which is cut (D229)`, right.pos);
         }
         const regex = compileRegex(right.body, right.bodyPos, right.flags, right.flagsPos);

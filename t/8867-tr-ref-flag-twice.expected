@@ -1,0 +1,2 @@
+t/8867-tr-ref-flag-twice.pl:5:15: /d given twice
+exit: 1

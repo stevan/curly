@@ -1,0 +1,2 @@
+t/8874-tr-ref-hex-one-digit.pl:5:10: \x: \x takes two hex digits, or any number in braces: \x0A, \x{263A}
+exit: 1

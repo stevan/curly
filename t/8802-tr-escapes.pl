@@ -1,0 +1,20 @@
+# D358: the escapes a string has for characters, in either list, and a backslash before punctuation or a blank.
+use v5.42;
+my $s = "a\tb\nc";
+$s =~ tr/\t\n/ |/;
+say $s;
+$s = "abc";
+$s =~ tr/\x61\x{62}\143/XYZ/;
+say $s;
+$s = "a.b,c d";
+$s =~ tr/\.\,\ /-/;
+say $s;
+$s = "a\\b";
+$s =~ tr/\\/\//;
+say $s;
+$s = "ABC";
+$s =~ tr/\N{U+41}-\N{U+43}/\o{141}-\o{143}/;
+say $s;
+$s = "a\x00b";
+$s =~ tr/\0/0/;
+say $s;

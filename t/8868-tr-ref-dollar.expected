@@ -1,0 +1,2 @@
+t/8868-tr-ref-dollar.pl:5:10: '$' in the search list of a tr: tr interpolates nothing, so perl takes it for the character (T902); write \$ for it
+exit: 1

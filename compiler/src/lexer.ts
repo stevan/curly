@@ -54,6 +54,9 @@ export type Token =
     // what stands between its delimiters as written, `bodyPos` where it
     // begins; compiler/src/regex.ts reads it.
     | { kind: 'match'; text: string; body: string; bodyPos: Pos; flags: string; flagsPos: Pos; pos: Pos }
+    // `tr/SEARCH/REPLACEMENT/FLAGS` and `y` (step 20a): the two lists as
+    // written, for trans.ts to read.
+    | { kind: 'trans'; text: string; word: string; search: string; searchPos: Pos; replacement: string; replacementPos: Pos; flags: string; flagsPos: Pos; pos: Pos }
     | { kind: 'eof'; text: string; pos: Pos };
 
 // An index in a string (D91): a whole number, with a minus or without, or
@@ -1086,6 +1089,57 @@ export const lex = (src: string, file?: number): Token[] => {
         push({ kind: 'match', text: src.slice(from, i), body, bodyPos, flags, flagsPos, pos: start });
     };
 
+    // ---- step 20a: a transliteration (D351, D358)
+
+    // `tr` or `y` and its two lists, the word next. The delimiters are `/`,
+    // or two parts in brackets with blanks and newlines between (D227's
+    // rule, T901); a part's end is found as perl finds it, a backslash
+    // taking the character after it with it and a bracket counted in the
+    // raw text, and what is between is read after, by trans.ts (T936).
+    const transliteration = (start: Pos): void => {
+        const from = i;
+        const word = run(isWord);
+        const open = at();
+        const part = (open: string, close: string): { text: string; at: Pos } => {
+            take();
+            const at = pos();
+            const bodyFrom = i;
+            let end = -1;
+            if (open === '/') {
+                for (let k = i; k < src.length; k++) {
+                    if (src[k] === '\\') k += 1;
+                    else if (src[k] === '/') { end = k; break; }
+                }
+                if (end < 0) refuse(`a ${word} that never ends: it begins here`, start);
+            } else {
+                end = closing(i, open, close, start, `${word}${open}...${close}`);
+            }
+            while (i < end) take(true);
+            return { text: src.slice(bodyFrom, end), at };
+        };
+        let search: { text: string; at: Pos }, replacement: { text: string; at: Pos };
+        if (open === '/') {
+            search = part('/', '/');
+            // The middle `/` ends the first part and begins the second.
+            replacement = part('/', '/');
+            take();
+        } else if (BRACKETS[open] !== undefined) {
+            search = part(open, BRACKETS[open]!);
+            take();
+            while (isBlank(at())) take();
+            if (at() === '#') refuse(`a '#' between the two parts of a ${word}: perl takes it for the second part's delimiter when it is hard against the first, and for a comment after a blank (T937); write the second part in brackets`, pos());
+            const second = at();
+            if (BRACKETS[second] === undefined) refuse(`a ${word} whose first part is in brackets takes its second in brackets too: ${word}{...}{...} (D227's rule)`, pos());
+            replacement = part(second, BRACKETS[second]!);
+            take();
+        } else {
+            return refuse(`${word}${open}...: a ${word}'s delimiters are '/' and, around each part, a bracket (D227's rule, T901): ${word}/.../.../ or ${word}{...}{...}`, start);
+        }
+        const flagsPos = pos();
+        const flags = run(isWord);
+        push({ kind: 'trans', text: src.slice(from, i), word, search: search.text, searchPos: search.at, replacement: replacement.text, replacementPos: replacement.at, flags, flagsPos, pos: start });
+    };
+
     // A heredoc waiting for the end of its line, and where the lexer goes
     // on from when it gets there: past the body and its terminator.
     let heredoc: { line: number; resume: number; resumeLine: number; at: Pos } | undefined;
@@ -1215,7 +1269,9 @@ export const lex = (src: string, file?: number): Token[] => {
             && !(tokens.at(-1)?.kind === 'word' && NAMES.get(tokens.at(-1)!.text)?.kind === 'sub')
             && (src[wordEnd(i)] === '/' || BRACKETS[src[wordEnd(i)] ?? ''] !== undefined || '!#%&*+,-.:;=?^|~"\''.includes(src[wordEnd(i)] ?? 'a'))) {
             // Step 20's: perl reads a substitution or a transliteration here.
-            refuse(`${src.slice(i, wordEnd(i))}/// is not in the language yet (step 20)`, start);
+            // `tr` and `y` are 20a's; `s` waits for 20c.
+            if (src.slice(i, wordEnd(i)) === 's') refuse('s/// is not in the language yet (step 20c)', start);
+            transliteration(start);
         } else if (c === 'm' && !afterValue() && !nameNext() && wordEnd(i) === i + 1 && !(tokens.at(-1)?.kind === 'word' && NAMES.get(tokens.at(-1)!.text)?.kind === 'sub')
             && !src.startsWith('=>', past(i + 1, true))
             && (src[i + 1] === '/' || BRACKETS[src[i + 1] ?? ''] !== undefined || '!#%&*+,-.:;=?^|~"\''.includes(src[i + 1] ?? 'a'))) {
@@ -1228,6 +1284,12 @@ export const lex = (src: string, file?: number): Token[] => {
             // perl skips the blanks and takes what comes for the pattern's
             // delimiter (T571).
             refuse("a blank between m and its pattern: perl takes it; write the delimiter hard against the m, m{...}, or /.../ (D227)", start);
+        } else if ((src.slice(i, wordEnd(i)) === 'tr' || src.slice(i, wordEnd(i)) === 'y') && !afterValue() && !nameNext()
+            && !(tokens.at(-1)?.kind === 'word' && NAMES.get(tokens.at(-1)!.text)?.kind === 'sub')
+            && ' \t\n'.includes(src[wordEnd(i)] ?? 'a') && '/{([<'.includes(src[past(wordEnd(i), true)] ?? 'a') && !src.startsWith('=>', past(wordEnd(i), true))) {
+            // perl skips the blanks and takes what comes for the delimiter,
+            // as it does after `m` (T571).
+            refuse(`a blank between ${src.slice(i, wordEnd(i))} and its lists: perl takes it; write the delimiter hard against the ${src.slice(i, wordEnd(i))}, ${src.slice(i, wordEnd(i))}/.../.../`, start);
         } else if (isDigit(c) || (c === '.' && isDigit(src[i + 1] ?? '') && !afterValue())) {
             push(number(start));
         } else if (isWordStart(c) && !afterValue() && !nameNext() && src.startsWith('=>', past(wordEnd(i), true))) {

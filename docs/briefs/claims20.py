@@ -79,6 +79,7 @@ STEP20 = [
     c('T937-blank', 'TRAPS; PLAN 20', 'my $x = "abc";\n$x =~ s{a} # c\n{b};\nsay $x;', out='bbc\n'),
     c('T938', 'TRAPS; PLAN 20', r"""my $n = "1234567"; 1 while $n =~ s/^(\d+)(\d{3})/$1,$2/; say $n; "x" =~ /x/; 0 while 0;""", out='1,234,567\n'),
     c('T938-warns', 'TRAPS; PLAN 20', r"""my $m = 3; 2 while $m-- > 0; say $m;""", out='-1\n', err=r'Useless use of a constant \(2\) in void context'),
+    c('20-copy-after-assignment', 'PLAN 20', r"""my $s = "abc"; (my $w = $s) =~ tr/a/x/r; (my $v = $s) =~ tr/a//; say "$w $v";""", out='abc abc\n'),
     c('20-e-statements-silent', 'PLAN 20', r"""sub f { 1 } my $s = "ab"; $s =~ s/(a)/f(); "x"/e; say $s;""", out='xb\n'),
     # ---- the rest the proposal stands on
     c('20-scalar', 'PLAN 20', r"""my $c = split /,/, "a,b,c"; say $c; say scalar(split /,/, "a,b,,,");""", out='3\n2\n'),

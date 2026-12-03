@@ -1,0 +1,2 @@
+t/8865-tr-ref-never-ends.pl:5:7: a tr that never ends: it begins here
+exit: 1

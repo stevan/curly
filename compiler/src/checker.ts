@@ -3,7 +3,7 @@
 // nothing; a tree that comes through is a program.
 import { refuse } from './errors.ts';
 import { BASED_MAX, DECIMAL_MAX_LENGTH, INT_MAX, PRAGMAS, VERSION, infixOp, isEffect, isVolatile, prefixOp } from './names.ts';
-import type { CallRef, Chain, Class, Deref, Expr, Invoke, My, Pos, Pragma, Program, Sderef, Stmt, Sub, Var } from './ast.ts';
+import type { CallRef, Chain, Class, Deref, Expr, Invoke, My, Pos, Pragma, Program, Sderef, Step, Stmt, Sub, Var } from './ast.ts';
 import type { Resolution } from './resolver.ts';
 import { behind, handsOn, isCall, listy, loneRange, readsLine, shaped } from './shapes.ts';
 import type { Call } from './shapes.ts';
@@ -80,6 +80,8 @@ const parts = (e: Expr): readonly Expr[] =>
     : e.kind === 'apply' || e.kind === 'invoke' || e.kind === 'arrayop' || e.kind === 'listop' ? e.args
     // A match works its subject out once, and makes copies (step 19).
     : e.kind === 'match' ? [e.subject]
+    // A transliteration works its subject out once (step 20a).
+    : e.kind === 'trans' ? [e.subject]
     // A call through a reference works out its arguments, then what stands
     // before the arrow (step 14; T370, D166). A sub with no name is a
     // value, made where it stands: its body is its own function's.
@@ -166,7 +168,7 @@ const folds = (e: Expr): boolean =>
     : e.kind === 'array' || e.kind === 'myarray' || e.kind === 'elem' || e.kind === 'lastindex' || e.kind === 'arrayop' || e.kind === 'hashop' || e.kind === 'listassign' ? false
     : e.kind === 'slice' && e.name !== undefined ? false
     // (A match is worked out as the program runs: step 19.)
-    : e.kind === 'match' ? false
+    : e.kind === 'match' || e.kind === 'trans' ? false
     : e.kind === 'ternary' ? folds(e.test)
     // (`rand`, `srand` and `time` are worked out as the program runs, and
     // perl does not warn of `if ($x = rand(1))`, T482.)
@@ -181,7 +183,17 @@ const reads = (e: Expr, into = new Set<string>()): Set<string> => {
     parts(e).forEach(p => reads(p, into));
     return into;
 };
+// A transliteration that changes, as the step of its place it is for the
+// walks: it changes what `++` of that place would (D355), its place the
+// target of a bracketed assignment when it is one (D354).
+const transStep = (e: Expr): Step | undefined => {
+    if (e.kind !== 'trans' || e.table.mode !== 'change') return undefined;
+    const target = e.subject.kind === 'assign' ? e.subject.target : e.subject;
+    return { kind: 'step', op: 'tr', before: false, target: target as Step['target'], pos: e.pos };
+};
 const changes = (e: Expr, into = new Set<string>()): Set<string> => {
+    const ts = transStep(e);
+    if (ts !== undefined) changes(ts, into);
     if ((e.kind === 'assign' || e.kind === 'step') && (e.target.kind === 'var' || e.target.kind === 'my')) into.add(e.target.name);
     // A store through a chain may make the variable it starts from (T249).
     if ((e.kind === 'assign' || e.kind === 'step') && e.target.kind === 'chain') {
@@ -267,6 +279,8 @@ const making = (w: World, c: Chain | Deref | Sderef, into = new Set<number>()): 
 // points at.
 const changesItself = (w: World, e: Expr, direct = false): number[] => {
     const id = (x: Expr): number => w.names.of.get(x)!;
+    const ts = transStep(e);
+    if (ts !== undefined) return changesItself(w, ts, direct);
     if ((e.kind === 'assign' || e.kind === 'step') && e.target.kind === 'sderef') return direct ? [] : [REACH, CELLS, ...making(w, e.target)];
     if ((e.kind === 'assign' || e.kind === 'step') && (e.target.kind === 'chain' || e.target.kind === 'deref')) return direct ? [] : [REACH, ...making(w, e.target)];
     if (e.kind === 'assign' || e.kind === 'step') return [id(e.target)];
@@ -495,6 +509,7 @@ const children = (e: Expr, ctx: Ctx): [Expr, Ctx][] => {
     case 'ternary': return [[e.test, 'scalar'], [e.then, ctx], [e.else, ctx]];
     case 'apply': return all(e.args, 'scalar');
     case 'match': return [[e.subject, 'scalar']];
+    case 'trans': return [[e.subject, 'scalar']];
     case 'invoke': return all(e.args, 'list');
     // Step 14 (a sub with no name is checked as a sub, by `checkExpr`).
     case 'callref': return [...all(e.args, 'list'), [e.head, 'scalar']];
@@ -1011,7 +1026,7 @@ const checkPragma = (p: Pragma): void => {
 // what could be a statement, and a `my` in the first part only (D60).
 const checkPart = (w: World, e: Expr, first: boolean): void => {
     // A call is something done, as it is where it is a statement (D72).
-    if (e.kind !== 'assign' && e.kind !== 'step' && e.kind !== 'my' && !isCall(e) && !(e.kind === 'arrayop' && e.op !== 'scalar' && e.op !== 'splice') && !(e.kind === 'hashop' && e.op === 'delete')) {
+    if (e.kind !== 'assign' && e.kind !== 'step' && e.kind !== 'my' && !isCall(e) && !(e.kind === 'arrayop' && e.op !== 'scalar' && e.op !== 'splice') && !(e.kind === 'hashop' && e.op === 'delete') && transStep(e) === undefined) {
         refuse('this part of the for only has a value, and nothing is done with it: perl warns that it is useless', e.pos);
     }
     const my = e.kind === 'my' ? e : e.kind === 'assign' && e.target.kind === 'my' ? e.target : undefined;
@@ -1098,6 +1113,8 @@ const checkStmt = (w: World, s: Stmt, modified = false, last = false): void => {
         // the last of a sub, with no modifier: it is the sub's value
         // (D72, T140), a list to perl (T143).
         const does = s.expr.kind === 'assign' || s.expr.kind === 'step' || s.expr.kind === 'my' || isCall(s.expr)
+            // A transliteration that changes its place (step 20a, D355).
+            || transStep(s.expr) !== undefined
             || s.expr.kind === 'myarray' || s.expr.kind === 'listassign' || (s.expr.kind === 'list' && s.expr.my === true)
             || (s.expr.kind === 'arrayop' && s.expr.op !== 'scalar')
             || (s.expr.kind === 'hashop' && s.expr.op === 'delete')
@@ -1112,6 +1129,16 @@ const checkStmt = (w: World, s: Stmt, modified = false, last = false): void => {
         // (perl is silent about `exists $h{k};` and `keys %h;`, which
         // sets `each`'s place back: nothing, here.)
         if (!does && !last && s.expr.kind === 'hashop') refuse('this statement only has a value, and nothing is done with it', s.pos);
+        // A count changes nothing, and perl is silent of it; under /r perl
+        // warns (T921), but not after a bracketed assignment, which is then
+        // what the statement does (D361: the words say what perl does).
+        if (!does && !last && s.expr.kind === 'trans') {
+            refuse(s.expr.table.mode === 'count'
+                ? 'this tr counts and changes nothing, and nothing is done with its count'
+                : s.expr.subject.kind === 'assign'
+                    ? 'this tr///r makes a new string, and nothing is done with it: perl is silent of it after an assignment; write the assignment as a statement of its own'
+                    : 'this tr///r makes a new string, and nothing is done with it: perl warns that it is useless (T921)', s.pos);
+        }
         if (!does && !last) {
             refuse('this statement only has a value, and nothing is done with it: perl warns that it is useless', s.pos);
         }
@@ -1140,6 +1167,12 @@ const checkStmt = (w: World, s: Stmt, modified = false, last = false): void => {
             if (modified && opened?.kind === 'assign' && opened.target.kind === 'my') {
                 refuse('my under a modifier: when the test fails, perl leaves in the variable what it last held; declare it in a statement of its own', opened.target.pos);
             }
+            return checkExpr(w, s.expr, true, 'scalar', true);
+        }
+        // The `my` of `(my $t = $s) =~ tr/.../.../;` is the statement's own
+        // (D354).
+        if (s.expr.kind === 'trans' && s.expr.subject.kind === 'assign' && s.expr.subject.target.kind === 'my') {
+            if (modified) refuse('my under a modifier: when the test fails, perl leaves in the variable what it last held; declare it in a statement of its own', s.expr.subject.target.pos);
             return checkExpr(w, s.expr, true, 'scalar', true);
         }
         return checkExpr(w, s.expr, false, 'list', true);
@@ -1279,8 +1312,10 @@ const checkReadOnly = (program: Program, names: Resolution): void => {
         for (const id of changesItself(w, e, true)) {
             if (variables.has(id) && names.selfOf.includes(id)) refuse('$self is read-only (D175, T413): perl lets a method assign it, and the object is lost to the rest of the method', e.pos);
             if (variables.has(id) && names.classParams.has(id)) refuse(`$${names.names[id]} is read-only: a class method's first parameter names the class it is called on (D323); perl lets it be assigned, and a call on it then reaches another class or none`, e.pos);
-            if (variables.has(id)) refuse(['_', 'a', 'b'].includes(names.names[id]!) ? `$${names.names[id]} is read-only: in perl, changing it changes the list's own element; take the value into a my`
-                : `$${names.names[id]} is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my`, e.pos);
+            // A tr says what does not change it (D360).
+            const or = e.kind === 'trans' ? ', or make a new string, tr/.../.../r' : '';
+            if (variables.has(id)) refuse(['_', 'a', 'b'].includes(names.names[id]!) ? `$${names.names[id]} is read-only: in perl, changing it changes the list's own element; take the value into a my${or}`
+                : `$${names.names[id]} is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my${or}`, e.pos);
         }
         parts(e).forEach(guard);
     };
