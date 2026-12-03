@@ -421,7 +421,8 @@ step, roughly in the order it will matter:
    and named captures and `%+` wait for step 20.
 12. **Bytes**, for binary files, as a type apart from strings (with
     step 21b; 21a reads each byte as a character, as perl does).
-13. **The syntax of a type** (step 25); **roles**, refereed by a
+13. **The syntax of a type**, agreed (D351 to D356; step 25a, not
+    built); **roles**, refereed by a
     perl with Stevan's roles (D181), his branch ported to 5.42.0
     (D186, `tools/perl-roles/`); the core of the object
     system bootstrapped in the runtime (D182); representations and
@@ -434,5 +435,6 @@ step, roughly in the order it will matter:
     a translation to blessed packages (D338 to D341, built at 17c);
     the metaobject protocol's API (D183, step 28); the shape of concurrency, and D13 revisited with it
     (step 29).
-14. **The extension of a file that carries type annotations** (step
-    25). A program is a `.pl` file until then.
+14. **The extension of a file that carries type annotations**:
+    decided, `.pl` (D357). What is still open of the types is what
+    25b, 25c and 25d will propose (D358).

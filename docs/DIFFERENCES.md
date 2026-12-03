@@ -566,6 +566,15 @@ full when its step is, and its rows join the sections above then.
 - **Strings, the rest** (D120): 16a to 16d (D121 to D131, D254 to
   D258) are built, and their rows are in the sections above; `printf`
   to a handle came with step 21a (D218).
+- **Types, 25a** (D351, D352, D353, D354, D355, D356, D357, D358):
+  annotations a program need not have, checked and erased, so most
+  of it is nothing a Perl programmer loses. What one would notice,
+  each a row here when it is built: `my Dog $spot;`, which perl has,
+  is refused without an initialiser, faults when what it is given is
+  no `Dog`, and is refused in perl's list form, `my Dog ($a, $b)`;
+  and a class, a role or a package may not be named `Int`, `Num`,
+  `Str`, `Bool`, `Any`, `Maybe`, `ArrayRef`, `HashRef` or `CodeRef`.
+  Rare, by guess.
 - **Numbers and time, 22d** (D200): `localtime`, `gmtime`, `sleep`,
   `times`, `use integer`, `ceil` and `floor`. 22a to 22c are built.
 - **Objects, the rest** (step 17; D19). 17a is built, and its rows

@@ -72,7 +72,10 @@ browser's Steps view.
 | 22d | `localtime`, `gmtime`, `sleep`, `times`, `use integer` | outlined |
 | 23 | The prelude, in the language | outlined |
 | 24 | Examples: those that don't wait built, the actors wait for 29 | begun |
-| 25 | Gradual types: annotations, checked and erased | proposed |
+| 25a | Gradual types: scalars, parameters, returns and fields, checked and erased (D351 to D357) | proposed |
+| 25b | Gradual types: what is in a container | outlined |
+| 25c | Gradual types: method calls, overrides, a sub's type | outlined |
+| 25d | Gradual types: narrowing by flow | outlined |
 | 26 | Gradual types: put to work | outlined |
 | 27 | Roles, what step 17 doesn't take | outlined |
 | 28 | The metaobject protocol | outlined |
@@ -1103,7 +1106,14 @@ into refusals. Starting points: Chalk's lattice and `Maybe[T]`
 (`BACKGROUND.md`), Opal's typed builtins, Allium's tower. D2 holds:
 erased, it's Perl.
 
-#### 25: the proposal (2026-12-03, waiting for Stevan)
+#### 25: the proposal (agreed 2026-12-03, D351 to D358; 25a not built)
+
+**Answered** (Stevan, 2026-12-03, each question put to him in turn):
+(a) to all eight, as the review amended them. Q1 is D351, Q2 D352
+(`Bool` beside `Str`, one top), Q3 D353, Q4 D354, Q5 D355 (and
+narrowing by flow pencilled in: "I think we will need it"), Q6 D356,
+Q7 D357, Q8 D358 (25a first, then 25b, 25c, 25d). Building 25a waits
+for his word. The proposal as it was put:
 
 *Nothing here gives a Perl program a new meaning. A file with no
 annotation compiles as it does today; a file with one is not Perl

@@ -33,7 +33,9 @@ after 18) and 18c (Curly modules used from Perl, D343), 20 (`s///`, `split`, `tr
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward
 (the prelude, types, the metaobject protocol, concurrency, tooling).
 
-**Next**: not chosen; Stevan's to say.
+**Next**: not chosen; Stevan's to say. Step 25a (gradual types on
+scalars, parameters, returns and fields) is proposed, reviewed and
+agreed (D351 to D358, T891 to T904), and waits for his word to build.
 
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).
