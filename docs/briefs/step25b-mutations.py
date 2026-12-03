@@ -45,10 +45,13 @@ MUTATIONS = [
     # ---- the stamp itself
     ('undef is not in a stamp (D375)', RT, "    a->holds = mask | ((uint32_t)1 << RT_TAG_UNDEF);", "    a->holds = mask;"),
     ('a stamp takes every tag', RT, "    if (v.tag < 32 && ((a->holds >> v.tag) & 1)) return 1;", "    return 1;"),
-    ('a class is never asked', RT, "    if (a->holds_of == NULL || !a_scalar(v.tag)) return 0;", "    return 0;"),
+    ('a class is never asked', RT, "    if (a->holds_of == NULL || (v.tag != RT_TAG_OBJ && !repr_instance(v))) return 0;", "    return 0;"),
     ('a role is asked as a class is', RT, "(a->holds_how & 3) == 2 ? rt_does(cx, v, named) : rt_isa(cx, v, named)", "rt_isa(cx, v, named)"),
     ('a class is no stamp', RT, "    a->holds_of = how == 0 ? NULL : cls.as.a;", "    a->holds_of = NULL;"),
     ('a stamp is no stamp', RT, "    a->holds = mask | ((uint32_t)1 << RT_TAG_UNDEF);", "    a->holds = 0;"),
+    ("does is asked of what is no object, and faults in its own words", RT, "    if (a->holds_of == NULL || (v.tag != RT_TAG_OBJ && !repr_instance(v))) return 0;", "    if (a->holds_of == NULL || !a_scalar(v.tag)) return 0;"),
+    ("a typed slurpy's fault names a default's line", GEN, "                    ...(names.types?.stamps.has(names.of.get(p.rest)!) ? ['cx->line = line_in;'] : []),\n", ""),
+    ('a type may be on another line from its variable', PARSE, "        if (v.pos.line !== type.pos.line) refuse(", "        if (false) refuse("),
     # ---- the generator: where a block is stamped (T959)
     ("a file's containers are not stamped", GEN, "isFileSlot(names, id) ? indent(stamp(names, 0, id, `f[${names.slots[id]}]`)) : [])),", "isFileSlot(names, id) ? [] : [])),"),
     ('a my in a block is not stamped', GEN, "`rt_array_new(cx); // my @${e.name}`}`, ...stamp(b.names, b.fn, b.names.of.get(e)!, variable(b, e)));", "`rt_array_new(cx); // my @${e.name}`}`);"),

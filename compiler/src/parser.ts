@@ -959,6 +959,9 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
         const v = peek();
         if (v.kind === '(') refuse(`${said} ${type.name} (...): perl's own list of typed variables; here each variable has its type before it, my (${type.name} $a, ${type.name} $b) (D365, T945)`, v.pos);
         if (scalarOnly ? v.kind !== 'var' : v.kind !== 'var' && v.kind !== 'array' && v.kind !== 'hash') refuse(`after the type ${type.name} comes the variable it is the type of, found ${show(v)}`, v.pos);
+        // (So that no comment stands between the two, and whoever reads the
+        // file for its annotations reads what the parser does: D371.)
+        if (v.pos.line !== type.pos.line) refuse(`the type ${type.name} on one line and ${v.text} on another: a type stands on the line of its variable (D365)`, v.pos);
         return type;
     };
     // `returns T`, after a signature or after the name of a sub that has

@@ -249,7 +249,8 @@ export const TYPE_NAMES: ReadonlySet<string> = new Set(['Int', 'Num', 'Str', 'Bo
 // is a type's name, or a rule of its operands' types: `arith`, an Int of
 // Ints and Bools and a Num otherwise (D23, D35, D47); `same`, its first
 // operand's; `either`, one operand or the other (`&&`, `||`); `orelse`,
-// the left less undef, or the right (`//`); `length`, an Int of what
+// the left less undef, or the right (`//`, and `||`, which gives its
+// left side only when it is true, and so never undef); `length`, an Int of what
 // cannot be undef and a Maybe[Int] otherwise (T948). No row is a guess
 // (T947, T953): each is read from the runtime, and t/9300 to t/9304 run
 // every one over the edge values under CURLY_TYPE_CHECK_ALL, where a row
@@ -264,7 +265,7 @@ export const RESULTS: ReadonlyMap<string, string> = new Map([
     ['infix lt', 'Bool'], ['infix gt', 'Bool'], ['infix le', 'Bool'], ['infix ge', 'Bool'], ['infix eq', 'Bool'], ['infix ne', 'Bool'],
     ['infix <=>', 'Int'], ['infix cmp', 'Int'],
     ['prefix !', 'Bool'], ['prefix not', 'Bool'], ['infix xor', 'Bool'], ['prefix +', 'same'],
-    ['infix &&', 'either'], ['infix and', 'either'], ['infix ||', 'either'], ['infix or', 'either'], ['infix //', 'orelse'],
+    ['infix &&', 'either'], ['infix and', 'either'], ['infix ||', 'orelse'], ['infix or', 'orelse'], ['infix //', 'orelse'],
     ['length', 'length'], ['uc', 'Str'], ['lc', 'Str'], ['ucfirst', 'Str'], ['lcfirst', 'Str'], ['quotemeta', 'Str'], ['chr', 'Str'],
     ['ord', 'Int'], ['defined', 'Bool'], ['ref', 'Str'],
     ['int', 'Num'], ['abs', 'Num'], ['sqrt', 'Num'], ['sin', 'Num'], ['cos', 'Num'], ['exp', 'Num'], ['log', 'Num'], ['atan2', 'Num'], ['rand', 'Num'],

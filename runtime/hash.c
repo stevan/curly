@@ -169,7 +169,7 @@ rt_value rt_hash_delete(rt_ctx *cx, rt_value hash, rt_value key) {
     int64_t pair = hash_find(cx, h, to_str(cx, key, &number));
     if (pair < 0) return rt_undef();
     hash_changing(cx, hash);
-    rt_value was = h->items[2 * pair + 1];
+    rt_value was = kept(cx, h, h->items[2 * pair + 1]);
     h->items[2 * pair].tag = RT_TAG_ABSENT;
     h->items[2 * pair + 1] = rt_undef();
     h->gone += 1;
@@ -243,7 +243,7 @@ rt_value rt_helem_strict(rt_ctx *cx, rt_value hash, rt_value key) {
     rt_array *h = hash_of(cx, hash);
     int64_t pair = hash_find(cx, h, to_str(cx, key, &number));
     if (pair < 0) rt_fault(cx, "a key that is not there in a foreach, where perl would make it");
-    return h->items[2 * pair + 1];
+    return kept(cx, h, h->items[2 * pair + 1]);
 }
 
 // `@h{KEYS}`: the value at each key, undef for one that is not there;
@@ -257,7 +257,7 @@ void rt_list_add_hslice(rt_ctx *cx, rt_value list, rt_value hash, rt_value keys,
         scratch number;
         int64_t pair = hash_find(cx, h, to_str(cx, ks->items[n], &number));
         if (pair < 0 && strict) rt_fault(cx, "a slice with a key that is not there, where perl would make it");
-        append(cx, to, pair < 0 ? rt_undef() : h->items[2 * pair + 1]);
+        append(cx, to, pair < 0 ? rt_undef() : kept(cx, h, h->items[2 * pair + 1]));
     }
 }
 

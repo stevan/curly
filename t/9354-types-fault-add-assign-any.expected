@@ -1,0 +1,3 @@
+2
+fault: type: $n is Int, and was given a Num at t/9354-types-fault-add-assign-any.pl line 8.
+exit: 1

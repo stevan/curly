@@ -11,8 +11,9 @@ my Str $d = $h{zz} // "none";
 my Str $gone = delete $h{k};
 my Maybe[Int] $m = $a[9];
 my Maybe[Int] $t = 1 ? $a[9] : 0;
+my Int $o = $a[9] || 7;
 say "$x $y $p $s $v $d $gone";
-say defined($m) ? "m" : "no m", " ", defined($t) ? "t" : "no t";
+say defined($m) ? "m" : "no m", " ", defined($t) ? "t" : "no t", " $o";
 sub first_of() returns Int {
     return $a[0];
 }

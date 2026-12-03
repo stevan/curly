@@ -1746,7 +1746,7 @@ const genSub = (s: Sub, fn: number, strings: string[], names: Resolution): strin
     // A typed parameter is tested here, in the sub, whoever calls (T952),
     // and the fault names the caller's line, as a wrong count's does: a
     // default before it may have named its own.
-    const typed = s.params.some(p => p.my !== undefined && names.types?.decls.has(p.my));
+    const typed = s.params.some(p => (p.my !== undefined && names.types?.decls.has(p.my)) || (p.rest !== undefined && names.types?.stamps.has(names.of.get(p.rest)!)));
     if (typed) lines.push('int64_t line_in = cx->line;');
     for (const [n, p] of s.params.entries()) {
         const slot = p.my === undefined ? undefined : `f[${names.slots[names.of.get(p.my)!]}]`;
@@ -1765,6 +1765,7 @@ const genSub = (s: Sub, fn: number, strings: string[], names: Resolution): strin
                 // held to it as it is stored: step 25b, D380.)
                 lines.push(p.hash ? `${rest} = rt_hash_new(cx); // %${p.rest.name}` : `${rest} = rt_array_new(cx); // @${p.rest.name}`,
                     ...stamp(names, fn, names.of.get(p.rest)!, rest),
+                    ...(names.types?.stamps.has(names.of.get(p.rest)!) ? ['cx->line = line_in;'] : []),
                     `${p.hash ? 'rt_slurp_hash' : 'rt_slurp'}(cx, ${rest}, argc, argv, flat, ${n});`);
             }
         } else if (p.op === undefined) {

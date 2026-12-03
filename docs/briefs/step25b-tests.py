@@ -97,8 +97,9 @@ my Str $d = $h{zz} // "none";
 my Str $gone = delete $h{k};
 my Maybe[Int] $m = $a[9];
 my Maybe[Int] $t = 1 ? $a[9] : 0;
+my Int $o = $a[9] || 7;
 say "$x $y $p $s $v $d $gone";
-say defined($m) ? "m" : "no m", " ", defined($t) ? "t" : "no t";
+say defined($m) ? "m" : "no m", " ", defined($t) ? "t" : "no t", " $o";
 sub first_of() returns Int {
     return $a[0];
 }
@@ -248,6 +249,8 @@ r('delete-wrong-type', 'What delete gives is an element too (D376).', 'my Int %h
 r('read-returned', 'What a sub returns, read from a container of another type (D376).', 'my Str @s = ("a");\nsub f() returns Int {\n    return $s[0];\n}', '$s[0]', IS.format('what f returns', 'Int', 'a Str', STR_HINT))
 r('read-passed', 'An element passed to a parameter of another type (D373, D376).', 'my Str @s = ("a");\nsub f(Int $n) {\n    return $n;\n}\nsay f($s[0]);', '$s[0]', IS.format('the parameter $n of f', 'Int', 'a Str', STR_HINT))
 r('before-its-my', 'A named sub\'s store in a file\'s typed array is held like any other (T959).', 'f();\nmy Int @a;\nsub f {\n    push @a, "x";\n}', '"x"', IS.format(EL.format('@a'), 'Int', 'a Str', STR_HINT))
+r('type-on-another-line', 'A type stands on the line of its variable, so that no comment is between them (D365, D371).', 'my Int    # the counts\n    @a = (1, 2);', '@a', 'the type Int on one line and @a on another: a type stands on the line of its variable (D365)')
+r('or-of-reads', 'x || y is y when x is false, so undef comes only from the right (T958).', 'my Str @names = ("a");\nmy Str $n = $names[1] || $names[2];', '=', IS.format('$n', 'Str', 'a Maybe[Str]', MAYBE_HINT('Str')), 2)
 r('loop-variable-array', 'A loop\'s variable is a scalar.', 'for my Int @a (1, 2) { }', '@a', "after the type Int comes the variable it is the type of, found '@a'")
 
 # --------------------------------------------------------------- FAULT
@@ -281,6 +284,8 @@ f('pop-nothing-there', 'pop of nothing is undef (D376).', 'my Int @a = (1);\nmy 
 f('hash-read-nothing-there', 'A key that is not there (D376).', 'my Str %h = (k => "v");\nmy Str $v = $h{k};\nsay $v;\nmy Str $w = $h{zz};\nsay "after";', 'v\n', 'my Str $w', GIVEN.format('$w', 'Str', 'undef'))
 f('hole-read', 'A hole is undef, and no Int (D375, D376).', 'my Int @a;\n$a[2] = 5;\nsay scalar(@a);\nfor my Int $n (@a) {\n    say $n;\n}', '3\n', 'for my Int $n', GIVEN.format('$n', 'Int', 'undef'))
 f('returned-nothing-there', 'A read returned from a sub with returns (D376).', 'my Int @a = (1);\nsub at(Int $i) returns Int {\n    return $a[$i];\n}\nsay at(0);\nsay at(3);', '1\n', 'return $a[$i]', 'type: at returns Int, and gave back undef')
+f('role-not-an-object', 'What is no object does no role: a type\'s fault, in a type\'s words (D378).', CLASS + 'role Named { }\nclass Rock :does(Named) { }\nmy Named @n = (Rock->new);\nmy $s = "x";\nsay scalar(@n);\npush @n, $s;\nsay "after";', '1\n', 'push @n, $s', EA('a Named', 'a Str'))
+f('slurpy-after-a-default', 'A typed slurpy parameter\'s fault names the call\'s line, a default before it having run (D380).', 'sub f($x //= 5,\n      Int @rest) {\n    return scalar(@rest);\n}\nmy $s = "s";\nsay f(1, 2);\nsay f(undef, $s);', '1\n', 'say f(undef', EA('an Int', 'a Str'))
 f('before-its-my', 'A named sub\'s store before the my has run is held: the stamp is on as the block is made (T959).', 'f("x");\nmy Int @a;\nsay "after";\nsub f($v) {\n    push @a, $v;\n}', '', 'push @a, $v', EA('an Int', 'a Str'))
 f('perl-has-it', 'my CLASS @a is Perl, and holds the array to nothing there (T963).', CLASS + 'class Point { }\nsub pass($o) { return $o; }\nsay "before";\nmy Point @ps = (pass("not a point"), pass(3));\nsay "ok @ps";', 'before\n', 'my Point @ps', EA('a Point', 'a Str'))
 

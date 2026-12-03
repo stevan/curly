@@ -665,6 +665,7 @@ f('vivified-element', 'A store through an undef variable makes a container in it
 f('vivified-push', 'push through an undef variable makes an array in it (T956).', 'my Maybe[HashRef] $m;\nsay "before";\npush @$m, 1;\nsay "after";', 'before\n', 'push @$m', GIVEN.format('$m', 'Maybe[HashRef]', 'an ArrayRef'))
 f('vivified-scalar', 'A store to the scalar through an undef variable makes a reference in it (T956).', 'my Maybe[Str] $m;\nsay "before";\n$$m = 5;\nsay "after";', 'before\n', '$$m = 5', GIVEN.format('$m', 'Maybe[Str]', 'a reference to a scalar'))
 f('vivified-field', 'A field is written through as a variable is (T956).', CLASS + 'class Box {\n    field Maybe[Str] $label :param = undef;\n    method touch { $label->{k} = 1; return 1; }\n}\nmy $box = Box->new;\nsay "before";\n$box->touch;\nsay "after";', 'before\n', 'method touch', GIVEN.format('$label', 'Maybe[Str]', 'a HashRef'))
+f('role-not-an-object', 'What is no object does no role: a type\'s fault, in a type\'s words.', CLASS + 'role Named { }\nmy $s = "x";\nsay "before";\nmy Named $x = $s;\nsay "after";', 'before\n', 'my Named $x', GIVEN.format('$x', 'Named', 'a Str'))
 f('add-assign-any', '$n += e with e Any is a Num at most (T950).', 'my Int $n = 1;\nmy $half = 0.5;\n$n += 1;\nsay $n;\n$n += $half;\nsay "after";', '2\n', '$n += $half', GIVEN.format('$n', 'Int', 'a Num'))
 
 

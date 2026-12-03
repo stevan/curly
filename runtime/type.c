@@ -31,7 +31,9 @@ static void type_given(rt_ctx *cx, rt_value v, char *into, size_t size) {
 
 static int type_holds(rt_ctx *cx, rt_value v, uint32_t mask, rt_value cls, int how) {
     if (v.tag < 32 && ((mask >> v.tag) & 1)) return 1;
-    if (how == 0 || !a_scalar(v.tag)) return 0;
+    // (What is no object is of no class and does no role; `does` would
+    // fault of one in its own words.)
+    if (how == 0 || (v.tag != RT_TAG_OBJ && !repr_instance(v))) return 0;
     rt_value is = how == 1 ? rt_isa(cx, v, cls) : rt_does(cx, v, cls);
     return is.as.i != 0;
 }

@@ -1,0 +1,2 @@
+t/9453-types-in-ref-or-of-reads.pl:5:11: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)
+exit: 1

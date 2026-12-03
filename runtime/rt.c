@@ -1526,9 +1526,12 @@ static void shift_values(rt_array *a, uint64_t to, uint64_t from, uint64_t count
 // list is no declared container and has no stamp, and what is in it is
 // held when it is assigned or pushed.) The words of the fault are type.c's.
 static void stamp_fault(rt_ctx *cx, const rt_array *a, rt_value v, int read) __attribute__((noreturn));
+static int repr_instance(rt_value v);
 static int stamp_takes(rt_ctx *cx, const rt_array *a, rt_value v) {
     if (v.tag < 32 && ((a->holds >> v.tag) & 1)) return 1;
-    if (a->holds_of == NULL || !a_scalar(v.tag)) return 0;
+    // (What is no object is of no class and does no role: `does` itself
+    // faults of one, in words of its own, and this is a type's to say.)
+    if (a->holds_of == NULL || (v.tag != RT_TAG_OBJ && !repr_instance(v))) return 0;
     rt_value named;
     named.tag = RT_TAG_OBJ;
     named.as.a = a->holds_of;
@@ -1628,7 +1631,7 @@ void rt_list_add_slice(rt_ctx *cx, rt_value list, rt_value from, rt_value indexe
         int64_t at = place(a->count, whole_of(cx, ix->items[n]));
         if (how == 1 && a->count == 0) continue;
         if (how == 2 && at < 0) rt_fault(cx, "a slice past the end of the array, where perl would make the elements");
-        append(cx, to, at < 0 ? rt_undef() : a->items[at]);
+        append(cx, to, at < 0 ? rt_undef() : kept(cx, a, a->items[at]));
     }
 }
 
@@ -1847,7 +1850,7 @@ void rt_splice(rt_ctx *cx, rt_value removed, rt_value array, int given, rt_value
     uint64_t came = in->count;
     held_all(cx, a, in->items, came);
     changing(cx, array);
-    for (uint64_t n = start; n < end; n++) append(cx, out, a->items[n]);
+    for (uint64_t n = start; n < end; n++) append(cx, out, kept(cx, a, a->items[n]));
     // `in` may be the array's own values in a list of their own, never
     // the array: a list is a copy (D76).
     reserve(cx, a, count - gone + came);
