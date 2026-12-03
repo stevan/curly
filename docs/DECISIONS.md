@@ -3618,6 +3618,135 @@ would make a typed method that hands on another's value unwritable);
 testing a parameter at the call alone (T952); a cast (a second
 spelling, when an untyped variable is one already).
 
+**D374. A container carries what its elements may be: a stamp, tested
+at every store (step 25b, Q1).** *(Stevan, 2026-12-03: "(a) is good".)*
+`my Int @a`, `my Str %h`, a slurpy `Int @rest`, `field Point @items`: a
+hash's type is its values', its keys strings as they are. A scalar is
+written only where the source names it, which is how 25a found its
+writes (D368, D370); a container is handed about by reference, and
+whoever holds one can put anything in it (`my $r = \@a; push @$r,
+"four";`). So each array and hash has a stamp, none for one with no
+type, and the runtime tests every element stored against it, whoever
+stores and through whatever reference. **The stamp goes on as the block
+is made**, where its scope is entered, not at the `my` (T959: a named
+sub may have pushed to a file's array by then); it is never changed or
+taken off, `@a = ()` and `undef @a` keep it, and a copy (`my @b =
+@ints;`, `[@ints]`, `{%h}`) is a new container with none. What it
+costs every program, annotated or not: a word or two in each array and
+hash (D378), and a compare at each store; three runs over seven
+benchmarks gave -1.0%, +1.3% and +0.3%, one program moving 15% either
+way, so the time cannot be told from nothing on this machine and is
+bounded at about 5% (`briefs/step25b/measure.py`). Rejected: the type
+in the name alone, with `\@a` of a typed container refused as `\$n`
+is (no change to the runtime, and a typed array could never go to a
+sub by reference, nor `ArrayRef[Int]` exist); no test on a write and
+one at each read into a typed place (a wrong `push` faults elsewhere,
+later, and the annotation promises nothing, to a reader or to step
+26).
+
+**D375. An element of a typed container is of its type or undef,
+always (step 25b, Q2).** *(Stevan, 2026-12-03: "(a) is good".)* The
+stamp tests a value that is stored, and undef passes. A store past the
+end, `$#a = N`, `undef $a[0]` and `OP=` are as they were. The
+proposal's first answer made a hole a fault, and its review ended that
+(T957, T962): `$count{$k}++` and `$a[$i] += $x` make their element,
+undef, before the right side runs, and a `die` there, caught, leaves
+it; and the arrays worth a type, a count by index, a memo, a sieve,
+are filled out of order. `my Maybe[Int] @a` says nothing `my Int @a`
+does not, and is refused. What it costs: step 26 cannot hold such an
+array as bare `int64_t`s without also keeping which are there.
+Rejected: no undef where the type does not hold it (sound only if
+`OP=` of an element that is not there faults too, which stops
+`$count{$k}++`).
+
+**D376. A read of an element is a `Maybe[T]`, and one written at a
+typed place is tested there, not refused (step 25b, Q3).** *(Stevan,
+2026-12-03: "(a) is good".)* `$a[$i]`, `$h{$k}`, `pop`, `shift` and
+`delete` of a container stamped `T`. `my Int $x = $a[$i];`, `my Int $y
+= pop @a;` and `return $h{$k};` in a `returns Int` compile, and fault
+if nothing was there, as an `Any` would. Through anything else the
+read is a `Maybe[T]` like any other: `my Int $x = $c ? $a[5] : 0;` is
+refused, and written `$a[5] // 0`. The first text called a read "a
+`T`, tested where it reaches a typed place", and a `T` goes through
+`?:` and `||` as proven, leaving undef in an `Int` with nothing said
+(T958). Operators are no typed places (D368): `$total += $a[$i]` is
+untouched. Rejected: a `Maybe[T]` with no exception (one rule fewer,
+and a `//` at every read until 25d); `Any`, as an element is today (no
+rule at all, and `my Bool $b = $ints[0];` is then a fault where this
+refuses it).
+
+**D377. An `ArrayRef[T]` or a `HashRef[T]` takes a container whose
+stamp is `T`, exactly; and `[ ... ]` or `{ ... }` written at a typed
+place is made with that stamp (step 25b, Q4).** *(Stevan, 2026-12-03:
+"(a) is good".)* `total(\@ints)` of a `my Int @ints`, `my
+ArrayRef[Int] $r = [1, 2, 3];` and `total([map { int($_) } @words])`
+work, each element of the new array tested as it is stored. A
+container with no stamp does not go in: `total(\@plain)` is a fault,
+and `total([@plain])`, a copy made with the stamp, is how it is said.
+An `Int` array is no `ArrayRef[Num]`, and a `my Square @sq` no
+`ArrayRef[Shape]`: the type of a reference is the stamp of what it
+points at, so what may be stored through it is known as the program
+compiles, which is what step 26 needs of it. `\@ints` is an
+`ArrayRef[Int]`. `ArrayRef[Any]` is `ArrayRef`, and asks nothing.
+`@ARGV`, `%ENV` and an instance of a class with a representation have
+no stamp. Rejected, after the review's case (T960, T961): adoption,
+the first text's answer, a container with no stamp walked and stamped
+where a typed place first sees it, and one stamped under `T` taken
+(whether a program runs then turns on the order of two calls that
+only read; an empty array is whoever's saw it first; a file with no
+annotation faults at its own `push` because another file's sub once
+looked at its array; and a store of `2.5` through an `ArrayRef[Num]`
+of an `Int` array faults with every annotation satisfied, so no store
+through a reference could ever lose its test); a walk each time and
+no stamp (nothing at a distance, a walk at every call, and no promise
+after it).
+
+**D378. A class's or a role's name is an element's type (step 25b,
+Q5).** *(Stevan, 2026-12-03: "(a) is good".)* `my Point @ps`,
+`ArrayRef[Shape]`. An element of `my Shape @shapes` may be a `Square`,
+tested as `isa` and `does` test; the stamp is `Shape`. So a stamp is a
+mask of tags and a class, two words on every array and hash. Rejected:
+the built-in names alone, at first (one word, and a typed program of
+classes without its lists).
+
+**D379. No type inside a type yet, and the compiler refuses a plain
+value written where it cannot go (step 25b, Q6).** *(Stevan,
+2026-12-03: "(a) for both is good".)* An element's type is one of
+25a's: `my ArrayRef @rows` says each row is an array and nothing of
+what is in it, and `ArrayRef[ArrayRef[Int]]` is refused by name. The
+runtime tests every store (D374), so the compiler refuses nothing for
+soundness' sake; it refuses, for the programmer, `push @ints, "x"`,
+`$ints[0] = "x"`, `my Int @a = (1, "two")`, and a reference whose own
+type cannot fit, `my ArrayRef[Int] $r = \@strs`: 25a's rule for a
+list (D368, T943). A list from a call, a `map` or a `split` is the
+runtime's: `my Int @n = split /,/, $line;` compiles and faults,
+`split` giving strings. `scalar(@a)` and `$#a` are `Int`s; a slice,
+`keys`, `values` and every other list is untyped. Rejected: nesting
+now (a stamp that holds another, a store's test that walks it, and
+D377's "exactly" made a comparison of shapes: a later part); types for
+lists, a row for every list builtin and a `map`'s block typed (later,
+if programs ask).
+
+**D380. 25b is two parts, and its build is held by a test at every
+read (step 25b, Q7).** *(Stevan, 2026-12-03: "two parts is good".)*
+**25b-i**: named containers, `my T @a`, `my T %h`, a slurpy parameter,
+a field: the stamp, the stores, the reads (D374 to D376, D378, D379).
+**25b-ii**: `ArrayRef[T]` and `HashRef[T]` (D377). The runtime has 37
+places that write an element, and they are not to be found by reading,
+as 25a's writes were and three were missed: under
+`CURLY_TYPE_CHECK_ALL` each read of an element of a stamped container
+is tested against the stamp too, undef passing and a deleted pair's
+slot skipped, and its failing is `internal:`, the runtime's bug; a
+store the build missed shows the first time a test reads what it
+wrote. Each place is broken on purpose besides; the build is reviewed
+by a reader told to use the knob; and the whole suite is run under
+gcc, clang and the sanitizers, the runtime's change being no one small
+file this time. A typed slurpy parameter is stamped and then filled,
+its fault naming the call's line; a fault at a store names the
+container's type and what was given, `type: an element of an Int
+array was given a Str`, and no variable, the container having perhaps
+none. Building 25b-i waits for Stevan's word.
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

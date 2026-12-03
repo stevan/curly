@@ -478,6 +478,8 @@ makes blanks of. A program with none is as it was.
 | `chop`, `substr` of four arguments, `s///` and a changing `tr` of a variable whose type does not hold a string; `open` into a typed variable; `++` of a `Bool` | Cut | D368, T949, T955 |
 | `my CLASS $x`, perl's typed lexical | In, as a type: with no value, or as perl's list `my CLASS ($a, $b)`, Cut; given what is no object of the class, Fault | 25a (D365, T945) |
 | A class, a role or a package named `Int`, `Num`, `Str`, `Bool`, `Any`, `Maybe`, `ArrayRef`, `HashRef` or `CodeRef` | Cut | D366, T946 |
-| A type on an array, a hash or a slurpy parameter; `ArrayRef[Int]`, `HashRef[Str]` | Later | 25b (D372) |
+| A type on an array, a hash, a slurpy parameter or an array field: `my Int @a`, `my Str %h`; each element stored tested, an element of its type or undef, a read a `Maybe[T]` | Later | 25b-i (D374 to D376, D378, D379; agreed) |
+| `ArrayRef[Int]`, `HashRef[Str]`: a container whose stamp is the type exactly, and `[ ... ]` at a typed place made with it | Later | 25b-ii (D377; agreed) |
+| A type inside a type, `ArrayRef[ArrayRef[Int]]`; `my Maybe[Int] @a` | Later; Cut | D379; D375 |
 | A method call's type; an override held to what it overrides; a role's required method with types; a sub's own type | Later | 25c (D372) |
 | A type narrowed by a test: an `Int` inside `if (defined $n)` | Later | 25d (D369, D372) |

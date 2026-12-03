@@ -76,7 +76,7 @@ browser's Steps view.
 | 23 | The prelude, in the language | outlined |
 | 24 | Examples: those that don't wait built, the actors wait for 29 | begun |
 | 25a | Gradual types: scalars, parameters, returns and fields, checked and erased (D365 to D373) | built |
-| 25b | Gradual types: what is in a container | proposed |
+| 25b | Gradual types: what is in a container (D374 to D380, agreed; 25b-i, named containers, then 25b-ii, references) | proposed |
 | 25c | Gradual types: method calls, overrides, a sub's type | outlined |
 | 25d | Gradual types: narrowing by flow | outlined |
 | 26 | Gradual types: put to work | outlined |
@@ -1883,7 +1883,16 @@ implicit write, reads before a `my` has run, every way out of a sub,
 the erasure in odd layouts, and unannotated programs against the
 compiler as it was before the step.
 
-#### 25b: what is in a container (proposed 2026-12-03, waiting for Stevan)
+#### 25b: what is in a container (agreed 2026-12-03, D374 to D380; not built)
+
+**Answered** (Stevan, 2026-12-03, each question put to him in turn):
+(a) to all seven, as the review amended them. Q1 is D374 (the stamp in
+the container), Q2 D375 (an element is of its type or undef), Q3 D376
+(a read is a `Maybe[T]`, tested where it is written at a typed place),
+Q4 D377 (a reference's type is the stamp, exactly), Q5 D378 (classes
+and roles), Q6 D379 (no nesting; plain values refused), Q7 D380 (two
+parts, 25b-i and then 25b-ii). Building 25b-i waits for his word. The
+proposal as it was put:
 
 *Nothing here gives a Perl program a new meaning, and a program with no
 annotation prints what it printed. It does change the runtime for every

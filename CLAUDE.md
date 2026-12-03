@@ -34,7 +34,9 @@ the core modules (`List::Util` and the rest, D347), 18b (foreign functions, D329
 after 18) and 18c (Curly modules used from Perl, D343), 20d (`qr`, `\Q$x\E` and named captures, D351),
 21c (file tests, `unlink`, `rename`, directories), 22d, 23 (the
 prelude), 25b to 25d (the rest of the types, D372: what is in a
-container, method calls and a sub's own type, narrowing by flow), and
+container, proposed, reviewed and agreed, D374 to D380, T957 to T963,
+and waiting for Stevan's word to build; method calls and a sub's own
+type; narrowing by flow), and
 26 onward (types put to work, the metaobject protocol, concurrency,
 tooling).
 

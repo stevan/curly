@@ -591,10 +591,15 @@ full when its step is, and its rows join the sections above then.
 - **Strings, the rest** (D120): 16a to 16d (D121 to D131, D254 to
   D258) are built, and their rows are in the sections above; `printf`
   to a handle came with step 21a (D218).
-- **Types, the rest** (D372): what is in a container (25b), method
-  calls and a sub's own type (25c), and narrowing by flow (25d). 25a,
-  types on scalars, parameters, returns and fields, is built: nothing
-  a program with no annotation notices but the two rows of section 3.
+- **Types, the rest** (D372): what is in a container (25b, agreed and
+  not built: D374, D375, D376, D377, D378, D379, D380), method calls
+  and a sub's own type (25c), and narrowing by flow (25d). 25a, types
+  on scalars, parameters, returns and fields, is built: nothing a
+  program with no annotation notices but the two rows of section 3.
+  With 25b, `my Dog @pack`, which perl has and which holds the array
+  to nothing there (T963), joins `my Dog $spot`'s row: each element
+  stored is held to be a `Dog`. And every program's arrays and hashes
+  are a word or two longer (D374), which no program can see.
 - **Numbers and time, 22d** (D200): `localtime`, `gmtime`, `sleep`,
   `times`, `use integer`, `ceil` and `floor`. 22a to 22c are built.
 - **Objects, the rest** (step 17; D19). 17a is built, and its rows
