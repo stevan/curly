@@ -835,3 +835,50 @@ and no `Str` in its own loop). The full suite under clang and the
 sanitizers was not run after the step, only the step's tests; the
 runtime's change is `type.c` alone. The step's Size line was not held
 to the workbench's `MODELS.md`, which the session could not read.
+
+## Step 25b-i: what is in a named container (2026-12-03)
+
+The proposal for 25b, with what a stamp on every container costs a
+program with no annotation measured (three runs: -1.0%, +1.3%, +0.3%
+over seven benchmarks, one program moving 15% either way: not told from
+nothing, bounded at about 5%); its adversarial review
+(`briefs/step25b/review/`, T957 to T963), which found a hole in the
+first text and argued two of its answers down; Stevan's answers, each
+(a) as amended, D374 to D380; and the build of the first part, with
+D381 for what the decisions left to it.
+
+`my Int @a`, `my Str %h`, a slurpy `Int @rest`, `field Point @items`.
+Every array's and hash's block is 16 bytes longer, a mask of tags and a
+class, zero in a program with no annotation; a typed container is
+stamped as its block is made; the runtime holds every store of a value
+the container did not hold already to the stamp, in ten places, undef
+passing always, and under `CURLY_TYPE_CHECK_ALL` every read, in
+fifteen. A read of an element is a `Maybe[T]`, tested where it is
+written at a typed place and refused through `?:`; a plain value
+stored where it cannot go is refused.
+
+65 golden tests from `briefs/step25b-tests.py`: 10 annotated programs
+(t/9400 to t/9409), 25 refusals (t/9430 on), 30 faults (t/9460 on);
+one more fault test of 25a's, and four of its refusals gone. 3 unit
+tests. 44 breakages, all caught, one only after a test was added for
+it (what `delete` gives). The review of the build
+(`briefs/step25b/build-review/`) found no hole and three gaps, each
+mended: five reads the knob did not hold, a role's stamp faulting in
+`does`'s words, a typed slurpy's fault naming a default's line. It ran
+the existing tests with every container given a type, and 600
+generated programs against perl: none differed, none `internal:`.
+
+The whole suite, 3,948 golden tests, under gcc, clang, and clang's
+sanitizers twice (the collector's poison on and off): 0 failed, as
+D380 asked. `make test` failed twice on the way and was right both
+times: the oracle's own reading of which files are annotated did not
+take a type before `@` and `%`, so perl was handed files unerased; and
+four of the runtime's unit tests count the bytes a block holds. The
+census did not move: **1,727 SAME, 200 LOUD, 197 REFUSED, 4 UNJUDGED,
+no WRONG**.
+
+Not done, and said: 25b-ii (`ArrayRef[T]`, agreed, D377); a type
+inside a type; `docs/guts/page.html` does not draw the stamp;
+`step25a-mutations.py` no longer matches the tree in five places, as a
+record of its step may; and `my Maybe[Str] %h` is refused in the
+lexer's words and not D375's.
