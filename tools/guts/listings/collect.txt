@@ -1,0 +1,42 @@
+# source: runtime/rt.c
+	// block_new(cx, size), before the block is made
+B2	    if ((cx->stress != 0 && cx->allocations % cx->stress == 0)
+B2	            || cx->since > cx->threshold) {
+B3	        rt_collect(cx);
+	
+	void rt_collect(rt_ctx *cx) {          // abridged
+C1	    cx->generation += 1;
+C2	    for (rt_frame *frame = cx->frames; frame; frame = frame->prev) {
+C3	        if (frame->top != 0) {
+C3	            // empty the slots past live and past top
+C3	        }
+C4	        for (uint64_t k = 0; k < frame->count; k++) mark(cx, frame->slots[k]);
+C2	    }
+C5	    for (int k = 0; k < 3; k++) mark(cx, cx->core[k]);
+C6	    while (cx->marking > 0) {
+C7	        rt_array *a = cx->marks[--cx->marking];
+C8	        for (uint64_t n = 0; n < a->count; n++) mark(cx, a->items[n]);
+C8	        if (a->blessed != NULL) mark_container(cx, a->blessed);
+C6	    }
+C9	    files_reap(cx);
+C10	    // sweep, along cx->heap:
+C10	    //   reached: clear the bit, count it live
+C10	    //   not:     unlink it, free its storage and it
+C11	    cx->threshold = live > FIRST_COLLECTION ? live : FIRST_COLLECTION;
+	}
+	
+	static void mark(rt_ctx *cx, rt_value v) {     // abridged
+	    switch (v.tag) {
+K1	    case RT_TAG_STR:
+K1	        if (v.as.s->where == RT_STR_HEAP) ((rt_block *)v.as.s - 1)->marked |= REACHED;
+K1	        // and a slice: its block and its owner
+K2	    case RT_TAG_ARRAY: case RT_TAG_HASH: case RT_TAG_AREF: case RT_TAG_HREF:
+K2	    case RT_TAG_CELL: case RT_TAG_SREF: case RT_TAG_CODE: case RT_TAG_OBJ: case RT_TAG_GLOB:
+K2	        mark_container(cx, v.as.a);
+K3	    default:
+K3	        return;
+	
+	static void mark_container(rt_ctx *cx, rt_array *a) {     // abridged
+K2	    if (block->marked & REACHED) return;
+K2	    block->marked |= REACHED;
+K2	    cx->marks[cx->marking++] = a;

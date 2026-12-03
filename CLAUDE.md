@@ -252,6 +252,7 @@ in `pmmc-labs/esoteric-language-workbench`.
 | `compiler/src/compose.ts`, `docs/briefs/step17b-refusals.py`, `step17b-review/` | Step 17b: roles composed into the classes that do them before the resolver reads anything (D332), its refusals' table, and its reviews ... (full text in `docs/LAYOUT.md`) |
 | `compiler/src/load.ts`, `docs/briefs/step18-tests.py`, `step18-mutations.py`, `claims18.py`, `step18a-review/` | Step 18a: the loader, which finds and reads a program's own modules and makes one program of them (D344); the table its golden tests are written from, each with a directory of modules, `t/NNNN-mod-NAME.lib`; its breakages; its claims about perl; the review of its proposal |
 | `t/oracle/importer.pm`, `docs/briefs/step18d-tests.py`, `step18d-mutations.py`, `step18d-review/` | Step 18d: the referee of imports (D350), which gives perl `:export` and a lexical import and which the oracle loads for a test that exports; the table its golden tests are written from; its breakages; the review of its proposal |
+| `docs/guts/`, `tools/guts/` | The runtime illustrated (`make guts`): `page.html`, the page; `build.py`, `layout.c`, `examples/` and `listings/`, what it is checked against ... (full text in `docs/LAYOUT.md`) |
 | `build/` | Output (ignored) |
 
 `docs/PLAN.md` has what is still to come: `lib/`, `examples/`.
@@ -283,6 +284,13 @@ in `pmmc-labs/esoteric-language-workbench`.
   about perl, rerun. Not part of `make test`.
 - `make decisions`: `build/decisions-curly.html`, a browser of the
   decision log.
+- `make guts`: `build/guts.html`, the runtime's memory and execution
+  drawn, from `docs/guts/page.html`. The build reads every size and
+  offset from the runtime as compiled, runs every program the page shows
+  and holds it to perl, and finds every line of C it quotes in that C;
+  it fails, writing nothing, when one of those is no longer true. The
+  steppers' states are written by hand. About three seconds; not part
+  of `make test`.
 - `node bin/curlyc.ts [-I dir]... -o out file.pl`: compile and link;
   `-I` names a directory of the program's own modules, as perl's does
   (D344), with no leading `./` and no trailing slash. It writes

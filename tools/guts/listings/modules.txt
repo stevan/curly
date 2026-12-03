@@ -1,0 +1,37 @@
+# source: example modules
+	static const char *const curly_files[] = { "modules.pl", "modules.lib/Util.pm", "modules.lib/Test.pm" };
+	static const int64_t uses_1[] = { 2 };
+	static const int64_t uses_2[] = { 3 };
+	
+	static rt_value pkg_1(rt_ctx *cx, int want, int64_t argc,     // Util::twice
+	    // ...
+	        cx->line = 4294967302;
+	        f[1] = rt_before_inc(cx, g[0]);
+	        g[0] = rt_inc(cx, g[0]);
+	    // ...
+	
+	static void curly_main(rt_ctx *cx) {
+	    rt_value f[7];
+	    rt_frame frame;
+	    rt_enter(cx, &frame, f, 7);
+	    frame.base = 2;
+	    rt_files(cx, curly_files);
+	    f[0] = rt_undef();
+	    f[1] = rt_undef();
+	    cx->shared = f;
+	    rt_uses(cx, uses_1, 1);
+	    // Util.pm's statements
+	        cx->line = 4294967299;
+	        f[0] = rt_int(INT64_C(0));
+	        cx->line = 4294967300;
+	    rt_uses(cx, uses_2, 1);
+	    // Test.pm's statements
+	        cx->line = 8589934596;
+	        f[1] = rt_int(INT64_C(0));
+	        cx->line = 8589934597;
+	    rt_uses(cx, NULL, 0);
+	    // modules.pl's statements
+	        cx->line = 4;
+	        f[3] = pkg_1(cx, RT_SCALAR, ac2, av2, fl2, NULL);
+	        f[6] = pkg_3(cx, RT_VOID, ac1, av1, fl1, NULL);
+	    // ...

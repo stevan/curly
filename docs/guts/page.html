@@ -1,0 +1,1574 @@
+<title>Curly Guts Illustrated</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+/* Layout: one reading column of prose; plates break wider and scroll sideways on a phone. Structs drawn as stacks of 8-byte rows, as PerlGuts Illustrated drew them. */
+:root {
+  --bg: #eef1f5;
+  --panel: #fbfcfd;
+  --ink: #18212c;
+  --muted: #5b6776;
+  --rule: #c5ced8;
+  --hdr: #dbe2ea;
+  --ptr: #1f4fc0;
+  --hot: #a35b00;
+  --hot-soft: #f5e3c6;
+  --code-bg: #e3e8ef;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f141a; --panel: #161d26; --ink: #e2e8ef; --muted: #97a3b0; --rule: #323e4b;
+    --hdr: #263242; --ptr: #84a8ff; --hot: #f0a443; --hot-soft: #3d2c12; --code-bg: #1b2430;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f141a; --panel: #161d26; --ink: #e2e8ef; --muted: #97a3b0; --rule: #323e4b;
+  --hdr: #263242; --ptr: #84a8ff; --hot: #f0a443; --hot-soft: #3d2c12; --code-bg: #1b2430;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 16px/1.6 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 72px;
+}
+main { max-width: 1120px; margin: 0 auto; display: grid; gap: 56px; }
+.prose { max-width: 72ch; display: grid; gap: 14px; min-width: 0; }
+header.top { display: grid; gap: 14px; }
+.eyebrow { font: 500 12px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1 { font: 600 clamp(34px, 6vw, 52px)/1.02 var(--f-display); letter-spacing: -.01em; margin: 0; text-wrap: balance; }
+h2 { font: 600 28px/1.15 var(--f-display); margin: 0; text-wrap: balance; }
+h2 .n { font: 500 14px var(--f-mono); color: var(--muted); display: block; margin-bottom: 6px; letter-spacing: .04em; }
+h3 { font: 600 15px/1.3 var(--f-body); margin: 0; }
+p { margin: 0; }
+.lede { font-size: 18px; color: var(--ink); }
+code, kbd { font-family: var(--f-mono); font-size: .9em; background: var(--code-bg); padding: 1px 5px; border-radius: 3px; }
+pre { font: 13px/1.55 var(--f-mono); background: var(--code-bg); padding: 12px 14px; border-radius: 4px; margin: 0; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+section { display: grid; gap: 18px; min-width: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 26px; font-size: 13.5px; color: var(--muted); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding-block: 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.sw { display: inline-block; width: 26px; height: 14px; border: 1px solid var(--ink); }
+.sw.hdr { background: var(--hdr); }
+.sw.dash { border-style: dashed; }
+.sw.arrow { border: none; height: 2px; background: var(--ptr); position: relative; }
+.sw.arrow::after { content: ""; position: absolute; right: -2px; top: -4px; border-left: 7px solid var(--ptr); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.sw.arrow::before { content: ""; position: absolute; left: -2px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--ptr); }
+.sw.hotsw { background: var(--hot-soft); border-color: var(--hot); }
+figure { margin: 0; display: grid; gap: 10px; min-width: 0; }
+.scroll { overflow-x: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; }
+.scroll svg { display: block; width: 100%; min-width: 760px; height: auto; color: var(--ink); }
+figcaption { font-size: 14px; color: var(--muted); max-width: 78ch; }
+figcaption b { color: var(--ink); font-weight: 600; }
+table { border-collapse: collapse; font-size: 14px; width: 100%; }
+.tablewrap { overflow-x: auto; }
+th, td { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font: 600 12px var(--f-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+td.tag { font: 600 13px var(--f-mono); white-space: nowrap; }
+td.num { font: 13px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+tr.group td { font: 600 12px var(--f-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--hot); padding-top: 16px; border-bottom: none; }
+.aside { border-left: 3px solid var(--hot); padding: 4px 0 4px 16px; display: grid; gap: 8px; max-width: 68ch; }
+.aside h3 { color: var(--hot); font: 600 12px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button {
+  font: 600 13px var(--f-mono); color: var(--ink); background: var(--panel);
+  border: 1px solid var(--ink); border-radius: 3px; padding: 7px 12px; cursor: pointer;
+}
+button:hover { background: var(--hdr); }
+button:focus-visible { outline: 2px solid var(--ptr); outline-offset: 2px; }
+button.quiet { border-color: var(--rule); color: var(--muted); }
+.readout { font: 13px/1.5 var(--f-mono); display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--muted); }
+.readout b { color: var(--ink); font-weight: 600; }
+.log { font-size: 15px; min-height: 3.2em; border-left: 3px solid var(--ptr); padding: 2px 0 2px 14px; max-width: 74ch; }
+ol.qs { margin: 0; padding-left: 1.3em; display: grid; gap: 12px; max-width: 70ch; }
+ol.qs li::marker { font: 600 14px var(--f-mono); color: var(--muted); }
+footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 14px; }
+
+/* the drawings */
+.cell { fill: var(--panel); stroke: var(--ink); stroke-width: 1; }
+.cell.hdr { fill: var(--hdr); }
+.cell.hot { fill: var(--hot-soft); }
+.cell.gone { fill: var(--hdr); stroke-dasharray: 3 2; }
+.cell.dash { fill: none; stroke-dasharray: 4 3; stroke: var(--muted); }
+.frame-dash { fill: none; stroke: var(--muted); stroke-dasharray: 5 4; }
+text { font-family: var(--f-mono); }
+text.fn { font-size: 11px; fill: var(--muted); }
+text.fv { font-size: 12px; font-weight: 600; fill: var(--ink); }
+text.fs { font-size: 10px; fill: var(--muted); }
+text.off { font-size: 10.5px; fill: var(--muted); }
+text.ttl { font: 600 13px var(--f-body); fill: var(--ink); }
+text.note { font: 12px var(--f-body); fill: var(--muted); }
+text.hot { fill: var(--hot); }
+text.ptrlbl { font-size: 11px; fill: var(--ptr); }
+.halo { fill: none; stroke: var(--panel); stroke-width: 7; }
+.ptr { fill: none; stroke: var(--ptr); stroke-width: 1.6; }
+.ptr.hot { stroke: var(--hot); }
+.ahead { fill: var(--ptr); }
+.ahead.hot { fill: var(--hot); }
+.pdot { fill: var(--ptr); }
+.pdot.hot { fill: var(--hot); }
+.brace { fill: none; stroke: var(--muted); stroke-width: 1; }
+.brace.hot { stroke: var(--hot); }
+.part { display: grid; gap: 14px; border-top: 2px solid var(--ink); padding-top: 22px; }
+h2.parth { font-size: clamp(30px, 5vw, 42px); }
+.runner { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .runner { grid-template-columns: minmax(0, 1fr); } pre.listing { max-height: 300px; } }
+pre.listing { position: relative; font: 11.5px/1.55 var(--f-mono); max-height: 700px; overflow: auto; padding: 8px 0; background: var(--panel); border: 1px solid var(--rule); }
+pre.listing .ln { display: block; padding: 0 10px; border-left: 3px solid transparent; white-space: pre; }
+pre.listing .ln.cm { color: var(--muted); }
+pre.listing .ln.on { background: var(--hot-soft); border-left-color: var(--hot); }
+.runner .scroll svg { min-width: 540px; }
+.prints { font: 12.5px/1.5 var(--f-mono); color: var(--muted); margin-top: -10px; overflow-x: auto; white-space: pre; }
+pre.listing.small { max-height: none; font-size: 12px; white-space: pre; }
+pre.file { padding-top: 6px; }
+pre.file .fname { font-weight: 600; color: var(--muted); }
+.stepno { font: 13px var(--f-mono); color: var(--muted); margin-left: 6px; font-variant-numeric: tabular-nums; }
+.band { fill: none; stroke: var(--muted); stroke-dasharray: 6 4; }
+.band.gone { opacity: .45; }
+text.bandl { font: 600 12px var(--f-body); fill: var(--muted); }
+text.bandl.gone { font-style: italic; }
+.life { fill: none; stroke: var(--muted); stroke-dasharray: 4 5; }
+.loopbox { fill: none; stroke: var(--muted); }
+.act { fill: var(--hot-soft); stroke: var(--hot); }
+.ptr.ret { stroke-dasharray: 5 4; }
+@media (prefers-reduced-motion: no-preference) {
+  .cell.flash { animation: flash .6s ease-out; }
+  @keyframes flash { from { fill: var(--hot-soft); } }
+}
+</style>
+
+<main>
+  <header class="top">
+    <div class="eyebrow">curly · runtime notes · a trial plate set</div>
+    <h1>Curly Guts Illustrated</h1>
+    <div class="prose">
+      <p class="lede">What the runtime's memory looks like while a program runs, drawn from <code>runtime/rt.h</code> as it stands on main. This page is a trial of the format. Part one is memory at rest: a map and four plates. Part two is the runtime running: a call, a collection, a die and a sort, stepped through the C the compiler wrote. Part three is objects: instances, classes, roles and representations. Part four is modules: one program from many files, and what a message says about where it was.</p>
+      <p>Sizes and offsets were measured with <code>offsetof</code> on this build (x86-64, gcc 13). Part three covers classes, roles and representations (steps 17a to 17c).</p>
+    </div>
+    <div class="legend" aria-label="How to read the drawings">
+      <span><i class="sw"></i> 8 bytes of a struct, field name left, value right</span>
+      <span><i class="sw hdr"></i> a block header (<code>rt_block</code>, 24 B)</span>
+      <span><i class="sw arrow"></i> a pointer, from the field that holds it</span>
+      <span><i class="sw dash"></i> memory outside the collector's list</span>
+      <span><i class="sw hotsw"></i> the thing the plate is about</span>
+    </div>
+  </header>
+
+  <section id="map">
+    <h2><span class="n">The map</span>Roots above, heap below</h2>
+    <div class="prose">
+      <p>Everything the collector can reach starts in the context, <code>cx</code>, which every runtime function takes first. <code>cx-&gt;frames</code> is a list of frames, newest first, one per running function. Each frame's slots hold values. A value that is not a number points into the heap. Every heap block is also on one more list, <code>cx-&gt;heap</code>, so the sweep can visit the blocks nothing reached.</p>
+    </div>
+<pre><code data-example="map"></code></pre>
+    <figure>
+      <div class="scroll"><svg id="fig-map" viewBox="0 0 940 580" role="img" aria-label="The context points at the newest frame, which links to older frames; each frame's slots hold values; values point at heap blocks; every block is on the context's heap list, newest first."></svg></div>
+      <figcaption><b>Two lists, two directions.</b> The frames are how the collector finds what is alive: it marks from every slot of every frame. The heap list is how it finds what is dead: it walks every block and frees the ones it did not mark. Pointers in values land past a block's header, on the body. Only the heap list holds headers. Only the variables' slots are drawn, not the temporaries; and the list <code>(1, "two", 3.5)</code> was built in is left out of the heap.</figcaption>
+    </figure>
+  </section>
+
+  <section id="value">
+    <h2><span class="n">Plate 1</span>A value is two words</h2>
+    <div class="prose">
+      <p>An <code>rt_value</code> is a tag and a payload, <span data-fact="sizeof.rt_value"></span> bytes, passed in two registers (D25). No tag is 0, so memory that was never made a value faults at the first operator that checks it. There is no reference count and no flags word. A value carries no record of how it was used, which is why D40 faults wherever perl's answer depends on that record.</p>
+    </div>
+    <figure>
+      <div class="scroll"><svg id="fig-value" viewBox="0 0 900 270" role="img" aria-label="A value is a 16-byte tag and payload. For numbers the payload is the number; for a string it points at an rt_str; for containers and references it points at an rt_array body."></svg></div>
+      <figcaption><b>Three kinds of payload.</b> The number itself, a pointer to a string header, or a pointer to an array's body. Ten tags share that last kind. They differ only in what the program is allowed to do with the same block.</figcaption>
+    </figure>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Tag</th><th>#</th><th>Payload</th><th>What it is</th></tr></thead>
+        <tbody>
+          <tr class="group"><td colspan="4">The payload is the value</td></tr>
+          <tr><td class="tag">INT</td><td class="num"><span data-fact="tag.INT"></span></td><td><code>int64_t i</code></td><td>A whole number. Overflow faults.</td></tr>
+          <tr><td class="tag">NUM</td><td class="num"><span data-fact="tag.NUM"></span></td><td><code>double n</code></td><td>Always finite (D37).</td></tr>
+          <tr><td class="tag">UNDEF</td><td class="num"><span data-fact="tag.UNDEF"></span></td><td>0</td><td>The one value that is no value.</td></tr>
+          <tr><td class="tag">BOOL</td><td class="num"><span data-fact="tag.BOOL"></span></td><td>1 or 0</td><td>What a comparison gives (D47).</td></tr>
+          <tr><td class="tag">ABSENT</td><td class="num"><span data-fact="tag.ABSENT"></span></td><td>0</td><td>What a sub returning nothing gives a list. Never an operand. Also marks a deleted hash key.</td></tr>
+          <tr class="group"><td colspan="4">Points at an rt_str</td></tr>
+          <tr><td class="tag">STR</td><td class="num"><span data-fact="tag.STR"></span></td><td><code>const rt_str *s</code></td><td>Immutable UTF-8. The string may be a C constant, on the heap, on the C stack, or a slice of a buffer (plate 2).</td></tr>
+          <tr class="group"><td colspan="4">Points at an rt_array body</td></tr>
+          <tr><td class="tag">ARRAY</td><td class="num"><span data-fact="tag.ARRAY"></span></td><td><code>rt_array *a</code></td><td>An array variable's container, or a list in a temporary.</td></tr>
+          <tr><td class="tag">HASH</td><td class="num"><span data-fact="tag.HASH"></span></td><td><code>rt_array *a</code></td><td>The same block, holding key, value, key, value, with an index.</td></tr>
+          <tr><td class="tag">AREF · HREF</td><td class="num"><span data-fact="tag.AREF"></span> · <span data-fact="tag.HREF"></span></td><td><code>rt_array *a</code></td><td><code>\@a</code> and <code>\%h</code>: the variable's own block with another tag. When the block's <code>blessed</code> is set, the reference is an object of a <code>:repr</code> class (plate 13).</td></tr>
+          <tr><td class="tag">CELL · SREF</td><td class="num"><span data-fact="tag.CELL"></span> · <span data-fact="tag.SREF"></span></td><td><code>rt_array *a</code></td><td>A scalar whose reference was taken lives in a one-item block (a cell). <code>\$x</code> points at that block.</td></tr>
+          <tr><td class="tag">CODE</td><td class="num"><span data-fact="tag.CODE"></span></td><td><code>rt_array *a</code></td><td>Item 0 is the C function, then the captured cells and containers.</td></tr>
+          <tr><td class="tag">OBJ</td><td class="num"><span data-fact="tag.OBJ"></span></td><td><code>rt_array *a</code></td><td>Item 0 is the class, then the fields (plate 9).</td></tr>
+          <tr><td class="tag">GLOB</td><td class="num"><span data-fact="tag.GLOB"></span></td><td><code>rt_array *a</code></td><td>A file handle: an empty block, used as a key to find its <code>rt_file</code>.</td></tr>
+          <tr class="group"><td colspan="4">Raw bits</td></tr>
+          <tr><td class="tag">FN</td><td class="num"><span data-fact="tag.FN"></span></td><td><code>uint64_t bits</code></td><td>A C function pointer inside a CODE or class block. No program sees it, and the collector skips it.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="aside">
+      <h3>For the perl reader</h3>
+      <p>An SV head in perl 5.42 is 24 bytes on this machine, three words: <code>sv_any</code>, a pointer to the body; <code>sv_refcnt</code> and <code>sv_flags</code>, 32 bits each, sharing one word; and <code>sv_u</code>. Its body grows with what the scalar has been. Under <code>Devel::Peek</code>, <code>my $x = 1</code> is an IV, becomes a PVIV once <code>"$x"</code> reads it as a string, and a PVNV once <code>$x + 0.5</code> reads it as a float. A Curly value is the whole of that in <span data-fact="sizeof.rt_value"></span> bytes, and never changes shape, which is why D40 faults where perl's answer depends on that history. Copying a value copies those bytes. The block it points at is shared.</p>
+    </div>
+  </section>
+
+  <section id="strings">
+    <h2><span class="n">Plate 2</span>Strings: one shape, four kinds of memory</h2>
+    <div class="prose">
+      <p>Every string is an <code>rt_str</code>: byte length, character length, a pointer to the bytes, and <code>where</code>, which says whose memory it is. A <b>constant</b> (0) is in the program's C data. A <b>heap</b> string (1) is one block: header, <code>rt_str</code>, then its bytes and a NUL. A <b>scratch</b> string (2) is a number made a string on the C stack for one operation. A <b>slice</b> (4) is what <code>.=</code> makes once a result reaches <span data-fact="const.SMALLEST"></span> bytes (D326).</p>
+    </div>
+<pre><code data-example="strings"></code></pre>
+    <figure>
+      <div class="scroll"><svg id="fig-str" viewBox="0 0 940 760" role="img" aria-label="Top: a heap string is one block holding a header, the rt_str and its bytes. Bottom: after two appends, $t points at the buffer block whose rt_str has length 65, and $s points at a header-only block of length 67 whose owner is the buffer; both point at the same bytes."></svg></div>
+      <figcaption><b>Strings never change, and still share bytes.</b> <code>$t</code> still sees 65 bytes because its header says 65. Appending to <code>$s</code> again writes into the room after byte 67 and makes one more small header. <code>$t .= "Z"</code> cannot do that: its 65 is not the buffer's <code>used</code>, and writing at byte 65 would overwrite <code>$s</code>'s <code>gh</code>. So it copies into a buffer of its own. Marking a slice marks its own block and its owner.</figcaption>
+    </figure>
+  </section>
+
+  <section id="arrays">
+    <h2><span class="n">Plate 3</span>An array block, operated</h2>
+    <div class="prose">
+      <p>An array is a collector block holding an <code>rt_array</code> (<span data-fact="sizeof.rt_array"></span> bytes). Its values are a separate allocation from <code>malloc</code>, outside the heap list, freed when the block is swept. <code>room</code> counts from <code>items</code>. <code>front</code> counts the unused values before <code>items</code>, left there by <code>shift</code> so that a queue drained from the front costs nothing per step (D327). Press the buttons. Every step follows <code>reserve</code>, <code>rt_push</code>, <code>rt_shift</code> and <code>rt_unshift</code> in <code>rt.c</code>.</p>
+    </div>
+    <div class="controls" role="group" aria-label="Array operations">
+      <button id="op-push" type="button">push</button>
+      <button id="op-pop" type="button">pop</button>
+      <button id="op-shift" type="button">shift</button>
+      <button id="op-unshift" type="button">unshift</button>
+      <button id="op-fill" type="button">push ×4</button>
+      <button id="op-reset" type="button" class="quiet">reset</button>
+    </div>
+    <div class="log" id="arr-log" aria-live="polite"></div>
+    <figure>
+      <div class="scroll"><svg id="fig-arr" viewBox="0 0 900 290" role="img" aria-label="The rt_array block on the left; its items pointer leads to the storage on the right, with front, count and room marked under it."></svg></div>
+      <div class="readout" id="arr-readout"></div>
+      <figcaption><b>Moves you can provoke.</b> Shift a few times, then push until full. <code>reserve</code> first reclaims the front room with one <code>memmove</code> before it will <code>realloc</code>. An <code>unshift</code> with no front room makes room for as many values again as the array holds, the way perl's <code>av_unshift</code> does.</figcaption>
+    </figure>
+  </section>
+
+  <section id="blocks">
+    <h2><span class="n">Plate 4</span>One block, many tags</h2>
+    <div class="prose">
+      <p>A reference is not a separate object pointing at a container. It is the container's own pointer with another tag (D112). <code>\@a</code> is the pointer <code>@a</code>'s slot already holds, retagged AREF. A scalar is different, because its slot holds the value itself. So taking <code>\$x</code> first moves <code>$x</code> into a cell, a one-item array block. From then on the slot holds the cell, and <code>\$x</code> is the cell's pointer retagged SREF. A closure captures the same cell.</p>
+    </div>
+<pre><code data-example="refs"></code></pre>
+    <figure>
+      <div class="scroll"><svg id="fig-refs" viewBox="0 0 900 370" role="img" aria-label="$x (CELL) and $sr (SREF) point at the same one-item block; $c (CODE) points at a block whose item 0 is a C function and item 1 the same cell; @a (ARRAY) and $r (AREF) point at the same array block."></svg></div>
+      <figcaption><b>Five slots, three blocks.</b> Pointers that join before the arrowhead are the same address. The capture (orange) is why <code>$c-&gt;()</code> sees a later <code>$$sr = 41</code>: it reads the one cell everyone shares. Block headers are left off this plate.</figcaption>
+    </figure>
+<pre><code data-example="hash"></code></pre>
+    <figure>
+      <div class="scroll"><svg id="fig-hash" viewBox="0 0 900 370" role="img" aria-label="A hash is the same rt_array block: items holds key, value pairs in insertion order; a deleted pair is a hole with key ABSENT; a separate index of uint32 slots maps hash positions to pair number plus one."></svg></div>
+      <figcaption><b>A hash is an array that keeps an index.</b> Pairs sit in <code>items</code> in the order their keys were first stored, so iteration order is insertion order (D27). <code>index</code> is open addressing over FNV-1a of the key's bytes: 0 means empty, otherwise pair + 1. <code>delete</code> leaves a hole that the index still points at. The holes are closed, and the index rebuilt, once more than half the pairs are holes (the test is <code>gone &gt; count / 4</code>, since <code>count</code> counts items, two per pair). Here 1 &gt; 6 / 4 is false, so the hole stays.</figcaption>
+    </figure>
+  </section>
+
+  <div class="part">
+    <div class="eyebrow">Part two</div>
+    <h2 class="parth">Running code</h2>
+    <div class="prose">
+      <p>Part one showed memory at rest. These plates step through the C the compiler wrote for small programs, one statement at a time, and show what each statement does to the frames, the context and the heap. The generated C is real compiler output for the program shown, with <code>RT_UNUSED</code> markers removed. Where a function was long, the plate says what it left out.</p>
+    </div>
+  </div>
+
+  <section id="call">
+    <h2><span class="n">Plate 5</span>A call, statement by statement</h2>
+    <div class="prose">
+      <p>A compiled program is plain C. Each Perl statement becomes several C statements, each result kept in a slot (D31). A sub is a C function with its own frame, and a call is a C call. The C stack holds everything: the context is a local of <code>rt_run_args</code>, and each function's slots and <code>rt_frame</code> are locals of that function. The frames list threads through those C frames so the collector can find them.</p>
+    </div>
+<pre><code data-example="call"></code></pre>
+    <div class="controls" role="group" aria-label="Step through the call">
+      <button id="call-back" type="button">◀ back</button>
+      <button id="call-next" type="button">next ▶</button>
+      <button id="call-reset" type="button" class="quiet">restart</button>
+      <span class="stepno" id="call-no"></span>
+    </div>
+    <div class="log" id="call-log" aria-live="polite"></div>
+    <div class="runner">
+      <pre class="listing" id="call-src" aria-label="The generated C"></pre>
+      <figure>
+        <div class="scroll"><svg id="fig-call" viewBox="0 0 700 690" role="img" aria-label="The C stack during the call: rt_run_args holds the context, curly_main holds its slots and frame, sub_add holds its own; the context's frames list points at the newest frame, and each frame's prev at the one before."></svg></div>
+      </figure>
+    </div>
+    <figcaption>
+      <b>What to watch.</b> The arguments are not copied when the call is made. <code>av1</code> holds the addresses of the caller's slots, and <code>sub_add</code> copies each one into its own slot when it reaches that parameter (D72). <code>live</code> and <code>top</code> are set only around a call: they tell a collection during the call that slots past <code>top</code> hold nothing the caller will read again, so it empties them first. That is how a file handle left in an old temporary gets closed when perl would close it (T700). <code>deep</code> counts each frame as <span data-fact="sizeof.rt_value"></span> bytes a slot plus <span data-fact="const.RT_CALL_BYTES"></span>. The next call past 4 MB is <code>recursion too deep</code> (D68).
+    </figcaption>
+  </section>
+
+  <section id="collect">
+    <h2><span class="n">Plate 6</span>A collection, mark by mark</h2>
+    <div class="prose">
+      <p>A collection only happens inside an allocation (D66). <code>block_new</code> runs one first when the stress knob says so, or when more bytes have been allocated since the last one than <code>threshold</code> allows. It marks from every slot of every frame, walks containers with its own stack instead of C recursion, then sweeps the heap list. Below is the heap of a real program at the moment line 11's first allocation starts a collection. Every block it made is shown, temporaries included.</p>
+    </div>
+<pre><code data-example="gc"></code></pre>
+    <div class="controls" role="group" aria-label="Step through the collection">
+      <button id="gc-back" type="button">◀ back</button>
+      <button id="gc-next" type="button">next ▶</button>
+      <button id="gc-reset" type="button" class="quiet">restart</button>
+      <span class="stepno" id="gc-no"></span>
+    </div>
+    <div class="log" id="gc-log" aria-live="polite"></div>
+    <div class="runner">
+      <pre class="listing" id="gc-src" aria-label="rt_collect, abridged"></pre>
+      <figure>
+        <div class="scroll"><svg id="fig-gc" viewBox="0 0 680 600" role="img" aria-label="The file's thirteen slots on the left, the mark stack below them, and the nine heap blocks on the right, newest first, each marked as the collector reaches it."></svg></div>
+      </figure>
+    </div>
+    <figcaption>
+      <b>Two things perl does differently.</b> The cycle <code>C</code> points at itself, and it is freed: tracing does not care, where perl's reference counts would keep it forever. And <code>N</code> is reached three times over, partly from temporaries line 10 left in <code>f[5]</code> to <code>f[7]</code>. Outside a call every slot is a root, so a temporary keeps its value alive until a later statement overwrites it. Nothing a program can see depends on that, because there is no <code>DESTROY</code>. File handles are the exception, and that is what <code>top</code> in plate 5 is for.
+    </figcaption>
+  </section>
+
+  <section id="unwind">
+    <h2><span class="n">Plate 7</span>A die, caught</h2>
+    <div class="prose">
+      <p>A <code>try</code> writes down, in a record on its own C frame, how far four things go: the frames list, the depth count, the sorts under way and the freezes held. Then it calls <code>setjmp</code>. A <code>die</code> anywhere below gives back every freeze above the record, frees every sort above it, resets <code>cx-&gt;frames</code> and <code>cx-&gt;deep</code>, and calls <code>longjmp</code>. No <code>rt_leave</code> runs for the frames it skips. Resetting the list pointer is enough, because those frames were locals of C functions that will never return.</p>
+    </div>
+<pre><code data-example="try"></code></pre>
+<pre class="listing small" data-listing="try"></pre>
+    <figure>
+      <div class="scroll"><svg id="fig-die" viewBox="0 0 940 600" role="img" aria-label="Left: at rt_throw, the C stack holds rt_run_args, curly_main with its try record, sub_check, rt_die and rt_throw; cx->frames points at sub_check's frame. Right: after longjmp, the three lower C frames are gone, cx->frames points at curly_main's frame and cx->thrown holds the message."></svg></div>
+      <figcaption><b>Why the jump is safe.</b> The runtime never calls generated code (D83). So between <code>rt_throw</code> and the <code>try</code> there are only the program's own functions and <code>rt_throw</code> itself, never a runtime function caught halfway. The thrown value travels in <code>cx-&gt;thrown</code>, not in a C local, because C makes no promise about a local changed between <code>setjmp</code> and <code>longjmp</code>. There is no allocation between the jump and <code>rt_caught</code>, so the collector does not need to see it there.</figcaption>
+    </figure>
+  </section>
+
+  <section id="sort">
+    <h2><span class="n">Plate 8</span>A sort that asks</h2>
+    <div class="prose">
+      <p>perl's sort calls the comparison block from inside its merge. Here the runtime never calls generated code (D83), so the merge is a machine instead. <code>rt_sort_next</code> runs perl's merge, ported statement for statement from <code>pp_sort.c</code>, up to its next comparison. It hands back the two values and returns, and remembers in <code>s-&gt;where</code> which question it was asking. The block runs in the generated code where it stands. Its answer goes back through <code>rt_sort_answer</code>, and the next <code>rt_sort_next</code> picks up the merge where it stopped.</p>
+    </div>
+<pre><code data-example="sort"></code></pre>
+<pre class="listing small" data-listing="sort"></pre>
+    <figure>
+      <div class="scroll"><svg id="fig-sort" viewBox="0 0 900 712" role="img" aria-label="A sequence between the generated C and sort.c: begin, then three rounds of next, the block run in generated C, and answer, comparing 3 with 1, 1 with 2, and 2 with 3; then next returns 0 and end writes 1, 2, 3."></svg></div>
+      <figcaption><b>The pairs are perl's.</b> The figure's pairs are read from a run of the same sort with a block that prints its arguments, and <code>make guts</code> holds that run to perl 5.42. A program can see the order of comparisons, so the port keeps it (T3, T173). While the block runs, no runtime C frame is on the stack beneath it. So a <code>die</code> in the block jumps straight to its <code>try</code>, and the try record's <code>sorts</code> mark tells it which sorts to free on the way.</figcaption>
+    </figure>
+  </section>
+
+  <div class="part">
+    <div class="eyebrow">Part three</div>
+    <h2 class="parth">Objects</h2>
+    <div class="prose">
+      <p>Steps 17a to 17c: classes, roles and representations. Nothing new was needed underneath. An object is an <code>rt_array</code> block tagged OBJ. A class is an object too, and so is a role. A method table is a row of C function pointers in the class's block. One field was added to <code>rt_array</code>, <code>blessed</code>, for the one kind of object that cannot keep its class in item 0. Every plate here is drawn from this program. Its output, below it, is held to the roles perl's by <code>make guts</code>:</p>
+    </div>
+<pre><code data-example="objects"></code></pre>
+  </div>
+
+  <section id="object">
+    <h2><span class="n">Plate 9</span>An object and its class</h2>
+    <div class="prose">
+      <p>An instance's item 0 is its class, and the fields follow, every parent's before the class's own. A scalar field holds a cell from the start, so <code>\$x</code> of a field is the same reference for the object's whole life. An array or hash field holds its container. A class is a block of the same shape: its own class, its name, its parent, how many fields an instance has, its constructor, the roles it does, and then its method table.</p>
+    </div>
+    <figure>
+      <div class="scroll"><svg id="fig-obj" viewBox="0 0 940 560" role="img" aria-label="$sq holds OBJ pointing at the instance, whose item 0 is Square's class block and whose items 1 to 4 are the fields, each scalar field a cell. Square's class block holds its name, its parent Shape, its field count, its constructor, its roles, and a method table with one row per method name in the program."></svg></div>
+      <figcaption><b>A method call is an index.</b> The compiler numbers every method name in the program once, so <code>describe</code> is #2 in every class, and every class's table has a row for all four names. <code>$sq-&gt;describe</code> becomes <code>rt_method(v, 2)</code>, which reads the instance's class and returns item 6 + 2. Nothing is searched at call time, and the parents are not walked. A class copied its parent's table when it was made, then wrote its own methods over it. So Square's <code>name</code> is Shape's very function (orange), and its <code>describe</code> replaces Shape's. The cost is a table of classes × method names, mostly undef in a big program.</figcaption>
+    </figure>
+  </section>
+
+  <section id="core">
+    <h2><span class="n">Plate 10</span>Class, Object and Role, bootstrapped</h2>
+    <div class="prose">
+      <p>Three objects are made by hand before anything else (D182) and kept in <code>cx-&gt;core</code>, which is a root of the collector. <code>Class</code> is an instance of itself. <code>Object</code> and <code>Role</code> are instances of <code>Class</code>. <code>Role</code> and <code>Class</code> are subclasses of <code>Object</code>, and <code>Class</code> does <code>Role</code>. A program's classes are instances of <code>Class</code> and a program's roles of <code>Role</code>, each held in a slot of the file's frame. No program can name the three (D177), and they give a program's classes no methods.</p>
+    </div>
+    <figure>
+      <div class="scroll"><svg id="fig-core" viewBox="0 0 900 440" role="img" aria-label="Class, Object and Role in the context's core; Class's class is itself; Object's and Role's class is Class; Role's and Class's parent is Object; Class does Role. Shape and Square are instances of Class; Square's parent is Shape and Shape's is Object; Square does the role Counter, an instance of Role."></svg></div>
+      <figcaption><b>Three item numbers make the whole graph.</b> Item 0 (blue) is the class, item 2 (orange) the parent, and item 5 (dashed) the list of roles. <code>isa</code> walks item 2. <code>does</code> walks item 2 and reads each item 5 on the way. It is the ObjVlisp arrangement, Class its own class, small enough that <code>rt_core</code> builds it in a dozen lines.</figcaption>
+    </figure>
+  </section>
+
+  <section id="construct">
+    <h2><span class="n">Plate 11</span>new, and a method call</h2>
+    <div class="prose">
+      <p>A constructor is generated code, one C function per class. It checks the arguments before anything is made, makes one block, and then calls each class's field function in turn, root first, with the new object as <code>self</code>. Then it would run each <code>ADJUST</code>, root first; this program has none. A method call asks the runtime for a function pointer and calls it itself.</p>
+    </div>
+    <div class="controls" role="group" aria-label="Step through construction and a call">
+      <button id="new-back" type="button">◀ back</button>
+      <button id="new-next" type="button">next ▶</button>
+      <button id="new-reset" type="button" class="quiet">restart</button>
+      <span class="stepno" id="new-no"></span>
+    </div>
+    <div class="log" id="new-log" aria-live="polite"></div>
+    <div class="runner">
+      <pre class="listing" id="new-src" aria-label="The generated C"></pre>
+      <figure>
+        <div class="scroll"><svg id="fig-new" viewBox="0 0 650 520" role="img" aria-label="The file's slots and the places the constructor found for each parameter on the left; the new instance and its field cells on the right; Square's class block below, whose method table the call reads."></svg></div>
+      </figure>
+    </div>
+    <figcaption><b>Where the field numbers come from.</b> <code>RT_FIELD(o, k)</code> is item k + 1 of the instance, and k is fixed when the program compiles: Shape's two fields are 0 and 1, Counter's <code>$count</code> is 2 and Square's <code>$side</code> is 3. A field read is two loads, the item and then its cell's value. That is also why a role's methods are compiled again for each class that does it: <code>$count</code> is field 2 in Square, and could be another number in another class.</figcaption>
+  </section>
+
+  <section id="roles">
+    <h2><span class="n">Plate 12</span>A role is copied, not called</h2>
+    <div class="prose">
+      <p>A role never runs. <code>compose.ts</code>, a pass before the resolver, copies each role's fields and methods into every class that does it (D332). The role's sub-roles come first, each reached once, then the class's own. What is left at run time is a block of class <code>Role</code> holding the role's name, for <code>does</code> to find. The pass also makes each role a hidden class of the same name, doing the role, so the role's code is compiled where it is written even if no class does it (D335). No program can name that class.</p>
+    </div>
+    <figure>
+      <div class="scroll"><svg id="fig-roles" viewBox="0 0 940 400" role="img" aria-label="Left, the program: role Counter and class Square. Middle, after compose.ts: Square's body with Counter's field and method copied in, and a hidden class Counter. Right, at run time: two C functions for bump, one per class, and a role block holding only a name."></svg></div>
+      <figcaption><b>One method, two C functions.</b> <code>bump</code> is compiled as <code>fn_7</code> in Square, where <code>$count</code> is field 2, and as <code>fn_2</code> in the hidden class, where it is field 0. A program with ten classes doing one role gets ten copies. That trades code size for a call that never asks where a field lives. Field order is the roles perl's: a class's roles' fields come before its own, and a role's sub-roles' before the role's. The <code>ADJUST</code> blocks run the other way round (T799).</figcaption>
+    </figure>
+  </section>
+
+  <section id="repr">
+    <h2><span class="n">Plate 13</span>Representations: the class on the block</h2>
+    <div class="prose">
+      <p>With <code>:repr(ARRAY)</code> (or SCALAR, HASH, CODE) an object is a plain reference whose block knows its class (D339). Item 0 cannot hold the class, because the items are the program's data, so the class goes in <code>rt_array</code>'s new last field, <code>blessed</code>. The reference keeps its ordinary tag, AREF here. <code>rt_method</code> treats a reference whose block has <code>blessed</code> set as an object. perl's <code>bless</code> marks the referent the same way: under perl 5.42, blessing an array makes another reference to it report the class, and a copy <code>[@$a]</code> report <code>ARRAY</code>.</p>
+    </div>
+<pre><code data-example="repr"></code></pre>
+    <figure>
+      <div class="scroll"><svg id="fig-repr" viewBox="0 0 900 460" role="img" aria-label="$st and $r are both AREF to one rt_array whose blessed field points at Stack's class block; a copy [@$st] is a separate rt_array with blessed NULL."></svg></div>
+      <figcaption><b>The class belongs to the block, not to a reference.</b> So <code>$r</code>, <code>\@$self</code> and any other reference to that array is the instance (T829). <code>new</code> copies what it is given into a fresh block, so writing to the object never writes to the caller's array. <code>blessed</code> is set once, as <code>new</code> makes the block, and a copy never has it. The collector marks a block's <code>blessed</code> after its items, so a class lives as long as one of its instances. perl 5.42 has no <code>:repr</code>. The referee translates such a class into the package of blessed references it means, and perl runs that (D338), and <code>make guts</code> holds the program's output to it.</figcaption>
+    </figure>
+  </section>
+
+  <div class="part">
+    <div class="eyebrow">Part four</div>
+    <h2 class="parth">Modules</h2>
+    <div class="prose">
+      <p>Steps 18a and 18d: a program's own modules, <code>use</code>, packages and imports. Every module is found and read as the program compiles, never as it runs (D344). The result is one program and one C file. The runtime learned only two things for it: which file a statement is in, and which <code>use</code> lines led to a module's statements, so that a message names them as perl does.</p>
+    </div>
+<pre><code data-example="modules" data-file="modules.pl"></code></pre>
+<pre><code data-example="modules" data-file="modules.lib/Util.pm"></code></pre>
+<pre><code data-example="modules" data-file="modules.lib/Test.pm"></code></pre>
+  </div>
+
+  <section id="modules">
+    <h2><span class="n">Plate 14</span>Three files, one program</h2>
+    <div class="prose">
+      <p>The loader (<code>load.ts</code>) reads the main file, finds each <code>use</code> under the <code>-I</code> directories, depth first, and makes one program of every file's statements in the order perl runs them: a module's before the rest of the file that uses it, each module once. So <code>curly_main</code> runs Util's statements, then Test's (Test's own <code>use Util</code> finds it loaded already), then the main file's. A package's subs become C functions like any other. A module's top-level <code>my</code> becomes a slot of the one file frame, reached from its subs through <code>cx-&gt;shared</code>.</p>
+    </div>
+    <figure>
+      <div class="scroll"><svg id="fig-mods" viewBox="0 0 940 440" role="img" aria-label="The file table numbers the three files; curly_main runs Util's statements, Test's and the main file's in that order, each after an rt_uses call; the package subs are C functions; each module's variable is a slot of the one file frame; the imported ok is a direct call of Test::ok's function."></svg></div>
+      <figcaption><b>An import is resolved as the program compiles.</b> <code>ok(...)</code> in the main file compiles to a direct call of <code>pkg_3</code>, Test::ok's function, and nothing about imports exists at run time. Under perl, the referee of imports (<code>t/oracle/importer.pm</code>) makes the same import a lexical sub. The variables also show what "a file's variables are its own" costs at run time: nothing. The resolver decides which file's code may name which slot.</figcaption>
+    </figure>
+<pre class="listing small" data-listing="modules"></pre>
+  </section>
+
+  <section id="lines">
+    <h2><span class="n">Plate 15</span>A file and a line in one word</h2>
+    <div class="prose">
+      <p>Before modules, <code>cx-&gt;line</code> was a line number, and a message named <code>cx-&gt;file</code>. Now the statement's file number sits in the upper 32 bits of the same word, so each statement still sets it with one store. <code>rt_files</code> hands the runtime the table of paths once, as the program starts. A program of one file never calls it, its file number is always 0, and its code is unchanged.</p>
+    </div>
+    <figure>
+      <div class="scroll"><svg id="fig-line" viewBox="0 0 900 250" role="img" aria-label="The constant 4294967302, which Util::twice stores in cx->line, split into its upper 32 bits, file 1, which indexes the path table, and its lower 32 bits, line 6."></svg></div>
+      <figcaption><b>Why one word.</b> A fault or a <code>die</code> reads the file and the line together, and the generated code stores both on every statement. One 64-bit constant keeps that a single store, and keeps the shape of every program written before step 18. The word leaves 32 bits for the file's number and 32 for the line.</figcaption>
+    </figure>
+<pre class="listing small" data-listing="linemacros"></pre>
+  </section>
+
+  <section id="moddie">
+    <h2><span class="n">Plate 16</span>A die out of a module</h2>
+    <div class="prose">
+      <p>perl runs a module's statements while it is still compiling the <code>use</code> line that loads it. A <code>die</code> there, uncaught, prints the message and then two lines for each <code>use</code> on the way in, innermost first (T855). The language prints the same, from a table the compiler writes for each module: the <code>use</code> lines from the main file to it, outermost first, each a file and a line in one word. Before a module's statements run, <code>rt_uses</code> points <code>cx-&gt;uses</code> at that module's table.</p>
+    </div>
+<pre><code data-example="moddie" data-file="moddie.pl"></code></pre>
+<pre><code data-example="moddie" data-file="moddie.lib/Out.pm"></code></pre>
+<pre><code data-example="moddie" data-file="moddie.lib/In.pm"></code></pre>
+    <figure>
+      <div class="scroll"><svg id="fig-moddie" viewBox="0 0 940 250" role="img" aria-label="cx->line names In.pm line 4, which the message ends with; cx->uses holds two words, the main file's line 2 and Out.pm's line 3; rt_throw prints them innermost first, two lines each, under the message."></svg></div>
+      <figcaption><b>The stderr above is the program's, and perl's.</b> <code>make guts</code> compares both stdout and stderr with perl's, and the exit status, 255. Only an uncaught <code>die</code> prints the chain. A <code>try</code> around a module's statements cannot exist, because a <code>use</code> stands at the top of a file, so the chain is printed at exactly one place, in <code>rt_throw</code>.</figcaption>
+    </figure>
+<pre class="listing small" data-listing="moddie"></pre>
+<pre class="listing small" data-listing="throwuses"></pre>
+  </section>
+
+  <section id="questions">
+    <h2><span class="n">What this trial is testing</span>Questions before writing the rest</h2>
+    <ol class="qs">
+      <li><b>Which drawings carry weight?</b> The map, the struct plates, and the stepper are three different tools. The stepper costs the most and is the only one that shows a mechanism over time.</li>
+      <li><b>How do the pictures stay true?</b> Every number on this page was copied from a build by hand. A layout that changes (a field added for classes, frames reworked for step 29) would make it quietly wrong. The runtime could print a small JSON description of its own structs (<code>offsetof</code>, <code>sizeof</code>, tag numbers) for the drawings to read, and <code>make test</code> could compare it against the documents.</li>
+      <li><b>Drawn from a run, or drawn by hand?</b> The map could be a real heap: a debug-only function that walks the frames and emits the graph a program built. Part two raises the stakes: plates 5 and 6 are scripted by hand from the generated C, step by step. A trace mode that prints each statement's effect on the frames and the heap could write those scripts, and would break loudly when the code changed. That is machinery, and it could be cut.</li>
+      <li><b>Where does it live?</b> As <code>docs/GUTS.md</code> with SVGs beside it, read in the repository, or as HTML pages generated by a <code>make guts</code> target, like <code>make decisions</code>.</li>
+    </ol>
+  </section>
+
+  <footer>Built by <code>make guts</code> from <code>docs/guts/page.html</code> at <span data-commit></span>. Every size and offset drawn is read from the runtime as compiled (<code>tools/guts/layout.c</code>); every program shown is run, and its output held to perl; every line of C quoted is found in the C it quotes. The steppers' states and the prose are written by hand. <code>rt_value</code> <span data-fact="sizeof.rt_value"></span> B, <code>rt_str</code> <span data-fact="sizeof.rt_str"></span> B, <code>rt_array</code> <span data-fact="sizeof.rt_array"></span> B, <code>rt_frame</code> <span data-fact="sizeof.rt_frame"></span> B, <code>rt_ctx</code> <span data-fact="sizeof.rt_ctx"></span> B, <code>rt_block</code> header <span data-fact="sizeof.rt_block"></span> B.</footer>
+</main>
+
+<script type="application/json" id="guts-assumes">
+{
+  "class.OF": 0, "class.NAME": 1, "class.PARENT": 2, "class.FIELDS": 3, "class.MAKER": 4, "class.DOES": 5, "class.TABLE": 6,
+  "core.OBJECT": 0, "core.ROLE": 1, "core.CLASS": 2,
+  "where.HEAP": 1, "where.SLICE": 4,
+  "sizeof.pointer": 8,
+  "slots.call.curly_main": 5, "slots.call.sub_add": 3,
+  "slots.gc.curly_main": 13,
+  "slots.objects.curly_main": 11,
+  "slots.map.curly_main": 5, "slots.map.sub_greet": 3,
+  "slots.modules.curly_main": 7
+}
+</script>
+<script>
+(() => {
+// What the build learned: the layout, the examples and their output, the listings.
+const GUTS = /*GUTS*/null;
+const L = k => { const v = GUTS.layout[k]; if (v === undefined) throw new Error("guts: no fact " + k); return v; };
+const size = t => L("sizeof." + t);
+const off = (t, f) => "+" + L(`offsetof.${t}.${f}`);
+const at = n => "+" + n;
+const hdr = () => "−" + size("rt_block");
+const weight = n => n * size("rt_value") + L("const.RT_CALL_BYTES");
+const slotsOf = (ex, fn) => GUTS.examples[ex].slots[fn];
+document.querySelectorAll("[data-fact]").forEach(el => { el.textContent = L(el.dataset.fact); });
+document.querySelectorAll("[data-commit]").forEach(el => { el.textContent = GUTS.commit; });
+// What a program printed goes under it, once: under its last block when
+// the page shows it file by file.
+const lastBlock = {};
+document.querySelectorAll("code[data-example]").forEach(el => { lastBlock[el.dataset.example] = el; });
+Object.entries(lastBlock).forEach(([name, el]) => {
+  const e = GUTS.examples[name];
+  const div = document.createElement("div");
+  div.className = "prints";
+  const show = t => t.trimEnd().split("\n").join("  ⏎  ");
+  div.textContent = `prints, as ${e.oracle} does:  ` + (e.output ? show(e.output) : "nothing")
+    + (e.stderr ? `\nstderr:  ${show(e.stderr)}` : "") + (e.exit ? `\nexit ${e.exit}` : "");
+  el.parentElement.after(div);
+});
+document.querySelectorAll("pre[data-listing]").forEach(pre => {
+  pre.textContent = GUTS.listings[pre.dataset.listing].map(r => r[1]).join("\n");
+});
+const NS = "http://www.w3.org/2000/svg";
+const RH = 24;
+function E(p, n, a = {}, txt) {
+  const e = document.createElementNS(NS, n);
+  for (const k in a) e.setAttribute(k, a[k]);
+  if (txt != null) e.textContent = txt;
+  p.appendChild(e);
+  return e;
+}
+function T(s, x, y, t, cls = "fn", anchor = "start") {
+  return E(s, "text", { x, y, class: cls, "text-anchor": anchor }, t);
+}
+function defs(s) {
+  const d = E(s, "defs");
+  for (const [suf, cls] of [["", "ahead"], ["h", "ahead hot"]]) {
+    const m = E(d, "marker", { id: s.id + "-ah" + suf, viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse", markerUnits: "userSpaceOnUse" });
+    m.setAttribute("markerWidth", "9"); m.setAttribute("markerHeight", "9");
+    E(m, "path", { d: "M0,0 L10,5 L0,10 z", class: cls });
+  }
+}
+// A pointer: a halo first, so a crossing reads as over and under; a dot where it starts.
+function arrow(s, d, { hot = false, head = true, dot = true, dashed = false, layer } = {}) {
+  const g = layer || s;
+  E(g, "path", { d, class: "halo" });
+  const p = E(g, "path", { d, class: "ptr" + (hot ? " hot" : "") + (dashed ? " ret" : "") });
+  if (head) p.setAttribute("marker-end", `url(#${s.id}-ah${hot ? "h" : ""})`);
+  if (dot) {
+    const m = /^M\s*([\d.]+)[ ,]([\d.]+)/.exec(d);
+    E(g, "circle", { cx: m[1], cy: m[2], r: 3.4, class: "pdot" + (hot ? " hot" : "") });
+  }
+}
+function junction(s, x, y, hot = false) { E(s, "circle", { cx: x, cy: y, r: 3.4, class: "pdot" + (hot ? " hot" : "") }); }
+
+// A struct as a stack of rows. A row is {f, v} (field and value), {hdr: true},
+// or {cells: [{w, t, cls}]}. Returns where each row is.
+function struct(s, x, y, w, rows, { title, offs } = {}) {
+  const out = [];
+  rows.forEach((r, i) => {
+    const ry = y + i * RH, cy = ry + RH / 2;
+    if (r.hdr) {
+      const cw = w / 3;
+      ["next", "size", "marked"].forEach((n, k) => {
+        E(s, "rect", { x: x + k * cw, y: ry, width: cw, height: RH, class: "cell hdr" });
+        T(s, x + k * cw + cw / 2, cy + 4, n, "fs", "middle");
+      });
+    } else if (r.cells) {
+      let cx = x;
+      r.cells.forEach(c => {
+        E(s, "rect", { x: cx, y: ry, width: c.w, height: RH, class: "cell " + (c.cls || "") });
+        if (c.t != null) T(s, cx + c.w / 2, cy + 4, c.t, c.tc || "fv", "middle");
+        c.cx = cx + c.w / 2;
+        cx += c.w;
+      });
+    } else {
+      E(s, "rect", { x, y: ry, width: w, height: RH, class: "cell " + (r.cls || "") });
+      if (r.f) T(s, x + 8, cy + 4, r.f, "fn");
+      if (r.v != null) T(s, x + w - (r.ptr ? 26 : 8), cy + 4, r.v, r.vc || "fv", "end");
+    }
+    if (offs && r.off) T(s, x - 6, cy + 4, r.off, "off", "end");
+    out.push({ y: ry, cy, dot: x + w - 14 });
+  });
+  if (title) T(s, x, y - 9, title, "ttl");
+  return out;
+}
+
+/* ---------- the map ---------- */
+(() => {
+  const s = document.getElementById("fig-map"); defs(s);
+  const cx = struct(s, 40, 40, 140, [
+    { f: "frames", ptr: true, v: "" }, { f: "shared", v: "file's slots", vc: "fs" }, { f: "…", v: "" },
+    { f: "heap", ptr: true, v: "" }, { f: "…", v: "" }], { title: `cx  (rt_ctx, ${size("rt_ctx")} B)` });
+  const fa = struct(s, 230, 40, 150, [
+    { f: "prev", ptr: true, v: "" }, { f: "count", v: String(slotsOf("map", "sub_greet")) }, { f: "slots", ptr: true, v: "" }, { f: "live·base·top", v: "" }],
+    { title: "frame of greet()" });
+  const fb = struct(s, 520, 40, 150, [
+    { f: "prev", v: "NULL" }, { f: "count", v: String(slotsOf("map", "curly_main")) }, { f: "slots", ptr: true, v: "" }, { f: "live·base·top", v: "" }],
+    { title: "frame of the file" });
+  T(s, 392, 46, "older", "ptrlbl");
+  const sa = struct(s, 230, 190, 170, [
+    { cells: [{ w: 40, t: "$n", tc: "fn" }, { w: 60, t: "INT" }, { w: 70, t: "3" }] },
+    { cells: [{ w: 40, t: "$s", tc: "fn" }, { w: 60, t: "STR" }, { w: 70, t: "" }] }]);
+  const sb = struct(s, 520, 190, 170, [
+    { cells: [{ w: 40, t: "@a", tc: "fn" }, { w: 60, t: "ARRAY" }, { w: 70, t: "" }] },
+    { cells: [{ w: 40, t: "$r", tc: "fn" }, { w: 60, t: "AREF" }, { w: 70, t: "" }] }]);
+  // heap blocks
+  const b1 = struct(s, 240, 350, 170, [
+    { hdr: true }, { f: "len", v: "6" }, { f: "chars", v: "6" }, { f: "bytes", ptr: true, v: "" }, { f: "where", v: "HEAP" },
+    { cells: "ababab".split("").map(c => ({ w: 170 / 7, t: c })).concat([{ w: 170 / 7, t: "␀", tc: "fn" }]) }]);
+  const b2 = struct(s, 520, 350, 170, [
+    { hdr: true }, { f: "count", v: "3" }, { f: "room", v: "8" }, { f: "items", ptr: true, v: "" }, { f: "dead·frozen·…", v: "" }]);
+  // storage of the array, outside the list
+  const st = [["INT", "1"], ["STR", '"two"'], ["NUM", "3.5"], ["", ""], ["", ""], ["", ""], ["", ""], ["", ""]];
+  st.forEach(([t, v], k) => {
+    const x = 520 + k * 44;
+    E(s, "rect", { x, y: 520, width: 44, height: 40, class: "cell" + (t ? "" : " dash") });
+    if (t) { T(s, x + 22, 536, t, "fs", "middle"); T(s, x + 22, 552, v, "fv", "middle"); }
+  });
+  E(s, "rect", { x: 514, y: 514, width: 44 * 8 + 12, height: 52, class: "frame-dash" });
+  T(s, 880, 536, "items:", "note", "start"); T(s, 880, 552, "malloc'd", "note", "start");
+  T(s, 240, 532, "a block's body follows its header;", "note"); T(s, 240, 548, "a value points at the body", "note");
+  // pointers
+  arrow(s, `M${fa[0].dot},${fa[0].cy} H520`);
+  arrow(s, `M${cx[0].dot},${cx[0].cy} H230`);
+  arrow(s, `M${fa[2].dot},${fa[2].cy} H395 V170 H315 V190`);
+  arrow(s, `M${fb[2].dot},${fb[2].cy} H685 V170 H605 V190`);
+  T(s, 400, 166, "slots", "ptrlbl"); T(s, 690, 166, "slots", "ptrlbl");
+  arrow(s, `M${cx[3].dot},${cx[3].cy} H200 V362 H240`);
+  T(s, 204, 300, "heap", "ptrlbl");
+  // next: from the header's first cell, over to the next block
+  arrow(s, `M${240 + 170 / 3 - 8},362 V340 H500 V362 H520`);
+  T(s, 440, 334, "next", "ptrlbl");
+  arrow(s, `M365,${sa[1].cy} H426 V386 H410`);
+  arrow(s, `M655,${sb[0].cy} H716 V386 H690`, { hot: true });
+  arrow(s, `M655,${sb[1].cy} H716`, { hot: true, head: false });
+  junction(s, 716, sb[1].cy, true);
+  T(s, 724, 300, "same address", "note hot");
+  arrow(s, `M${b1[3].dot},${b1[3].cy} H434 V505 H252 V494`);
+  arrow(s, `M${b2[3].dot},${b2[3].cy} H706 V500 H542 V520`);
+})();
+
+/* ---------- plate 1 ---------- */
+(() => {
+  const s = document.getElementById("fig-value"); defs(s);
+  T(s, 40, 26, `rt_value: ${size("rt_value")} bytes`, "ttl");
+  E(s, "rect", { x: 40, y: 38, width: 120, height: 44, class: "cell hot" });
+  E(s, "rect", { x: 160, y: 38, width: 200, height: 44, class: "cell hot" });
+  T(s, 100, 58, "tag", "fv", "middle"); T(s, 100, 74, "uint64_t", "fn", "middle");
+  T(s, 260, 58, "as", "fv", "middle"); T(s, 260, 74, "i · n · bits · s · a", "fn", "middle");
+  T(s, 40, 96, off("rt_value", "tag"), "off"); T(s, 160, 96, off("rt_value", "as"), "off");
+  T(s, 380, 58, "a tag says how to read the payload;", "note");
+  T(s, 380, 74, "an operator checks it before anything else", "note");
+  const rows = [["INT", "42"], ["STR", ""], ["AREF", ""]];
+  const ys = [126, 176, 226];
+  rows.forEach(([t, v], k) => struct(s, 40, ys[k], 320, [{ cells: [{ w: 120, t }, { w: 200, t: v }] }]));
+  T(s, 400, ys[0] + 16, "the payload is the number: no allocation", "note");
+  const r1 = struct(s, 440, ys[1], 170, [{ f: "rt_str", v: size("rt_str") + " B" }]);
+  const r2 = struct(s, 440, ys[2], 170, [{ f: "rt_array", v: size("rt_array") + " B" }]);
+  T(s, 626, ys[1] + 16, "len · chars · bytes · where", "note");
+  T(s, 626, ys[2] + 16, "the body of a collector block", "note");
+  arrow(s, `M260,${ys[1] + 12} H440`);
+  arrow(s, `M260,${ys[2] + 12} H440`);
+})();
+
+/* ---------- plate 2 ---------- */
+(() => {
+  const s = document.getElementById("fig-str"); defs(s);
+  T(s, 30, 24, "A heap string: one allocation", "ttl");
+  const sl = struct(s, 30, 64, 160, [{ cells: [{ w: 40, t: "$s", tc: "fn" }, { w: 60, t: "STR" }, { w: 60, t: "" }] }]);
+  const a = struct(s, 330, 40, 200, [
+    { hdr: true, off: hdr() }, { f: "len", v: "6", off: off("rt_str", "len") }, { f: "chars", v: "6", off: off("rt_str", "chars") },
+    { f: "bytes", ptr: true, v: "", off: off("rt_str", "bytes") }, { f: "where", v: `HEAP  (${L("where.HEAP")})`, off: off("rt_str", "where") },
+    { off: at(size("rt_str")), cells: "ababab".split("").map(c => ({ w: 200 / 7, t: c })).concat([{ w: 200 / 7, t: "␀", tc: "fn" }]) }], { offs: true });
+  arrow(s, `M160,76 H330`);
+  arrow(s, `M${a[3].dot},${a[3].cy} H556 V200 H344 V184`);
+  T(s, 576, 56, "rt_block: found by (rt_block *)s − 1", "note");
+  T(s, 576, 80, "← the value points here, past the header", "note");
+  T(s, 576, 176, "the bytes, then a NUL that is not part of the string", "note");
+
+  T(s, 30, 246, 'After $s .= "gh": two headers, one buffer', "ttl");
+  const sv = struct(s, 30, 274, 160, [
+    { cells: [{ w: 40, t: "$s", tc: "fn" }, { w: 60, t: "STR" }, { w: 60, t: "" }] },
+    { cells: [{ w: 40, t: "$t", tc: "fn" }, { w: 60, t: "STR" }, { w: 60, t: "" }] }]);
+  const h = struct(s, 330, 274, 200, [
+    { hdr: true, off: hdr() }, { f: "len", v: "67", off: off("rt_str", "len"), cls: "hot" }, { f: "chars", v: "67", off: off("rt_str", "chars") },
+    { f: "bytes", ptr: true, v: "", off: off("rt_str", "bytes") }, { f: "where", v: `SLICE  (${L("where.SLICE")})`, off: off("rt_str", "where") }, { f: "owner", ptr: true, v: "", off: at(size("rt_str")) }], { offs: true });
+  const b = struct(s, 330, 460, 200, [
+    { hdr: true, off: hdr() }, { f: "len", v: "65", off: off("rt_str", "len"), cls: "hot" }, { f: "chars", v: "65", off: off("rt_str", "chars") },
+    { f: "bytes", ptr: true, v: "", off: off("rt_str", "bytes") }, { f: "where", v: `SLICE  (${L("where.SLICE")})`, off: off("rt_str", "where") }, { f: "owner", ptr: true, v: "", off: at(size("rt_str")) },
+    { f: "used", v: "67", off: at(size("rt_str") + L("sizeof.pointer") + L("offsetof.rt_room.used")) }, { f: "room", v: "130", off: at(size("rt_str") + L("sizeof.pointer") + L("offsetof.rt_room.room")) }], { offs: true });
+  T(s, 600, 302, "$s: a block that is only a header.", "note");
+  T(s, 600, 318, "Its owner is the buffer, which marking keeps alive.", "note");
+  T(s, 600, 496, "$t: the buffer's own header. Its owner is itself.", "note");
+  T(s, 600, 618, "rt_room: bytes written so far, and space for", "note");
+  T(s, 600, 634, "them. Only a string whose len = used may append here.", "note");
+  arrow(s, `M160,${sv[0].cy} H300 V310 H330`);
+  arrow(s, `M160,${sv[1].cy} H240 V496 H330`);
+  arrow(s, `M${h[5].dot},${h[5].cy} H562 V472 H530`);
+  arrow(s, `M${b[5].dot},${b[5].cy} H562 V472`, { head: false });
+  junction(s, 562, 472);
+  T(s, 556, 446, "owner", "ptrlbl", "end");
+  // the buffer's bytes, part of the same allocation as b
+  const X0 = 330, PX = 600 / 130, Y = 684;
+  const seg = (from, to, cls, label, lcls) => {
+    E(s, "rect", { x: X0 + from * PX, y: Y, width: (to - from) * PX, height: 24, class: "cell " + cls });
+    if (label) T(s, X0 + (from + to) / 2 * PX, Y + 16, label, lcls || "fv", "middle");
+  };
+  seg(0, 60, "", "a × 60");
+  seg(60, 65, "", "");
+  seg(65, 67, "hot", "");
+  seg(67, 130, "dash", "room: 63 bytes", "fn");
+  T(s, X0 - 6, Y + 16, at(size("rt_str") + L("sizeof.pointer") + size("rt_room")), "off", "end");
+  T(s, X0 + 62.5 * PX, Y - 6, "bcdef", "fs", "middle");
+  T(s, X0 + 66 * PX + 16, Y - 6, "gh", "fs hot", "start");
+  // the two lengths over the same bytes
+  const br = (to, y, label, hot) => {
+    E(s, "path", { d: `M${X0},${y - 6} V${y} H${X0 + to * PX} V${y - 6}`, class: "brace" + (hot ? " hot" : "") });
+    T(s, X0 + to * PX + 8, y + 2, label, "note" + (hot ? " hot" : ""));
+  };
+  br(65, 724, "$t sees 65", false);
+  br(67, 744, "$s sees 67", true);
+  arrow(s, `M${h[3].dot},${h[3].cy} H592 V662 H340 V684`);
+  arrow(s, `M${b[3].dot},${b[3].cy} H592`, { head: false });
+  junction(s, 592, b[3].cy);
+  T(s, 598, 656, "bytes, both", "ptrlbl");
+})();
+
+/* ---------- plate 3: the stepper ---------- */
+(() => {
+  const s = document.getElementById("fig-arr");
+  const log = document.getElementById("arr-log");
+  const readout = document.getElementById("arr-readout");
+  let A, next, flash;
+  function reset() {
+    A = { alloc: null, front: 0, count: 0, room: 0 };
+    next = 1; flash = new Set();
+    for (let k = 0; k < 5; k++) push(true);
+    flash = new Set();
+    say("Five values pushed. The first push allocated room for 8 values; nothing has moved since.");
+  }
+  function say(t) { log.textContent = t; }
+  // reserve(), from rt.c: the front room first, then double (at least 8).
+  function reserve(n, notes) {
+    if (n <= A.room) return;
+    if (A.front !== 0) {
+      const vals = A.alloc.slice(A.front, A.front + A.count);
+      A.alloc = A.alloc.map(() => null);
+      vals.forEach((v, k) => A.alloc[k] = v);
+      A.room += A.front; A.front = 0;
+      notes.push(`room ran out at the back, so reserve reclaimed the front room first: one memmove of ${vals.length} value${vals.length === 1 ? "" : "s"} down to the start`);
+      if (n <= A.room) return;
+    }
+    const was = A.room;
+    let room = A.room < 8 ? 8 : A.room * 2;
+    if (room < n) room = n;
+    const alloc = new Array(room).fill(null);
+    if (A.alloc) A.alloc.forEach((v, k) => alloc[k] = v);
+    A.alloc = alloc; A.room = room;
+    notes.push(was === 0 ? `the first value allocated storage for ${room} values` : `realloc from ${was} to ${room} values`);
+  }
+  function push(quiet) {
+    const notes = [], v = next++;
+    reserve(A.count + 1, notes);
+    A.alloc[A.front + A.count] = v; A.count++;
+    flash = new Set([A.front + A.count - 1]);
+    if (!quiet) say(`push ${v}: ${notes.length ? notes.join("; then ") + "." : "written into the room after the last value. Nothing moved."}`);
+  }
+  function pop() {
+    if (A.count === 0) return say("pop: the array is empty, so it gives undef. Nothing changes.");
+    A.count--; const v = A.alloc[A.front + A.count]; A.alloc[A.front + A.count] = null; flash = new Set();
+    say(`pop gives ${v}: count goes down by one. The storage stays the same size.`);
+  }
+  function shift() {
+    if (A.count === 0) return say("shift: the array is empty, so it gives undef.");
+    const v = A.alloc[A.front]; A.alloc[A.front] = null;
+    A.count--; A.front++; A.room--; flash = new Set();
+    if (A.count === 0) {
+      A.room += A.front; A.front = 0;
+      return say(`shift gives ${v}: the array is now empty, so items goes back to the start of the allocation and front is 0.`);
+    }
+    say(`shift gives ${v}: items moves one value along and front grows by one. No values are copied.`);
+  }
+  function unshift() {
+    const v = 0 - (A.unshifted = (A.unshifted || 0) + 1) + 1;
+    const notes = [];
+    if (1 > A.front) {
+      const slide = A.count;
+      reserve(A.count + 1 + slide, notes);
+      const vals = A.alloc.slice(A.front, A.front + A.count);
+      for (let k = A.front; k < A.front + A.count; k++) A.alloc[k] = null;
+      vals.forEach((x, k) => A.alloc[A.front + 1 + slide + k] = x);
+      A.front += 1 + slide; A.room -= 1 + slide;
+      notes.push(slide ? `there was no front room, so ${1 + slide} slots were opened there (one for this value, and as many again as the array held) by moving ${slide} value${slide === 1 ? "" : "s"} up` : "there was no front room, so one slot was opened");
+    }
+    A.front--; A.room++; A.alloc[A.front] = v; A.count++;
+    flash = new Set([A.front]);
+    say(`unshift ${v}: ${notes.length ? notes.join("; then ") + "; then" : ""} the value went into the front room. items moved back one.`);
+  }
+  function draw() {
+    while (s.firstChild) s.removeChild(s.firstChild);
+    defs(s);
+    const total = A.alloc ? A.alloc.length : 0;
+    const cw = total ? Math.max(14, Math.min(40, 560 / total)) : 40;
+    const X0 = 330, Y = 120;
+    const W = Math.max(900, X0 + total * cw + 40);
+    s.setAttribute("viewBox", `0 0 ${W} 290`);
+    s.style.minWidth = Math.max(760, W * 0.85) + "px";
+    const b = struct(s, 60, 34, 200, [
+      { hdr: true, off: hdr() },
+      { f: "count", v: String(A.count), off: off("rt_array", "count"), cls: "hot" },
+      { f: "room", v: String(A.room), off: off("rt_array", "room"), cls: "hot" },
+      { f: "items", ptr: !!A.alloc, v: A.alloc ? "" : "NULL", off: off("rt_array", "items") },
+      { f: "dead", v: "0", off: off("rt_array", "dead") },
+      { f: "frozen", v: "0", off: off("rt_array", "frozen") },
+      { f: "index·slots·gone", v: "hash only", vc: "fs", off: off("rt_array", "index") },
+      { f: "front", v: String(A.front), off: off("rt_array", "front"), cls: "hot" },
+      { f: "blessed", v: "NULL", off: off("rt_array", "blessed") }], { offs: true, title: "@q  (an rt_array in its block)" });
+    if (!A.alloc) {
+      T(s, X0, Y + 24, "no storage yet: items is NULL until the first value", "note");
+    } else {
+      for (let k = 0; k < total; k++) {
+        const x = X0 + k * cw;
+        const inFront = k < A.front, isVal = k >= A.front && k < A.front + A.count;
+        const r = E(s, "rect", { x, y: Y, width: cw, height: 36, class: "cell" + (inFront ? " gone" : isVal ? "" : " dash") + (flash.has(k) ? " flash" : "") });
+        if (isVal && cw >= 20) T(s, x + cw / 2, Y + 23, String(A.alloc[k]), "fv", "middle");
+        if (cw >= 22 && (k % (cw >= 30 ? 1 : 2) === 0)) T(s, x + cw / 2, Y - 6, String(k), "fs", "middle");
+      }
+      T(s, X0, Y - 22, "the allocation (items − front)", "note");
+      // items → the first value
+      const ix = X0 + A.front * cw + cw / 2;
+      arrow(s, `M${b[3].dot},${b[3].cy} H300 V${Y + 60} H${ix} V${Y + 36}`);
+      T(s, 300, Y + 76, "items", "ptrlbl");
+      // braces under the storage
+      const brace = (from, to, y, label, hot) => {
+        if (to <= from) return;
+        const x1 = X0 + from * cw + 2, x2 = X0 + to * cw - 2;
+        E(s, "path", { d: `M${x1},${y - 6} V${y} H${x2} V${y - 6}`, class: "brace" + (hot ? " hot" : "") });
+        T(s, (x1 + x2) / 2, y + 15, label, "note" + (hot ? " hot" : ""), "middle");
+      };
+      brace(0, A.front, Y + 100, `front ${A.front}`, true);
+      brace(A.front, A.front + A.count, Y + 100, `count ${A.count}`, true);
+      brace(A.front, total, Y + 140, `room ${A.room}: counted from items`, false);
+    }
+    readout.innerHTML = `<span>count <b>${A.count}</b></span><span>room <b>${A.room}</b></span><span>front <b>${A.front}</b></span><span>allocation <b>${total}</b> values = front + room</span><span>storage bytes <b>${total * size("rt_value")}</b></span>`;
+  }
+  const on = (id, f) => document.getElementById(id).addEventListener("click", () => { f(); draw(); });
+  on("op-push", () => push(false));
+  on("op-pop", pop);
+  on("op-shift", shift);
+  on("op-unshift", unshift);
+  on("op-fill", () => { const before = A.alloc ? A.alloc.length : 0; let any = []; for (let k = 0; k < 4; k++) { push(false); any.push(log.textContent); } const grew = any.filter(t => /realloc|memmove|allocated/.test(t)); say(`push ×4: ${grew.length ? grew.map(t => t.replace(/^push \d+: /, "")).join(" ") : "all four fitted in the room. Nothing moved."}`); });
+  on("op-reset", reset);
+  reset(); draw();
+})();
+
+/* ---------- plate 4 ---------- */
+(() => {
+  const s = document.getElementById("fig-refs"); defs(s);
+  const sl = struct(s, 40, 60, 190, [
+    { cells: [{ w: 40, t: "$x", tc: "fn" }, { w: 70, t: "CELL" }, { w: 80, t: "" }] },
+    { cells: [{ w: 40, t: "$sr", tc: "fn" }, { w: 70, t: "SREF" }, { w: 80, t: "" }] },
+    { cells: [{ w: 40, t: "$c", tc: "fn" }, { w: 70, t: "CODE" }, { w: 80, t: "" }] },
+    { cells: [{ w: 40, t: "@a", tc: "fn" }, { w: 70, t: "ARRAY" }, { w: 80, t: "" }] },
+    { cells: [{ w: 40, t: "$r", tc: "fn" }, { w: 70, t: "AREF" }, { w: 80, t: "" }] }], { title: "mk()'s slots" });
+  const c = struct(s, 380, 40, 160, [{ f: "count", v: "1" }, { f: "room", v: "8" }, { f: "items", ptr: true, v: "" }], { title: "a cell" });
+  const k = struct(s, 380, 160, 160, [{ f: "count", v: "2" }, { f: "room", v: "8" }, { f: "items", ptr: true, v: "" }], { title: "a sub's reference" });
+  const a = struct(s, 380, 280, 160, [{ f: "count", v: "2" }, { f: "room", v: "8" }, { f: "items", ptr: true, v: "" }], { title: "an array" });
+  struct(s, 600, 40, 180, [{ cells: [{ w: 70, t: "INT" }, { w: 110, t: "10" }] }, { cells: [{ w: 180, t: "7 unused", cls: "dash", tc: "fs" }] }]);
+  const ks = struct(s, 600, 160, 180, [{ cells: [{ w: 70, t: "FN" }, { w: 110, t: "anon_2()" }] }, { cells: [{ w: 70, t: "CELL", cls: "hot" }, { w: 110, t: "", cls: "hot" }] }, { cells: [{ w: 180, t: "6 unused", cls: "dash", tc: "fs" }] }]);
+  struct(s, 600, 280, 180, [{ cells: [{ w: 70, t: "INT" }, { w: 110, t: "1" }] }, { cells: [{ w: 70, t: "INT" }, { w: 110, t: "2" }] }, { cells: [{ w: 180, t: "6 unused", cls: "dash", tc: "fs" }] }]);
+  T(s, 600, 32, "items[0]", "fs"); T(s, 600, 152, "items[0], items[1] …", "fs"); T(s, 600, 272, "items[0], items[1]", "fs");
+  const dx = 190;
+  arrow(s, `M${dx},${sl[0].cy} H380`);
+  arrow(s, `M${dx},${sl[1].cy} H300 V${sl[0].cy}`, { head: false }); junction(s, 300, sl[0].cy);
+  arrow(s, `M${dx},${sl[2].cy} H350 V196 H380`);
+  arrow(s, `M${dx},${sl[3].cy} H320 V316 H380`);
+  arrow(s, `M${dx},${sl[4].cy} H320`, { head: false }); junction(s, 320, sl[4].cy);
+  arrow(s, `M${c[2].dot},${c[2].cy} H565 V52 H600`);
+  arrow(s, `M${k[2].dot},${k[2].cy} H565 V172 H600`);
+  arrow(s, `M${a[2].dot},${a[2].cy} H565 V292 H600`);
+  arrow(s, `M725,${ks[1].cy} H830 V16 H460 V40`, { hot: true });
+  T(s, 836, 110, "captured:", "note hot"); T(s, 836, 126, "the cell", "note hot");
+  T(s, 40, 214, "\\$x is $x's cell, retagged.", "note");
+  T(s, 40, 230, "\\@a is @a's block, retagged.", "note");
+})();
+
+(() => {
+  const s = document.getElementById("fig-hash"); defs(s);
+  const sl = struct(s, 40, 60, 190, [{ cells: [{ w: 40, t: "%h", tc: "fn" }, { w: 70, t: "HASH" }, { w: 80, t: "" }] }]);
+  const h = struct(s, 290, 40, 170, [
+    { f: "count", v: "6" }, { f: "room", v: "8" }, { f: "items", ptr: true, v: "" }, { f: "dead", v: "0" }, { f: "frozen", v: "0" },
+    { f: "index", ptr: true, v: "" }, { f: "slots", v: "8" }, { f: "gone", v: "1", cls: "hot" }, { f: "front", v: "0" }, { f: "blessed", v: "NULL" }], { title: "an rt_array, tagged HASH" });
+  const items = [["STR", '"name"'], ["STR", '"Ada"'], ["ABSENT", "", "hot"], ["UNDEF", "", "hot"], ["STR", '"lang"'], ["STR", '"en"'], null, null];
+  const ir = struct(s, 560, 40, 200, items.map((it, n) => it
+    ? { cells: [{ w: 24, t: String(n), tc: "fs", cls: "hdr" }, { w: 70, t: it[0], cls: it[2] || "" }, { w: 106, t: it[1], cls: it[2] || "" }] }
+    : { cells: [{ w: 24, t: String(n), tc: "fs", cls: "hdr" }, { w: 176, t: "", cls: "dash" }] }));
+  T(s, 560, 32, "items: key, value, key, value", "fs");
+  const pb = (r0, label, hot) => {
+    const y1 = ir[r0].y + 3, y2 = ir[r0 + 1].y + RH - 3;
+    E(s, "path", { d: `M766,${y1} H772 V${y2} H766`, class: "brace" + (hot ? " hot" : "") });
+    T(s, 780, (y1 + y2) / 2 + 4, label, "note" + (hot ? " hot" : ""));
+  };
+  pb(0, "pair 0", false); pb(2, "pair 1: a hole", true); pb(4, "pair 2", false);
+  T(s, 780, ir[2].cy + 30, 'was "age"', "fs hot");
+  arrow(s, `M190,${sl[0].cy} H290`);
+  arrow(s, `M${h[2].dot},${h[2].cy} H520 V52 H560`);
+  // the index
+  const idx = [0, 0, 0, 0, 2, 3, 1, 0], keys = { 4: "age", 5: "lang", 6: "name" };
+  T(s, 710, 336, "uint32_t[slots], probed in a line", "note");
+  idx.forEach((v, n) => {
+    const x = 290 + n * 50;
+    E(s, "rect", { x, y: 300, width: 50, height: RH, class: "cell" + (n === 4 ? " hot" : "") });
+    T(s, x + 25, 316, String(v), "fv", "middle");
+    T(s, x + 25, 338, `[${n}]`, "fs", "middle");
+    if (keys[n]) T(s, x + 25, 354, keys[n], "note" + (n === 4 ? " hot" : ""), "middle");
+  });
+  T(s, 710, 316, "0 empty, else pair + 1", "note");
+  arrow(s, `M${h[5].dot},${h[5].cy} H500 V280 H315 V300`);
+})();
+
+/* ---------- part two: a stepper over a listing and a drawing ---------- */
+function stepper(prefix, src, steps, init, render) {
+  const pre = document.getElementById(prefix + "-src");
+  const log = document.getElementById(prefix + "-log");
+  const no = document.getElementById(prefix + "-no");
+  src.forEach(([id, text]) => {
+    const sp = document.createElement("span");
+    sp.className = "ln" + (/^\s*\/\//.test(text) ? " cm" : "");
+    if (id) sp.dataset.id = id;
+    sp.textContent = text === "" ? " " : text;
+    pre.appendChild(sp);
+  });
+  const states = [];
+  let st = structuredClone(init);
+  steps.forEach(s => { s.apply && s.apply(st); states.push(structuredClone(st)); });
+  let at = 0;
+  function show() {
+    const s = steps[at];
+    let first = null;
+    pre.querySelectorAll(".ln").forEach(el => {
+      const on = !!el.dataset.id && s.lines.includes(el.dataset.id);
+      el.classList.toggle("on", on);
+      if (on && !first) first = el;
+    });
+    if (first) pre.scrollTop = Math.max(0, first.offsetTop - pre.clientHeight / 3);
+    log.textContent = s.note;
+    no.textContent = `step ${at + 1} of ${steps.length}`;
+    render(states[at], at);
+  }
+  const go = d => { at = Math.max(0, Math.min(steps.length - 1, at + d)); show(); };
+  document.getElementById(prefix + "-back").addEventListener("click", () => go(-1));
+  document.getElementById(prefix + "-next").addEventListener("click", () => go(1));
+  document.getElementById(prefix + "-reset").addEventListener("click", () => { at = 0; show(); });
+  document.getElementById(prefix + "-next").closest("section").addEventListener("keydown", e => {
+    if (e.target.closest("button") && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { go(e.key === "ArrowRight" ? 1 : -1); e.preventDefault(); }
+  });
+  show();
+}
+function clear(s) { while (s.firstChild) s.removeChild(s.firstChild); defs(s); }
+function band(s, x, y, w, h, label, gone) {
+  E(s, "rect", { x, y, width: w, height: h, rx: 3, class: "band" + (gone ? " gone" : "") });
+  T(s, x + 10, y + 17, label, "bandl" + (gone ? " gone" : ""));
+}
+
+/* ---------- plate 5: a call ---------- */
+(() => {
+  const SRC = GUTS.listings.call;
+  const Z = () => ["0", ""];
+  const init = { cx: { frames: null, deep: 0, line: "0", shared: false }, main: null, add: null, mainGone: false, addGone: false, heap: "", out: "" };
+  const steps = [
+    { lines: ["X1"], note: "main() calls rt_run_args. It makes the context as a local on its own C stack, reads the knobs from the environment, checks that the C stack is big enough, and calls curly_main(&cx).", apply: () => {} },
+    { lines: ["M1", "M2"], note: "curly_main's C locals: five slots and an rt_frame. C does not initialise them, so they hold whatever was on the stack.",
+      apply: s => { s.main = { f: [null, null, null, null, null], frame: null, av1: null, call: false }; } },
+    { lines: ["M3"], note: `rt_enter checks the depth limit and adds 5 × ${size("rt_value")} + ${L("const.RT_CALL_BYTES")} = ${weight(5)} to cx->deep. It zeroes the slots (tag 0 means no value yet) and pushes the frame: prev is the old cx->frames, NULL, and cx->frames now points here.`,
+      apply: s => { s.main.frame = { prev: "NULL", count: "5", live: "0", base: "0", top: "0" }; s.main.f = [Z(), Z(), Z(), Z(), Z()]; s.cx.frames = "main"; s.cx.deep = weight(5); } },
+    { lines: ["M4", "M5", "M6", "M7"], note: "base = 2: slots below it are the file's variables, $x and $y, and slots from it on are temporaries. The variables start undef. cx->shared points at the slots, which is how a sub reaches a file variable.",
+      apply: s => { s.main.frame.base = "2"; s.main.f[0] = ["UNDEF", ""]; s.main.f[1] = ["UNDEF", ""]; s.cx.shared = true; } },
+    { lines: ["M8", "M9"], note: "Line 5. cx->line is what a fault message will name. An Int is its own payload, so f[0] = rt_int(10) allocates nothing.",
+      apply: s => { s.cx.line = "5"; s.main.f[0] = ["INT", "10"]; } },
+    { lines: ["M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17"], note: "Line 6 builds the call. The 2 goes into a temporary, f[2]. av1, a plain C array, gets the addresses of the two arguments. Nothing is copied yet.",
+      apply: s => { s.cx.line = "6"; s.main.f[2] = ["INT", "2"]; s.main.av1 = true; } },
+    { lines: ["M18"], note: "live = 2 and top = 3 mark which slots matter while the call runs: 0–1 are variables in scope, 2 is a temporary already made. f[3] and f[4] hold nothing this statement will read, so a collection during the call would empty them first.",
+      apply: s => { s.main.frame.live = "2"; s.main.frame.top = "3"; s.main.call = true; } },
+    { lines: ["M19", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8"], note: "sub_add is called as an ordinary C function, given perl's context of the call (RT_SCALAR), the count, and av1. It checks the count. a0 and a1 are argv[0] and argv[1], still pointers into curly_main's slots.",
+      apply: s => { s.add = { f: [null, null, null], frame: null, r: "undef" }; } },
+    { lines: ["A9"], note: `rt_enter again: 3 × ${size("rt_value")} + ${L("const.RT_CALL_BYTES")} = ${weight(3)} more, ${weight(5) + weight(3)} in all. This frame's prev is curly_main's, and cx->frames now points at this one.`,
+      apply: s => { s.add.frame = { prev: true, count: "3", live: "0", base: "0", top: "0" }; s.add.f = [Z(), Z(), Z()]; s.cx.frames = "add"; s.cx.deep = weight(5) + weight(3); } },
+    { lines: ["A10", "A11", "A12"], note: `Each parameter copies its argument when its turn comes: f[0] = *a0, then f[1] = *a1, ${size("rt_value")} bytes each. A default value would run between the two, in perl's order (D72).`,
+      apply: s => { s.add.frame.base = "2"; s.add.f[0] = ["INT", "10"]; s.add.f[1] = ["INT", "2"]; } },
+    { lines: ["A13", "A14", "A15", "A16"], note: "Line 3. rt_add checks both tags, adds as whole numbers and checks for overflow. The result goes into a temporary, then into r, the C local that is returned.",
+      apply: s => { s.cx.line = "3"; s.add.f[2] = ["INT", "12"]; s.add.r = "INT 12"; } },
+    { lines: ["A17", "A18"], note: `rt_leave pops the frame (a frame that is not the newest is an internal error) and takes the ${weight(3)} back off. return r hands back 16 bytes in two registers. sub_add's C frame, slots and all, is gone. cx->line still says 3.`,
+      apply: s => { s.add = null; s.addGone = true; s.cx.frames = "main"; s.cx.deep = weight(5); } },
+    { lines: ["M19", "M20"], note: "The returned value lands in f[3]. top goes back to 0: outside a call, every slot is kept.",
+      apply: s => { s.main.f[3] = ["INT", "12"]; s.main.frame.top = "0"; s.main.frame.live = "2"; s.main.call = false; } },
+    { lines: ["M21", "M22", "M23"], note: "cx->line is set back to 6, since the call changed it. f[4] = 12 × 3 = 36, then $y gets a copy.",
+      apply: s => { s.cx.line = "6"; s.main.f[4] = ["INT", "36"]; s.main.f[1] = ["INT", "36"]; } },
+    { lines: ["M24", "M25", "M26", "M27"], note: "Line 7. say takes a list, and rt_array_new makes it as a block on the heap. That is the program's first allocation, so it is where a collection could run. The list gets $y's value and rt_say_list prints 36. av1 went with the block it was declared in.",
+      apply: s => { s.cx.line = "7"; s.main.av1 = null; s.main.f[2] = ["ARRAY", "●"]; s.heap = "list"; s.out = "36"; } },
+    { lines: ["M28", "X1"], note: "rt_leave pops the last frame. Back in rt_run_args, it checks that no frame was left open, frees every block with release(), and returns 0, the exit status.",
+      apply: s => { s.cx.frames = null; s.cx.deep = 0; s.main = null; s.mainGone = true; s.heap = "freed"; s.cx.shared = "gone"; } },
+  ];
+  const s = document.getElementById("fig-call");
+  const NAMES = { main: ["$x", "$y", "tmp", "tmp", "tmp"], add: ["$p", "$q", "tmp"] };
+  function slots(x, y, f, names, call, top) {
+    return struct(s, x, y, 200, f.map((v, k) => {
+      const idx = { w: 30, t: `[${k}]`, tc: "fs", cls: "hdr" }, nm = { w: 34, t: names[k], tc: "fn" };
+      if (call && k >= top) return { cells: [idx, nm, { w: 136, t: "past top", tc: "fs", cls: "gone" }] };
+      if (v === null) return { cells: [idx, nm, { w: 64, t: "?", tc: "fs" }, { w: 72, t: "?", tc: "fs" }] };
+      return { cells: [idx, nm, { w: 64, t: v[0], tc: v[0] === "0" ? "fs" : "fv" }, { w: 72, t: v[1] }] };
+    }));
+  }
+  function frameBox(x, y, fr, prevPtr) {
+    if (!fr) return struct(s, x, y, 180, ["prev", "count", "slots", "live", "base", "top"].map(n => ({ f: n, v: "?", vc: "fs" })));
+    return struct(s, x, y, 180, [
+      prevPtr ? { f: "prev", ptr: true, v: "" } : { f: "prev", v: fr.prev },
+      { f: "count", v: fr.count }, { f: "slots", ptr: true, v: "" },
+      { f: "live", v: fr.live, cls: fr.live !== "0" ? "hot" : "" }, { f: "base", v: fr.base }, { f: "top", v: fr.top, cls: fr.top !== "0" ? "hot" : "" }]);
+  }
+  function render(st) {
+    clear(s);
+    band(s, 12, 8, 484, 148, "rt_run_args(): the context is a local here");
+    const cx = struct(s, 36, 46, 200, [
+      st.cx.frames ? { f: "frames", ptr: true, v: "" } : { f: "frames", v: "NULL" },
+      { f: "shared", v: st.cx.shared === true ? "= main's f" : "NULL", vc: "fs" },
+      { f: "deep", v: String(st.cx.deep), cls: "hot" }, { f: "line", v: st.cx.line }]);
+    T(s, 256, 62, `rt_ctx cx: ${size("rt_ctx")} bytes, passed`, "note");
+    T(s, 256, 78, "first to every runtime function", "note");
+    T(s, 516, 26, "heap", "ttl");
+    T(s, 516, 594, "stdout", "ttl");
+    E(s, "rect", { x: 516, y: 604, width: 174, height: 36, class: "cell" });
+    if (st.out) T(s, 528, 627, st.out, "fv");
+    if (st.main || st.mainGone) band(s, 12, 162, 484, 250, st.main ? "curly_main(): f[5], frame, av1[2]" : "curly_main() has returned", !st.main);
+    if (st.add || st.addGone) band(s, 12, 420, 484, 262, st.add ? "sub_add(): f[3], frame, r, argv, a0, a1" : "sub_add() has returned: its C frame is gone", !st.add);
+    let mf, mfr, av, af, afr, ar;
+    if (st.main) {
+      mfr = frameBox(36, 196, st.main.frame, false);
+      mf = slots(256, 196, st.main.f, NAMES.main, st.main.call, 3);
+      if (st.main.av1) av = struct(s, 256, 336, 200, [{ f: "av1[0]", ptr: true, v: "" }, { f: "av1[1]", ptr: true, v: "" }]);
+    }
+    if (st.add) {
+      afr = frameBox(36, 452, st.add.frame, true);
+      af = slots(256, 452, st.add.f, NAMES.add, false, 0);
+      ar = struct(s, 256, 540, 200, [{ f: "argv", ptr: true, v: "" }, { f: "a0", v: "= argv[0]", vc: "fs" }, { f: "a1", v: "= argv[1]", vc: "fs" }, { f: "r", v: st.add.r }]);
+    }
+    if (st.heap === "list") {
+      const hb = struct(s, 516, 196, 174, [{ hdr: true }, { f: "count", v: "1" }, { f: "room", v: "8" }, { f: "items", ptr: true, v: "" }]);
+      struct(s, 516, 308, 174, [{ cells: [{ w: 64, t: "INT" }, { w: 110, t: "36" }] }, { cells: [{ w: 174, t: "7 unused", tc: "fs", cls: "dash" }] }]);
+      arrow(s, `M${hb[3].dot},${hb[3].cy} H694 V320 H690`);
+    } else if (st.heap === "freed") {
+      T(s, 516, 52, "release() freed every block", "note");
+    } else {
+      T(s, 516, 52, "nothing allocated yet", "note");
+    }
+    // pointers
+    if (st.main && st.main.frame) arrow(s, `M202,256 H236 V208 H256`);
+    if (st.add && st.add.frame) {
+      arrow(s, `M202,464 H228 V358 H126 V340`);
+      arrow(s, `M202,512 H236 V464 H256`);
+    }
+    if (st.cx.frames === "main") arrow(s, `M222,58 H244 V186 H126 V196`);
+    if (st.cx.frames === "add") arrow(s, `M222,58 H244 V488 H216`);
+    if (av) {
+      arrow(s, `M442,348 H470 V208 H456`);
+      arrow(s, `M442,372 H480 V256 H456`);
+    }
+    if (st.add) arrow(s, `M442,552 H488 V360 H456`, { hot: true });
+    if (st.heap === "list" && st.main) arrow(s, `M420,256 H500 V232 H516`);
+  }
+  stepper("call", SRC, steps, init, render);
+})();
+
+/* ---------- plate 6: a collection ---------- */
+(() => {
+  const SRC = GUTS.listings.collect;
+  const SLOTS = [["@keep", "ARRAY", "K"], ["$s", "STR", "cdcd"], ["$old", "UNDEF", ""], ["$c", "UNDEF", ""], ["$r", "AREF", "N"],
+    ["tmp", "ARRAY", "N"], ["tmp", "AREF", "K"], ["tmp", "AREF", "N"], ["tmp", "0", ""], ["tmp", "0", ""], ["tmp", "0", ""], ["tmp", "0", ""], ["tmp", "0", ""]];
+  const BLOCKS = [
+    ["N", "array", "[ AREF→K ]", "line 10"], ["L8", "array", "[ AREF→C ]   list", "line 8"], ["C", "array", "[ AREF→C ]", "line 7"],
+    ["efef", "string", '"efef"', "line 5"], ["cdcd", "string", '"cdcd"', "line 4"], ["abab", "string", '"abab"', "line 3"],
+    ["L3", "array", "[ STR→abab ]   list", "line 3"], ["L2", "array", "[ 1, 2 ]   list", "line 2"], ["K", "array", "[ 1, 2, STR→abab ]   @keep", "frame start"]];
+  const BI = Object.fromEntries(BLOCKS.map((b, i) => [b[0], i]));
+  const init = { marked: [], stack: [], cur: [], from: [], freed: [], made: false, slot5: null };
+  const steps = [
+    { lines: ["B1", "B2", "B3"], note: "Line 11 starts with f[5] = rt_array_new(cx), which asks block_new for a block. Under the stress knob (every test sets it), or once cx->since passes cx->threshold, a collection runs first, before anything is made. So nothing new can be lost.", apply: () => {} },
+    { lines: ["C1", "C2", "C3"], note: "generation moves on, which retires the string cursor. There is one frame, the file's, and its top is 0 because no call is under way. Every one of its thirteen slots is a root.", apply: s => { s.cur = []; } },
+    { lines: ["C4", "K2"], note: "f[0] holds ARRAY K. mark_container marks K and pushes it on cx->marks. Its items are not looked at yet.", apply: s => { s.marked.push("K"); s.stack = ["K"]; s.cur = [0]; } },
+    { lines: ["C4", "K1"], note: "f[1] holds STR cdcd, so its block is marked. A string holds no values, so it never goes on the stack.", apply: s => { s.marked.push("cdcd"); s.cur = [1]; } },
+    { lines: ["C4", "K3"], note: "f[2] and f[3] are undef, so there is nothing to mark. $c held the only way to the cycle, and line 9 overwrote it.", apply: s => { s.cur = []; } },
+    { lines: ["C4", "K2"], note: "f[4] holds AREF N. A reference is the container's own pointer, so N is marked and pushed.", apply: s => { s.marked.push("N"); s.stack = ["K", "N"]; s.cur = [4]; } },
+    { lines: ["C4", "K2"], note: "f[5] to f[7] are line 10's temporaries, still holding ARRAY N, AREF K and AREF N. They are roots too, but both blocks are already marked, so mark_container returns at once. That is what makes a shared block, or a cycle, get walked only once.", apply: s => { s.cur = [5, 6, 7]; } },
+    { lines: ["C4", "C5", "K3"], note: "f[8] to f[12] still have tag 0: line 11 has not reached them. No class is declared, so cx->core holds nothing either.", apply: s => { s.cur = []; } },
+    { lines: ["C6", "C7", "C8"], note: "The stack pops N, last in, first out. Its one item is AREF K, already marked.", apply: s => { s.stack = ["K"]; s.from = [["N", "K"]]; } },
+    { lines: ["C6", "C7", "C8", "K1"], note: "The stack pops K: INT 1, INT 2, and STR abab, which gets marked. The stack is empty, so marking is done.", apply: s => { s.stack = []; s.marked.push("abab"); s.from = [["K", "abab"]]; } },
+    { lines: ["C9"], note: "files_reap runs between mark and sweep. If a file handle had not been reached, its file would be closed here. There are none.", apply: s => { s.from = []; } },
+    { lines: ["C10"], note: "The sweep walks cx->heap. Marked blocks have the bit cleared for next time. L8, C, efef, L3 and L2 are unlinked and freed, an array's storage first. C points at itself and L8 points at C, but nothing points at either.", apply: s => { s.freed = ["L8", "C", "efef", "L3", "L2"]; } },
+    { lines: ["C11", "B3"], note: "threshold becomes the bytes still live, or 1 MiB if that is more, so the heap about doubles before the next collection. Back in block_new, the new block is malloc'd and linked at the head of cx->heap, and rt_array_new returns it into f[5].", apply: s => { s.made = true; s.marked = []; s.slot5 = "new"; } },
+  ];
+  const s = document.getElementById("fig-gc");
+  function render(st) {
+    clear(s);
+    T(s, 10, 28, `the file's frame: f[${slotsOf("gc", "curly_main")}]`, "ttl");
+    const sl = struct(s, 10, 40, 200, SLOTS.map(([nm, tag, to], k) => {
+      if (k === 5 && st.slot5) return { cells: [{ w: 30, t: "[5]", tc: "fs", cls: "hdr" }, { w: 46, t: "tmp", tc: "fn" }, { w: 58, t: "ARRAY", cls: "hot" }, { w: 66, t: "new", cls: "hot" }] };
+      const hot = st.cur.includes(k);
+      return { cells: [{ w: 30, t: `[${k}]`, tc: "fs", cls: "hdr" }, { w: 46, t: nm, tc: "fn" }, { w: 58, t: tag, tc: tag === "0" ? "fs" : "fv", cls: hot ? "hot" : "" }, { w: 66, t: to, cls: hot ? "hot" : "" }] };
+    }));
+    T(s, 10, 392, "cx->marks: the mark stack", "ttl");
+    if (st.stack.length === 0) T(s, 10, 420, "empty", "note");
+    st.stack.forEach((n, k) => {
+      E(s, "rect", { x: 10 + k * 54, y: 402, width: 54, height: 28, class: "cell" + (k === st.stack.length - 1 ? " hot" : "") });
+      T(s, 37 + k * 54, 421, n, "fv", "middle");
+    });
+    if (st.stack.length) T(s, 10 + st.stack.length * 54 + 8, 421, "← top", "note");
+    T(s, 10, 470, "Arrays are pushed and walked later.", "note");
+    T(s, 10, 486, "Strings are marked where they are found.", "note");
+    T(s, 10, 502, "C's own stack is never used for the walk,", "note");
+    T(s, 10, 518, "so a chain of any length is safe.", "note");
+    T(s, 300, 28, "cx->heap, newest first", "ttl");
+    const Y0 = 96, DY = 54;
+    const ys = {};
+    if (st.made) {
+      ys.new = 42;
+      E(s, "rect", { x: 300, y: 42, width: 330, height: 40, class: "cell hot" });
+      T(s, 314, 66, "new", "fv"); T(s, 360, 66, "array", "fs"); T(s, 420, 66, "the list for say, line 11", "note");
+    }
+    BLOCKS.forEach(([name, kind, contents, made], i) => {
+      const y = Y0 + i * DY, freed = st.freed.includes(name), mk = st.marked.includes(name);
+      const x = freed ? 324 : 300;
+      ys[name] = y;
+      E(s, "rect", { x, y, width: 28, height: 40, class: "cell " + (freed ? "dash" : mk ? "hot" : "hdr") });
+      if (mk) T(s, x + 14, y + 25, "✓", "fv hot", "middle");
+      E(s, "rect", { x: x + 28, y, width: 302, height: 40, class: "cell" + (freed ? " dash" : "") });
+      T(s, x + 38, y + 17, name, freed ? "fn" : "fv");
+      T(s, x + 38, y + 32, kind, "fs");
+      T(s, x + 96, y + 17, freed ? "freed" : contents, freed ? "note" : "fn");
+      T(s, x + 96, y + 32, "made " + made, "fs");
+    });
+    // the list: from cx->heap through every block still on it
+    const live = (st.made ? ["new"] : []).concat(BLOCKS.map(b => b[0]).filter(n => !st.freed.includes(n)));
+    arrow(s, `M290,${(st.made ? 42 : Y0) - 14} V${(st.made ? 42 : Y0)}`, { dot: true });
+    for (let k = 0; k + 1 < live.length; k++) {
+      const a = ys[live[k]] + 40, b = ys[live[k + 1]];
+      arrow(s, `M312,${a} V${b}`, { dot: false });
+    }
+    // what this step touches
+    const P = 225;
+    st.cur.forEach((k, j) => {
+      const to = SLOTS[k][2]; if (!BI.hasOwnProperty(to)) return;
+      const cy = sl[k].cy, by = ys[to] + 20, vx = 240 + j * 14;
+      arrow(s, `M${P - 15},${cy} H${vx} V${by} H300`, { hot: true });
+    });
+    st.from.forEach(([a, b]) => {
+      const ay = ys[a] + 20, by = ys[b] + 20;
+      arrow(s, `M630,${ay} H650 V${by} H630`, { hot: true });
+    });
+    if (st.slot5) arrow(s, `M210,${sl[5].cy} H262 V62 H300`, { hot: true });
+  }
+  stepper("gc", SRC, steps, init, render);
+})();
+
+/* ---------- plate 7: a die ---------- */
+(() => {
+  const s = document.getElementById("fig-die"); defs(s);
+  function panel(x0, after) {
+    T(s, x0 + 12, 22, after ? "After longjmp: in the catch" : "At rt_throw, before the jump", "ttl");
+    band(s, x0 + 8, 34, 444, 142, "rt_run_args()");
+    const cx = struct(s, x0 + 20, 66, 190, [
+      { f: "frames", ptr: true, v: "" }, { f: "deep", v: String(after ? weight(slotsOf("try", "curly_main")) : weight(slotsOf("try", "curly_main")) + weight(slotsOf("try", "sub_check"))), cls: "hot" },
+      after ? { f: "tries", v: "NULL" } : { f: "tries", ptr: true, v: "" },
+      { f: "thrown", v: after ? '"too big\\n"' : "undef", cls: after ? "hot" : "" }]);
+    band(s, x0 + 8, 186, 444, 196, "curly_main()");
+    T(s, x0 + 204, 213, "rt_try try_6_1", "fs", "end");
+    T(s, x0 + 410, 213, "rt_frame frame", "fs", "end");
+    const tr = struct(s, x0 + 20, 218, 184, [
+      { f: "outer", v: "NULL" }, { f: "frames", ptr: true, v: "" }, { f: "deep", v: String(weight(slotsOf("try", "curly_main"))) },
+      { f: "sorts", v: "NULL" }, { f: "frozen", v: "0" }, { f: "jump", v: "jmp_buf", vc: "fs", cls: "hot" }]);
+    const mf = struct(s, x0 + 240, 218, 170, [{ f: "prev", v: "NULL" }, { f: "count", v: String(slotsOf("try", "curly_main")) }, { f: "slots", ptr: true, v: "" }]);
+    band(s, x0 + 8, 392, 444, 92, after ? "sub_check(): gone, and no rt_leave ran" : `sub_check(): f[${slotsOf("try", "sub_check")}], frame`, after);
+    if (!after) {
+      const sf = struct(s, x0 + 240, 422, 170, [{ f: "prev", ptr: true, v: "" }, { f: "count", v: String(slotsOf("try", "sub_check")) }]);
+      T(s, x0 + 240, 416, "rt_frame frame", "fs");
+      arrow(s, `M${sf[0].dot},${sf[0].cy} H${x0 + 432} V254 H${x0 + 410}`);
+    }
+    band(s, x0 + 8, 494, 444, 34, after ? "rt_die(): gone" : "rt_die(cx, list): the message made", after);
+    band(s, x0 + 8, 536, 444, 34, after ? "rt_throw(): gone" : "rt_throw(cx, v): freezes, sorts, frames put back", after);
+    arrow(s, `M${tr[1].dot},${tr[1].cy} H${x0 + 240}`);
+    if (!after) {
+      arrow(s, `M${cx[2].dot},${cx[2].cy} H${x0 + 222} V230 H${x0 + 204}`);
+      arrow(s, `M${cx[0].dot},${cx[0].cy} H${x0 + 230} V446 H${x0 + 240}`);
+      arrow(s, `M${x0 + 300},553 H${x0 + 444} V${tr[5].cy} H${x0 + 204}`, { hot: true, dot: false });
+      T(s, x0 + 216, tr[5].cy - 6, "longjmp(t->jump, 1)", "fn hot");
+    } else {
+      arrow(s, `M${cx[0].dot},${cx[0].cy} H${x0 + 230} V230 H${x0 + 240}`);
+      T(s, x0 + 20, 372, "setjmp returns 1: the else branch takes $e = rt_caught(cx)", "note hot");
+    }
+  }
+  panel(0, false);
+  panel(480, true);
+})();
+
+/* ---------- plate 8: a sort ---------- */
+(() => {
+  const s = document.getElementById("fig-sort"); defs(s);
+  const G = 220, R = 660;
+  E(s, "rect", { x: G - 110, y: 14, width: 220, height: 40, class: "cell" });
+  E(s, "rect", { x: R - 110, y: 14, width: 220, height: 40, class: "cell" });
+  T(s, G, 30, "generated C", "fv", "middle"); T(s, G, 46, "curly_main()", "fs", "middle");
+  T(s, R, 30, "runtime", "fv", "middle"); T(s, R, 46, "sort.c", "fs", "middle");
+  E(s, "path", { d: `M${G},54 V700 M${R},54 V700`, class: "life" });
+  const call = (y, label) => { arrow(s, `M${G},${y} H${R}`, { dot: false }); T(s, (G + R) / 2, y - 6, label, "fn", "middle"); };
+  const ret = (y, label, hot) => { arrow(s, `M${R},${y} H${G}`, { dot: false, dashed: true, hot }); if (label) T(s, (G + R) / 2, y - 6, label, "fn" + (hot ? " hot" : ""), "middle"); };
+  call(80, "rt_sort_begin(cx, f[1] = (3, 1, 2), 1)");
+  ret(106, "s: the state of the merge, malloc'd, on cx->sorts");
+  E(s, "rect", { x: 40, y: 124, width: 820, height: 462, class: "loopbox" });
+  E(s, "rect", { x: 40, y: 124, width: 330, height: 22, class: "cell hdr" });
+  T(s, 50, 139, "while (rt_sort_next(cx, s, &f[2], &f[3]))", "fs");
+  const PAIRS = GUTS.examples.sortlog.output.split("\n").map(l => /^compare (\S+) (\S+)$/.exec(l)).filter(Boolean)
+    .map(m => [Number(m[1]), Number(m[2]), Math.sign(Number(m[1]) - Number(m[2]))]);
+  if (PAIRS.length !== 3) throw new Error("guts: the figure is drawn for three comparisons, and the run made " + PAIRS.length);
+  PAIRS.forEach(([a, b, c], k) => {
+    const y = 172 + k * 140;
+    call(y, "rt_sort_next(cx, s, &f[2], &f[3])");
+    ret(y + 26, `1, with $a = f[2] = ${a} and $b = f[3] = ${b}`, true);
+    E(s, "rect", { x: G - 150, y: y + 40, width: 300, height: 40, class: "act" });
+    T(s, G, y + 56, "the block runs here, in curly_main:", "fs", "middle");
+    T(s, G, y + 72, `f[6] = rt_num_cmp(cx, f[2], f[3]) = ${c}`, "fv", "middle");
+    call(y + 100, `rt_sort_answer(cx, s, f[6] = ${c})`);
+    ret(y + 116, "");
+  });
+  T(s, R + 12, 192, "returns from the middle", "note");
+  T(s, R + 12, 208, "of the merge; s->where", "note");
+  T(s, R + 12, 224, "says where to come back", "note");
+  T(s, R + 12, 332, "comes back in where it", "note");
+  T(s, R + 12, 348, "stopped, merges on to", "note");
+  T(s, R + 12, 364, "the next comparison", "note");
+  call(616, "rt_sort_next(cx, s, &f[2], &f[3])");
+  ret(640, "0: the merge is done");
+  call(668, "rt_sort_end(cx, s, f[4])");
+  ret(692, "f[4] = (1, 2, 3); s freed and off cx->sorts");
+})();
+
+
+/* ---------- part three: objects ---------- */
+// A class's block as plate 9 and plate 11 draw it: a label, a tag, a value.
+const CLASS_LABELS = ["0  class", "1  name", "2  parent", "3  fields", "4  maker", "5  does", "6  #0 bump", "7  #1 name", "8  #2 describe", "9  #3 area"];
+function classBlock(s, x, y, rows, { title, hot = [], ptr = [] } = {}) {
+  return struct(s, x, y, 260, rows.map(([tag, val], k) => {
+    const h = hot.includes(k) ? "hot" : "";
+    return { cells: [{ w: 92, t: CLASS_LABELS[k], tc: "fs", cls: "hdr" }, { w: 52, t: tag, tc: tag === "UNDEF" ? "fs" : "fv", cls: h }, { w: 116, t: ptr.includes(k) ? "" : val, tc: "fn", cls: h }] };
+  }), { title });
+}
+const SQUARE_ROWS = [["OBJ", "Class"], ["STR", '"Square"'], ["OBJ", ""], ["INT", "4"], ["FN", "new_2"], ["ARRAY", ""],
+  ["FN", "fn_7 (Counter's)"], ["FN", "fn_4 (Shape's)"], ["FN", "fn_9"], ["FN", "fn_8"]];
+const SHAPE_ROWS = [["OBJ", "Class"], ["STR", '"Shape"'], ["OBJ", "Object"], ["INT", "2"], ["FN", "new_1"], ["UNDEF", ""],
+  ["UNDEF", ""], ["FN", "fn_4"], ["FN", "fn_5"], ["UNDEF", ""]];
+function miniCell(s, x, cy, tag, val, hot) {
+  E(s, "rect", { x, y: cy - 10, width: 126, height: 20, class: "cell" + (hot ? " hot" : "") });
+  E(s, "line", { x1: x + 52, y1: cy - 10, x2: x + 52, y2: cy + 10, class: "brace" });
+  T(s, x + 26, cy + 4, tag, "fs", "middle");
+  T(s, x + 89, cy + 4, val, "fv", "middle");
+}
+
+/* ---------- plate 9 ---------- */
+(() => {
+  const s = document.getElementById("fig-obj"); defs(s);
+  T(s, 20, 51, "the file's f[0]", "fs");
+  struct(s, 20, 60, 150, [{ cells: [{ w: 40, t: "$sq", tc: "fn" }, { w: 50, t: "OBJ" }, { w: 60, t: "" }] }]);
+  const inst = struct(s, 230, 40, 200, [
+    ["0", "class", "OBJ"], ["1", "$name", "CELL"], ["2", "@tags", "ARRAY"], ["3", "$count", "CELL"], ["4", "$side", "CELL"]]
+    .map(([k, f, t]) => ({ cells: [{ w: 26, t: k, tc: "fs", cls: "hdr" }, { w: 56, t: f, tc: "fn" }, { w: 58, t: t }, { w: 60, t: "" }] })),
+    { title: "the instance's items" });
+  const cells = [["STR", '"sq"'], ["array", "count 0"], ["INT", "1"], ["INT", "3"]];
+  cells.forEach(([t, v], k) => miniCell(s, 480, inst[k + 1].cy, t, v, false));
+  T(s, 622, inst[1].cy + 4, "a cell: a one-item block", "note");
+  T(s, 622, inst[2].cy + 4, "the field's own array", "note");
+  T(s, 622, inst[3].cy + 4, "Shape's 2, then Counter's,", "note");
+  T(s, 622, inst[4].cy + 4, "then Square's", "note");
+  const sq = classBlock(s, 40, 230, SQUARE_ROWS, { title: "Square's class block", hot: [7], ptr: [2, 5] });
+  classBlock(s, 600, 230, SHAPE_ROWS, { title: "Shape's class block", hot: [7] });
+  const dx = 40 + 92 + 52 + 58;
+  // the does list and the role
+  T(s, 380, 342, "a list", "fs");
+  const dl = struct(s, 380, 350, 130, [{ cells: [{ w: 60, t: "OBJ" }, { w: 70, t: "" }] }]);
+  struct(s, 380, 470, 150, [{ cells: [{ w: 60, t: "OBJ" }, { w: 90, t: "Role", tc: "fn" }] }, { cells: [{ w: 60, t: "STR" }, { w: 90, t: '"Counter"', tc: "fn" }] }]);
+  T(s, 380, 462, "the role Counter", "fs");
+  T(s, 306, 438, "← rt_method(v, 2)", "fn hot");
+  arrow(s, `M140,72 H230`);
+  [1, 2, 3, 4].forEach(k => arrow(s, `M400,${inst[k].cy} H480`));
+  arrow(s, `M400,${inst[0].cy} V12 H200 V212 H170 V230`);
+  arrow(s, `M${dx},${sq[2].cy} H560 V${sq[0].cy} H600`);
+  arrow(s, `M${dx},${sq[5].cy} H380`);
+  arrow(s, `M475,${dl[0].cy} H550 V458 H500 V470`);
+  T(s, 40, 532, "Orange: one C function in both tables, copied from Shape's when Square was made.", "note");
+  T(s, 40, 550, "Every class has a row for every method name in the program, #0 to #3 here.", "note");
+})();
+
+/* ---------- plate 10 ---------- */
+(() => {
+  const s = document.getElementById("fig-core"); defs(s);
+  const W = 150, H = 46;
+  const node = (x, y, name, sub, core) => {
+    E(s, "rect", { x, y, width: W, height: H, class: "cell" + (core ? " hdr" : "") });
+    T(s, x + W / 2, y + 20, name, "fv", "middle");
+    T(s, x + W / 2, y + 36, sub, "fs", "middle");
+  };
+  node(60, 50, "Role", "cx->core[1]", true);
+  node(380, 50, "Object", "cx->core[0]", true);
+  node(700, 50, "Class", "cx->core[2]", true);
+  node(60, 300, "Counter", "a role: the file's f[4]", false);
+  node(380, 300, "Shape", "the file's f[2]", false);
+  node(640, 300, "Square", "the file's f[3]", false);
+  // does (dashed)
+  const does = d => { E(s, "path", { d, class: "halo" }); E(s, "path", { d, class: "brace", "stroke-dasharray": "5 4", "marker-end": `url(#${s.id}-ahd)` }); };
+  const m = E(s.querySelector("defs"), "marker", { id: s.id + "-ahd", viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "9", markerHeight: "9", orient: "auto-start-reverse", markerUnits: "userSpaceOnUse" });
+  E(m, "path", { d: "M0,0 L10,5 L0,10 z", class: "ahead", style: "fill: var(--muted)" });
+  does(`M775,96 V150 H160 V96`);
+  does(`M715,346 V384 H120 V346`);
+  T(s, 470, 144, "does", "fn"); T(s, 420, 378, "does", "fn");
+  // parent (orange)
+  arrow(s, `M210,84 H380`, { hot: true }); T(s, 295, 78, "parent", "fn hot", "middle");
+  arrow(s, `M700,84 H530`, { hot: true }); T(s, 615, 100, "parent", "fn hot", "middle");
+  arrow(s, `M420,300 V96`, { hot: true }); T(s, 414, 270, "parent", "fn hot", "end");
+  arrow(s, `M640,323 H530`, { hot: true }); T(s, 585, 317, "parent", "fn hot", "middle");
+  // class of (blue)
+  arrow(s, `M850,62 H878 V18 H800 V50`); T(s, 812, 12, "class", "ptrlbl");
+  arrow(s, `M530,62 H700`); T(s, 615, 56, "class", "ptrlbl", "middle");
+  arrow(s, `M135,50 V30 H740 V50`); T(s, 300, 26, "class", "ptrlbl");
+  arrow(s, `M110,300 V96`); T(s, 70, 200, "class", "ptrlbl");
+  arrow(s, `M455,300 V222 H880 V84 H850`);
+  arrow(s, `M715,300 V222`, { head: false }); junction(s, 715, 222);
+  T(s, 600, 216, "class", "ptrlbl", "middle");
+  // legend
+  const ly = 420;
+  arrow(s, `M60,${ly - 4} H100`, { dot: false }); T(s, 108, ly, "item 0, its class", "note");
+  arrow(s, `M270,${ly - 4} H310`, { hot: true, dot: false }); T(s, 318, ly, "item 2, its parent", "note");
+  does(`M490,${ly - 4} H530`); T(s, 538, ly, "item 5, the roles it does", "note");
+})();
+
+/* ---------- plate 11: new, and a call ---------- */
+(() => {
+  const SRC = GUTS.listings.new;
+  const init = { sq: false, p: null, inst: null, cells: [null, null, null, null], look: false, self: false, bumped: false };
+  const steps = [
+    { lines: ["M1"], note: "Square->new(name => \"sq\", side => 3) is a call of new_2, Square's constructor, like any sub: four arguments, passed by address, in f[5] to f[8].", apply: () => {} },
+    { lines: ["N0", "N1", "N2"], note: "Before anything is made, rt_new_args matches the pairs to the parameters of Square, its parent and its role: name, count, side. p gets the address of each value given, or NULL. An odd count, an unknown name, a name given twice, or a missing required one (name has no default) faults here.",
+      apply: s => { s.p = true; } },
+    { lines: ["N3"], note: "One allocation: the instance. Item 0 is Square's class, read from g[3] (the file's slot, through cx->shared), then four undef fields.",
+      apply: s => { s.inst = true; } },
+    { lines: ["N4", "F1"], note: "Fields, the root class's first. fn_3 is Shape's, called like a method of the new object (self = &f[0]) with p + 0 as its one argument. $name takes \"sq\" and becomes a cell. @tags gets a new empty array.",
+      apply: s => { s.cells[0] = ["STR", '"sq"']; s.cells[1] = ["array", "count 0"]; } },
+    { lines: ["N5", "F2", "F3"], note: "Then Square's, which compose.ts built from Counter's field followed by Square's own. p[1] is NULL, so $count takes its default 0. $side takes 3. Each becomes a cell.",
+      apply: s => { s.cells[2] = ["INT", "0"]; s.cells[3] = ["INT", "3"]; } },
+    { lines: ["N6", "M2"], note: "There is no ADJUST, so the object is done. new_2 returns it and $sq holds OBJ, a pointer to that one block.",
+      apply: s => { s.sq = true; s.p = false; } },
+    { lines: ["C1", "C2"], note: "$sq->bump. iv1 is the address of $sq's slot. rt_method checks that it holds an object, reads the class from item 0, and returns item 6 + 0: bump as compiled for Square, a C function pointer. It faults on undef, on a non-object, and when the row is undef.",
+      apply: s => { s.look = true; } },
+    { lines: ["C3", "B1"], note: "The generated code makes the call itself (the runtime calls no generated code, D83), with self = iv1. In bump, $self is a copy of the value, so it points at the same instance.",
+      apply: s => { s.self = true; } },
+    { lines: ["B2"], note: "++$count is RT_CELL(RT_FIELD(f[0], 2)): the instance's item 3, then that cell's one value. The cell changes in place, 0 to 1. The instance's items do not change.",
+      apply: s => { s.cells[2] = ["INT", "1"]; s.bumped = true; } },
+  ];
+  const s = document.getElementById("fig-new");
+  function render(st) {
+    clear(s);
+    T(s, 10, 31, "the file's slots (some)", "fs");
+    const sl = struct(s, 10, 40, 200, [
+      ["[0]", "$sq", st.sq ? "OBJ" : "UNDEF", ""], ["[3]", "Square", "OBJ", ""], ["[5]", "tmp", "STR", '"name"'],
+      ["[6]", "tmp", "STR", '"sq"'], ["[7]", "tmp", "STR", '"side"'], ["[8]", "tmp", "INT", "3"]]
+      .map(([i, n, t, v]) => ({ cells: [{ w: 30, t: i, tc: "fs", cls: "hdr" }, { w: 46, t: n, tc: "fn" }, { w: 58, t: t }, { w: 66, t: v }] })));
+    if (st.p) {
+      T(s, 10, 221, "new_2's p[3]", "fs");
+      const p = struct(s, 10, 230, 136, [{ f: "p[0] name", ptr: true, v: "" }, { f: "p[1] count", v: "NULL" }, { f: "p[2] side", ptr: true, v: "" }]);
+      arrow(s, `M${p[0].dot},${p[0].cy} H226 V${sl[3].cy} H210`);
+      arrow(s, `M${p[2].dot},${p[2].cy} H240 V${sl[5].cy} H210`);
+    }
+    const sq = classBlock(s, 290, 230, SQUARE_ROWS, { title: "Square's class block", hot: st.look ? [6] : [], ptr: [2, 5] });
+    if (st.look) T(s, 556, sq[6].cy + 4, "← mf3", "fn hot");
+    arrow(s, `M177,${sl[1].cy} H256 V${sq[0].cy} H290`);
+    if (st.inst) {
+      const inst = struct(s, 290, 40, 180, [["0", "class", "OBJ"], ["1", "$name", st.cells[0] ? "CELL" : "UNDEF"], ["2", "@tags", st.cells[1] ? "ARRAY" : "UNDEF"],
+        ["3", "$count", st.cells[2] ? "CELL" : "UNDEF"], ["4", "$side", st.cells[3] ? "CELL" : "UNDEF"]]
+        .map(([k, f, t]) => ({ cells: [{ w: 24, t: k, tc: "fs", cls: "hdr" }, { w: 52, t: f, tc: "fn" }, { w: 52, t: t, tc: t === "UNDEF" ? "fs" : "fv" }, { w: 52, t: "" }] })),
+        { title: "the new instance's items" });
+      st.cells.forEach((c, k) => {
+        if (!c) return;
+        miniCell(s, 516, inst[k + 1].cy, c[0], c[1], k === 2 && st.bumped);
+        arrow(s, `M444,${inst[k + 1].cy} H516`);
+      });
+      arrow(s, `M444,${inst[0].cy} V12 H276 V${sq[1].cy} H290`);
+      if (st.sq) arrow(s, `M177,${sl[0].cy} H290`);
+      if (st.self) {
+        T(s, 10, 351, "bump's frame", "fs");
+        const b = struct(s, 10, 360, 200, [{ cells: [{ w: 30, t: "[0]", tc: "fs", cls: "hdr" }, { w: 46, t: "$self", tc: "fn" }, { w: 58, t: "OBJ" }, { w: 66, t: "" }] }]);
+        arrow(s, `M177,${b[0].cy} H270 V${inst[3].cy} H290`, { hot: true });
+      }
+    } else {
+      T(s, 290, 60, "no instance yet", "note");
+    }
+  }
+  stepper("new", SRC, steps, init, render);
+})();
+
+/* ---------- plate 12 ---------- */
+(() => {
+  const s = document.getElementById("fig-roles"); defs(s);
+  const box = (x, y, w, rows) => struct(s, x, y, w, rows.map((r, k) => k === 0 ? { f: r, cls: "hdr" } : (typeof r === "string" ? { f: r } : { f: r[0], v: r[1], vc: "fn hot", cls: "hot" })));
+  T(s, 20, 24, "the program", "ttl"); T(s, 340, 24, "after compose.ts", "ttl"); T(s, 660, 24, "at run time", "ttl");
+  const rc = box(20, 50, 280, ["role Counter", "field $count :param = 0;", "method bump { ++$count }"]);
+  box(20, 170, 280, ["class Square :isa(Shape) :does(Counter)", "field $side :param = 1;", "method area { ... }", "method describe { ... }"]);
+  const sq = box(340, 50, 280, ["class Square :isa(Shape)", ["field $count", "← Counter"], "field $side", ["method bump", "← Counter"], "method area", "method describe"]);
+  const hc = box(340, 240, 280, ["class Counter (hidden)", "does Counter", ["field $count", "← Counter"], ["method bump", "← Counter"]]);
+  const t1 = box(660, 50, 260, ["Square's method table", ["#0 bump", "fn_7: $count is field 2"]]);
+  T(s, 660, 132, "a Square's items", "fs");
+  struct(s, 660, 140, 260, [{ cells: [{ w: 52, t: "class", tc: "fs" }, { w: 52, t: "$name", tc: "fs" }, { w: 52, t: "@tags", tc: "fs" }, { w: 52, t: "$count", tc: "fs", cls: "hot" }, { w: 52, t: "$side", tc: "fs" }] }]);
+  T(s, 660 + 52 * 3 + 26, 180, "field 2", "fs hot", "middle");
+  const t2 = box(660, 240, 260, ["the hidden class's table", ["#0 bump", "fn_2: $count is field 0"]]);
+  T(s, 660, 322, "the role at run time", "fs");
+  struct(s, 660, 330, 260, [{ cells: [{ w: 60, t: "OBJ" }, { w: 200, t: "class Role", tc: "fn" }] }, { cells: [{ w: 60, t: "STR" }, { w: 200, t: '"Counter": its name, for does', tc: "fn" }] }]);
+  // copied
+  arrow(s, `M300,${rc[1].cy} H316 V${hc[2].cy} H340`, { hot: true, dashed: true });
+  arrow(s, `M316,${rc[1].cy} H340`, { hot: true, dashed: true, dot: false });
+  arrow(s, `M300,${rc[2].cy} H328 V${hc[3].cy} H340`, { hot: true, dashed: true });
+  arrow(s, `M328,${sq[3].cy} H340`, { hot: true, dashed: true, dot: false });
+  junction(s, 316, rc[1].cy, true); junction(s, 328, sq[3].cy, true);
+  T(s, 306, 40, "copied", "fn hot");
+  // compiled
+  arrow(s, `M620,${sq[3].cy} H640 V${t1[1].cy} H660`, { dot: false });
+  arrow(s, `M620,${hc[3].cy} H640 V${t2[1].cy} H660`, { dot: false });
+  T(s, 630, 230, "compiled", "ptrlbl");
+})();
+
+/* ---------- plate 13 ---------- */
+(() => {
+  const s = document.getElementById("fig-repr"); defs(s);
+  const sl = struct(s, 20, 50, 170, [
+    { cells: [{ w: 40, t: "$st", tc: "fn" }, { w: 60, t: "AREF" }, { w: 70, t: "" }] },
+    { cells: [{ w: 40, t: "$r", tc: "fn" }, { w: 60, t: "AREF" }, { w: 70, t: "" }] },
+    { cells: [{ w: 40, t: "copy", tc: "fn" }, { w: 60, t: "AREF" }, { w: 70, t: "" }] }], { title: "slots" });
+  T(s, 20, 140, "copy: what [@$st] would make", "note");
+  const b = struct(s, 300, 40, 190, [
+    { hdr: true, off: hdr() }, { f: "count", v: "3", off: off("rt_array", "count") }, { f: "room", v: "8", off: off("rt_array", "room") }, { f: "items", ptr: true, v: "", off: off("rt_array", "items") },
+    { f: "dead·frozen·…", v: "", off: off("rt_array", "dead") }, { f: "front", v: "0", off: off("rt_array", "front") }, { f: "blessed", ptr: true, v: "", off: off("rt_array", "blessed"), cls: "hot" }], { offs: true, title: "the instance: an rt_array" });
+  struct(s, 560, 100, 150, [{ cells: [{ w: 60, t: "INT" }, { w: 90, t: "1" }] }, { cells: [{ w: 60, t: "INT" }, { w: 90, t: "2" }] }, { cells: [{ w: 60, t: "INT" }, { w: 90, t: "3" }] }, { cells: [{ w: 150, t: "5 unused", tc: "fs", cls: "dash" }] }]);
+  T(s, 560, 92, "items: the program's data, nothing else", "fs");
+  const c = struct(s, 300, 280, 190, [{ hdr: true }, { f: "count", v: "3" }, { f: "items", ptr: true, v: "" }, { f: "…", v: "" }, { f: "blessed", v: "NULL" }], { title: "the copy: a plain array" });
+  T(s, 300 + 190 + 10, c[2].cy + 4, "→ its own storage", "note");
+  const cb = struct(s, 600, 250, 260, [["OBJ", "Class"], ["STR", '"Stack"'], ["OBJ", "Object"], ["INT", "0"], ["FN", "new_0"], ["UNDEF", ""], ["FN", "push"], ["FN", "peek"]]
+    .map(([t, v], k) => ({ cells: [{ w: 92, t: ["0  class", "1  name", "2  parent", "3  fields", "4  maker", "5  does", "6  #0 push", "7  #1 peek"][k], tc: "fs", cls: "hdr" }, { w: 52, t, tc: t === "UNDEF" ? "fs" : "fv" }, { w: 116, t: v, tc: "fn" }] })),
+    { title: "Stack's class block" });
+  arrow(s, `M155,${sl[0].cy} H250 V${b[1].y} H300`);
+  arrow(s, `M155,${sl[1].cy} H250`, { head: false }); junction(s, 250, sl[1].cy);
+  T(s, 200, 36, "one block", "note");
+  arrow(s, `M155,${sl[2].cy} H230 V${c[1].y} H300`);
+  arrow(s, `M${b[3].dot},${b[3].cy} H530 V112 H560`);
+  arrow(s, `M${b[6].dot},${b[6].cy} H540 V${cb[0].cy} H600`, { hot: true });
+  [["ref($st)", "Stack"], ["reftype($st)", "ARRAY"], ["blessed($st)", "Stack"], ["@$st", "(1, 2, 3)"], ["ref(copy)", "ARRAY"]]
+    .forEach(([e, v], k) => { T(s, 20, 250 + 18 * k, e, "fn"); T(s, 130, 250 + 18 * k, v, "fv"); });
+})();
+
+
+/* ---------- part four: modules ---------- */
+// A word of cx->line, as the generated code writes it: the file's number
+// above 32 bits, the line below.
+const lineWord = n => { const b = BigInt(n); return { file: Number(b >> 32n), line: Number(b & 0xffffffffn) }; };
+const quoted = (listing, re) => {
+  for (const [, t] of GUTS.listings[listing]) { const m = re.exec(t); if (m) return m; }
+  throw new Error(`guts: listing ${listing} has no line like ${re}`);
+};
+const pathsOf = listing => JSON.parse("[" + quoted(listing, /curly_files\[\] = \{ (.*) \};/)[1] + "]");
+
+/* ---------- plate 14 ---------- */
+(() => {
+  const s = document.getElementById("fig-mods"); defs(s);
+  const paths = pathsOf("modules");
+  const uses = k => lineWord(Number(quoted("modules", new RegExp(`uses_${k}\\[\\] = \\{ (\\d+) \\}`))[1]));
+  T(s, 20, 30, "curly_files[]: a file's number is its place", "ttl");
+  struct(s, 20, 40, 250, paths.map((p, k) => ({ cells: [{ w: 34, t: String(k), cls: "hdr" }, { w: 216, t: p, tc: "fn" }] })));
+  T(s, 20, 150, "each module's use line, outermost first", "ttl");
+  const ut = struct(s, 20, 160, 250, [1, 2].map(k => {
+    const u = uses(k);
+    return { cells: [{ w: 64, t: `uses_${k}`, tc: "fn", cls: "hdr" }, { w: 186, t: `${paths[u.file]} line ${u.line}`, tc: "fn" }] };
+  }));
+  T(s, 310, 30, "one C file", "ttl");
+  const row = (k, t, cls) => ({ cells: [{ w: 34, t: k, cls: "hdr" }, { w: 296, t, tc: "fn", cls: cls || "" }] });
+  const m = struct(s, 310, 40, 330, [
+    { f: "curly_main(), in the order perl runs the files", cls: "hdr" },
+    row("", "rt_files(cx, curly_files);"),
+    row("1", "rt_uses(uses_1);  Util.pm's statements", "hot"),
+    row("2", "rt_uses(uses_2);  Test.pm's statements", "hot"),
+    row("0", "rt_uses(NULL);  modules.pl's statements")]);
+  const fn = struct(s, 310, 230, 330, [
+    { f: "the packages' subs: C functions of their own", cls: "hdr" },
+    row("1", "pkg_1   Util::twice"), row("1", "pkg_2   Util::calls"), row("2", "pkg_3   Test::ok")]);
+  T(s, 310, 360, "The number in each row's first cell is the file its code is from:", "note");
+  T(s, 310, 376, "what cx->line carries in its upper half while that code runs.", "note");
+  T(s, 680, 30, `curly_main's f[${slotsOf("modules", "curly_main")}]: every file's variables`, "ttl");
+  const fr = struct(s, 680, 40, 240, [
+    { cells: [{ w: 34, t: "[0]", tc: "fs", cls: "hdr" }, { w: 34, t: "1", cls: "hdr" }, { w: 172, t: "Util's $calls", tc: "fn" }] },
+    { cells: [{ w: 34, t: "[1]", tc: "fs", cls: "hdr" }, { w: 34, t: "2", cls: "hdr" }, { w: 172, t: "Test's $count", tc: "fn" }] },
+    { cells: [{ w: 34, t: "[2]…", tc: "fs", cls: "hdr" }, { w: 34, t: "", cls: "hdr" }, { w: 172, t: "the temporaries", tc: "fs" }] }]);
+  // subs reach the variables through cx->shared: g[0], g[1]
+  arrow(s, `M640,${fn[1].cy} H656 V${fr[0].cy} H680`); arrow(s, `M640,${fn[2].cy} H656`, { head: false }); junction(s, 656, fn[2].cy);
+  arrow(s, `M640,${fn[3].cy} H668 V${fr[1].cy} H680`);
+  T(s, 676, fn[1].cy + 4, "g[0]", "ptrlbl"); T(s, 676, fn[3].cy + 4, "g[1]", "ptrlbl");
+  // the use tables
+  arrow(s, `M310,${m[2].cy} H290 V${ut[0].cy} H270`, { hot: true });
+  arrow(s, `M310,${m[3].cy} H298 V${ut[1].cy} H270`, { hot: true });
+  // the import: a direct call
+  arrow(s, `M310,${m[4].cy} H284 V${fn[3].cy} H310`, { hot: true, dashed: true });
+  T(s, 20, fn[3].cy - 20, "ok(...) is a direct call of pkg_3:", "note hot");
+  T(s, 20, fn[3].cy - 4, "the import was resolved as it compiled", "note hot");
+})();
+
+/* ---------- plate 15 ---------- */
+(() => {
+  const s = document.getElementById("fig-line"); defs(s);
+  const paths = pathsOf("modules");
+  const n = quoted("modules", /cx->line = (\d{6,});/)[1];
+  const w = lineWord(n);
+  const hex = BigInt(n).toString(16).padStart(16, "0");
+  T(s, 40, 30, `cx->line = ${n};   // in Util::twice`, "fv");
+  T(s, 40, 50, `= 0x${hex.slice(0, 8)}_${hex.slice(8)}`, "fn");
+  E(s, "rect", { x: 40, y: 70, width: 400, height: 44, class: "cell hot" });
+  E(s, "rect", { x: 440, y: 70, width: 400, height: 44, class: "cell" });
+  T(s, 240, 90, `bits 63–32: file ${w.file}`, "fv", "middle"); T(s, 240, 106, "RT_FILE_OF: >> 32", "fs", "middle");
+  T(s, 640, 90, `bits 31–0: line ${w.line}`, "fv", "middle"); T(s, 640, 106, "RT_LINE_OF: & 0xffffffff", "fs", "middle");
+  const pt = struct(s, 40, 160, 400, paths.map((p, k) => ({ cells: [{ w: 60, t: `[${k}]`, tc: "fs", cls: "hdr" }, { w: 340, t: p, tc: "fn", cls: k === w.file ? "hot" : "" }] })), { title: "cx->paths, set by rt_files" });
+  arrow(s, `M240,114 V136 H20 V${pt[w.file].cy} H40`, { hot: true });
+  T(s, 470, 190, `A fault here names ${paths[w.file]} line ${w.line}.`, "note");
+  T(s, 470, 210, "With one file, paths is NULL and RT_FILE_OF gives cx->file.", "note");
+})();
+
+/* ---------- plate 16 ---------- */
+(() => {
+  const s = document.getElementById("fig-moddie"); defs(s);
+  const paths = pathsOf("moddie");
+  const words = quoted("moddie", /uses_2\[\] = \{ ([\d, ]+) \};/)[1].split(", ").map(Number);
+  const at = lineWord(quoted("moddie", /cx->line = (\d{6,});/)[1]);
+  const where = w => `${paths[w.file]} line ${w.line}`;
+  T(s, 20, 30, "cx->line, at the die", "ttl");
+  const cl = struct(s, 20, 40, 320, [{ cells: [{ w: 120, t: "cx->line", tc: "fn", cls: "hdr" }, { w: 200, t: where(at), tc: "fn", cls: "hot" }] }]);
+  T(s, 20, 110, "cx->uses = uses_2, set by rt_uses", "ttl");
+  const ut = struct(s, 20, 120, 320, words.map((n, k) => ({ cells: [{ w: 40, t: `[${k}]`, tc: "fs", cls: "hdr" }, { w: 80, t: String(n), tc: "fs" }, { w: 200, t: where(lineWord(n)), tc: "fn" }] })));
+  T(s, 20, 190, "outermost first: the main file's use is [0]", "note");
+  T(s, 470, 30, "stderr, as the run printed it, and perl", "ttl");
+  const lines = GUTS.examples.moddie.stderr.trimEnd().split("\n");
+  const er = struct(s, 470, 40, 450, lines.map((l, k) => ({ cells: [{ w: 450, t: l, tc: "fn", cls: k === 0 ? "hot" : "" }] })));
+  T(s, 470, 40 + 24 * lines.length + 22, `exit ${GUTS.examples.moddie.exit}`, "fv");
+  // the message, from cx->line; then each use, innermost first, two lines each
+  arrow(s, `M340,${cl[0].cy} H400 V${er[0].cy} H470`, { hot: true });
+  const n = words.length;
+  // Each use's two lines under one brace; the innermost, [n - 1], comes first.
+  for (let k = n - 1; k >= 0; k--) {
+    const first = 1 + 2 * (n - 1 - k);
+    if (first + 1 >= lines.length) break;
+    const y1 = er[first].y + 3, y2 = er[first + 1].y + 21, mid = (y1 + y2) / 2;
+    E(s, "path", { d: `M466,${y1} H460 V${y2} H466`, class: "brace" });
+    arrow(s, `M340,${ut[k].cy} H${400 + 24 * k} V${mid} H458`);
+  }
+  T(s, 20, 210, "rt_throw walks cx->uses from its end, k = use_count − 1 down to 0:", "note");
+  T(s, 20, 226, "the arrows cross because perl prints the way in backwards.", "note");
+})();
+
+})();
+</script>

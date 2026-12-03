@@ -1,0 +1,69 @@
+# source: example call
+	// curly_main is listed first; the compiler writes sub_add above it
+	static void curly_main(rt_ctx *cx) {
+M1	    rt_value f[5];
+M2	    rt_frame frame;
+M3	    rt_enter(cx, &frame, f, 5);
+M4	    frame.base = 2;
+M5	    f[0] = rt_undef();
+M6	    f[1] = rt_undef();
+M7	    cx->shared = f;
+	    {
+M8	        cx->line = 5;
+M9	        f[0] = rt_int(INT64_C(10));
+	    }
+	    {
+M10	        cx->line = 6;
+M11	        rt_value *av1[2];
+M12	        int64_t ac1;
+M13	        rt_value *fl1 = NULL;
+M14	        f[2] = rt_int(INT64_C(2));
+M15	        ac1 = 0;
+M16	        if ((&f[0])->tag != RT_TAG_ABSENT) av1[ac1++] = &f[0];
+M17	        if ((&f[2])->tag != RT_TAG_ABSENT) av1[ac1++] = &f[2];
+M18	        frame.live = 2; frame.top = 3;
+M19	        f[3] = sub_add(cx, RT_SCALAR, ac1, av1, fl1, NULL);
+M20	        frame.top = 0;
+M21	        cx->line = 6;
+M22	        f[4] = rt_mul(cx, f[3], rt_int(INT64_C(3)));
+M23	        f[1] = f[4];
+	    }
+	    {
+M24	        cx->line = 7;
+M25	        f[2] = rt_array_new(cx);
+M26	        rt_list_add(cx, f[2], f[1]);
+M27	        rt_say_list(cx, f[2]);
+	    }
+M28	    rt_leave(cx, &frame);
+	}
+	
+A1	static rt_value sub_add(rt_ctx *cx, int want, int64_t argc,
+A1	        rt_value **argv, rt_value *flat, rt_value *self) {
+A2	    rt_value f[3];
+A3	    rt_frame frame;
+A4	    rt_value r = rt_undef();
+A5	    rt_value *g = cx->shared;
+A6	    if (argc < 2 || argc > 2)
+A6	        rt_fault_arguments(cx, "add", argc, 2, 2);
+A7	    rt_value *a0 = argc > 0
+A7	        ? (flat != NULL ? &flat[0] : argv[0]) : NULL;
+A8	    rt_value *a1 = argc > 1
+A8	        ? (flat != NULL ? &flat[1] : argv[1]) : NULL;
+A9	    rt_enter(cx, &frame, f, 3);
+A10	    frame.base = 2;
+A11	    f[0] = *a0; // $p
+A12	    f[1] = *a1; // $q
+	    {
+A13	        cx->line = 3;
+A14	        f[2] = rt_add(cx, f[0], f[1]);
+A15	        r = f[2];
+A16	        goto done;
+	    }
+	done:
+A17	    rt_leave(cx, &frame);
+A18	    return r;
+	}
+	
+X1	int main(int argc, char **argv) {
+X1	    return rt_run_args(curly_main, "call.pl", argc, argv);
+X1	}
