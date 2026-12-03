@@ -84,3 +84,32 @@ test('the erasure is each token of an annotation made blanks (D365, T944)', () =
     assert.equal(erased(plain), plain);
     assert.equal(parse(lex(plain)).erased, undefined);
 });
+
+// Step 25b-i (D374 to D376, D378, D379).
+test('a typed array and a typed hash have a stamp, by their declarations (D374, D378)', () => {
+    const t = typed(V + 'use experimental "class";\nclass P { }\nmy Int @a;\nmy Str %h;\nmy P @ps;\nmy @plain;\nmy Any @any;\nsub f(Num @rest) { return 1; }');
+    assert.deepEqual([...t.stamps.values()].map(s => [s.what, s.shown, s.mask, s.cls !== undefined]).sort(),
+        [['%h', 'Str', ['INT', 'NUM', 'STR'], false], ['@a', 'Int', ['INT'], false], ['@ps', 'P', [], true], ['@rest', 'Num', ['INT', 'NUM'], false]]);
+    refused(V + 'my Maybe[Int] @a;', /^my Maybe\[\.\.\.\] @a: an element of a typed array is of its type or undef already/);
+});
+
+test('a read of an element is a Maybe[T], tested where it is written at a typed place (D376, T958)', () => {
+    const tests = (src: string) => [...typed(V + 'my Int @a = (1);\nmy Str %h;\n' + src).after.values()].flat().map(x => [x.test.what, x.test.shown, x.test.proven]);
+    assert.deepEqual(tests('my Int $x = $a[0];'), [['$x', 'Int', false]]);
+    assert.deepEqual(tests('my Int $x = pop @a;'), [['$x', 'Int', false]]);
+    assert.deepEqual(tests('my Str $s = delete $h{k};'), [['$s', 'Str', false]]);
+    assert.deepEqual(tests('my Int $x = $a[0] // 0;'), [['$x', 'Int', true]]);
+    assert.deepEqual(tests('my Maybe[Int] $m = $a[0];'), [['$m', 'Maybe[Int]', true]]);
+    assert.deepEqual(tests('my Str $s = $a[0];'), [['$s', 'Str', false]]);
+    refused(V + 'my Int @a = (1);\nmy $c = 1;\nmy Int $x = $c ? $a[5] : 0;', /^\$x is Int, and this is a Maybe\[Int\]/);
+    refused(V + 'my Int @a = (1);\nmy Int $y = $a[5] || $a[6];', /^\$y is Int, and this is a Maybe\[Int\]/);
+    refused(V + 'my Int @a = (1);\nmy Bool $b1 = $a[0];', /^\$b1 is Bool, and this is an Int/);
+});
+
+test('a plain value stored where it cannot go is refused, and undef never is (D375, D379)', () => {
+    typed(V + 'my Int @a = (1, undef, 2);\npush @a, undef;\n$a[0] = undef;\nmy $any = "x";\npush @a, $any;\nmy Int @b = (1, $any);');
+    refused(V + 'my Int @a = (1, "two");', /^an element of @a is Int, and this is a Str/);
+    refused(V + 'my Int @a;\npush @a, 1, "x";', /^an element of @a is Int, and this is a Str/);
+    refused(V + 'my Int %h = (a => 1, b => "two");', /^an element of %h is Int, and this is a Str/);
+    typed(V + 'my Int %h = ("a" => 1, "b" => 2);');
+});

@@ -4325,8 +4325,10 @@ when there is no signature, `method name returns Str { ... }`, `sub
 returns Int { ... }` for a sub with no name. `returns` may stand on a
 line of its own; a type itself is written on one line.
 
-An array, a hash and a slurpy parameter take no type yet: `my Int
-@a` is refused. Nor does the variable of a `catch`.
+Before an array or a hash a type says what each element may be: `my
+Int @counts`, `my Str %name_of`, a slurpy parameter, `sub total(Int
+@rest)`, and a field, `field Point @points;` ("Arrays and hashes",
+below). The variable of a `catch` takes no type.
 
 ### The types
 
@@ -4456,9 +4458,68 @@ its own; and a call of the sub has its type.
 
 A call for nothing, `f();`, is asked nothing.
 
+### Arrays and hashes
+
+    my Int @counts = (3, 1, 2);
+    my Str %name_of = (1 => "one");
+    push @counts, 4;
+    $name_of{2} = "two";
+
+The type is of the elements: of an array's values, and of a hash's
+values, its keys being strings as ever. It may be any type a scalar
+has but a `Maybe` and another container's insides: `my Shape @shapes`
+holds objects of `Shape` and of the classes below it, `my ArrayRef
+@rows` holds references to arrays and says nothing of what is in
+them.
+
+A scalar is written only where the program names it. An array is
+not: hand a reference to it to a sub, and the sub can push anything.
+So a typed array or hash carries its type with it as the program
+runs, and every value stored in it is tested, whoever stores it and
+through whatever reference:
+
+    my Int @counts = (1, 2);
+    my $r = \@counts;
+    push @$r, "three";
+    # fault: type: an element of an Int array was given a Str
+
+The compiler refuses what it can see is wrong, a plain value written
+where it cannot go: `push @counts, "x"`, `$counts[0] = "x"`, `my Int
+@a = (1, "two")`. The rest is tested as it is stored: `my Int @n =
+split /,/, $line;` compiles, and stops, because `split` gives
+strings; `map { int($_) } split /,/, $line` gives whole numbers.
+
+**An element is of the type or undef.** Perl's containers have gaps:
+`$counts[9] = 1` leaves undefs before it, `$seen{$k}++` makes its
+element before it adds to it, and a key that is not there reads as
+undef. A typed container is the same, so undef may always be stored,
+and `my Maybe[Int] @a` says nothing `my Int @a` does not and is
+refused.
+
+So a read of an element is a `Maybe[T]`. Written straight at a typed
+place it is tested there, and the program stops if nothing was
+there:
+
+    my Int $first = $counts[0];          # tested: an Int, or a fault
+    my Int $last  = pop @counts;         # the same
+    my Int $ninth = $counts[9] // 0;     # an Int, by //
+
+Through anything else it is a `Maybe` like any other: `my Int $x =
+$ok ? $counts[5] : 0;` is refused, and written `$counts[5] // 0`.
+Arithmetic and tests are not typed places, so `$total += $counts[$i]`
+and `if ($counts[$i] > 3)` are as they were.
+
+A copy is a new container with no type: `my @plain = @counts;`,
+`[@counts]`. A typed container keeps its type when it is emptied.
+`keys`, `values`, a slice and every other list has no type; its
+values are tested where they are stored or bound, so `for my Int $n
+(@counts)` tests each. A typed slurpy parameter tests each argument
+as the sub is entered, and the fault names the line of the call.
+
 ### What is to come
 
-What is in an array or a hash, `ArrayRef[Int]`; a method call's type,
+A reference's type with its insides, `ArrayRef[Int]`, and a type
+inside a type; a method call's type,
 and a method held to the one it overrides; a type for a sub's own
 arguments; and a variable's type narrowed by a test, so that it is an
 `Int` inside `if (defined $n)`. Until the last, a typed loop over

@@ -222,6 +222,18 @@ Four ideas do the cleaning, and `SURFACE.md` applies them:
   (D111, D114). The collector walks from a container to what it
   holds with a stack of its own, so a chain of references takes none of
   C's, and a cycle is collected like anything else (D26).
+- **A container may carry what its elements may be** (step 25b; D374
+  to D380). A scalar variable is written only where the program names
+  it, so its type is the compiler's to hold (step 25a); a container is
+  written through any reference to it, so its type is in its block: a
+  stamp, a bit for each tag an element may have and for a class's or a
+  role's name the class, two words that every array and hash has and
+  that are nothing in a program with no annotation. It is put on as
+  the block is made and never changed; every place of the runtime that
+  stores an element another container did not hold is held to it, and
+  undef passes always, an element being of its type or undef (D375).
+  Under `CURLY_TYPE_CHECK_ALL` every read is held to it too, which is
+  how a store the runtime forgot would show.
 - **A sub's reference** (step 14; D161) is a reference too, CODE: a
   block of the collector's whose first item is the sub's C function
   and the rest what it captured, each the variable itself, a scalar's
