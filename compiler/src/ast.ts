@@ -45,7 +45,7 @@ export type Binary = { kind: 'binary'; op: string; left: Expr; right: Expr; pos:
 export type Expr = Int | Num | Str | Interp | Constant | Var | My | Assign | Step | Unary | Binary | Ternary | Apply | Invoke
     | ArrayVar | MyArray | Elem | LastIndex | List | Slice | ArrayOp | ListAssign | ListOp | Binder | Sort | HashOp
     | Chain | Anon | Ref | Deref | Sderef | AnonSub | CallRef | SubRef | CurSub
-    | MethCall | ClassCall | New | CurClass | Isa | Readline | StdinEof | Match | Trans | Split;
+    | MethCall | ClassCall | New | CurClass | Isa | Readline | StdinEof | Match | Trans | Split | Subst | Group;
 
 // Step 17a (D170 to D178, D187). A method call, `EXPR->NAME(ARGS)` or
 // `EXPR->NAME`: the invocant is worked out first, then the arguments, and
@@ -106,6 +106,19 @@ export type Trans = { kind: 'trans'; subject: Expr; table: TransTable; pos: Pos;
 // side, one more than its scalars (T891, T919), set by the parser. Where a
 // list is wanted its fields and captures, where one value is how many.
 export type Split = { kind: 'split'; regex: Regex; awk: boolean; subject: Expr; limit?: Expr; unseen?: number; pos: Pos; bracketed?: true };
+
+// A substitution (step 20c; D352 to D355): `subject =~ s/.../.../`, or of
+// `$_` alone (D330). The replacement is an expression worked out once a
+// match, the string the text makes or under /e (`code`) the code; `$1` in
+// it is a `group`. Without /r (`copy`) the subject is a place, as a
+// transliteration's that changes (D354), which the new string is stored in
+// once, at the end, when something was replaced (T900); it is worth the
+// count, or false (T896). Under /r it is any one value, and the new string
+// or, when nothing matched, that value as it is (T927). `pos` is the s's.
+export type Subst = { kind: 'subst'; subject: Expr; regex: Regex; replacement: Expr; code: boolean; copy: boolean; pos: Pos; bracketed?: true };
+// In a replacement (D352): what group `n` of the match being replaced
+// captured, undef when it took no part; `n` 0 is `$&`, the whole of it.
+export type Group = { kind: 'group'; n: number; pos: Pos; bracketed?: true };
 
 // A sub with no name, where a value may begin (step 14; D161): `sub
 // (PARAMETERS) { ... }` and `sub { ... }`. Its value is a reference to the

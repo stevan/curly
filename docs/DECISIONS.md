@@ -3365,6 +3365,49 @@ themselves, are not the pattern's refusals; the empty string is `//`.
 (5) `split` reads `$_` with the words "split with no string" when a
 pattern is written and "split with no argument" when it stands alone.
 
+**D364. What the build of 20c chose where D352 to D355 and D361 left
+room, and two places where it refuses more than D353 agreed.** *(The
+builder's defaults, 2026-12-03, building 20c at Stevan's word; each his to
+overturn, (4) and (5) first.)* (1) Every match is found before any
+replacement is worked out, in one run of the matcher over the string, and
+their bounds kept in a list a slot holds: the string is the same
+throughout (T900) and nothing the replacement does can change it (D353),
+so no program sees the order, and the matcher's memory (D240) and its
+limit (D244) are the whole substitution's, as they are a list `/g`'s. (2)
+An element on the left is read, not made, its index's value kept, and
+stored through that index only when something was replaced: an `s///`
+that replaces nothing is no change of an array a `foreach` is over
+(T906), where a `tr`, which always stores (T911), makes the element
+first. (3) In a replacement's text a key or an index may be `$1` to `$9`
+or `$&`, as it may be a scalar variable (D99, D91): `s/(\w+)/$h{$1}/g`.
+(4) A backslash before the delimiter in an `/e` replacement's code is
+refused, where D353 had perl's rule, the backslash taken away before the
+code is read (T930): the lexer reads the code where it stands in the
+file. Lifting it means reading the code from a copy, with every position
+mapped back. (5) A `split` or a `tr` in an `/e` replacement stays refused,
+as D353 agreed, but D353's reason, that perl sets `$1` from it for the
+rest of the replacement (T899), holds for a match and an `s///` only:
+perl runs a `split` and a `tr` there without touching `$1`
+(20c-e-split-tr). Their refusal says only that the replacement's one
+expression holds no pattern operator of its own; taking them in is
+Stevan's call. (6) D361's words: perl is silent of a statement that is
+the constant 0 or 1, however written (`1.0`, `0x1`, `-0`, `(1)`), what
+`!` makes of a constant, a match (not `!~`), `undef` and `()`, and says
+"perl is silent of ..." for those, naming `while (COND) { }` under a
+modifier; of the rest perl warns, and the words say so (20c-silent).
+(7) `/ee` is refused as the lexer reads the flags, before the code: perl
+reads `s/x/y/ee`'s code, `y`, as a `tr`. An `/e` replacement with nothing
+in it is refused (perl takes it for undef, and warns); so are `;`, a
+comma, a `my` and a heredoc in one. (8) `s///r` alone after a bracketed
+assignment, `(my $w = $s) =~ s/a/b/r;`, is refused saying perl warns, as
+it does there, where of `tr///r` it is silent (D362's (3); 20c-void-r).
+(9) A slash after a `tr`, and after an `/e`'s code, is a division, as
+after any value: `$s =~ tr/a// / 2` was refused as a pattern that never
+ends (T940, found building 20c). (10) Anything that would change `$1`
+and its kin, `=`, an assigning operator, `++` or `--`, is refused naming
+T934; `chop($1)` and `\$1` are refused by the older rules of `chop`
+(D130) and of `\` (D110).
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

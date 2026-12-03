@@ -4023,8 +4023,9 @@ wants one value is a fault, as for every list-shaped `return`.
   of the pattern at each byte of the string, is more than 64 MB or
   more than the program may hold.)
 - **No variable in a pattern**: a `$` stands last, or before `)` or
-  `|`, and `@` is written `\@`. **No `$1`**, `$&` and their kin: take
-  the captures from the list the match gives.
+  `|`, and `@` is written `\@`. **No `$1`**, `$&` and their kin but in
+  an `s///`'s replacement: take the captures from the list the match
+  gives.
 - **No `/g` where one value is wanted**, and so no `while ($s =~
   /x/g)`: perl goes on from where the last match left off, and `pos`
   is not in the language. Take the matches as a list.
@@ -4061,8 +4062,7 @@ wants one value is a fault, as for every list-shaped `return`.
 - Not in the language yet: lookaround, possessive quantifiers,
   `(?i)` and the other `(?...)` forms but `(?:...)`, named captures,
   POSIX classes, `\p{...}`, `\h \v \R \N \X \K \G`, `\g` and `\k`, and
-  the flags `a u l n p o xx`; and step 20's `s///` (20c) and `qr`
-  (20d).
+  the flags `a u l n p o xx`; and step 20's `qr` (20d).
 
 ### tr
 
@@ -4220,6 +4220,70 @@ alone is refused, its value going nowhere; so is a fourth argument, a
 pattern in a variable, `/g` on the pattern, and anything but a comma
 after the pattern (`split "," . "", $s` is a pattern made as the
 program runs, to perl).
+
+
+### Substitution
+
+`$s =~ s/PATTERN/REPLACEMENT/` replaces the first match of a pattern in
+`$s`, and with `/g` every match, left to right: the matches a list `/g`
+finds, an empty one among them.
+
+    (my $name = $line) =~ s/^\s+|\s+$//g;       # trimmed, in a copy
+    $path =~ s{/}{::}g;
+    $title =~ s/(\w+)/\u$1/g;                  # each word capitalised
+    $tmpl =~ s/\{(\w+)\}/$vars{$1}/g;
+    $s =~ s/(\d+)/$1 * 2/ge;                   # /e: the replacement is code
+
+**The pattern** is a pattern as any other, written `s/.../.../` or with
+two parts in brackets, `s{...}{...}`, `s(...)[...]`, blanks and new
+lines between them and no `#`. The flags are `g`, `i`, `m`, `s`, `x`,
+and `e` and `r`, below.
+
+**The replacement** is a double-quoted string by the rules a string has
+(its escapes, its variables, `\U...\E` and `\u`), worked out once a
+match; and in it **`$1` to `$9`** are what that group of the match being
+replaced captured, **`$&`** the whole of it. `${1}` is `$1` with text
+hard after it, `${1}0`; a group may be a key or an index, `$h{$1}`,
+`$a[$1]`. A group that took no part is undef, which a string faults on;
+a group the pattern does not have, `$10` and up, `$0` (perl's program
+name), `\1` (write `$1`), and `[` or `{` hard after `$1` or `$&` (write
+`$1\[`, or `${1}[`) are refused, and so are `` $` ``, `$'` and `$+`.
+Between brackets a backslash before the replacement's own bracket is
+refused, as it is in a `qq`. `$1` and its kin are read-only, and are
+nowhere else: after a match, take what it captured from the list it
+gives.
+
+**With `/e`** the replacement is code: one expression, worked out once a
+match where one value is wanted, made a string as `.` makes one, with
+`$1` to `$9` and `$&` in it, and in the strings in it, as in a string
+replacement. It may call subs and read anything, the place too, which
+holds its old value until the end. It may not change the place or what
+the place names, nor `$1` and its kin; nor hold a match, an `s///`, a
+`split` or a `tr`, a `sub { }`, a `my`, a `;` or a comma; nor, between
+slashes, a backslash before a slash (perl takes it away before it reads
+the code). Its end is found by counting brackets in the text as it
+stands, quotes and comments unseen, and then the code between is read.
+`/ee` is not in the language: it is a string `eval`.
+
+**The place**, what stands left of `=~`, is a scalar variable, an
+element (by name, or through references), the scalar through a
+reference, or one of those assigned in brackets, `(my $t = $s) =~
+s/...//`. Its value is made a string as `=~` makes one: undef and a
+reference are faults. Its index or key, and the calls in it, are worked
+out once, before the first match. The new string is stored in it once,
+at the end, and only when something was replaced: until then, and if a
+`die` leaves the replacement, it holds what it held. `$_`, and a loop's
+own variable, may not be changed: use `/r`, `map { s/a/b/r } @list`.
+
+**What it is worth** is how many matches it replaced, an Int, or false
+when none: `if ($s =~ s/^-//)`, `while ($s =~ s/  / /) { }`. Where a
+list is wanted it is that one value. **With `/r`** nothing is changed:
+the left side is any one value, and the `s///` is the new string, or
+when nothing matched that value as it was, a number still. `s///r` with
+nothing to take its value is refused; so are `!~` with an `s///`, and
+`**` after one without brackets (perl binds `**` tighter, and works the
+`s///` on `$_`). `1 while COND;` is refused, `while (COND) { }` saying
+the same.
 
 ## Memory
 

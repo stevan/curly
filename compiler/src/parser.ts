@@ -924,7 +924,7 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
 
     // The `$_` a builtin reads when the program leaves its argument out
     // (D330), marked with the word that left it out.
-    const topic = (head: Token): Var => ({ kind: 'var', name: '_', pos: head.pos, implicit: head.kind === 'match' ? 'a pattern alone' : head.kind === 'trans' ? `${head.word} alone` : `${head.text} with no argument` });
+    const topic = (head: Token): Var => ({ kind: 'var', name: '_', pos: head.pos, implicit: head.kind === 'match' ? 'a pattern alone' : head.kind === 'trans' ? `${head.word} alone` : head.kind === 'subst' ? 's/// alone' : `${head.text} with no argument` });
 
     // `split` (step 20b; D356, D357, D359), the word just read: its pattern,
     // written out, or a string; then the string to split and a limit, in
@@ -1023,6 +1023,96 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
             }
         }
         return { kind: 'trans', subject, table, pos: t.pos };
+    };
+
+    // A string with a variable in it (step 11a), or a replacement's text
+    // (step 20c): each piece the node it is outside a string, the text
+    // between as strings.
+    const interpolated = (text: string, pieces: readonly Piece[], at: Pos): Expr => {
+        const index = (x: Index): Expr => {
+            if (x.kind === 'var') return { kind: 'var', name: x.name, pos: x.pos };
+            if (x.kind === 'group') return groupOf(x.n, x.pos);
+            if (x.kind === 'range') return { kind: 'binary', op: '..', left: index(x.from), right: index(x.to), pos: x.pos };
+            const whole: Expr = { kind: 'int', text: x.text, value: BigInt(x.text), pos: x.pos };
+            return x.negative ? { kind: 'unary', op: '-', operand: whole, pos: x.pos } : whole;
+        };
+        const key = (k: Key, at: Pos): Expr => (k.kind === 'var' ? { kind: 'var', name: k.name, pos: k.pos } : k.kind === 'group' ? groupOf(k.n, k.pos) : { kind: 'str', text: k.text, value: k.text, pos: at });
+        // (Step 13d: a reference's pieces are the nodes they are
+        // outside a string, a chain's head within.)
+        const piece = (p: Piece): Expr =>
+            p.kind === 'text' ? { kind: 'str', text: '', value: p.value, pos: at }
+            : p.kind === 'elem' ? { kind: 'elem', name: p.name, index: index(p.index), pos: p.pos }
+            : p.kind === 'helem' ? { kind: 'elem', name: p.name, hash: true, pos: p.pos, index: key(p.key, p.pos) }
+            : p.kind === 'slice' ? { kind: 'slice', name: p.name, indexes: p.indexes.map(index), pos: p.pos }
+            : p.kind === 'chain' ? (p.key !== undefined ? { kind: 'chain', head: piece(p.head), index: key(p.key, p.pos), hash: true, pos: p.pos }
+                : { kind: 'chain', head: piece(p.head), index: index(p.index!), pos: p.pos })
+            : p.kind === 'deref' ? (p.last ? { kind: 'deref', head: piece(p.head), last: true, pos: p.pos } : { kind: 'deref', head: piece(p.head), pos: p.pos })
+            : p.kind === 'sderef' ? { kind: 'sderef', head: piece(p.head), pos: p.pos }
+            : p.kind === 'dslice' ? { kind: 'slice', name: '', deref: { kind: 'deref', head: piece(p.head), pos: p.pos }, indexes: p.indexes.map(index), pos: p.pos }
+            // A case escape (step 16d, D256): the builtin it is, of
+            // the string its pieces make.
+            : p.kind === 'case' ? { kind: 'apply', name: p.op, args: [{ kind: 'interp', text, parts: p.pieces.length > 0 ? p.pieces.map(piece) : [{ kind: 'str', text: '', value: '', pos: p.pos }], pos: p.pos }], pos: p.pos }
+            : p.kind === 'errno' ? { kind: 'apply', name: '$!', args: [], pos: p.pos }
+            // `$1` in a replacement (step 20c, D352).
+            : p.kind === 'group' ? groupOf(p.n, p.pos)
+            : { kind: p.kind, name: p.name, pos: p.pos };
+        return { kind: 'interp', text, parts: pieces.map(piece), pos: at };
+    };
+
+    // The groups a replacement being read may name (step 20c, D352): its
+    // pattern's; undefined outside one.
+    let groupsOf: number | undefined;
+    const groupOf = (n: number, at: Pos): Expr => {
+        if (groupsOf === undefined) throw new Error('a group outside a replacement');
+        if (n > groupsOf) refuse(`$${n} in a replacement, and the pattern has ${groupsOf === 0 ? 'no group' : groupsOf === 1 ? 'one group' : `${groupsOf} groups`}: perl gives undef, and warns (T898, D352)`, at);
+        return { kind: 'group', n, pos: at };
+    };
+
+    // A substitution (step 20c): its pattern compiled, its replacement read,
+    // and what it is given held to what it does with it (D352 to D355).
+    const substOf = (subject: Expr, t: Token & { kind: 'subst' }, op: string): Expr => {
+        // `e` and `r` are the s///'s, and the rest the pattern's (the
+        // lexer refuses /ee, before it reads the code).
+        let r = 0;
+        for (const f of t.flags) if (f === 'r' && ++r === 2) refuse('/r given twice', t.flagsPos);
+        const copy = r > 0;
+        const regex = compileRegex(t.body, t.bodyPos, t.flags.replaceAll('e', '').replaceAll('r', ''), t.flagsPos);
+        const outer = groupsOf;
+        groupsOf = regex.groups;
+        let replacement: Expr;
+        if (t.code) {
+            // One expression (D353): perl's replacement is a block, of which
+            // it keeps the last statement's value.
+            if (peek().kind === 'substEnd') refuse('an /e replacement with nothing in it: perl takes it for undef, and warns (D353)', t.replacementPos);
+            replacement = expression(Infinity);
+            const end = next();
+            if (end.kind !== 'substEnd') {
+                refuse(end.kind === ';' ? "a ';' in an /e replacement: it is one expression here (D353), and perl keeps the last statement's value; work the rest out before, into a my"
+                    : end.kind === ',' ? "a comma in an /e replacement: it is one expression here (D353), and perl keeps the last value; work the rest out before, into a my"
+                    : 'what stands in this /e replacement is not one expression (D353)', end.pos);
+            }
+        } else {
+            replacement = t.replacement.pieces === undefined ? { kind: 'str', text: '', value: t.replacement.value, pos: t.replacementPos } : interpolated(t.text, t.replacement.pieces, t.replacementPos);
+        }
+        groupsOf = outer;
+        // `**` binds tighter than `=~`: to perl the right side is then the
+        // s/// of $_, raised (T918, as T561).
+        if (peek().kind === 'op' && peek().text === '**') {
+            refuse(`'**' after the s/// of '${op}': it binds tighter, so perl works the s/// on $_ and raises that (T918, T561); bracket it, (... ${op} s/.../.../) ** ...`, peek().pos);
+        }
+        if (!copy) {
+            const s = subject;
+            const place = s.kind === 'var' || s.kind === 'elem' || s.kind === 'chain' || s.kind === 'sderef';
+            if (!place && s.kind === 'assign' && s.bracketed) {
+                const target = s.target;
+                if (!(target.kind === 'var' || target.kind === 'my') && !((target.kind === 'elem' || target.kind === 'chain' || target.kind === 'sderef') && s.op === '=')) {
+                    refuse(`an assignment ${s.op} to ${target.kind === 'array' || target.kind === 'myarray' || target.kind === 'deref' ? 'an array or a hash' : 'an element'}, in brackets before an s/// that changes it: make the assignment a statement of its own first`, s.pos);
+                }
+            } else if (!place) {
+                refuse(`what stands left of '${op}' is no place, and this s/// changes what it is given: perl does not compile it, "Can't modify" (D354); /r gives the new string, s/.../.../r`, t.pos);
+            }
+        }
+        return { kind: 'subst', subject, regex, replacement, code: t.code, copy, pos: t.pos };
     };
 
     // `map { ... } LIST` and `grep { ... } LIST`, the word just read.
@@ -1218,8 +1308,10 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
     // a prefix operator and its operand.
     const primary = (): Expr => {
         const t = next();
-        // `tr/.../.../` alone is of `$_` (step 20a, D330).
+        // `tr/.../.../` alone is of `$_` (step 20a, D330), and so is
+        // `s/.../.../` (step 20c).
         if (t.kind === 'trans') return transOf(topic(t), t, '=~');
+        if (t.kind === 'subst') return substOf(topic(t), t, '=~');
         // `split` (step 20b).
         if (t.kind === 'word' && NAMES.get(t.text)?.kind === 'split') return splitOf(t);
         // A pattern alone matches `$_` (D330, amending D234 and D85).
@@ -1232,35 +1324,14 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
         const digits = t.text.replaceAll('_', '');
         if (t.kind === 'int') return { kind: 'int', text: t.text, value: BigInt(digits), pos: t.pos };
         if (t.kind === 'num') return { kind: 'num', text: t.text, value: Number(digits), pos: t.pos };
-        if (t.kind === 'str' && t.pieces !== undefined) {
-            // A string with a variable in it (step 11a): each piece the
-            // node it is outside a string, the text between as strings.
-            const index = (x: Index): Expr => {
-                if (x.kind === 'var') return { kind: 'var', name: x.name, pos: x.pos };
-                if (x.kind === 'range') return { kind: 'binary', op: '..', left: index(x.from), right: index(x.to), pos: x.pos };
-                const whole: Expr = { kind: 'int', text: x.text, value: BigInt(x.text), pos: x.pos };
-                return x.negative ? { kind: 'unary', op: '-', operand: whole, pos: x.pos } : whole;
-            };
-            const key = (k: Key, at: Pos): Expr => (k.kind === 'var' ? { kind: 'var', name: k.name, pos: k.pos } : { kind: 'str', text: k.text, value: k.text, pos: at });
-            // (Step 13d: a reference's pieces are the nodes they are
-            // outside a string, a chain's head within.)
-            const piece = (p: Piece): Expr =>
-                p.kind === 'text' ? { kind: 'str', text: '', value: p.value, pos: t.pos }
-                : p.kind === 'elem' ? { kind: 'elem', name: p.name, index: index(p.index), pos: p.pos }
-                : p.kind === 'helem' ? { kind: 'elem', name: p.name, hash: true, pos: p.pos, index: key(p.key, p.pos) }
-                : p.kind === 'slice' ? { kind: 'slice', name: p.name, indexes: p.indexes.map(index), pos: p.pos }
-                : p.kind === 'chain' ? (p.key !== undefined ? { kind: 'chain', head: piece(p.head), index: key(p.key, p.pos), hash: true, pos: p.pos }
-                    : { kind: 'chain', head: piece(p.head), index: index(p.index!), pos: p.pos })
-                : p.kind === 'deref' ? (p.last ? { kind: 'deref', head: piece(p.head), last: true, pos: p.pos } : { kind: 'deref', head: piece(p.head), pos: p.pos })
-                : p.kind === 'sderef' ? { kind: 'sderef', head: piece(p.head), pos: p.pos }
-                : p.kind === 'dslice' ? { kind: 'slice', name: '', deref: { kind: 'deref', head: piece(p.head), pos: p.pos }, indexes: p.indexes.map(index), pos: p.pos }
-                // A case escape (step 16d, D256): the builtin it is, of
-                // the string its pieces make.
-                : p.kind === 'case' ? { kind: 'apply', name: p.op, args: [{ kind: 'interp', text: t.text, parts: p.pieces.length > 0 ? p.pieces.map(piece) : [{ kind: 'str', text: '', value: '', pos: p.pos }], pos: p.pos }], pos: p.pos }
-                : p.kind === 'errno' ? { kind: 'apply', name: '$!', args: [], pos: p.pos }
-                : { kind: p.kind, name: p.name, pos: p.pos };
-            const parts = t.pieces.map(piece);
-            return { kind: 'interp', text: t.text, parts, pos: t.pos };
+        if (t.kind === 'str' && t.pieces !== undefined) return interpolated(t.text, t.pieces, t.pos);
+        // A group in an /e replacement's code (step 20c, D352), which
+        // nothing may change (T934).
+        if (t.kind === 'group') {
+            const after = peek();
+            const shown = t.n === 0 ? '$&' : `$${t.n}`;
+            if (after.kind === 'op' && stepOp(after.text)) refuse(`${shown} is read-only: perl dies, "Modification of a read-only value attempted" (T934, D352); take the value into a my first`, after.pos);
+            return groupOf(t.n, t.pos);
         }
         if (t.kind === 'str') {
             // `-word` before `=>` or alone in a hash's braces is the
@@ -1360,6 +1431,10 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
                 const target = primary();
                 if (target.kind !== 'sderef') return refuse(`'${t.text}' is for a variable or an element: ${t.text}$x`, t.pos);
                 return { kind: 'step', op: t.text, before: true, target, pos: t.pos };
+            }
+            if (v.kind === 'group') {
+                const shown = v.n === 0 ? '$&' : `$${v.n}`;
+                refuse(`${shown} is read-only: perl dies, "Modification of a read-only value attempted" (T934, D352); take the value into a my first`, t.pos);
             }
             if (v.kind !== 'var') return refuse(`'${t.text}' is for a variable: ${t.text}$x`, t.pos);
             const target = place(v);
@@ -1575,8 +1650,11 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
             if (t.text === '!~') refuse(`'!~' with ${right.word}: perl makes the change and gives the opposite of its count, or with /r does not compile it (T935); write !(... =~ ${right.word}/.../.../)`, t.pos);
             return transOf(left, right, t.text);
         }
+        if (right.kind === 'subst') {
+            if (t.text === '!~') refuse(`'!~' with s///: perl makes the change and gives the opposite of its count, or with /r does not compile it (T935, D355); write !(... =~ s/.../.../)`, t.pos);
+            return substOf(left, right, t.text);
+        }
         if (right.kind !== 'match') {
-            if (right.kind === 'word' && right.text === 's') refuse('s/// is not in the language yet (step 20c)', right.pos);
             return refuse(`the right side of '${t.text}' is a pattern, /.../ or m{...}: anything else is matched as a pattern made as the program runs, which is cut (D229)`, right.pos);
         }
         const regex = compileRegex(right.body, right.bodyPos, right.flags, right.flagsPos);
@@ -1642,6 +1720,10 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
             // values flow here, and places don't (D17, D56). `($x) = 5`
             // is a list assignment to perl.
             if (infix.assign) {
+                if (left.kind === 'group') {
+                    const shown = left.n === 0 ? '$&' : `$${left.n}`;
+                    refuse(`${shown} is read-only: perl dies, "Modification of a read-only value attempted" (T934, D352); take the value into a my first`, t.pos);
+                }
                 // A list assignment: brackets on the left, round a list of
                 // targets or round one (`($x) = 5` is one to perl).
                 // A slice on the left, of an array or of a hash, is a list

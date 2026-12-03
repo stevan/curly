@@ -39,7 +39,7 @@ and how many places in them.
 | What | Decision | Programs | Places | Resented? |
 |---|---|---|---|---|
 | `@$r`, `%$r`, `$#$r`, `@{$r}[...]` | D108 | 28 | about 89 | mildly: mechanical, and modern Perl writes the arrow anyway |
-| `split`, `=~`, `s///` | `=~` and captures are built (step 19); `split` and `s///` not yet (step 20) | 19 | 26 | yes, by everyone: every text program |
+| `split`, `=~`, `s///` | built: `=~` and captures at step 19, `split` at 20b, `s///` at 20c | 19 | 26 | yes, by everyone: every text program |
 | `int`, `abs` | not yet (step 22) | 11, and 5 written round it first | 21 | yes: the commonest builtin a number program wants |
 | `scalar @a`, `scalar keys %h`, `scalar(grep ...)` | step 9's rule, no decision | 11 | 17 | yes: it is how `scalar` is written |
 | `eval { }` and `$@` | D20 | 5 | 5 | little: `try` is better, and perl's own now |
@@ -144,8 +144,8 @@ takes a pattern (`split /./` is every character a separator,
 E24-split-dot), so even that is a proposal with a list of what counts
 as a literal.
 
-**Taken in since**: `=~` at step 19, and `split` at step 20b (D356,
-D357): every form these programs met is in, `split //`, `split /,/`,
+**Taken in since**: `=~` at step 19, `split` at step 20b (D356,
+D357), and `s///` at step 20c (D352 to D355): every form these programs met is in, `split //`, `split /,/`,
 `split /\./`, `split /\n/`, `split " "` and `split / +/`, and a string
 like `"."` that perl reads as a pattern is refused by name. The helpers
 are left as they were written, a record of what the bend cost; a program

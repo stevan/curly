@@ -1,0 +1,22 @@
+# D226: the flags i, m, s and x on the pattern, with g; ^ under /m.
+use v5.42;
+my $s = "Hello";
+$s =~ s/l/L/i;
+say $s;
+$s =~ s/^h/j/i;
+say $s;
+my $t = "a\nb\n";
+$t =~ s/^/> /mg;
+print $t;
+my $u = "a b";
+$u =~ s/ a | b /X/xg;
+say $u;
+my $v = "a\nb";
+$v =~ s/a.b/X/s;
+say $v;
+my $w = "a\nb";
+$w =~ s/a.b/X/;
+say $w;
+my $x = "ABab";
+$x =~ s/a/-/gi;
+say $x;

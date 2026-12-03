@@ -1,0 +1,2 @@
+t/9049-subst-ref-unknown-flag.pl:5:13: 'q' after a pattern is no flag of perl's: perl does not compile it
+exit: 1

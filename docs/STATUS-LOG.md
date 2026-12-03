@@ -763,3 +763,22 @@ golden tests (t/8900 to t/8921 and t/8940 to t/8961) and 3 from
 breakages, two not caught at first and closed (one by t/8921, from 3,000
 generated splits). The census: 29 probes moved, 19 SAME; **1,686 SAME,
 199 LOUD, 239 REFUSED, 4 UNJUDGED, no WRONG**.
+
+## Step 20c: s/// (2026-12-03)
+
+Built at Stevan's word after 20b (`PLAN.md`, "20c, as built"; D352 to
+D355, D360, D361, D364). `s///` with `/` or brackets, `g i m s x e r`; the
+replacement a string with `$1` to `$9` and `$&` in it, a key or an index
+too; `/e` as one expression; the place worked out once and stored once,
+only when something was replaced; the count or false, and `/r`'s copy.
+`runtime/subst.c` finds every match at once into a list a slot holds,
+and the generated code drives the loop. The build found an element made
+before it was read (a frozen array faulted for an `s///` that replaced
+nothing, mended before any test), T940 (a slash after a `tr` refused as
+a pattern), `$h{$1}` refused by the string's rule (taken, D364), D353's
+reason not perl's for a `split` or a `tr` in `/e` (refused still, with
+true words), and a claim of its own that `claims.py` refused. 84 golden
+tests (t/9000 to t/9024, t/9040 to t/9098) and 3 from `t/models/subst.py`
+(480 cases), and t/5408, t/5468 and t/8886 made `same`; 46 breakages, two
+not caught at first and closed. The census: 80 probes moved, 41 SAME;
+**1,727 SAME, 200 LOUD, 197 REFUSED, 4 UNJUDGED, no WRONG**.

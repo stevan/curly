@@ -1,0 +1,2 @@
+t/9092-subst-ref-e-runs-past.pl:5:12: what stands in this /e replacement runs on past its closing delimiter: perl finds where the replacement ends first, counting brackets in the raw text, and then reads the code between (T936, D353)
+exit: 1

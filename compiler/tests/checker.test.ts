@@ -144,7 +144,10 @@ test('a statement that only has a value, which perl warns is useless (T114)', ()
     refused('use v5.42; my $x = 1; my $y = 1;\nlength "abc";', message, 2, 1);
     refused('use v5.42; my $x = 1; my $y = 1;\nsubstr("abc", 1);', message, 2, 1);
     refused('use v5.42; my $x = 1; my $y = 1;\n"abc";', message, 2, 1);
-    refused('use v5.42; my $x = 1; my $y = 1;\n(1);', message, 2, 1);
+    // perl is silent of the constants 0 and 1, a bracketed one too, and
+    // the words say so (D361, T938).
+    refused('use v5.42; my $x = 1; my $y = 1;\n(1);', 'this statement only has a value, and nothing is done with it: perl is silent of the constants 0 and 1 there (D361)', 2, 1);
+    refused('use v5.42; my $x = 1; my $y = 1;\n1 while $x < 0;', 'this statement only has a value, and nothing is done with it: perl is silent of the constants 0 and 1 there (D361); for 1 while COND; write while (COND) { }', 2, 1);
     refused('use v5.42; my $x = 1; my $y = 1;\n- 1;', message, 2, 1);
     refused('use v5.42; my $x = 1; my $y = 1;\n  $x + 1;', message, 2, 3);
     refused('use v5.42; my $x = 1; my $y = 1;\n$x;', message, 2, 1);

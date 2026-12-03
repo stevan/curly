@@ -1,0 +1,2 @@
+t/9079-subst-ref-e-comma.pl:5:14: a comma in an /e replacement: it is one expression here (D353), and perl keeps the last value; work the rest out before, into a my
+exit: 1

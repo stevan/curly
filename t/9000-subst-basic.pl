@@ -1,0 +1,20 @@
+# T896, T897: the count, an Int; false for none, and in a list one value; /g every match a list /g finds; a number made a string.
+use v5.42;
+my $s = "hello world";
+my $n = $s =~ s/o/0/g;
+say "$s $n";
+$n = $s =~ s/x/y/;
+say "[$n]";
+my @l = ($s =~ s/x/y/);
+say scalar(@l), "[$l[0]]";
+@l = ($s =~ s/l/L/g);
+say "@l $s";
+my $one = "aaa";
+say $one =~ s/a/b/;
+say $one;
+my $num = 12;
+$num =~ s/1/x/;
+say $num;
+my $f = 2.5;
+$f =~ s/\./,/;
+say $f;

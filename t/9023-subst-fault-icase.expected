@@ -1,0 +1,2 @@
+fault: a match without regard to case of a string with a character past ASCII at t/9023-subst-fault-icase.pl line 7.
+exit: 1

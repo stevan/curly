@@ -1,0 +1,2 @@
+t/9048-subst-ref-gg.pl:5:13: /g given twice
+exit: 1

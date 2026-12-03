@@ -1,0 +1,2 @@
+t/9058-subst-ref-copy-alone-assigned.pl:5:1: this s///r makes a new string, and nothing is done with it: perl warns that it is useless (T921)
+exit: 1

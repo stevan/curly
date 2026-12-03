@@ -807,4 +807,15 @@ rt_value rt_trans_apply(rt_ctx *cx, const rt_trans *t, rt_value subject);
 void rt_split(rt_ctx *cx, rt_value list, const rt_regex *re, rt_value subject, rt_value limit, int64_t how);
 rt_value rt_split_count(rt_ctx *cx, const rt_regex *re, rt_value subject, rt_value limit, int64_t how);
 
+// `s///` (step 20c; subst.c): the place's value made a string; every match
+// it replaces, its bounds and its groups' added to a list; how many; `$1`
+// of match k (n 0 is `$&`); the new string with match k replaced; and with
+// the text after the last match added.
+rt_value rt_subst_subject(rt_ctx *cx, rt_value v);
+void rt_subst_find(rt_ctx *cx, rt_value found, const rt_regex *re, rt_value subject);
+int64_t rt_subst_count(rt_ctx *cx, const rt_regex *re, rt_value found);
+rt_value rt_subst_group(rt_ctx *cx, const rt_regex *re, rt_value subject, rt_value found, int64_t k, int64_t n);
+rt_value rt_subst_add(rt_ctx *cx, rt_value made, const rt_regex *re, rt_value subject, rt_value found, int64_t k, rt_value replacement);
+rt_value rt_subst_rest(rt_ctx *cx, rt_value made, const rt_regex *re, rt_value subject, rt_value found);
+
 #endif

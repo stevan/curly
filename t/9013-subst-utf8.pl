@@ -1,0 +1,28 @@
+# D24: strings past ASCII go character by character; a count is of matches.
+use v5.42;
+use utf8;
+use open ":std", ":encoding(UTF-8)";
+my $s = "café olé";
+$s =~ s/é/e/g;
+say $s;
+my $t = "日本語";
+$t =~ s/(本)/[$1]/;
+say $t;
+my $u = "aé";
+my $n = $u =~ s/./x/g;
+say "$u $n";
+my $v = "x";
+$v =~ s/x/→/;
+say $v, length($v);
+my $w = "aéb";
+$w =~ s/(.)/<$1>/g;
+say $w;
+my $x = "naïve";
+$x =~ s/(\w+)/\u$1/;
+say $x;
+my $y = "éaé";
+$y =~ s/a/bb/;
+say $y, " ", length($y);
+my $z = "aé";
+$z =~ s/a/b/;
+say $z, " ", length($z), " ", index($z, "é");

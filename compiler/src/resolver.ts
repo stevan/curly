@@ -941,6 +941,12 @@ export const resolve = (program: Program): Resolution => {
         // (Step 19: a pattern has no variable in it, D229.)
         case 'match': return walk(e.subject, declared);
         case 'trans': return walk(e.subject, declared);
+        // (Step 20c: the replacement is worked out after the subject, in
+        // the scope it stands in; a group is no variable.)
+        case 'subst':
+            walk(e.subject, declared);
+            return walk(e.replacement, declared);
+        case 'group': return;
         case 'split':
             walk(e.subject, declared);
             return e.limit === undefined ? undefined : walk(e.limit, declared);

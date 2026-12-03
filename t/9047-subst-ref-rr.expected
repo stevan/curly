@@ -1,0 +1,2 @@
+t/9047-subst-ref-rr.pl:5:21: /r given twice
+exit: 1

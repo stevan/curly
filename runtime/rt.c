@@ -1919,3 +1919,4 @@ void rt_internal(rt_ctx *cx, const char *what) {
 #include "regex.c"
 #include "trans.c"
 #include "split.c"
+#include "subst.c"

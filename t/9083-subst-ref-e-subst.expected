@@ -1,0 +1,2 @@
+t/9083-subst-ref-e-subst.pl:5:21: an s/// in an /e replacement: perl sets $1 and its kin from it for the rest of the replacement (T899, D353); work it out before, into a my
+exit: 1

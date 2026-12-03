@@ -1,0 +1,2 @@
+t/9043-subst-ref-hash-between.pl:5:11: a '#' between the two parts of an s///: perl takes it for the replacement's delimiter when it is hard against the pattern, and for a comment after a blank (T937); write the replacement in brackets
+exit: 1

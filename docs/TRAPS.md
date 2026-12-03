@@ -1487,6 +1487,14 @@ Run 2026-12-03 under perl 5.42.0; the row is in `briefs/claims20.py`.
 |---|---|---|---|---|
 | T939 | `for ("q,r") { my @f = split "," . "", $s; say "@f"; }` with `$s` `"a,b"`; `split "" . "-", "x-y"` | `a b`; `x y`: split's first argument is an expression, and a string with more after it is the pattern the whole makes as the program runs. A build that reads the string alone as the pattern splits `$_`, `q,r`, and joins its count | 20b | Refuse anything but a comma, or the end, after split's pattern (found writing 20b's refusals, before any program met it) |
 
+## Found building step 20c
+
+Run 2026-12-03 under perl 5.42.0; the row is in `briefs/claims20.py`.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T940 | `my $n = $s =~ tr/a// / 2;` with `$s` `"aaaa"`; `say $e =~ s/a/4/er / 2;` | `2`; `2`: after a `tr`, and after an `s///` whose `/e` code ends at its delimiter, a slash is a division. 20a's lexer did not count a `tr` as a value, and refused the first as a pattern that never ends | 20a, 20c | A slash after either is a division (D364; found building 20c, never WRONG: a refusal with false words) |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only

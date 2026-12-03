@@ -64,7 +64,7 @@ browser's Steps view.
 | 19 | Regexes: matching | built |
 | 20a | Regexes: `tr` (D351, D358, D362) | built |
 | 20b | Regexes: `split` (D351, D356, D357, D359, D363) | built |
-| 20c | Regexes: `s///` (D351 to D355, D361) | next |
+| 20c | Regexes: `s///` (D351 to D355, D360, D361, D364) | built |
 | 20d | Regexes: `qr`, `\Q$x\E`, named captures (D351) | outlined |
 | 21a | stdin, `@ARGV`, `%ENV`, `exit` | built |
 | 21b | Files and handles | built |
@@ -969,7 +969,7 @@ backtracking matcher with perl's order of trying. Decides: the subset
 on backtracking, since a regex is the one place a small program can
 run for ever by accident. Traps: T66, T67.
 
-**Step 19 is built** (matching, with the step limit, D225 to D244). Its proposal, review and "as built" accounts are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md). **Step 20 (substitution, `split`, `tr`) is agreed** (2026-12-03, D351 to D361: Stevan took every recommendation below), cut in 20a, 20b and 20c, with `qr` and named captures left for a 20d, outlined there. **20a, `tr`, and 20b, `split`, are built** ("20a, as built" and "20b, as built", below); 20c is next.
+**Step 19 is built** (matching, with the step limit, D225 to D244). Its proposal, review and "as built" accounts are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md). **Step 20 (substitution, `split`, `tr`) is agreed** (2026-12-03, D351 to D361: Stevan took every recommendation below), cut in 20a, 20b and 20c, with `qr` and named captures left for a 20d, outlined there. **20a, `tr`, 20b, `split`, and 20c, `s///`, are built** ("20a, as built", "20b, as built" and "20c, as built", below); 20d is outlined.
 
 #### 20, the proposal (2026-12-03)
 
@@ -1628,6 +1628,79 @@ one file over the matcher.
   were written; `BENDS.md` says the forms they needed are in.
 - **Left for 20c**: `s///`, agreed (D352 to D355), and D361's words for
   `1 while COND;`.
+
+#### 20c, as built (2026-12-03)
+
+**Built** the same day as 20a and 20b (D352 to D355, D360, D361; D364 has
+what the build chose where they left room, and two places where it
+refuses more than D353 agreed). By its own reading the largest of the
+three, between medium and large where the proposal had each part medium
+or less: every pass of the compiler, and a loop the generated code
+drives.
+
+- **What is in**: `s/PATTERN/REPLACEMENT/FLAGS`, with `/` or two parts in
+  brackets (blanks and new lines between, no `#`), the flags `g i m s x`
+  and `e` and `r`; the replacement a string by a string's rules, `$1` to
+  `$9`, `${1}` and `$&` in it the match being replaced, a key or an index
+  too (`$h{$1}`, D364); `/e`, one expression; the place as a `tr`'s
+  (D354), worked out once (T928) and stored once, only when something was
+  replaced (T900, T906); the count, or false (T896); under `/r` the new
+  string, or the value as it was (T927); `s///` of `$_` alone, under `/r`
+  (D360). Every refusal of D352 to D355 and D360, and D361's words for a
+  statement perl is silent of.
+- **How**: the lexer reads an `s` into a token of the pattern as written
+  and the replacement as a string's pieces, a group a piece of its own;
+  under `/e` the token is followed by the code's own tokens, read where
+  they stand in the file, to a `substEnd` where the closing delimiter is,
+  each part's end found first by perl's rule (T936). The parser compiles
+  the pattern, reads the replacement (one expression under `/e`, and no
+  group past the pattern's), and holds the left side to D354 as for a
+  `tr`. The checker counts an `s///` without `/r` as a change of its
+  place, as a changing `tr` is counted (D355), and keeps out of `/e` code
+  what D353 keeps out. The generator makes the loop: the place's value
+  read and made a string, every match found at once by
+  `runtime/subst.c` into a list of bounds a slot holds (D364), then for
+  each match the replacement worked out, `$1` read from the bounds, and
+  added with the text before it to the new string, which grows in a
+  buffer as `.=`'s does (D326); after the last, the rest, and the store.
+  Nothing of the matcher's is held while the program's code runs, so a
+  `die` out of an `/e` leaves nothing to free.
+- **Found building it**: an element on the left was made before it was
+  read, as a `tr`'s is, so an `s///` that replaced nothing faulted on an
+  array a `foreach` is over (mended before any test: it is read, and
+  stored through the same index only when something was replaced, D364);
+  `$s =~ tr/a// / 2`, refused since 20a as a pattern that never ends
+  (T940: the lexer did not count a `tr` as a value); `s/(\w+)/$h{$1}/g`,
+  the commonest replacement there is, refused by the string's rule for a
+  key (taken, D364); D353's reason for refusing a `split` or a `tr` in
+  `/e` code is not perl's (perl runs them without touching `$1`: they
+  stay refused, with true words, D364); perl warns of `s///r` alone after
+  a bracketed assignment, where it is silent of `tr///r` (D364); and a
+  claim of the build's own, written from an earlier probe rather than
+  run, that `claims.py` refused (20c-runs-past).
+- **Tests**: t/9000 to t/9016, `same`, and t/9017 to t/9024, faults, from
+  `briefs/step20c-tests.py`; t/9040 to t/9098, refusals, from
+  `briefs/step20c-refusals.py`; t/9110 to t/9112 from `t/models/subst.py`,
+  the substitution written by the definition over step 19's model of the
+  matcher, 480 cases of `/g`, the first match, `/r` and a string
+  replacement, which perl was held to before the compiler was, and which
+  goes red when made to take split's rule for empty matches or to drop the
+  text after the last match. t/5408, t/5468 and t/8886, refusals of
+  `s///` from steps 19 and 20a, are `same` tests now. Broken on purpose
+  (`briefs/step20c-mutations.py`): 46 ways, in the lexer, the parser, the
+  checker, the generator and the runtime. Two were not caught at first:
+  `$1++` (no test had the step after the group; t/9098 has it) and a
+  character past ASCII counted once a byte in the text kept between
+  matches (t/9013 now prints a length). All 46 caught after.
+- **The census**: of the probes that waited for step 20, the 80 that met
+  `s///` first moved: 41 SAME, 1 LOUD (an undef joined, D48), and 38
+  refused by other decisions (15 a change of `$_` or a loop's variable,
+  D17 and D360; 4 `our` or `bless`; 3 `/ee` or an `/e` of statements,
+  D353; 2 D76; 2 `$1` after a match, D228; 2 D56; 3 open refusals of
+  earlier steps; 1 each of D227, D20, D13, D78, D352, D111 and D55). The
+  7 left wait for `qr` (20d). In all **1,727 SAME, 200 LOUD, 197
+  REFUSED, 4 UNJUDGED, no WRONG**.
+- **Left for 20d**: `qr`, `\Q$x\E`, named captures and `%+`, outlined.
 
 ### 21. Files and the outside
 

@@ -83,6 +83,15 @@ STEP20 = [
     c('20-e-statements-silent', 'PLAN 20', r"""sub f { 1 } my $s = "ab"; $s =~ s/(a)/f(); "x"/e; say $s;""", out='xb\n'),
     # ---- found building step 20b
     c('T939', 'TRAPS; PLAN 20b', r"""my $s = "a,b"; for ("q,r") { my @f = split "," . "", $s; say "@f"; } my @g = split "" . "-", "x-y"; say "@g";""", out='a b\nx y\n'),
+    # ---- found building step 20c
+    c('T940', 'TRAPS; PLAN 20c', r"""my $s = "aaaa"; my $n = $s =~ tr/a// / 2; say $n; my $e = "a"; say $e =~ s/a/4/er / 2;""", out='2\n2\n'),
+    c('20c-e-split-tr', 'DECISIONS D364', r"""my $s = "ab"; $s =~ s/(a)/ my @x = split(m{(c)}, "xcy"); "[$1]" /e; say $s; my $t = "ab"; $t =~ s/(a)/ my $q = "abc"; $q =~ tr{a}{z}; "[$1]" /e; say $t;""", out='[a]b\n[a]b\n'),
+    c('20c-silent', 'DECISIONS D364; TRAPS T938', r"""0; 1; 1.0; 0x1; -0; (1); !1; undef; (); "x" =~ /x/; my $s = "a"; $s =~ /x/; say "quiet";""", out='quiet\n'),
+    c('20c-warns', 'DECISIONS D364', r"""-1; "1"; 2; my $s = "a"; $s !~ /x/; say "loud";""", out='loud\n', err=r'(?s)Useless use of a constant \(-1\).*Useless use of a constant \("1"\).*Useless use of a constant \(2\).*Useless use of negative pattern binding'),
+    c('20c-void-r', 'DECISIONS D364', r"""my $s = "ab"; (my $w = $s) =~ s/a/b/r; say $w;""", out='ab\n', err=r'Useless use of non-destructive substitution \(s///r\) in void context'),
+    c('20c-group-keys', 'DECISIONS D364', r"""my %h = (a => "A", b => "B"); my $s = "a b"; $s =~ s/(\w)/$h{$1}/g; say $s; my @a = qw(z o t); my $t = "1 2"; $t =~ s/(\d)/$a[$1]/g; say $t;""", out='A B\no t\n'),
+    c('20c-ee-tr', 'DECISIONS D364', r"""my $s = "x"; $s =~ s/x/y/ee;""", exit=255, err='Transliteration pattern not terminated'),
+    c('20c-runs-past', 'DECISIONS D364; TRAPS T936', r"""my $s = "x"; $s =~ s{x}{ "a }e; say "b";""", exit=255, err="Can't find string terminator"),
     # ---- the rest the proposal stands on
     c('20-scalar', 'PLAN 20', r"""my $c = split /,/, "a,b,c"; say $c; say scalar(split /,/, "a,b,,,");""", out='3\n2\n'),
     c('20-topic', 'PLAN 20', r"""for ("a b") { my @w = split; say scalar(@w) } for ("a,b") { my @w = split /,/; say "@w" } my @w = map { split /,/ } ("a,b", "c,,"); say scalar(@w);""", out='2\na b\n3\n'),

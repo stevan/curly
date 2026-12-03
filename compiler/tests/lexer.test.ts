@@ -365,7 +365,14 @@ test("the longest of perl's operators is the token, in the language or not (T27)
     assert.deepEqual(lex('$s =~ /a\\/b/i; 1 / 2; $s !~ m{x}').map(t => [t.kind, t.text]),
         [['var', '$s'], ['op', '=~'], ['match', '/a\\/b/i'], [';', ';'], ['int', '1'], ['op', '/'], ['int', '2'], [';', ';'], ['var', '$s'], ['op', '!~'], ['match', 'm{x}'], ['eof', '']]);
     refused('say 1 =~ m!x!;', "m!...: a pattern's delimiters are '/' and, after m, a bracket hard against it (D227, T541): m{...}", 1, 10);
-    refused('$s =~ s/a/b/;', 's/// is not in the language yet (step 20c)', 1, 7);
+    // `s` is a token of its own since step 20c: its pattern as written,
+    // its replacement a string's pieces, `$1` among them, its flags; under
+    // /e its code is the tokens that follow, to a `substEnd` (D352, D353).
+    assert.deepEqual(lex('$s =~ s/a(b)/<$1>/g;').map(t => t.kind === 'subst' ? [t.kind, t.body, t.replacement.pieces?.map(p => p.kind), t.flags, t.code] : [t.kind, t.text]),
+        [['var', '$s'], ['op', '=~'], ['subst', 'a(b)', ['text', 'group', 'text'], 'g', false], [';', ';'], ['eof', '']]);
+    assert.deepEqual(lex('$s =~ s{(a)}\n {$1 x 2}e / 2;').map(t => [t.kind, t.text]),
+        [['var', '$s'], ['op', '=~'], ['subst', 's{(a)}\n {$1 x 2}e'], ['group', '$1'], ['op', 'x'], ['int', '2'], ['substEnd', ''], ['op', '/'], ['int', '2'], [';', ';'], ['eof', '']]);
+    refused('$s =~ s|a|b|;', "s|...: an s///'s delimiters are '/' and, around each part, a bracket (D227's rule, T901): s/.../.../ or s{...}{...}", 1, 7);
     // `tr` and `y` are a token of their own since step 20a: their two lists
     // as written, for trans.ts to read (D358).
     assert.deepEqual(lex('$s =~ tr/a-c/A-C/d; $t =~ y{x}\n {y};').map(t => t.kind === 'trans' ? [t.kind, t.word, t.search, t.replacement, t.flags] : [t.kind, t.text]),

@@ -1,0 +1,2 @@
+t/9069-subst-ref-group-leading-zero.pl:5:13: $01 in a replacement: perl reads no such variable, and does not compile it
+exit: 1
