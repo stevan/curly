@@ -1,0 +1,119 @@
+== row 1: my Int $x = 5; say $x;
+No such class Int at x.pl line 2, near "my Int"
+Global symbol "$x" requires explicit package name (did you forget to declare "my $x"?) at x.pl line 2.
+Global symbol "$x" requires explicit package name (did you forget to declare "my $x"?) at x.pl line 2.
+Execution of x.pl aborted due to compilation errors.
+[exit 255]
+== row 2: class Point { field $n :param :reader; } my Point $p = Point->new(n => 3); say $p->n;
+3
+[exit 0]
+== row 3: sub f(Int $x) { $x } say f(1);
+A signature parameter must start with '$', '@' or '%' at x.pl line 2, near "(I"
+syntax error at x.pl line 2, near "(Int "
+Execution of x.pl aborted due to compilation errors.
+[exit 255]
+== row 4: class C { field Int $n :param; method n { $n } }
+syntax error at x.pl line 2, near "field Int "
+Execution of x.pl aborted due to compilation errors.
+[exit 255]
+== row 5: my (Int $a, Str $b) = (1, "x");
+Scalar found where operator expected (Do you need to predeclare "Int"?) at x.pl line 2, near "Int $a"
+syntax error at x.pl line 2, near "Int $a"
+Execution of x.pl aborted due to compilation errors.
+[exit 255]
+== row 6: for my Int $i (1..2) { say $i }
+No such class Int at x.pl line 2, near "for my Int"
+Global symbol "$i" requires explicit package name (did you forget to declare "my $i"?) at x.pl line 2.
+Global symbol "$i" requires explicit package name (did you forget to declare "my $i"?) at x.pl line 2.
+Execution of x.pl aborted due to compilation errors.
+[exit 255]
+== row 7: my $x : Int = 5; say $x;
+Invalid SCALAR attribute: Int at x.pl line 2.
+[exit 255]
+== row 8: sub f($x) : Int { $x }
+Subroutine attributes must come before the signature at x.pl line 2.
+[exit 255]
+== row 9: sub f :returns(Int) ($x) { $x }
+Invalid CODE attribute: returns(Int) at x.pl line 2.
+BEGIN failed--compilation aborted at x.pl line 2.
+[exit 2]
+== row 10: sub f($x --> Int) { $x } say f(1);
+Illegal operator following parameter in a subroutine signature at x.pl line 2, near "($x --> Int"
+Global symbol "$x" requires explicit package name (did you forget to declare "my $x"?) at x.pl line 2.
+syntax error at x.pl line 2, near "($x --> Int"
+Execution of x.pl aborted due to compilation errors.
+[exit 255]
+== row 11: sub f($a, $b = $a --> 3) { "$a $b" } say f(5);
+4 1
+[exit 0]
+== row 12: class Point { sub max { 3 } } sub f($a, $b = $a --> Point->max) { "$a [$b]" } say f(5); say f(2);
+4 [1]
+1 []
+[exit 0]
+== row 13: use B; my $x = 10 / 2; my $y = 2 ** 3; say $x; say $y; for ($x, $y) { my $f = B::svref_2object(\$_)->FLAGS; say(($f & B::SVf_IOK) ? "IOK" : "-", ($f & B::SVf_NOK) ? " NOK" : " -") }
+5
+8
+- NOK
+- NOK
+[exit 0]
+== row 14: my $f = (1 == 2); say "[$f]"; say $f + 0; my $n = $f + 0; say "[$n]";
+[]
+0
+[0]
+[exit 0]
+---- the recommended forms the table has no row for
+== row r1: sub f($x) returns Int { $x } say f(1);
+syntax error at x.pl line 2, near ") returns "
+Execution of x.pl aborted due to compilation errors.
+[exit 255]
+== row r2: sub f returns Int { 3 } say f();
+Illegal declaration of subroutine main::f at x.pl line 2.
+[exit 255]
+== row r3: class C { method m returns Str { "a" } } say C->new->m;
+Illegal declaration of subroutine m at x.pl line 2.
+[exit 255]
+== row r4: my $f = sub ($x) returns Int { $x }; say $f->(1);
+syntax error at x.pl line 2, near ") returns "
+Execution of x.pl aborted due to compilation errors.
+[exit 255]
+== row r5: my $f = sub returns Int { 3 };
+Illegal declaration of subroutine main::returns at x.pl line 2.
+[exit 255]
+== row r6: my Maybe[Int] $m = 3; say $m;
+No such class Maybe at x.pl line 2, near "my Maybe"
+syntax error at x.pl line 2, near "my Maybe["
+Execution of x.pl aborted due to compilation errors.
+[exit 255]
+== row r7: class Point { } my (Point $p) = (Point->new);
+Scalar found where operator expected (Do you need to predeclare "Point"?) at x.pl line 2, near "Point $p"
+syntax error at x.pl line 2, near "Point $p"
+Execution of x.pl aborted due to compilation errors.
+[exit 255]
+== row r8: class Point { } sub f(Point $p) { 1 } say f(Point->new);
+A signature parameter must start with '$', '@' or '%' at x.pl line 2, near "(P"
+syntax error at x.pl line 2, near "(Point "
+Execution of x.pl aborted due to compilation errors.
+[exit 255]
+== row r9: class Point { } class Q { field Point $p :param; }
+syntax error at x.pl line 2, near "field Point "
+Execution of x.pl aborted due to compilation errors.
+[exit 255]
+== row r10: class Point { field $n :param :reader; } for my Point $p (Point->new(n => 3)) { say $p->n }
+3
+[exit 0]
+---- rows 2, 4, 12 as the table heads them (use v5.42; alone)
+== row 2: class Point { field $n :param :reader; } my Point $p = Point->new(n => 3); say $p->n;
+Bareword found where operator expected (Do you need to predeclare "class"?) at x.pl line 2, near "class Point"
+syntax error at x.pl line 2, near "class Point "
+Execution of x.pl aborted due to compilation errors.
+[exit 255]
+== row 4: class C { field Int $n :param; method n { $n } }
+Bareword found where operator expected (Do you need to predeclare "class"?) at x.pl line 2, near "class C"
+syntax error at x.pl line 2, near "class C "
+Execution of x.pl aborted due to compilation errors.
+[exit 255]
+== row 12: class Point { sub max { 3 } } sub f($a, $b = $a --> Point->max) { "$a [$b]" } say f(5); say f(2);
+Bareword found where operator expected (Do you need to predeclare "class"?) at x.pl line 2, near "class Point"
+syntax error at x.pl line 2, near "class Point "
+Execution of x.pl aborted due to compilation errors.
+[exit 255]
