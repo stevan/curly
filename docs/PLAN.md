@@ -2203,9 +2203,11 @@ the first text did not have at all:
   T950): `=`; `OP=`, checked as `$v = $v OP e`; `++` and `--`,
   checked as `$v = $v + 1`; a list assignment; and a builtin whose
   row in `names.ts` says what it writes to which argument (`chop`
-  and `substr` with four arguments a string, `open` a handle),
+  and `substr` with four arguments a string, `open` a handle, and
+  since step 20 `s///` and a changing `tr` a string, T955),
   checked as an assignment of that. So `chop` of a `Num`, `++` of a
-  `Bool` and `open` into anything typed are refused.
+  `Bool`, `$n =~ s/5/7/` of an `Int` and `open` into anything typed
+  are refused.
 - **A list assignment tests each typed target as the program runs**,
   a value that is not there being undef, unless the right side is a
   written list of as many items, each one a subtype (T943). The same
@@ -2238,6 +2240,38 @@ Three refusals the review expects to hurt, none a hole: `my Bool $ok
 <STDIN>)`, which must be `Maybe[Str]` and is then no `Str` inside the
 loop without Q5 (b). The last is the strongest case yet for
 narrowing by flow, or for leaving what is read untyped in 25a.
+
+**After step 20** (2026-12-03). Step 20 (`tr`, `split`, `s///`,
+D351 to D364) landed on main while this was being agreed, with the
+numbers this proposal had taken: its decisions are now D365 to D372
+and its traps T941 to T954, renumbered before the merge. What step
+20 built that 25a must have rows for, each run under perl and the
+merged compiler (`briefs/step25-review/after-step20/`, T955):
+
+- **`s///` and a changing `tr` write their place, a string.** `my
+  $n = 512; $n =~ s/5/7/;` leaves the string `712`, and `my $q =
+  0.5; $q =~ tr/5/0/;` the string `0.0`, which is true where the
+  number is false. So they are writes of D368's fifth kind, a `Str`
+  into the place, and are refused of an `Int`, a `Num` or a `Bool`.
+  `s///` stores only when something was replaced (D352 of step 20),
+  which a checker cannot know, so it is refused whether or not it
+  would.
+- **`s///`'s value is the count, an Int, or the false Bool when
+  nothing matched** (perl says `is_bool` of it; `codegen.ts` writes
+  `rt_int(n)` or `rt_bool(0)`): neither `Int` nor `Bool`, so `Any`.
+  `my Int $c = ($s =~ s/,/;/g);` is tested as it runs, and faults on
+  a miss.
+- **`s///r` with no match gives the value it was handed, as it was**
+  (`codegen.ts`, `held`), an Int still an Int: its row is the join
+  of `Str` and its subject's type, one more row that turns on an
+  argument (T948).
+- **`tr`'s count is an `Int`, `tr///r` a `Str`, and `split` where
+  one value is wanted an `Int`.** A `split` where a list is wanted
+  gives strings, which is 25b's to use.
+- Nothing of the erasure moves: other delimiters for `tr` and `s`
+  are cut (D358 of step 20), and a changing `tr` or `s///` on `$_`
+  or a loop's variable is refused (D360), so no new alias is open.
+  `qr` (20d, outlined) will want a type of its own when it comes.
 
 **Left to step 26**, unchanged: removing the tests a type proves
 needless and holding a proven `Int` unboxed; D18's fault and D15's

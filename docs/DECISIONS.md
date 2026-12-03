@@ -3489,7 +3489,9 @@ parameter is tested in the sub as it is entered, and a `:param` field
 as the object is made, whoever calls** (T952); **a typed variable is
 written by `=`, by `OP=` (checked as `$v = $v OP e`), by `++` and
 `--`, by a list assignment, and by a builtin whose row says what it
-writes, and by nothing else** (T949, T950); **each typed target of a
+writes, and by nothing else** (T949, T950; `s///` and a changing
+`tr`, which step 20 brought as this was agreed, are such builtins,
+each writing a string: T955); **each typed target of a
 list assignment, and each binding of a typed loop variable, is
 tested, a missing value being undef** (T943); **a `returns` sub
 returns one value wherever it is called**, each `return` in it having

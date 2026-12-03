@@ -1,0 +1,13 @@
+use v5.42;
+my $n = 512;
+$n =~ s/5/7/;
+say $n ? "s: true" : "s: false";
+my $z = 10;
+$z =~ s/1//;
+say $z ? "s to 0: true" : "s to 0: false";
+my $q = 0.5;
+$q =~ tr/5/0/;
+say $q ? "tr to 0.0: true, a string" : "tr to 0.0: false, a number";
+my $w = 7;
+$w =~ s/9/1/;
+say $w + 1;
