@@ -1,0 +1,2 @@
+fault: type: $p is Int, and was given a Num at t/9314-types-fault-power-assign.pl line 5.
+exit: 1

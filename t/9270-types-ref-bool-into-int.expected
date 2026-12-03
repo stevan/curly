@@ -1,0 +1,2 @@
+t/9270-types-ref-bool-into-int.pl:4:11: $n is Int, and this is a Bool: a Bool is no Str and no Int here (D366); say which it is to be, ? 1 : 0 (D368)
+exit: 1

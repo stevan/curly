@@ -315,6 +315,7 @@ int rt_run_args(void (*body)(rt_ctx *cx), const char *file, int argc, char **arg
     // The virtual clock (D206): `time` is this, always, when it is set.
     cx.clock = knob("CURLY_TIME", (uint64_t)INT64_MAX);
     cx.re_plain = knob("CURLY_RE_PLAIN", 1);
+    cx.type_all = knob("CURLY_TYPE_CHECK_ALL", 1);
     // The limit on recursion is counted, and must be reached before the C
     // stack ends (D68): so the stack has to be what the count assumes.
     struct rlimit stack;
@@ -1920,3 +1921,4 @@ void rt_internal(rt_ctx *cx, const char *what) {
 #include "trans.c"
 #include "split.c"
 #include "subst.c"
+#include "type.c"

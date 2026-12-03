@@ -1,0 +1,2 @@
+t/9247-types-ref-array.pl:4:4: the type Int before @a: what is in an array or a hash has no type yet (step 25b, D372); a scalar has one
+exit: 1

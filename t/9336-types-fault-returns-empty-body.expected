@@ -1,0 +1,3 @@
+before
+fault: type: empty returns Int, and gave back undef at t/9336-types-fault-returns-empty-body.pl line 6.
+exit: 1

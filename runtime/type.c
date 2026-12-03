@@ -1,0 +1,73 @@
+// Step 25a (D365 to D372): a value held to a type where the checker could
+// not prove it, and everywhere under CURLY_TYPE_CHECK_ALL. rt.c includes
+// this file after subst.c.
+//
+// A type is a value's tag (D367): `mask` has a bit for each tag the place
+// may hold, and for a class's or a role's name `cls` is the class or the
+// role, asked as `isa` and `does` ask (an instance with a representation
+// carries its representation's tag, T954). Nothing is converted, and a
+// value that passes is the value it was.
+
+// What a value is, for the fault: the type's own name where it has one.
+static void type_given(rt_ctx *cx, rt_value v, char *into, size_t size) {
+    switch (v.tag) {
+    case RT_TAG_INT: snprintf(into, size, "an Int"); return;
+    case RT_TAG_NUM: snprintf(into, size, "a Num"); return;
+    case RT_TAG_STR: snprintf(into, size, "a Str"); return;
+    case RT_TAG_UNDEF: snprintf(into, size, "undef"); return;
+    case RT_TAG_BOOL: snprintf(into, size, "a Bool"); return;
+    case RT_TAG_GLOB: snprintf(into, size, "a file handle"); return;
+    default: break;
+    }
+    if (v.tag == RT_TAG_OBJ || repr_instance(v)) {
+        rt_value name = rt_class_name(cx, v);
+        const rt_str *s = alive(cx, name.as.s);
+        snprintf(into, size, "an object of %.*s", (int)(s->len > 200 ? 200 : s->len), s->bytes);
+        return;
+    }
+    snprintf(into, size, v.tag == RT_TAG_AREF ? "an ArrayRef" : v.tag == RT_TAG_HREF ? "a HashRef" : v.tag == RT_TAG_SREF ? "a reference to a scalar"
+        : v.tag == RT_TAG_CODE || v.tag == RT_TAG_FN ? "a CodeRef" : "no value");
+}
+
+static int type_holds(rt_ctx *cx, rt_value v, uint32_t mask, rt_value cls, int how) {
+    if (v.tag < 32 && ((mask >> v.tag) & 1)) return 1;
+    if (how == 0 || !a_scalar(v.tag)) return 0;
+    rt_value is = how == 1 ? rt_isa(cx, v, cls) : rt_does(cx, v, cls);
+    return is.as.i != 0;
+}
+
+// A place that is declared `shown`, holding `v`. `proven`: the checker
+// says it cannot fail, so it is looked at only under the knob, and its
+// failing is a bug of the compiler's (D368).
+void rt_type_test(rt_ctx *cx, rt_value v, uint32_t mask, rt_value cls, int how, const char *shown, const char *what, int proven) {
+    if (proven && !cx->type_all) return;
+    if (type_holds(cx, v, mask, cls, how)) return;
+    char given[256], both[768];
+    type_given(cx, v, given, sizeof given);
+    if (proven) {
+        snprintf(both, sizeof both, "type: the compiler proved %.200s %.200s, and it holds %s", what, shown, given);
+        rt_internal(cx, both);
+    }
+    snprintf(both, sizeof both, "type: %.200s is %.200s, and was given %s", what, shown, given);
+    rt_fault(cx, both);
+}
+
+// What a sub with `returns` gives back, at its one way out: one value, of
+// the type, wherever it was called (T943, T951). A call for nothing gets
+// nothing, and nothing is asked of it. Where a list was wanted `r` is the
+// list, or one value or none for a sub with nothing list-shaped in it.
+void rt_type_returned(rt_ctx *cx, int want, rt_value r, uint32_t mask, rt_value cls, int how, const char *shown, const char *what) {
+    if (want == RT_VOID) return;
+    char both[768];
+    if (r.tag == RT_TAG_ABSENT || (r.tag == RT_TAG_ARRAY && rt_list_length(cx, r) != 1)) {
+        if (r.tag == RT_TAG_ABSENT || rt_list_length(cx, r) == 0) snprintf(both, sizeof both, "type: %.200s returns %.200s, and gave back nothing", what, shown);
+        else snprintf(both, sizeof both, "type: %.200s returns %.200s, one value, and gave back %" PRId64, what, shown, rt_list_length(cx, r));
+        rt_fault(cx, both);
+    }
+    rt_value v = r.tag == RT_TAG_ARRAY ? rt_list_item(cx, r, 0) : r;
+    if (type_holds(cx, v, mask, cls, how)) return;
+    char given[256];
+    type_given(cx, v, given, sizeof given);
+    snprintf(both, sizeof both, "type: %.200s returns %.200s, and gave back %s", what, shown, given);
+    rt_fault(cx, both);
+}

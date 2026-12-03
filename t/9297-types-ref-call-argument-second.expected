@@ -1,0 +1,2 @@
+t/9297-types-ref-call-argument-second.pl:8:15: the parameter $loud of f is Bool, and this is an Int: the Bools are true and false, and what a comparison, ! or defined gives (D368)
+exit: 1

@@ -1,0 +1,2 @@
+t/9265-types-ref-field-no-default.pl:6:5: the field $n of C is Int, and has no default and no :param: it would be undef (D369)
+exit: 1

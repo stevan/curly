@@ -1,0 +1,2 @@
+t/9251-types-ref-perl-list-form.pl:6:10: my Point (...): perl's own list of typed variables; here each variable has its type before it, my (Point $a, Point $b) (D365, T945)
+exit: 1

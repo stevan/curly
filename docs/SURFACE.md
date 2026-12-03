@@ -461,8 +461,23 @@ that names it.
 
 ## What the erasure removes
 
-Nothing yet. From step 25a, agreed and not built (D365 to D372): a
-type before a variable in a `my`, a `for my`, a signature and a
-`field`, and `returns` and a type after a signature. With it `my CLASS
-$x`, refused until then, is in on D368's and D369's terms, and a
-class, role or package named for a type is cut (D366).
+Type annotations (step 25a; D365 to D373), which `curlyc --erase`
+makes blanks of. A program with none is as it was.
+
+| Construct | Here | Step |
+|---|---|---|
+| A type before a scalar where it is declared: `my Int $n`, `my (Int $a, Str $b)`, `for my Int $i (...)`, a parameter, `field Int $n` | In | 25a (D365) |
+| `returns T` after a signature, or after the name of a sub or a method with none; on a sub with no name | In | 25a (D365, T941: not Perl 6's `-->`, which is Perl already) |
+| `Int`, `Num`, `Str`, `Bool`, `Any`, `Maybe[T]`, `ArrayRef`, `HashRef`, `CodeRef`, and the name of a class or a role of the program | In | 25a (D366, D367): a type is the value's tag, and nothing is converted |
+| A value of a type that may stand for the place's | In | 25a (D368) |
+| An `Any`, or a `Num` reaching an `Int` | In, and tested as the program runs: `fault: type: $n is Int, and was given a Str` | 25a (D368, T947) |
+| A value of any other type reaching a typed place: a `Str` an `Int`, a `Maybe[T]` a `T`, an `Int` a `Bool` | Cut | D368 |
+| `my Int $n;` with no value; a typed field with no default and no `:param`; `return;` in a sub with `returns` | Cut | D369, T951 |
+| A sub with `returns` that gives back other than one value, or one that is not of the type | Fault, as it leaves | D368, T943, T951 |
+| `\$n` of a typed `my`, parameter or field | Cut | D370, T954 |
+| `chop`, `substr` of four arguments, `s///` and a changing `tr` of a variable whose type does not hold a string; `open` into a typed variable; `++` of a `Bool` | Cut | D368, T949, T955 |
+| `my CLASS $x`, perl's typed lexical | In, as a type: with no value, or as perl's list `my CLASS ($a, $b)`, Cut; given what is no object of the class, Fault | 25a (D365, T945) |
+| A class, a role or a package named `Int`, `Num`, `Str`, `Bool`, `Any`, `Maybe`, `ArrayRef`, `HashRef` or `CodeRef` | Cut | D366, T946 |
+| A type on an array, a hash or a slurpy parameter; `ArrayRef[Int]`, `HashRef[Str]` | Later | 25b (D372) |
+| A method call's type; an override held to what it overrides; a role's required method with types; a sub's own type | Later | 25c (D372) |
+| A type narrowed by a test: an `Int` inside `if (defined $n)` | Later | 25d (D369, D372) |

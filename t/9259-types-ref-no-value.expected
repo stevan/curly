@@ -1,0 +1,2 @@
+t/9259-types-ref-no-value.pl:4:1: my Int $n with nothing assigned to it: it would be undef, which an Int is not; give it a value, or declare it Maybe[Int] (D369)
+exit: 1

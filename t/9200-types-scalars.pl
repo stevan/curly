@@ -1,0 +1,20 @@
+# Each type on a my, and a subtype where a wider one is wanted (D366).
+use v5.42;
+my Int $i = 42;
+my Num $x = 2.5;
+my Num $whole = 7;
+my Str $s = "abc";
+my Str $n = 12;
+my Bool $t = true;
+my Bool $c = (1 < 2);
+my Any $aa = undef;
+my Any $bb = "anything";
+say "$i $x $whole $s $n";
+say $t ? "true" : "false";
+say $c ? "true" : "false";
+say defined($aa) ? "defined" : "undef";
+say $bb;
+$i = 43;
+$x = $i;
+$s = $x;
+say "$i $x $s";

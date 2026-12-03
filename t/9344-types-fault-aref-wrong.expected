@@ -1,0 +1,3 @@
+1
+fault: type: $two is ArrayRef, and was given a HashRef at t/9344-types-fault-aref-wrong.pl line 7.
+exit: 1

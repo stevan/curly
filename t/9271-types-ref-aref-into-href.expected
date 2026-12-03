@@ -1,0 +1,2 @@
+t/9271-types-ref-aref-into-href.pl:4:15: $h is HashRef, and this is an ArrayRef (D368)
+exit: 1

@@ -1,0 +1,2 @@
+t/9293-types-ref-subst-int.pl:5:7: s/// of $n, which is Int: it stores a string there, whatever was there before (T955, D368)
+exit: 1

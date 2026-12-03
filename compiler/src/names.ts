@@ -239,6 +239,43 @@ export const NAMES: ReadonlyMap<string, Name> = new Map<string, Name>([
     ['role', { kind: 'role' }],
 ]);
 
+// Step 25a (D366): the types that are not a class's or a role's name. No
+// class, role or package is called one (T946); a sub, a method or a key
+// may be, and none is a reserved word.
+export const TYPE_NAMES: ReadonlySet<string> = new Set(['Int', 'Num', 'Str', 'Bool', 'Any', 'Maybe', 'ArrayRef', 'HashRef', 'CodeRef']);
+
+// Step 25a (D368): what each operator and builtin gives where one value
+// is wanted, as a type, for types.ts; one with no row gives `Any`. A row
+// is a type's name, or a rule of its operands' types: `arith`, an Int of
+// Ints and Bools and a Num otherwise (D23, D35, D47); `same`, its first
+// operand's; `either`, one operand or the other (`&&`, `||`); `orelse`,
+// the left less undef, or the right (`//`); `length`, an Int of what
+// cannot be undef and a Maybe[Int] otherwise (T948). No row is a guess
+// (T947, T953): each is read from the runtime, and t/9300 to t/9304 run
+// every one over the edge values under CURLY_TYPE_CHECK_ALL, where a row
+// that says more than the runtime does is the compiler's fault.
+// `int`, `abs`, `/`, `**` and unary minus follow the value, and are Num.
+export const RESULTS: ReadonlyMap<string, string> = new Map([
+    ['infix +', 'arith'], ['infix -', 'arith'], ['infix *', 'arith'], ['prefix -', 'arith'],
+    ['infix /', 'Num'], ['infix **', 'Num'], ['infix %', 'Int'],
+    ['infix <<', 'Int'], ['infix >>', 'Int'], ['infix &', 'Int'], ['infix |', 'Int'], ['infix ^', 'Int'], ['prefix ~', 'Int'],
+    ['infix .', 'Str'], ['infix x', 'Str'],
+    ['infix <', 'Bool'], ['infix >', 'Bool'], ['infix <=', 'Bool'], ['infix >=', 'Bool'], ['infix ==', 'Bool'], ['infix !=', 'Bool'],
+    ['infix lt', 'Bool'], ['infix gt', 'Bool'], ['infix le', 'Bool'], ['infix ge', 'Bool'], ['infix eq', 'Bool'], ['infix ne', 'Bool'],
+    ['infix <=>', 'Int'], ['infix cmp', 'Int'],
+    ['prefix !', 'Bool'], ['prefix not', 'Bool'], ['infix xor', 'Bool'], ['prefix +', 'same'],
+    ['infix &&', 'either'], ['infix and', 'either'], ['infix ||', 'either'], ['infix or', 'either'], ['infix //', 'orelse'],
+    ['length', 'length'], ['uc', 'Str'], ['lc', 'Str'], ['ucfirst', 'Str'], ['lcfirst', 'Str'], ['quotemeta', 'Str'], ['chr', 'Str'],
+    ['ord', 'Int'], ['defined', 'Bool'], ['ref', 'Str'],
+    ['int', 'Num'], ['abs', 'Num'], ['sqrt', 'Num'], ['sin', 'Num'], ['cos', 'Num'], ['exp', 'Num'], ['log', 'Num'], ['atan2', 'Num'], ['rand', 'Num'],
+    ['hex', 'Int'], ['oct', 'Int'], ['time', 'Int'], ['index', 'Int'], ['rindex', 'Int'],
+    ['substr', 'Str'], ['substr changed', 'Str'], ['chomp', 'same'], ['chop', 'Str'],
+    ['blessed', 'MaybeStr'], ['reftype', 'MaybeStr'], ['refaddr', 'MaybeInt'],
+    ['open handle', 'Handle'], ['die', 'None'],
+    ['join', 'Str'], ['sprintf', 'Str'], ['scalar reverse', 'Str'],
+    ['array scalar', 'Int'], ['hash exists', 'Bool'], ['hash count', 'Int'],
+]);
+
 // perl's string bitwise operators (`use v5.42` brings the feature that
 // makes them), cut by D204 (T46).
 export const STRINGWISE: ReadonlySet<string> = new Set(['&.', '|.', '^.', '~.', '&.=', '|.=', '^.=']);

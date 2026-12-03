@@ -1,0 +1,2 @@
+t/9261-types-ref-no-value-class.pl:6:1: my Point $p with nothing assigned to it: it would be undef, which a Point is not; give it a value, or declare it Maybe[Point] (D369)
+exit: 1

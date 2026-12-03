@@ -1,0 +1,3 @@
+f got 1
+fault: type: the parameter $n of f is Int, and was given a Str at t/9323-types-fault-parameter.pl line 9.
+exit: 1

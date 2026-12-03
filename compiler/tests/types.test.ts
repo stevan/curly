@@ -1,0 +1,86 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { lex } from '../src/lexer.ts';
+import { parse } from '../src/parser.ts';
+import { check } from '../src/checker.ts';
+import { compose } from '../src/compose.ts';
+import { resolve } from '../src/resolver.ts';
+import { typecheck } from '../src/types.ts';
+import { erase } from '../src/erase.ts';
+import { CompileError } from '../src/errors.ts';
+
+// Step 25a (D365 to D372). The driver's order: names, the rules, the types.
+const typed = (src: string) => {
+    const program = compose(parse(lex(src)));
+    const names = resolve(program);
+    check(program, names);
+    return typecheck(program, names).types!;
+};
+const refused = (src: string, message: RegExp) =>
+    assert.throws(() => typed(src), (e: unknown) => {
+        assert.ok(e instanceof CompileError, String(e));
+        assert.match(e.message, message);
+        return true;
+    });
+const V = 'use v5.42;\n';
+
+test('a program with no annotation asks for no test', () => {
+    const t = typed(V + 'my $n = 5;\nsub f($x) { return $x + $n; }\nsay f(1);');
+    assert.deepEqual([t.after.size, t.decls.size, t.returns.size], [0, 0, 0]);
+});
+
+test('a subtype is proven, an Any and a Num into an Int are tested, and the rest is refused (D368)', () => {
+    const tests = (src: string) => [...typed(V + src).after.values()].flat().map(x => [x.test.what, x.test.shown, x.test.proven]);
+    assert.deepEqual(tests('my Int $n = 5;'), [['$n', 'Int', true]]);
+    assert.deepEqual(tests('my Num $x = 5;'), [['$x', 'Num', true]]);
+    assert.deepEqual(tests('my $u = 5;\nmy Int $n = $u;'), [['$n', 'Int', false]]);
+    assert.deepEqual(tests('my Int $n = 10 / 2;'), [['$n', 'Int', false]]);
+    assert.deepEqual(tests('my Maybe[Int] $m = 10 / 2;'), [['$m', 'Maybe[Int]', false]]);
+    refused(V + 'my Int $n = "5";', /^\$n is Int, and this is a Str/);
+    refused(V + 'my Bool $b1 = 1;', /^\$b1 is Bool, and this is an Int/);
+    refused(V + 'my Str $s = true;', /^\$s is Str, and this is a Bool/);
+});
+
+test('the tags a type may hold (D367)', () => {
+    const mask = (type: string, value: string) => [...typed(V + `my ${type} $v = ${value};`).after.values()][0]![0]!.test.mask;
+    assert.deepEqual(mask('Int', '1'), ['INT']);
+    assert.deepEqual(mask('Num', '1'), ['INT', 'NUM']);
+    assert.deepEqual(mask('Str', '1'), ['INT', 'NUM', 'STR']);
+    assert.deepEqual(mask('Bool', 'true'), ['BOOL']);
+    assert.deepEqual(mask('Maybe[Str]', 'undef'), ['INT', 'NUM', 'STR', 'UNDEF']);
+    assert.deepEqual(mask('ArrayRef', '[]'), ['AREF']);
+    assert.deepEqual(mask('CodeRef', 'sub { 1 }'), ['CODE', 'FN']);
+});
+
+test('a class is under its parents and the roles it does (D366)', () => {
+    const C = V + 'use experimental "class";\nrole R { }\nclass A :does(R) { }\nclass B :isa(A) { }\nclass C { }\n';
+    typed(C + 'my A $x = B->new;\nmy R $y = B->new;\nmy Maybe[A] $z = B->new;');
+    refused(C + 'my B $x = A->new;', /^\$x is B, and this is an A/);
+    refused(C + 'my R $x = C->new;', /^\$x is R, and this is a C/);
+    const t = [...typed(C + 'my $u = 1;\nmy R $x = $u;').after.values()].flat()[0]!.test;
+    assert.deepEqual([t.mask, t.role, t.shown, t.proven], [[], true, 'R', false]);
+});
+
+test('a typed variable of the file reads as Any in a named sub (T942)', () => {
+    const t = typed(V + 'my Int $n = 5;\nsub f() { my Int $m = $n; return $m; }\nmy $g = sub { my Int $k = $n; return $k; };');
+    const proven = Object.fromEntries([...t.after.values()].flat().map(x => [x.test.what, x.test.proven]));
+    assert.deepEqual(proven, { $n: true, $m: false, $k: true });
+});
+
+test('parameters, fields, loop variables and returns are places (T943, T951, T952)', () => {
+    const t = typed(V + 'use experimental "class";\nclass P { field Int $n :param; method m(Str $s) returns Str { return $s; } }\nsub f(Int $x) returns Int { return $x; }\nfor my Int $i (1, 2) { say f($i); }');
+    assert.deepEqual([...t.decls.values()].map(d => d.what).sort(), ['$i', 'the field $n of P', 'the parameter $s of P->m', 'the parameter $x of f']);
+    assert.deepEqual([...t.returns.values()].map(d => [d.what, d.shown]).sort(), [['P->m', 'Str'], ['f', 'Int']]);
+});
+
+test('the erasure is each token of an annotation made blanks (D365, T944)', () => {
+    const erased = (src: string) => erase(src, parse(lex(src)).erased ?? []);
+    assert.equal(erased(V + 'my Int $n = 5;'), V + 'my     $n = 5;');
+    assert.equal(erased(V + 'sub f(Maybe[Str] $s, Int $n = 2) returns Bool { 1 }'), V + 'sub f(           $s,     $n = 2)              { 1 }');
+    assert.equal(erased(V + 'sub f($x)\n    returns # what\n    Int\n{ $x }'), V + 'sub f($x)\n            # what\n       \n{ $x }');
+    // (Columns count code points: a character past ASCII, and one past U+FFFF, before the type.)
+    assert.equal(erased(V + 'use utf8;\nsay "é𝄞"; my Int $n = 1;'), V + 'use utf8;\nsay "é𝄞"; my     $n = 1;');
+    const plain = V + 'my %h = (Int => 1, returns => 2);\nsub returns($x) { return "Int $x"; }\nsay returns(1);';
+    assert.equal(erased(plain), plain);
+    assert.equal(parse(lex(plain)).erased, undefined);
+});

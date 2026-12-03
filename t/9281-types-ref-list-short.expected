@@ -1,0 +1,2 @@
+t/9281-types-ref-list-short.pl:4:23: $b1 is Int, and this is undef (D368)
+exit: 1

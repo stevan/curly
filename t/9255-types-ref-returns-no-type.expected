@@ -1,0 +1,2 @@
+t/9255-types-ref-returns-no-type.pl:4:17: after returns comes the type of what the sub gives back, found '{'
+exit: 1

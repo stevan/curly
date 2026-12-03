@@ -1,0 +1,3 @@
+2
+fault: type: $n is Int, and was given a Str at t/9330-types-fault-field-writer.pl line 6.
+exit: 1

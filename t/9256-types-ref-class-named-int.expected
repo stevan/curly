@@ -1,0 +1,2 @@
+t/9256-types-ref-class-named-int.pl:5:7: class Int: Int is a type's name (D366), and my Int $x; would then be the class's to perl and the type's here (T946); choose another name
+exit: 1

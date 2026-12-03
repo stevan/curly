@@ -1,0 +1,2 @@
+t/9274-types-ref-other-class.pl:7:10: $a1 is A, and this is a B (D368)
+exit: 1

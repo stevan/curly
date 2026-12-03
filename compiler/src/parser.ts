@@ -3,12 +3,12 @@
 // operator means comes from the table of names; the rules of the language
 // (which `use`, which integers) are the checker's.
 import { refuse } from './errors.ts';
-import { AND_ROW, COMMA_ROW, CUT_WORDS, HELD_PACKAGES, NAMED_UNARY_ROW, NAMES, NAME_MAX_LENGTH, OPERATORS, PERL_KEYWORDS, PERL_WORDS, PRAGMAS, PRECEDENCE, REPRESENTATIONS, TERNARY_ROW, infixOp, isLabel, isVersionString, prefixOp, stepOp } from './names.ts';
+import { AND_ROW, COMMA_ROW, CUT_WORDS, HELD_PACKAGES, NAMED_UNARY_ROW, NAMES, NAME_MAX_LENGTH, OPERATORS, PERL_KEYWORDS, PERL_WORDS, PRAGMAS, PRECEDENCE, REPRESENTATIONS, TERNARY_ROW, TYPE_NAMES, infixOp, isLabel, isVersionString, prefixOp, stepOp } from './names.ts';
 import type { Index, Key, Piece, Token } from './lexer.ts';
 import { compileRegex } from './regex.ts';
 import type { Regex } from './regex.ts';
 import { compileTrans } from './trans.ts';
-import type { Arm, ArrayVar, Attribute, CallRef, Chain, Class, Deref, Elem, Expr, Field, HashOp, Label, Param, Pos, Program, Role, Sderef, Stmt, Sub, Var } from './ast.ts';
+import type { Arm, ArrayVar, Attribute, CallRef, Chain, Class, Deref, Elem, Expr, Field, HashOp, Label, Param, Pos, Program, Role, Sderef, Stmt, Sub, TypeAnn, Var } from './ast.ts';
 
 // A token as a diagnostic names it. A string is shown if it is short.
 const show = (t: Token): string =>
@@ -451,10 +451,11 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
     // @_, which is not in the language. That is `sub f(@)`, a slurpy
     // parameter with no name.
     const signature = (): Param[] => {
-        const bare = peek().kind === '{';
+        const bare = peek().kind === '{' || bareReturns();
         const open = bare ? peek() : next();
         const params: Param[] = bare ? [{ slurpy: true, pos: open.pos }] : [];
         while (!bare && peek().kind !== ')') {
+            const type = typeBefore('a parameter list of');
             const v = next();
             // A slurpy parameter, `@rest` or `@`: the last, and with
             // no default; perl compiles neither otherwise (T182).
@@ -477,7 +478,8 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
             }
             if (v.kind !== 'var') return refuse(`a parameter is $name or, last, @name, found ${show(v)}`, v.pos);
             const assign = peek();
-            let param: Param = v.name === '' ? { pos: v.pos } : { my: { kind: 'my', name: own(v), pos: v.pos }, pos: v.pos };
+            if (type !== undefined && v.name === '') refuse(`the type ${type.name} before a parameter with no name: a type is of a variable`, type.pos);
+            let param: Param = v.name === '' ? { pos: v.pos } : { my: { kind: 'my', name: own(v), pos: v.pos, ...(type ? { type } : {}) }, pos: v.pos };
             if (assign.kind === 'op' && (assign.text === '=' || assign.text === '//=' || assign.text === '||=')) {
                 next();
                 param = { ...param, op: assign.text };
@@ -921,6 +923,53 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
         (v.name === '_' ? refuse('$_ is not a name a program may declare: it is what a for, a map or a grep gives its block', v.pos)
         : v.name === 'a' || v.name === 'b' ? refuse(`$${v.name} is not a name a program may declare: $a and $b are the two values a sort gives its block`, v.pos)
         : v.name);
+
+    // Step 25a (D365). A type stands before a variable where one is
+    // declared, and after a signature behind the word `returns`: places
+    // where perl takes a sigil or a brace and nothing else, so a word there
+    // is a type and nothing is guessed. A type's name begins with a
+    // capital, as a class's does (D178). Every token of one is kept, with
+    // its length, for the erasure, which makes blanks of them; and a type
+    // is written on one line, so that no comment stands inside it.
+    const erased: { pos: Pos; length: number }[] = [];
+    const isTypeWord = (t: Token | undefined): boolean => t !== undefined && t.kind === 'word' && /^[A-Z]/.test(t.text);
+    const typeAnn = (): TypeAnn => {
+        const name = next();
+        erased.push({ pos: name.pos, length: name.text.length });
+        if (peek().kind !== '[') return { name: name.text, pos: name.pos };
+        const open = next();
+        const inner = peek();
+        if (!isTypeWord(inner)) return refuse(`${name.text}[ and ${show(inner)}: a type stands in the brackets, ${name.text}[Int]`, inner.pos);
+        const arg = typeAnn();
+        const close = next();
+        if (close.kind !== ']') return refuse(`${name.text}[${arg.name} and ${show(close)}: one type stands in the brackets, and ']' closes them`, close.pos);
+        if (open.pos.line !== name.pos.line || close.pos.line !== name.pos.line) refuse(`the type ${name.text}[...] over more than one line: a type is written on one line, so that erased it leaves every line where it was (D365, T944)`, name.pos);
+        erased.push({ pos: open.pos, length: 1 }, { pos: close.pos, length: 1 });
+        return { name: name.text, arg, pos: name.pos };
+    };
+    // The type before a variable being declared, if one is written. What
+    // is in a container waits (D372): `my Int @a` is refused by name.
+    const typeBefore = (said: string): TypeAnn | undefined => {
+        if (!isTypeWord(peek())) return undefined;
+        const type = typeAnn();
+        const v = peek();
+        if (v.kind === '(') refuse(`${said} ${type.name} (...): perl's own list of typed variables; here each variable has its type before it, my (${type.name} $a, ${type.name} $b) (D365, T945)`, v.pos);
+        if (v.kind === 'array' || v.kind === 'hash') refuse(`the type ${type.name} before ${v.text}: what is in an array or a hash has no type yet (step 25b, D372); a scalar has one`, type.pos);
+        if (v.kind !== 'var') refuse(`after the type ${type.name} comes the scalar variable it is the type of, found ${show(v)}`, v.pos);
+        return type;
+    };
+    // `returns T`, after a signature or after the name of a sub that has
+    // none (D365). perl takes only a brace there (T941 is why it is not
+    // Perl 6's `-->` in the signature).
+    const bareReturns = (): boolean => { const t = peek(); return t.kind === 'word' && t.text === 'returns' && isTypeWord(tokens[i + 1]); };
+    const returnsOf = (): TypeAnn | undefined => {
+        const t = peek();
+        if (t.kind !== 'word' || t.text !== 'returns') return undefined;
+        if (!isTypeWord(tokens[i + 1])) return refuse(`after returns comes the type of what the sub gives back, found ${show(tokens[i + 1]!)}`, tokens[i + 1]!.pos);
+        next();
+        erased.push({ pos: t.pos, length: t.text.length });
+        return typeAnn();
+    };
 
     // The `$_` a builtin reads when the program leaves its argument out
     // (D330), marked with the word that left it out.
@@ -1514,6 +1563,7 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
         const prefix = t.kind === 'op' ? prefixOp(t.text) : undefined;
         if (prefix) return prefixed(t, prefix.row);
         if (t.kind === 'word' && NAMES.get(t.text)?.kind === 'my') {
+            const type = typeBefore('my');
             const v = next();
             if (v.kind === 'array') return { kind: 'myarray', name: v.name, pos: t.pos };
             if (v.kind === 'hash') return { kind: 'myarray', name: v.name, hash: true, pos: t.pos };
@@ -1522,8 +1572,9 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
             if (v.kind === '(') {
                 const items: Expr[] = [];
                 while (peek().kind !== ')') {
+                    const itemType = typeBefore('my');
                     const d = next();
-                    if (d.kind === 'var' && peek().kind !== '[' && peek().kind !== '{') items.push({ kind: 'my', name: own(d), pos: d.pos });
+                    if (d.kind === 'var' && peek().kind !== '[' && peek().kind !== '{') items.push({ kind: 'my', name: own(d), pos: d.pos, ...(itemType ? { type: itemType } : {}) });
                     else if (d.kind === 'array') items.push({ kind: 'myarray', name: d.name, pos: d.pos });
                     else if (d.kind === 'hash') items.push({ kind: 'myarray', name: d.name, hash: true, pos: d.pos });
                     else if (d.kind === 'word' && d.text === 'undef') items.push({ kind: 'constant', name: 'undef', pos: d.pos });
@@ -1536,7 +1587,7 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
                 return { kind: 'list', items, my: true, pos: t.pos, bracketed: true };
             }
             if (v.kind !== 'var') return refuse(`after 'my', expected a variable, found ${show(v)}`, v.pos);
-            return { kind: 'my', name: own(v), pos: t.pos };
+            return { kind: 'my', name: own(v), pos: t.pos, ...(type ? { type } : {}) };
         }
         const name = t.kind === 'word' ? NAMES.get(t.text) : undefined;
         if (name?.kind === 'constant' || name?.kind === 'unary' || name?.kind === 'function' || name?.kind === 'statement' || name?.kind === 'term') return apply(t);
@@ -1583,18 +1634,19 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
         // all, wherever it stands; then what an arrow may follow it with.
         if (name?.kind === 'sub') {
             const open = peek();
-            if (open.kind === 'word' && callable(open)) refuse(`sub ${open.text} as a value: a named sub stands at the top level of the file, as a statement; a sub with no name is sub (...) { ... }`, open.pos);
+            if (open.kind === 'word' && callable(open) && !bareReturns()) refuse(`sub ${open.text} as a value: a named sub stands at the top level of the file, as a statement; a sub with no name is sub (...) { ... }`, open.pos);
                 if (open.kind === ':' && tokens[i + 1]?.kind === 'word' && tokens[i + 1]!.text === 'export') refuse(':export on a sub with no name: an export is a named sub of a module (D350)', open.pos);
-            if (open.kind !== '(' && open.kind !== '{') refuse(`after sub comes its signature or its block, found ${show(open)}: a prototype or an attribute is not in the language (D165)`, open.pos);
+            if (open.kind !== '(' && open.kind !== '{' && !bareReturns()) refuse(`after sub comes its signature or its block, found ${show(open)}: a prototype or an attribute is not in the language (D165)`, open.pos);
             const params = signature();
-            if (peek().kind !== '{') unexpected(peek(), "'{' after the signature");
+            const returns = returnsOf();
+            if (peek().kind !== '{') unexpected(peek(), returns ? "'{' after returns and its type" : "'{' after the signature");
             const outer = { inSub, blocks, inList };
             inSub = true;
             blocks = 0;
             inList = false;
             const body = block();
             ({ inSub, blocks, inList } = outer);
-            const made: Expr = { kind: 'anonsub', sub: { kind: 'sub', name: '', params, body, pos: t.pos, named: t.pos, end: tokens[i - 1]!.pos, anon: true }, pos: t.pos };
+            const made: Expr = { kind: 'anonsub', sub: { kind: 'sub', name: '', params, body, pos: t.pos, named: t.pos, end: tokens[i - 1]!.pos, anon: true, ...(returns ? { returns } : {}) }, pos: t.pos };
             return stepAfter(chained(made));
         }
         // `__SUB__` (step 14): the sub with no name it stands in, which the
@@ -2199,6 +2251,7 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
         const open = next();
         // `for my $x (LIST) { }`, a loop over a list (step 9b).
         if (name?.kind === 'for' && open.kind === 'word' && NAMES.get(open.text)?.kind === 'my') {
+            const type = typeBefore(`${head.text} my`);
             const v = next();
             if (v.kind === '(') refuse(`${head.text} my (...) takes a list several values at a time, which is not in the language`, v.pos);
             if (v.kind !== 'var') return refuse(`after '${head.text} my', expected a variable, found ${show(v)}`, v.pos);
@@ -2208,7 +2261,7 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
             if (peek().kind === ')') refuse(`${head.text} my $${v.name} () is a loop over nothing, and perl does not compile it`, paren.pos);
             const items = unit(head.pos, () => itemsTo(')'));
             const body = block();
-            return { kind: 'foreach', var: { kind: 'my', name: own(v), pos: open.pos }, items, body, pos: head.pos, ...(label ? { label } : {}) };
+            return { kind: 'foreach', var: { kind: 'my', name: own(v), pos: open.pos, ...(type ? { type } : {}) }, items, body, pos: head.pos, ...(label ? { label } : {}) };
         }
         if (open.kind !== '(') {
             // perl makes a variable from outside the loop's own while it
@@ -2341,13 +2394,15 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
                 exported = true;
             }
             const open = peek();
-            if (open.kind !== '{' && open.kind !== '(') return refuse(`after sub ${named.text} comes its signature, sub ${named.text}(...) { ... }, or its block, found ${show(open)}`, open.pos);
+            if (open.kind !== '{' && open.kind !== '(' && !bareReturns()) return refuse(`after sub ${named.text} comes its signature, sub ${named.text}(...) { ... }, or its block, found ${show(open)}`, open.pos);
             const params = signature();
+            const returns = returnsOf();
+            if (returns !== undefined && peek().kind !== '{') unexpected(peek(), "'{' after returns and its type");
             const outer = inSub;
             inSub = true;
             const body = block();
             inSub = outer;
-            return { kind: 'sub', name: whole(named.text), params, body, pos: head.pos, named: named.pos, end: tokens[i - 1]!.pos, ...(exported ? { exported: true as const } : {}) };
+            return { kind: 'sub', name: whole(named.text), params, body, pos: head.pos, named: named.pos, end: tokens[i - 1]!.pos, ...(exported ? { exported: true as const } : {}), ...(returns ? { returns } : {}) };
         }
         // `package NAME;` and `package NAME { subs }` (step 18a, D19, D344).
         if (head.kind === 'word' && head.text === 'package') {
@@ -2356,6 +2411,7 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
             const named = next();
             if (named.kind !== 'word') return refuse(`after package comes its name, found ${show(named)}`, named.pos);
             const parts = named.text.split('::');
+            if (TYPE_NAMES.has(named.text)) refuse(`package ${named.text}: ${named.text} is a type's name (D366), and with such a package perl takes my ${named.text} $x; as it stands (T946); choose another name`, named.pos);
             if (named.text === 'main') refuse('package main: the subs of a file with no package line are main\'s already, and no file takes the name (D344, T873)', named.pos);
             if (parts.some(p => !/^[A-Z]/.test(p))) refuse(`package ${named.text}: every part of a package's name begins with a capital letter (D344, as a class's, D178): perl takes other names for its own words and pragmas`, named.pos);
             if (HELD_PACKAGES.has(parts[0]!)) refuse(`package ${named.text}: perl holds the package ${parts[0]} by the end of the preamble, and a sub put in it is put in perl's own (T873)`, named.pos);
@@ -2567,6 +2623,7 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
         const named = next();
         if (named.kind !== 'word') return refuse(`after ${word} comes its name, found ${show(named)}`, named.pos);
         const cls = named.text;
+        if (TYPE_NAMES.has(cls)) refuse(`${word} ${cls}: ${cls} is a type's name (D366), and my ${cls} $x; would then be the ${word}'s to perl and the type's here (T946); choose another name`, named.pos);
         inClassNamed = cls;
         let isa: Attribute | undefined;
         let repr: Attribute | undefined;
@@ -2605,10 +2662,11 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
             inList = false;
             let params: Param[] = [];
             let bare = false;
+            let returns: TypeAnn | undefined;
             if (how !== 'adjust') {
                 notImported(how === 'classsub' ? 'sub' : 'method', word);
                 const open = peek();
-                bare = open.kind === '{';
+                bare = open.kind === '{' || bareReturns();
                 const said = how === 'classsub' ? 'sub' : 'method';
                 if (open.kind === ';' && how === 'method' && isRole) {
                     // A role's required method (step 17b): its name and
@@ -2619,13 +2677,14 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
                 }
                 if (open.kind === ';') refuse(how === 'classsub' ? `sub ${word.text}; with no block: a declaration of a sub is not in the language` : `method ${word.text}; with no block: perl takes it, and dies when it is called (T419); a role's required method is written in a role (17b)`, open.pos);
                 if (open.kind === ':' && tokens[i + 1]?.kind === 'word' && tokens[i + 1]!.text === 'export') refuse(`:export on a ${said} of a ${isRole ? 'role' : 'class'}: an export is a sub of a module's package, and in a class perl makes it a method as well (D350)`, open.pos);
-                if (open.kind !== '{' && open.kind !== '(') refuse(`after ${said} ${word.text} comes its signature or its block, found ${show(open)}: an attribute is not in the language`, open.pos);
+                if (open.kind !== '{' && open.kind !== '(' && !bareReturns()) refuse(`after ${said} ${word.text} comes its signature or its block, found ${show(open)}: an attribute is not in the language`, open.pos);
                 params = signature();
+                returns = returnsOf();
             }
             if (peek().kind !== '{') unexpected(peek(), how === 'adjust' ? "'{' after ADJUST" : "'{' after the signature");
             const block_ = block();
             ({ inSub, blocks, inList } = outer);
-            return { kind: 'sub', name: how === 'adjust' ? 'ADJUST' : word.text, params, body: block_, pos: at.pos, named: word.pos, end: tokens[i - 1]!.pos, method: bare && how !== 'classsub' ? { cls, how, bare } : { cls, how } };
+            return { kind: 'sub', name: how === 'adjust' ? 'ADJUST' : word.text, params, body: block_, pos: at.pos, named: word.pos, end: tokens[i - 1]!.pos, method: bare && how !== 'classsub' ? { cls, how, bare } : { cls, how }, ...(returns ? { returns } : {}) };
         };
         while (peek().kind !== '}' && peek().kind !== 'eof') {
             const t = peek();
@@ -2693,12 +2752,13 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
     // `field VARIABLE ATTRIBUTES = DEFAULT;`, the word next (step 17a).
     const fieldDeclaration = (cls: string): Field => {
         const head = next();
+        const type = typeBefore('field');
         const v = next();
         if (v.kind !== 'var' && v.kind !== 'array' && v.kind !== 'hash') return refuse(`after field comes a variable, $x, @a or %h, found ${show(v)}`, v.pos);
         if (v.name === '' ) return refuse('a field has a name', v.pos);
         if (v.kind === 'var') own(v);
         if (v.name === 'self') refuse(`field ${v.text}: perl hides the object behind it, in silence (D178, T430); choose another name`, v.pos);
-        const variable = v.kind === 'var' ? { kind: 'my' as const, name: v.name, pos: v.pos } : v.kind === 'hash' ? { kind: 'myarray' as const, name: v.name, hash: true as const, pos: v.pos } : { kind: 'myarray' as const, name: v.name, pos: v.pos };
+        const variable = v.kind === 'var' ? { kind: 'my' as const, name: v.name, pos: v.pos, ...(type ? { type } : {}) } : v.kind === 'hash' ? { kind: 'myarray' as const, name: v.name, hash: true as const, pos: v.pos } : { kind: 'myarray' as const, name: v.name, pos: v.pos };
         let param: Attribute | undefined;
         let reader: Attribute | undefined;
         let writer: Attribute | undefined;
@@ -2789,5 +2849,5 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
         // A package's block is its mark, and then its subs.
         if (s.kind === 'package' && s.subs) body.push(...s.subs);
     }
-    return { kind: 'program', body, end: peek().pos };
+    return { kind: 'program', body, end: peek().pos, ...(erased.length ? { erased } : {}) };
 };

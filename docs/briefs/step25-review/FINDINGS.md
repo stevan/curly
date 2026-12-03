@@ -1,6 +1,6 @@
 # The adversarial review of step 25's proposal (2026-12-03)
 
-Two readers who did not write the proposal (`PLAN.md`, "25: the
+Two readers who did not write the proposal (`PLAN-ARCHIVE.md`, "25: the
 proposal"), each given it, perl 5.42 and the compiler as it stands, and
 neither given the other's findings or the proposer's reasoning. Nothing
 of step 25 was built, so each attacked the text: `erasure/` asked for a

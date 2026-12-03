@@ -1,0 +1,3 @@
+before
+fault: type: $n is Int, and was given a Str at t/9310-types-fault-any-into-int.pl line 6.
+exit: 1

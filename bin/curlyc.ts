@@ -16,9 +16,11 @@ import { compose } from '../compiler/src/compose.ts';
 import { resolve } from '../compiler/src/resolver.ts';
 import { generate } from '../compiler/src/codegen.ts';
 import { CompileError } from '../compiler/src/errors.ts';
+import { erase } from '../compiler/src/erase.ts';
+import { typecheck } from '../compiler/src/types.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const usage = () => { console.error('usage: curlyc [-I dir]... -o out file.pl'); process.exit(2); };
+const usage = () => { console.error('usage: curlyc [-I dir]... -o out file.pl\n       curlyc --erase [--module Name] file'); process.exit(2); };
 
 // `-I DIR` or `-IDIR`, any number of times (step 18a, D344): where the
 // program's own modules are, as perl's -I says it.
@@ -32,6 +34,25 @@ const args: string[] = [];
         else if (a.startsWith('-I')) incs.push(a.slice(2));
         else args.push(a);
     }
+}
+// `--erase FILE` (step 25a, D365): the file with its annotations made
+// blanks, on stdout, and nothing compiled. A module's file is read as the
+// module it is: `--module Geo::Point`.
+if (args[0] === '--erase') {
+    const named = args[1] === '--module' ? args[2] : undefined;
+    const file = named === undefined ? args[1] : args[3];
+    if (file === undefined || args.length !== (named === undefined ? 2 : 4)) usage();
+    let source: Buffer;
+    try { source = readFileSync(file!); }
+    catch (e) { console.error(`curlyc: can't read ${file}: ${(e as Error).message}`); process.exit(2); }
+    const whole = source.toString('utf8');
+    try {
+        process.stdout.write(erase(whole, parse(lex(whole), file, named).erased ?? []));
+    } catch (e) {
+        if (e instanceof CompileError) { console.error(`${file}:${e.line}:${e.col}: ${e.message}`); process.exit(1); }
+        throw e;
+    }
+    process.exit(0);
 }
 const at = args.indexOf('-o');
 if (at < 0 || args.length !== 3) usage();
@@ -91,7 +112,8 @@ try {
     // The passes in D29's order: names, then the rules, then the C.
     const names = resolve(program);
     check(program, names);
-    c = generate(program, names, src);
+    // The types (step 25a): what is refused, and what the C tests.
+    c = generate(program, typecheck(program, names), src);
 } catch (e) {
     try { rmSync(out, { force: true }); } catch { /* not a file of ours to remove */ }
     if (e instanceof CompileError) {

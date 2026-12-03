@@ -1,0 +1,2 @@
+t/9303-types-ref-return-alone.pl:5:5: return; in f, which returns Int: it gives undef where one value is wanted and nothing where a list is (T951); a sub with returns gives one value, return undef; in a Maybe
+exit: 1

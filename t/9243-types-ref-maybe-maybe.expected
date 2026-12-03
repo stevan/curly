@@ -1,0 +1,2 @@
+t/9243-types-ref-maybe-maybe.pl:4:10: Maybe[Maybe[...]]: one Maybe says a value may be undef (D366)
+exit: 1

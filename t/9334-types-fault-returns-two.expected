@@ -1,0 +1,3 @@
+before
+fault: type: one returns Int, one value, and gave back 2 at t/9334-types-fault-returns-two.pl line 6.
+exit: 1

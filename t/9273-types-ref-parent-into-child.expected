@@ -1,0 +1,2 @@
+t/9273-types-ref-parent-into-child.pl:7:10: $b1 is B, and this is an A (D368)
+exit: 1

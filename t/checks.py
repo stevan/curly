@@ -160,6 +160,73 @@ def importer_flags(path):
             pass
     return []
 
+# Step 25a (D365, D371): a file with type annotations is not Perl until it
+# is erased, and perl referees it through the erasure, `curlyc --erase`.
+# TYPED is this file's own reading of where an annotation stands, a type
+# before a variable after `my`, `field`, a bracket or a comma, and
+# `returns` and a type: it chooses the files to erase, and the `erasure`
+# check holds it and the parser to each other over every file there is.
+TYPE = r'[A-Z]\w*(?:::\w+)*(?:\[[A-Z]\w*(?:::\w+)*\])?'
+TYPED = re.compile(r'\b(?:my|field)\s+' + TYPE + r'\s+\$|[(,]\s*' + TYPE + r'\s+\$|\breturns\s+' + TYPE + r'\s*\{')
+ERASED = {}
+
+def module_name(path, inc):
+    return os.path.relpath(path, inc)[:-len('.pm')].replace(os.sep, '::')
+
+def erased(path, module=None):
+    """A file with its annotations made blanks, as `curlyc --erase` writes
+    it; None for a file that has none, or that the compiler does not read
+    (a refusal is the test's own business)."""
+    key = os.path.abspath(path)
+    if key not in ERASED:
+        ERASED[key] = None
+        try:
+            text = open(path, encoding='utf-8').read()
+        except (OSError, UnicodeDecodeError):
+            return None
+        if TYPED.search(text):
+            r = subprocess.run(['node', os.path.join(ROOT, 'bin', 'curlyc.ts'), '--erase', *(['--module', module] if module else []), path], capture_output=True)
+            if r.returncode == 0 and r.stdout != text.encode():
+                ERASED[key] = r.stdout
+    return ERASED[key]
+
+def erased_modules(path):
+    """(file, erasure) for each annotated module of a test."""
+    return [(f, e) for d in inc_dirs(path) for at, _, fs in os.walk(d) for f in (os.path.join(at, n) for n in fs if n.endswith('.pm'))
+            for e in [erased(f, module_name(f, d))] if e is not None]
+
+def annotated(path):
+    return erased(path) is not None or bool(erased_modules(path))
+
+def erasure_problem(path, module=None):
+    """Why a file's erasure is not the file with its annotations made
+    blanks, or None (D371's first check, and this file's own: the compiler
+    writes the erasure, so nothing of the compiler's is asked here). The two
+    are as long as each other, differ only where the erasure is blank, and
+    each run of what was blanked is a type or the word `returns`."""
+    e = erased(path, module)
+    if e is None:
+        return None
+    src, out = open(path, encoding='utf-8').read(), e.decode('utf-8')
+    if len(src) != len(out):
+        return f'{path}: its erasure is {len(out)} characters long and the file {len(src)}: erased, every line and column is where it was (D365)'
+    k = 0
+    while k < len(src):
+        if src[k] == out[k]:
+            k += 1
+            continue
+        end = k
+        while end < len(src) and src[end] != out[end]:
+            end += 1
+        run = src[k:end]
+        if out[k:end].strip(' ') or '\n' in run:
+            return f'{path}: its erasure changes {run!r} to {out[k:end]!r}, which is not blanks'
+        if not all(re.fullmatch(TYPE + '|returns', word) for word in run.split()):
+            line = src.count('\n', 0, k) + 1
+            return f'{path}:{line}: its erasure blanks {run!r}, which is no type and not `returns` (D371)'
+        k = end
+    return None
+
 # Eight seeds of the full 256 bits. PERL_HASH_SEED=1 to 8 look like eight
 # and are nearly one: a short seed sets the first byte and leaves the rest
 # zero, and the part of perl's hash function that short keys go through
@@ -346,7 +413,7 @@ class Runaway(Exception):
 import contextlib
 
 @contextlib.contextmanager
-def run_dir(path, hdr):
+def run_dir(path, hdr, erase=True):
     """The directory one run of a test is in (step 21b, D282): its own,
     empty but for the files the test's `# file:` headers name, and for the
     test's source at the path it has in the repository, so that perl,
@@ -359,12 +426,21 @@ def run_dir(path, hdr):
         if not os.path.isabs(path) and os.path.exists(path):
             os.makedirs(os.path.join(d, os.path.dirname(path)), exist_ok=True)
             shutil.copyfile(path, os.path.join(d, path))
+            # (Step 25a: what perl is given of an annotated file is its
+            # erasure, at the file's own path, so that every message names
+            # the file and its lines.)
+            if erase and erased(path) is not None:
+                open(os.path.join(d, path), 'wb').write(erased(path))
         # (Its modules' directories too, at the paths the test names them
         # by, so that perl spells each module's file as the compiler does:
         # step 18a.)
         for inc in words(hdr.get('inc', '')):
             if not os.path.isabs(inc) and os.path.isdir(inc):
                 shutil.copytree(inc, os.path.join(d, inc), dirs_exist_ok=True)
+        if erase:
+            for f, e in erased_modules(path):
+                if not os.path.isabs(f):
+                    open(os.path.join(d, f), 'wb').write(e)
         for name, text in hdr.get('files', {}).items():
             open(os.path.join(d, name), 'wb').write(printf_b(text))
         yield d
@@ -393,14 +469,14 @@ def run_capped(argv, env, stdin, limit, cwd=None):
         err.seek(0)
         return subprocess.CompletedProcess(argv, r.returncode, out.read(), err.read())
 
-def run_perl(flags, path, hdr, seed, limit):
+def run_perl(flags, path, hdr, seed, limit, erase=True):
     """perl on a test, by the path the compiler is given, in a directory
     of the run's own (D282), with the test's stdin, arguments, environment
     and files and nothing else of this process's. None if it didn't end
     in time."""
     env = {**program_environment(hdr), 'PERL_HASH_SEED': str(seed)}
     perl = shutil_which(oracle_for(path))
-    with run_dir(path, hdr) as d:
+    with run_dir(path, hdr, erase) as d:
         if not has_repr(path):
             return run_capped([perl, *flags, *importer_flags(path), *inc_flags(path), path, *words(hdr.get('args', ''))], env, printf_b(hdr.get('stdin', '')), limit, cwd=d)
         # (D338: translated, by perl 5.42, outside the run's directory so
@@ -833,6 +909,48 @@ def program_stdout(path, hdr, errors=False):
     cut = r.stderr.rfind(b'fault: ')
     return (None, r.stdout, r.stderr[:cut] if cut >= 0 else r.stderr) if errors else (None, r.stdout)
 
+def compiled_run(path, hdr, of_erasure):
+    """(problem, (stdout, stderr, status)) of a test compiled and run; with
+    `of_erasure`, of its erasure, compiled in a directory where the erased
+    files stand at the test's own paths, so that a message names the same
+    file either way (step 25a)."""
+    os.makedirs('build/oracle', exist_ok=True)
+    binary = os.path.abspath('build/oracle/' + os.path.basename(path)[:-len(EXT)] + ('.erased' if of_erasure else '.typed'))
+    with run_dir(path, hdr, erase=of_erasure) as d:
+        c = subprocess.run(['node', os.path.abspath('bin/curlyc.ts'), *inc_flags(path), '-o', binary, path], capture_output=True, cwd=d)
+    if c.returncode != 0:
+        return f'{"its erasure" if of_erasure else "it"} does not compile: {clip(c.stderr)}', None
+    with run_dir(path, hdr) as d:
+        r = run_capped([binary, *words(hdr.get('args', ''))], program_environment(hdr), printf_b(hdr.get('stdin', '')), int(os.environ.get('TIMEOUT', '60')), cwd=d)
+    for f in (binary, binary + '.c'):
+        if os.path.exists(f):
+            os.remove(f)
+    if r is None:
+        return 'the compiled program did not finish', None
+    return None, (r.stdout, r.stderr, r.returncode)
+
+def erasure_agrees(path, hdr, limit):
+    """D371's third and fifth checks, of an annotated test that does not
+    stop on a type: the compiler compiles the erasure too, and it prints
+    what the annotated program prints (a type refuses or faults, and does
+    nothing else); and where perl takes the file unerased, its only types
+    being classes', perl prints of it what it prints of the erasure."""
+    problem, typed = compiled_run(path, hdr, False)
+    if problem is None:
+        problem, plain = compiled_run(path, hdr, True)
+    if problem:
+        return problem
+    if typed != plain:
+        return f'the program and its erasure, compiled, differ: a type refuses or faults and does nothing else (D365); annotated {clip(typed[0] + typed[1])!r}, erased {clip(plain[0] + plain[1])!r}'
+    # (Only that perl ended with 0 is read of the unerased file: it has
+    # died of a signal on one, T945.)
+    unerased = run_perl(['-c'], path, hdr, SEEDS[0], limit, erase=False)
+    if unerased is not None and unerased.returncode == 0 and not inc_dirs(path):
+        a, b = run_perl([], path, hdr, SEEDS[0], limit, erase=False), run_perl([], path, hdr, SEEDS[0], limit)
+        if a is None or b is None or (a.stdout, a.stderr, a.returncode) != (b.stdout, b.stderr, b.returncode):
+            return f'perl takes the file unerased, and prints of it what it does not print of its erasure (D371); unerased {clip(a.stdout + a.stderr) if a else None!r}'
+    return None
+
 def oracle_one(path, write=False):
     """What is wrong with one test, as a list; empty if nothing is."""
     hdr, problems = headers_and_problems(path)
@@ -875,6 +993,11 @@ def oracle_kind(path, hdr, write):
     shown = hash_order_shown(path)
     if shown:
         return [f'{s}: perl\'s order is its own, and a test can\'t show it (D10, D14)' for s in shown]
+    # Step 25a (D371): perl is given an annotated test's erasure, which the
+    # compiler writes; so the erasure is held to the file here first.
+    wrong = [p for p in [erasure_problem(path)] + [erasure_problem(f, module_name(f, d)) for d in inc_dirs(path) for f in module_files(path) if f.endswith('.pm') and f.startswith(d + os.sep)] if p]
+    if wrong:
+        return wrong
 
     if kind in ('same', 'dies', 'warns'):
         problem = perl_compiles(path, hdr, limit, silent=True)
@@ -889,6 +1012,10 @@ def oracle_kind(path, hdr, write):
             return []
         if says != expected:
             return [f'the .expected differs from perl, which gives: {clip(says)!r}']
+        if annotated(path):
+            problem = erasure_agrees(path, hdr, limit)
+            if problem:
+                return [problem]
         return []
 
     # fault. perl compiles it in silence too: D10 asks only that perl
@@ -1305,6 +1432,41 @@ def check_referee():
         return []
     return [f'referee: {l}' for l in r.stdout.splitlines() if l.startswith('FAIL')] or [f'referee: check.sh exited {r.returncode}: {r.stderr.strip()[:300]}']
 
+def check_erasure():
+    """D371's fourth check, over every Perl file of the tree: the parser
+    finds an annotation in a file exactly when this file's own reading
+    (TYPED) does, so no program written before the types is taken for an
+    annotated one, and none is erased that the oracle would not erase; and
+    `curlyc --erase` gives back a file with no annotation byte for byte."""
+    files = sorted(set(golden_tests() + glob.glob('bench/*.pl') + glob.glob('t/census/**/*.pl', recursive=True) + glob.glob('t/checks/*.pl')
+                       + glob.glob('docs/briefs/**/*.pl', recursive=True)))
+    modules = sorted(glob.glob('t/*.lib/**/*.pm', recursive=True) + glob.glob('examples/**/*.pm', recursive=True))
+    lines = files + [f + '\t' + module_name(f, f[:f.index('.lib') + 4] if '.lib' in f else os.path.dirname(f)) for f in modules]
+    r = subprocess.run(['node', 't/harness/annotated.ts'], input='\n'.join(lines) + '\n', capture_output=True, text=True)
+    if r.returncode != 0:
+        return [f't/harness/annotated.ts: {clip(r.stderr.encode())}']
+    bad, typed, plain = [], 0, None
+    for line in r.stdout.splitlines():
+        path, found = line.split('\t')
+        try:
+            text = open(path, encoding='utf-8').read()
+        except UnicodeDecodeError:
+            continue
+        mine = TYPED.search(text) is not None
+        if found == 'refused':
+            continue
+        if (found != '0') != mine:
+            bad.append(f'{path}: the parser finds {found} tokens of annotation, and t/checks.py\'s own reading finds {"one" if mine else "none"}: the two agree on which files are annotated (D371)')
+        typed += found != '0'
+        if found == '0' and plain is None:
+            plain = path
+    if plain is not None:
+        e = subprocess.run(['node', 'bin/curlyc.ts', '--erase', plain], capture_output=True)
+        if e.stdout != open(plain, 'rb').read():
+            bad.append(f'{plain}: curlyc --erase changes a file with no annotation')
+    print(f'erasure: {len(lines)} files read by the parser and by t/checks.py, {typed} annotated')
+    return bad
+
 def main(argv):
     os.chdir(ROOT)
     # One runtime for every program the checks compile, built by the
@@ -1344,8 +1506,10 @@ def main_(argv):
         bad = check_steps()
     elif what == 'referee':
         bad = check_referee()
+    elif what == 'erasure':
+        bad = check_erasure()
     elif what == 'all':
-        bad = check_models() + check_tests() + check_referee() + check_oracle() + check_census() + check_differences() + check_grey_bench() + check_steps()
+        bad = check_models() + check_tests() + check_referee() + check_erasure() + check_oracle() + check_census() + check_differences() + check_grey_bench() + check_steps()
     else:
         sys.exit(__doc__)
     for b in bad:

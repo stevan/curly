@@ -1,0 +1,2 @@
+t/9254-types-ref-over-lines.pl:4:4: the type Maybe[...] over more than one line: a type is written on one line, so that erased it leaves every line where it was (D365, T944)
+exit: 1

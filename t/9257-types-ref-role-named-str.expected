@@ -1,0 +1,2 @@
+t/9257-types-ref-role-named-str.pl:5:6: role Str: Str is a type's name (D366), and my Str $x; would then be the role's to perl and the type's here (T946); choose another name
+exit: 1

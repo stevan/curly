@@ -1,0 +1,2 @@
+t/9262-types-ref-undef-assigned.pl:4:11: $n is Int, and this is undef (D368)
+exit: 1

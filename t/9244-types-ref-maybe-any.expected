@@ -1,0 +1,2 @@
+t/9244-types-ref-maybe-any.pl:4:4: Maybe[Any]: Any holds undef already (D366)
+exit: 1

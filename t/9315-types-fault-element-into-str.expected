@@ -1,0 +1,3 @@
+1
+fault: type: $t is Str, and was given an ArrayRef at t/9315-types-fault-element-into-str.pl line 7.
+exit: 1

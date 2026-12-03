@@ -1,0 +1,3 @@
+before
+fault: type: the field $n of Counter is Int, and was given a Num at t/9329-types-fault-field-default.pl line 7.
+exit: 1

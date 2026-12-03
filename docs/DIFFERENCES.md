@@ -379,6 +379,8 @@ someone.
 | `sprintf("%s-%s", "a")`: a missing value printed as nothing, a value too many dropped | A fault, both ways | habit | rarely | printing | D126 |
 | `state $n = 0;`, `my sub f { }` | Not built yet: a closure over a `my` says the first, a sub with no name in a `my` the second | idiom | rarely | subs | D160 |
 | `x{,3}`, `x{ 2 }`, a brace in a pattern that is no quantifier's | Refused: `x{0,3}`, `x{2}`, `\{` | habit | rarely | strings | D236 |
+| `my Dog $spot;`, `my Dog $spot = $anything;`, `my Dog ($a, $b);`: perl's own typed lexical, which holds the variable to nothing | It is a type here: refused with no value (`my Maybe[Dog] $spot;` holds undef), a fault when what it is given is no `Dog`, and the list written `my (Dog $a, Dog $b)` (a guess at how often: no census program has one) | habit | rarely | objects, variables | D365, D368, D369 |
+| A class, a role or a package named `Int`, `Num`, `Str`, `Bool`, `Any`, `Maybe`, `ArrayRef`, `HashRef` or `CodeRef` | Refused: each is a type's name (a guess: `Str` and `Maybe` are the likely ones) | accident | rarely | objects | D366 |
 
 ## 4. Accidents
 
@@ -589,15 +591,10 @@ full when its step is, and its rows join the sections above then.
 - **Strings, the rest** (D120): 16a to 16d (D121 to D131, D254 to
   D258) are built, and their rows are in the sections above; `printf`
   to a handle came with step 21a (D218).
-- **Types, 25a** (D365, D366, D367, D368, D369, D370, D371, D372):
-  annotations a program need not have, checked and erased, so most
-  of it is nothing a Perl programmer loses. What one would notice,
-  each a row here when it is built: `my Dog $spot;`, which perl has,
-  is refused without an initialiser, faults when what it is given is
-  no `Dog`, and is refused in perl's list form, `my Dog ($a, $b)`;
-  and a class, a role or a package may not be named `Int`, `Num`,
-  `Str`, `Bool`, `Any`, `Maybe`, `ArrayRef`, `HashRef` or `CodeRef`.
-  Rare, by guess.
+- **Types, the rest** (D372): what is in a container (25b), method
+  calls and a sub's own type (25c), and narrowing by flow (25d). 25a,
+  types on scalars, parameters, returns and fields, is built: nothing
+  a program with no annotation notices but the two rows of section 3.
 - **Numbers and time, 22d** (D200): `localtime`, `gmtime`, `sleep`,
   `times`, `use integer`, `ceil` and `floor`. 22a to 22c are built.
 - **Objects, the rest** (step 17; D19). 17a is built, and its rows
@@ -664,7 +661,7 @@ D1, D3, D4, D6, D7, D8, D9, D10, D11, D25, D28, D29, D30, D31, D32,
 D64, D71, D86, D90, D94, D96, D97, D98, D106, D140, D141, D149, D161, D164,
 D186, D170, D210, D220, D223, D282, D225, D226, D235, D237, D238, D241, D242,
 D324, D325, D326, D327, D328, D329, D332, D334, D335, D336, D337,
-D338, D339, D340, D342, D343.
+D338, D339, D340, D342, D343, D367, D370, D371, D373.
 
 ## What this leaves out
 

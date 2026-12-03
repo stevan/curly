@@ -1,0 +1,2 @@
+fault: type: $y is Int, and was given undef at t/9320-types-fault-list-swap-short.pl line 7.
+exit: 1

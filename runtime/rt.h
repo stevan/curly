@@ -246,6 +246,9 @@ typedef struct rt_ctx {
     // A fourth, for the tests alone (D240): the matcher without what it
     // remembers, its runs and its skips, to hold the matcher with them to.
     uint64_t re_plain;      // CURLY_RE_PLAIN
+    // Step 25a (D368): every typed place tested as the program runs, the
+    // ones the checker proved too, whose failing is then the compiler's.
+    uint64_t type_all;      // CURLY_TYPE_CHECK_ALL
     // What the collector has reached and not yet walked (step 13a): a
     // container holds references to others, a chain of them may be as
     // long as memory allows, and C's stack is not used for it. Kept
@@ -740,6 +743,11 @@ void rt_new_args(rt_ctx *cx, const char *cls, int64_t argc, rt_value **argv, rt_
 // own; then the generated constructor runs each `ADJUST`.
 enum { RT_REPR_SCALAR = 1, RT_REPR_ARRAY = 2, RT_REPR_HASH = 3, RT_REPR_CODE = 4 };
 void rt_repr_new(rt_ctx *cx, rt_value *place, rt_value cls, int64_t kind, int64_t argc, rt_value **argv, rt_value *flat);
+
+// Step 25a (runtime/type.c): a typed place held to its type, and what a
+// sub with `returns` gives back.
+void rt_type_test(rt_ctx *cx, rt_value v, uint32_t mask, rt_value cls, int how, const char *shown, const char *what, int proven);
+void rt_type_returned(rt_ctx *cx, int want, rt_value r, uint32_t mask, rt_value cls, int how, const char *shown, const char *what);
 
 // A fault (D13): stdout as far as it got, then
 // `fault: WHAT at FILE line N.` on stderr, and exit 1. Never returns, and

@@ -1,0 +1,3 @@
+undef
+fault: type: $a2 is Maybe[A], and was given a Str at t/9343-types-fault-maybe-class.pl line 9.
+exit: 1

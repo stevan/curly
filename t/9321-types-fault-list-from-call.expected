@@ -1,0 +1,2 @@
+fault: type: $b1 is Int, and was given a Str at t/9321-types-fault-list-from-call.pl line 5.
+exit: 1

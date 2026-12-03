@@ -3418,7 +3418,7 @@ and the same on an anonymous sub. It is perl's own place for a type
 sigil or a brace, so a word there is a type and the parser guesses
 nothing; every form but `my CLASS $x` and `for my CLASS $x` of a class
 that exists dies as perl compiles it, and those two mean the same
-(`PLAN.md`, "25: the proposal", the table, each row run). **Erasure is
+(`PLAN-ARCHIVE.md`, "25: the proposal", the table, each row run). **Erasure is
 deletion**: `curlyc --erase` makes each character of an annotation a
 blank, but a newline, which it keeps (T944); a type has no comment in
 it; a class's name is erased as any type is (T945). Two rules stand
@@ -3565,6 +3565,54 @@ annotation promises nothing; proposed after 25a, with numbers.
 what it overrides, a role's required method with types, a type for a
 sub. **25d**: narrowing by flow (D369). Each is proposed when its
 turn comes. Building 25a waits for Stevan's word.
+
+**D373. 25a as built: what D365 to D372 left to the build.** *(The
+builder's choices, under Stevan's "go ahead and build 25a", 2026-12-03;
+his to overturn. Each is the simpler of what the decisions allowed.)*
+(1) **What a sub with `returns` gives back is tested in one place, as
+it leaves**, the C's one way out of the sub, for every `return`, a last
+expression and the end alike, and counted there: so `return helper($x);`
+hands the caller's context on as it always did (rule 2 of D365), and is
+a fault only when what came back is not one value of the type. A call
+for nothing is asked nothing. Only a list written out, an array or a
+slice is refused as it compiles; `return $s =~ /x/;` is left to run,
+and faults where a list is wanted of it. (2) **A typed variable of the
+file read in a named sub reads as `Any`** (D369's "tested there"): the
+test is where the value next enters a typed place, which is all "typed"
+means of a value. A variable of a named sub's own, read in a sub with
+no name inside it, keeps its type. (3) **A `Num` into a `Maybe[Int]` is
+tested**, as into an `Int`. (4) **A call's arguments are held to the
+sub's types where the call is written** when the sub is called by name
+and each argument up to it is one plain value (a literal, a variable,
+an operator's result): `f("three")` of `sub f(Int $x)` is refused. Any
+other call is left to the sub, which tests every time (D368, T952). (5)
+**`my Any $x` is a variable with no type**, checked that it is written
+rightly and then left alone; `returns Any` still holds a sub to one
+value. (6) **A type is written on one line**, which is how no comment
+is inside one (D365); `returns` and its type may be lines apart, each
+token blanked where it stands. (7) **`open` into a typed variable is
+refused**: a handle has no type's name (D366), and the checker knows
+one when it sees it. (8) **The faults' words**: `type: $n is Int, and
+was given a Str`, the place and its type and what came, `the parameter
+$n of f` and `the field $n of Point` for those; `type: f returns Int,
+and gave back a Str`, or `gave back nothing`, or `one value, and gave
+back 2`. A parameter's fault names the line of the call, as a wrong
+count of arguments does. (9) **Every test the checker asks for is in
+the C or the compiler stops**: the generator counts them, a typed place
+with no test being one nothing guards. And under `CURLY_TYPE_CHECK_ALL`
+(D368) a test the checker called proven is made too, and its failing is
+`internal:`, exit 2, the compiler's bug: 71 breakages of the step were
+run, and the rows that say more than the runtime does are caught by
+that knob and by nothing else. (10) **The oracle chooses the files to
+erase by its own reading**, a regular expression of where an annotation
+stands, and `t/checks.py erasure` holds that reading and the parser to
+each other over every Perl file of the tree, more than ten thousand: so a
+program written before the types is never taken for an annotated one
+(D365's third rule), and one the parser erases is never handed to perl
+whole. Rejected: refusing `return CALL` in a sub with `returns` (it
+would make a typed method that hands on another's value unwritable);
+testing a parameter at the call alone (T952); a cast (a second
+spelling, when an untyped variable is one already).
 
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**

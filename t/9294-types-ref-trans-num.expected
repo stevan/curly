@@ -1,0 +1,2 @@
+t/9294-types-ref-trans-num.pl:5:7: tr of $q, which is Num: it stores a string there, whatever was there before (T955, D368)
+exit: 1
