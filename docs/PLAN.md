@@ -62,7 +62,7 @@ browser's Steps view.
 | 18b | Foreign functions (D329) | outlined |
 | 18c | Curly modules used from Perl (D343) | outlined |
 | 19 | Regexes: matching | built |
-| 20 | Regexes: `s///`, `split`, `tr`, `qr` | outlined |
+| 20 | Regexes: `s///`, `split`, `tr`, `qr` | proposed |
 | 21a | stdin, `@ARGV`, `%ENV`, `exit` | built |
 | 21b | Files and handles | built |
 | 21c | File tests, `unlink`, `rename`, directories | outlined |
@@ -964,8 +964,383 @@ compiled by the compiler into a program the runtime's matcher runs, a
 backtracking matcher with perl's order of trying. Decides: the subset
 (`SURFACE.md`); `$1` or only returned and named captures; a step limit
 on backtracking, since a regex is the one place a small program can
+run for ever by accident. Traps: T66, T67.
 
-**Step 19 is built** (matching, with the step limit, D225 to D244). Its proposal, review and "as built" accounts are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md). **Step 20 (substitution, `split`, `tr`, `qr`, named captures) is not built and not proposed**; the paragraph above is its outline.
+**Step 19 is built** (matching, with the step limit, D225 to D244). Its proposal, review and "as built" accounts are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md). **Step 20 (substitution, `split`, `tr`) is proposed below, 2026-12-03, and waits for Stevan**; `qr` and named captures are left for a 20d, outlined there.
+
+#### 20, the proposal (2026-12-03)
+
+Drafted at Stevan's request after step 18d, and **not yet reviewed**: a
+large step's proposal is reviewed adversarially before it is built, and
+what that review finds will amend this, as 18a's did. Every statement
+here about perl was run under 5.42.0 on 2026-12-03 and is a row of
+`briefs/claims20.py`, which `claims.py` reads; the traps found writing
+it are T891 to T909 (`TRAPS.md`, "Found proposing step 20"). Each
+question has a recommendation and no answer yet: the decisions get
+their numbers when Stevan gives them.
+
+**What it is for.** It is the largest thing left between a Perl
+programmer's text-handling code and the language. 156 of the census's
+285 refused probes are refused first for it (77 at `s///`, 44 at `tr`,
+28 at `split`, 7 at `qr`), and 19 of the 54 examples wrote helpers where
+`split` would stand (`examples/BENDS.md`, "Not yet: split, regexes"). A
+script that looks in those 156 for the other refusals it can see (a
+loop's variable changed, `our`, `qr`, `/ee`, `$1` outside a replacement,
+`AUTOLOAD`) finds none in 105. Some of the 105 test the order perl reads
+a changed variable in, and D76 will refuse those (T905). That is a
+script's guess; the account will count.
+
+**The size.** The outline says large. The workbench's `MODELS.md` is not
+in this checkout; by the reading earlier steps give it (13a, 16), a step
+that touches every pass of the compiler and the runtime is large for
+this model, and this one does: the lexer gains two quote-like operators,
+the parser three nodes, the resolver `$1` in one place, the checker what
+a place is and two new ways to change one, the generator a loop it
+drives, and the runtime three functions over the matcher. Cut in three
+(Q1), each part is medium or less.
+
+##### The picture
+
+```
+          the matcher, as step 19 built it (runtime/regex.c)
+             re_search(from, notempty): the next match from here
+                                  |
+       +--------------------------+---------------------------+
+   m//g, a list                split                        s///
+   rt_match_list (built)       rt_split: a list of          the generated code drives
+   notempty: after an          fields; notempty: always     it: rt_subst_next, the
+   empty match only            where a search starts        replacement worked out,
+                               (T894)                       rt_subst_add; at the end
+                                                            one store, if anything
+                                                            was replaced (T900)
+
+   tr///: no pattern, no matcher; two lists of characters made a table as
+          the program compiles, and rt_trans walks the string once
+```
+
+**`split` and `s///g` walk a string as a list `/g` does.** `s///g`
+replaces exactly the matches a list `/g` finds (T897). `split` differs
+in one rule: a match of no length is never where a field begins, so each
+search refuses an empty match where it starts and the matcher backtracks
+for a longer one there (T894). The matcher has that rule already
+(`notempty`, T544).
+
+**`s///` is a loop the generated code drives**, since the runtime never
+calls a block (D83). The runtime finds each match; the generated code
+works the replacement out, `$1` to `$9` and `$&` being the match it is
+on; the runtime keeps the pieces; at the end the generated code stores
+the new string in the place, once, and only if something was replaced.
+That is perl's order: the place keeps its old value while the
+replacement runs, a sub the replacement calls sees the old value, and a
+`die` out of the replacement leaves it as it was (T900). And since the
+replacement is code either way, `/e` costs the parser and nothing more
+(Q3).
+
+**`tr` is not a regex.** Its two lists are known as the program compiles
+and become a table, and nothing in them is interpolated (T902).
+
+**What it leaves out**: `qr`, `\Q$x\E` in a pattern, named captures and
+`%+`: the parts that make a pattern while the program runs, or need a new
+kind of value (Q1).
+
+##### The language at step 20
+
+**Substitution.**
+
+- **`PLACE =~ s/PATTERN/REPLACEMENT/FLAGS`**, or the pattern in brackets
+  hard against the `s` and the replacement in brackets after it, blanks
+  and newlines allowed between: `s{a}{b}`, `s{a} {b}`, `s(a)[b]`. No
+  other delimiter (T901, and D227's reasons).
+- **The pattern** is step 19's: its subset and refusals, `/i` ASCII's
+  (D230), the step limit (D232, D244), the matcher's memory under the cap
+  (D243), and the empty pattern refused (T66). **The flags** are `g i m s
+  x`, and `r` and `e`.
+- **The place** (Q4) is a scalar variable, an element (by name, or
+  through a chain of references), the scalar through a reference (`$$r`,
+  `$r->$*`), or one of those assigned in brackets: `(my $t = $s) =~
+  s/^\s+//;`, `($line = $raw) =~ s/#.*//;`. Its value is made a string as
+  `=~` makes one now: undef, a reference and a whole Num from 10^15 fault
+  there (D48, D112, D36). Under `/r` the left side is any one value, and
+  nothing is changed.
+- **The replacement** is a double-quoted string by the rules a string
+  has (11a, D111, D256: variables, elements, slices, `\n`, `\U...\E`,
+  `\u`), and in it **`$1` to `$9`, `${1}` to `${9}` and `$&`** are the
+  groups of the match being replaced and the whole of it (Q2). A group
+  that took no part is undef, and undef in a string faults (T898). `$N`
+  past the pattern's groups, `$10` and up, and `\1` are refused (T898).
+- **`/e`** (Q3): the replacement is one expression, worked out where one
+  value is wanted and made a string as `.` makes one, with `$1` and its
+  kin in it as in a string. It may call subs, and may read the place,
+  which still holds its old value (T900). It may not hold a match, a
+  substitution, a `split` or a `tr` of its own (T899), nor change the
+  place or what the place names, itself or through a sub it calls (D76,
+  T900). `/ee` stays cut: it is a string `eval` (D20).
+- **What it is worth**: the number of substitutions, an Int, or false
+  (D47) when there were none; where a list is wanted, that one value in a
+  list (T896). Under `/r` the new string, made whether or not anything
+  matched. It is an expression, like an assignment (Q5): `if ($s =~
+  s/^-//) { ... }`, `my $n = ($s =~ s/,/;/g);`, `while ($s =~ s/  / /)
+  { }`.
+- **`/g`**: every match, left to right, the ones a list `/g` finds
+  (T897); one `s///g` is one operation for the step limit.
+- **The store** is one, after the last match, only when something was
+  replaced, and it is a store like any other: to an element of an array
+  or a hash that a `foreach` is over, D80's fault (T906); to a loop's own
+  variable or `$_`, refused (D17).
+
+**`split`.**
+
+- **`split /PATTERN/FLAGS, EXPR, LIMIT`** and **`split /PATTERN/FLAGS,
+  EXPR`**, in brackets or without. `split /PATTERN/` splits `$_`, and
+  `split` alone is `split ' ', $_`, where a `for`, a `map` or a `grep`
+  gives `$_` (D330).
+- **The pattern** is `/.../` or `m` and a bracket (D227), with step 19's
+  subset and the flags `i m s x`. `//` splits between characters, and is
+  not the last pattern to match as it would be after `=~`: perl's `split`
+  reads it so. Or a string literal (Q6): **one space**, however written,
+  is awk's way (T893); a string none of whose characters means anything
+  in a pattern (`split ","`, `split "::"`, `split "\t"`) is that pattern.
+  A string with one that does (`split "."`, `split "|"`, `split "\\."`)
+  is refused: perl takes it for a pattern, so that `split "."` gives no
+  fields at all (E24-split-dot).
+- **The fields** are perl's: an empty first field when the string begins
+  with a separator of some length, and none when the match there is of no
+  length (T895); never a match of no length where a field begins (T894);
+  each group's capture between two fields, undef for a group that took no
+  part; and the pattern `^` alone matched as under `/m` (T892).
+- **The limit** is an Int (Q7). Above 0, at most that many fields, and
+  trailing empty ones stay; below 0 they stay with no bound; at 0, or with
+  none, **trailing empty fields go, and any undef among them** (T895). A
+  limit that is not an Int is a fault, where perl takes `"2.7"` and `2.7`
+  for 2 in silence (T908).
+- **Assigned to a list of scalars** (variables, elements, `undef`), with
+  no array or hash among them, a `split` with no limit or 0 is given one
+  more than the number of scalars, as perl gives it (T891), worked out as
+  the program compiles.
+- **What it is worth** where one value is wanted: how many fields,
+  perl's answer, as `map` and `grep` are a count there (D84).
+- The string is made a string as `=~` makes one; the empty string gives
+  no fields, whatever the limit.
+
+**`tr`.**
+
+- **`PLACE =~ tr/SEARCH/REPLACEMENT/FLAGS`**, and `y` the same, with
+  `s///`'s delimiters. The flags are `c d s r`.
+- **The lists**: characters; a range `a-z`, upward (T907); the escapes a
+  double-quoted string has (D43), and a backslash before `-`, `\` or the
+  delimiter; a `-` first or last is itself (T907). Nothing is
+  interpolated: an unescaped `$` or `@` is refused (T902), and so is an
+  escape perl does not know there (`\d`, T902).
+- **What it does** is perl's: each character of SEARCH becomes the one
+  at its place in REPLACEMENT, the last repeated when the replacement is
+  shorter; an empty replacement is the search list again; a character
+  given twice takes its first place; `/d` deletes those past the
+  replacement's end; `/s` makes a run of one character that came out of
+  the table one character; `/c` is every character not in SEARCH (T903,
+  T907).
+- **Refused**: a replacement longer than the search list, and `/d` with
+  a replacement as long (perl warns of each, T907); under `/c`, a
+  replacement of more than one character (T903, Q8).
+- **What it is worth**: how many characters it found, an Int, 0 when
+  none, not false as `s///` is (T896). Under `/r`, the new string.
+- **The place** is `s///`'s, but for a count, `tr` with an empty
+  replacement and neither `/d` nor `/s`, which changes nothing and reads
+  any value (T904): `my $commas = ($line =~ tr/,//);`.
+
+**`$_`.** `s/a/b/` and `tr/a//` alone are of `$_` (D330), and `$_` is
+read-only (D17), as a loop's own variable is. So only `/r` and a count
+stand there: `@lines = map { s/^\s+//r } @lines;`. `s/^\s+// for
+@lines;` is refused, as `$_ *= 2 for @a;` is (Q10).
+
+##### What is refused, and what faults
+
+Refused, each with a message that names it:
+
+| The program | perl 5.42 | Why |
+|---|---|---|
+| `s'a'$x'`, `s\|a\|b\|`, `s#a#b#`, `tr#a#b#`, `s{a}/b/` | each its own rules; between single quotes nothing is interpolated (T901) | D227's: `/` and the brackets |
+| `$s =~ s//x/` | the last pattern that matched (T66) | D227 |
+| `"abc" =~ s/a/b/`, `f() =~ s/a/b/`, `($s =~ s/a/b/) =~ s/b/c/` | `Can't modify constant item`, `Can't modify substitution` | not a place (Q4); `/r` says it |
+| `substr($s, 0, 1) =~ s/a/b/` | changes `$s` | D254 |
+| `$1` to `$9` and `$&` anywhere but a replacement; `` $` ``, `$'`, `$+`, `%+` anywhere | T554 | D228, Q2 |
+| `$2` with one group, `$10`, `\1`, in a replacement | undef with a warning; `\1 better written as $1` (T898) | Q2 |
+| A match, `s///`, `split` or `tr` in an `/e` replacement; `;` or `my` in one; `/ee` | `$1` changed for the rest of it (T899); several statements, with a warning; a string `eval` | Q3, D20 |
+| An `/e` replacement that can change the place or what it names; a later part of an expression that changes what an earlier part names, `say $x, ($x =~ s/a/b/);` | `qaa` (T900); `b1` (T905) | D76 |
+| `s///` or a changing `tr` on `$_` or a loop's own variable | changes the element | D17, Q10 |
+| `/g` on `split`'s pattern; `split /,/, $s, 2, 3` | `Use of /g modifier is meaningless in split`; does not compile | |
+| `split "."`, `split "\\."`, a string literal with any character a pattern reads; `split $sep, $s` | a pattern (E24-split-dot) | Q6, D229 |
+| `tr/$x/y/`, `tr/@a/b/`, `tr/\d//` | `$` and `x` are characters; `\d` is `d`, with a warning (T902) | Q8 |
+| `tr/z-a//`; `tr/a/xyz/`; `tr/a-c/A-C/d`; `tr/a-z/XY/c` | dies; warns; warns; maps by places in the complement (T903, T907) | Q8 |
+| `qr//`, `\Q$x\E` in a pattern, `(?<name>...)` | | 20d (Q1) |
+
+Faults:
+
+- **A group that took no part, read in a replacement** (T898): undef
+  where a string is wanted, as everywhere.
+- **`split`'s limit not an Int** (T908).
+- **A replacement made in an element of an array or a hash that a
+  `foreach` is over** (D80, T906): perl's loop variable would show it.
+- What a value made a string faults with already, on the left of `=~`,
+  as `split`'s string and as an `/e` replacement's value: undef, a
+  reference, a whole Num from 10^15. `/i` on a string with a character
+  past ASCII (D230). The step limit (D244), one `s///g` or one `split`
+  being one operation.
+
+##### What perl does that the obvious build gets wrong
+
+Each with its program and perl's output in `TRAPS.md`:
+
+| | | |
+|---|---|---|
+| T891 | `my ($a, $b, $c) = split /,/, "a,b,,,";` | `$c` is `""`: an unseen limit of 4 keeps the trailing empty fields |
+| T892 | `split /^/, "a\nb"`; `split /^a/` | `/^/` is `/^/m`, and nothing else is |
+| T893 | `split ' '`, `split "\x20"`; `split / /` | awk's way for a string of one space, not for the pattern |
+| T894 | `split /\|a/, "xaby"` | `("x", "", "b", "y")`: no empty match where a field begins, which is not `/g`'s rule |
+| T895 | `split /(,)(x)?/, "a,b,"` | the trailing undef goes with the trailing empty field |
+| T896 | an `s///` that replaces nothing; `tr/x//` | false; `0` |
+| T897 | `"baaac" =~ s/a*/x/g` | `xbxxcx`: `/g`'s matches |
+| T898 | `s/(a)(x)?b/[$2]/`; `s/(a)/$10/` | undef, with a warning |
+| T899 | `s/(a)/ "x" =~ s{(x)}{y}r . $1 /e` | `$1` is `x` by the end |
+| T900 | `$s =~ s/a/$s/g` on `"aaa"`; a `die` in `/ge` | the old value throughout; the place unchanged |
+| T901 | `s'a'$x'` | `$x` as written |
+| T902 | `tr/$x/QX/` | `$` and `x` |
+| T903 | `tr/a-z/XY/c` | `Y` for every character but U+0000 |
+| T904 | `tr/a//s` | changes the string, the replacement empty |
+| T905 | `say $x, ($x =~ s/a/b/);` | `b1` |
+| T906 | `for my $v (@a) { $a[0] =~ s/x/y/; say $v }` | `y` |
+| T907 | `tr/abc/c/`; `tr/a-cb/xyzw/` | `ccc`; `xyz` |
+| T908 | `split /,/, $s, "2.7"` | a limit of 2, in silence |
+| T909 | `my $r = qr/(a)\1/; "bab" =~ /(b)$r/` | true: a `qr` goes in as text, its `\1` the outer `(b)` (for 20d) |
+
+##### The questions, each with its recommendation
+
+- **Q1, the cut.** Three sub-steps, each green and committed: **20a
+  `tr`**, which needs no matcher and settles the place and the store;
+  **20b `split`**, on the matcher; **20c `s///`**, the generated loop,
+  `$1` in the replacement, and `/e`. **And a 20d, outlined, not
+  proposed**: `qr`, `\Q$x\E`, named captures and `%+`, which make a
+  pattern while the program runs or need a new kind of value. A `qr` put
+  into another pattern is the matcher running one program inside
+  another, with its groups renumbered and its backreferences meaning
+  what they would as text (T909), and a `qr` is a value that prints
+  `(?^u:abc)` and whose `ref` is `Regexp`. Of the 11 census probes that
+  use `qr`, 9 wait for something else refused too (possessive and atomic
+  groups, `(?^i:...)`, `(?{ })`, `/ee`, `@_`); 2 would move with `qr`
+  alone, one printing a `qr` and one matching with it. Rejected:
+  step 20 whole (too large to review at once, as D225 found of 19); `qr`
+  now (machinery for two probes).
+- **Q2, captures in the replacement** (the other half of DESIGN's open
+  item 11): `$1` to `$9`, `${1}` to `${9}` and `$&`, in an `s///`
+  replacement only, being the match replaced; a group past the
+  pattern's refused, one that took no part a fault. D228 stands
+  everywhere else. It is sound because a replacement runs once a match
+  and perl's `$1` there is always that match's (T898); what D228 feared,
+  `$1` outliving its block and a failed match keeping the last one's,
+  cannot be seen from inside one. Rejected: no captures in a replacement
+  (half the `s///` in the census and the examples use one); named
+  captures only, `$+{name}` (nobody writes Perl that way, and it needs
+  `(?<name>...)`, which is 20d's); `` $` `` and `$'` (as cheap as `$&`,
+  one probe uses them, to be added when a program asks); `$1` after the
+  match (T554 has not moved).
+- **Q3, `/e`**: in, as one expression with Q2's names, no match of its
+  own and no change to the place. **This moves `SURFACE.md`'s row for
+  `s///e` from Cut to In**, a row with no decision behind it: the cut
+  came before the replacement was code anyway. `/ee` stays cut (D20).
+  Rejected: cut (`s/(\d+)/$1 * 2/ge` and `s{(\w+)}{$names{$1} // $1}ge`
+  would be loops of `index` and `substr`, and 8 census probes use `/e`);
+  a block of statements (`;` is warned of, 20-e-statements, and `my`
+  would be a declaration inside an expression).
+- **Q4, what a place is**: a scalar variable, an element by name or
+  through references, the scalar through a reference, or one of those
+  assigned in brackets. Rejected: a scalar variable alone, as `chomp` has
+  it (D130), since `$h{$k} =~ s/...//` and `$row->[0] =~ tr/a-z/A-Z/` are
+  everywhere; `substr` (D254); a list (that is a loop).
+- **Q5, an expression, not a statement**: `s///` and a changing `tr` have
+  values and stand where a value does, and the checker counts each as a
+  change of its place as it counts an assignment (D69, D76), so what perl
+  would read late is refused (T905) and the rest agrees. Rejected: a
+  statement of its own, as `chomp` is (D130): it would lose `if ($s =~
+  s/^-//)`, `while ($s =~ s/  / /)` and `my $n = ($s =~ s/,/;/g)`, the
+  commonest uses of the value, to save machinery that exists already.
+- **Q6, a string as `split`'s pattern**: a literal of one space for awk's
+  way, and a literal with no character a pattern reads for the pattern of
+  those characters; any other string refused. Rejected: `/.../` alone
+  (`split ","` and `split "\t"` are common and mean what they say); every
+  string, as perl (`split "."` and `split "|"` are E24-split-dot's trap); a
+  string in a variable (D229).
+- **Q7, `split`'s limit**: an Int, a fault otherwise; the unseen limit
+  of a list assignment taken as perl has it (T891). Rejected: perl's
+  truncation of a Num or a numeric string (one more rule, for limits
+  nobody writes); refusing a list assignment from a `split` with no limit
+  (it is the commonest line there is: `my ($k, $v) = split /=/, $pair;`).
+- **Q8, `tr`'s lists**: no unescaped `$` or `@`, ranges upward, under
+  `/c` a replacement of at most one character, and perl's warnings
+  refused. Rejected: perl's whole `/c` table (each character mapped by
+  its place in the complement of the search list, T903, which nobody
+  means); `$` and `@` as characters (perl's meaning, and safe, but a
+  reader takes `tr/$a/$b/` for an interpolation).
+- **Q9, values where one is wanted**: perl's, each: `s///` the count or
+  false, `tr` the count, `split` how many fields (D84's choice for `map`
+  and `grep`, made again). Put as a question only because `split` might
+  have been refused there instead, as D18's list-shaped values fault; it
+  is not list-shaped, perl defining its count.
+- **Q10, `$_` and a loop's variable stay read-only** (D17): `s///` on them
+  refused, with a message that says `/r` and `map`. `DIFFERENCES.md`
+  calls this "the largest open question for the feel"; the
+  recommendation answers it by leaving D17 as it is. Rejected: a loop
+  variable writable by `s///` alone (the loop walks copies, D77 and D80,
+  so the change could not reach the array: a new meaning, and a proposal
+  of its own if ever).
+
+##### What has nothing to choose
+
+The order of matches is `/g`'s (T897), the replacement is a string as a
+string is (11a), the matcher and its limits are step 19's, and what a
+field is, is perl's to the letter (T891 to T895). `tr` on a string past
+ASCII goes character by character, as every string here does (D24), and
+has no `/i` (perl does not compile `tr///i`).
+
+##### Tests
+
+Each trap a golden test. A model for each operator, built on step 19's
+`t/models/rematch.py` (a backtracking matcher of its own, in Python),
+writing programs and their expected output: `t/models/split.py` (fields,
+limits, captures, the unseen limit), `t/models/subst.py` (`/g` over empty
+matches, `$1` in the replacement, the value), `t/models/trans.py`
+(ranges, `c d s r`, the count); the oracle holds perl to each. Fault
+tests at each edge: a group that took no part, the limit, a frozen array,
+undef and a reference on the left, `/i` past ASCII, the step limit
+across one `s///g`. Refusals from a table by hand
+(`briefs/step20-refusals.py`), and the breakages
+(`briefs/step20-mutations.py`). Beyond the tests, step 19's generator
+(`briefs/step19-review/differential.py`) widened to `split` and `s///`:
+random patterns and subjects, compiled and under perl. And the census
+run again.
+
+##### How it moves the other files
+
+- **`SURFACE.md`**: `s///`, `s///g`, `s///r`, `tr///` and `split` stay
+  In, with their sub-steps; `s///e` from Cut to In (Q3), `/ee` Cut; `qr`
+  and named captures from 20 to 20d; the row of `$1` gains "and in a
+  replacement" (Q2); new rows for `s` and `tr`'s delimiters (Cut), a
+  string as `split`'s pattern (Q6) and `tr`'s lists (Q8).
+- **`LANGUAGE.md`** gains "Substitution", "split" and "tr", under strings.
+- **`DIFFERENCES.md`**: the row of `$1` changes (in a replacement, not
+  after a match); the row of a loop's variable keeps `s///` (D17); new
+  rows, each a guess at Met: a string with a pattern's character as
+  `split`'s pattern (habit, rarely); other delimiters for `s` and `tr`
+  (habit, rarely); `tr`'s `/c` with a longer replacement, and `$` in a
+  list (accident, rarely); a limit that is not an Int (accident, rarely);
+  an `/e` of one expression (habit, rarely). The paragraph "Regexes
+  (steps 19, 20)" under "Decided, not built" loses its "No `s///e`" and
+  its open question.
+- **`DESIGN.md`**: open item 11 settled for the replacement; named
+  captures to 20d.
+- **`examples/`**: the helpers that stand in for `split` (`chars`,
+  `words`, `lines`) can go, and `BENDS.md`'s section on them; the step's
+  account will say which were changed.
+- **The census**: about a hundred of the 156 move, by the script's
+  guess; the account will count, and say how many D76 refuses.
 
 ### 21. Files and the outside
 

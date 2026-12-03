@@ -29,7 +29,7 @@ fuzzer and several independent reviews; the benchmarks against perl
 and its scaling, two networks; `make grey-bench`); D330, a dereference
 without braces and `$_` where perl reads it unwritten. **Not built**:
 the core modules (`List::Util` and the rest, D347), 18b (foreign functions, D329,
-after 18) and 18c (Curly modules used from Perl, D343), 20 (`s///`, `split`, `tr`, `qr`),
+after 18) and 18c (Curly modules used from Perl, D343), 20 (`s///`, `split`, `tr`, `qr`; proposed, waiting for Stevan),
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward
 (the prelude, types, the metaobject protocol, concurrency, tooling).
 
