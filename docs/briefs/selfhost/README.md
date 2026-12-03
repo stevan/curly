@@ -176,3 +176,31 @@ lookaround; BigInt in 10 places, for the range of a literal; and one
 script or foreign functions (18b). The lexer and the parser are large
 closures over state that changes, which may want to become subs passing
 a record. And the speed above.
+
+## Where to pick this up
+
+Put off by Stevan (2026-12-03) until types (steps 25 and 26) are in.
+Then, in this order, every number above taken again rather than reused:
+
+1. **Rerun `run.sh` as it stands**, and the callgrind counts, to see what
+   the types and anything else landed since have moved.
+2. **Write the port's records with types**, `my Piece $p`, once the
+   annotations exist, and measure what a known class does to `$p->lo`
+   (a load from a known slot, where it is now a method found by name and
+   called).
+3. **The cell of a field** (D178, T432): a field that no closure in the
+   class captures and no `\` takes a reference to needs none. Measured
+   here by hand at 13% fewer instructions and 20% fewer `malloc`s than the
+   hashes; a proposal of its own, which needs no types.
+4. **A constructor's names matched as the program compiles**, for a
+   literal `Class->new(name => ...)`: the constructors are 11.9% of the
+   instructions once the cells are gone. Needs no types either.
+5. **A `foreach` over one array**, which is frozen for the loop, walking
+   the array itself instead of a copy (D77, D80): a guess that the copy
+   shows nothing then, to check against those decisions' reasons.
+6. **The runtime's own allocator** (D328), which waits for types too:
+   jemalloc took 12% here, and D328's prototype took `make bench` from
+   1.08 of perl's time to 0.90.
+7. Then **the next pass to port**, pass by pass, each held to its
+   TypeScript twin over every golden test before the next: `regex.ts`
+   (609 lines) is the other pure one, then the lexer.
