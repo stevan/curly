@@ -1,0 +1,1 @@
+cases 8000; perl answers two ways (plain, upgraded): 0

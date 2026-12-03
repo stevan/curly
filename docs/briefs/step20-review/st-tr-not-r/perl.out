@@ -1,0 +1,3 @@
+Using !~ with tr///r doesn't make sense at st-tr-not-r/not-r.pl line 3, near "tr/a/b/r;"
+Execution of st-tr-not-r/not-r.pl aborted due to compilation errors.
+exit: 255
