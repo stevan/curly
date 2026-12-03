@@ -17,22 +17,22 @@ word, and each would trip the proposal's own knob on a correct program.
 
 | Finding | Kind | Directory | Trap |
 |---|---|---|---|
-| 1. A typed `my` of a file is read as undef by a named sub called before the `my` has run (found by both) | hole | `erasure/f1-undef-before-init/`, `soundness/01-read-before-initialiser/` | T892 |
-| 2. `returns T` says nothing of a call where a list is wanted: a short list, an array returned, a bare `return` | gap | `erasure/f2-returns-list/` | T893 |
-| 3. "As many blanks" and "every line where it was" disagree for an annotation over lines; a comment inside a type | gap | `erasure/f3-multiline/` | T894 |
-| 4. `my CLASS $x` is Perl that perl runs, and Q4 and Q5 refuse or fault it; stock perl dies of a signal on one unerased form | gap, in what the documents were to say | `erasure/f4-my-class-is-perl/` | T895 |
+| 1. A typed `my` of a file is read as undef by a named sub called before the `my` has run (found by both) | hole | `erasure/f1-undef-before-init/`, `soundness/01-read-before-initialiser/` | T942 |
+| 2. `returns T` says nothing of a call where a list is wanted: a short list, an array returned, a bare `return` | gap | `erasure/f2-returns-list/` | T943 |
+| 3. "As many blanks" and "every line where it was" disagree for an annotation over lines; a comment inside a type | gap | `erasure/f3-multiline/` | T944 |
+| 4. `my CLASS $x` is Perl that perl runs, and Q4 and Q5 refuse or fault it; stock perl dies of a signal on one unerased form | gap, in what the documents were to say | `erasure/f4-my-class-is-perl/` | T945 |
 | 5. The table's heading left out `use experimental "class"`; "every form but one" is two (`for my CLASS $x`) | note | `erasure/f5-table/` | none: the table is mended |
-| 6. A package named `Int` is in the language, and makes `my Int $x` Perl unerased | note | `erasure/f6-package-named-type/` | T896 |
+| 6. A package named `Int` is in the language, and makes `my Int $x` Perl unerased | note | `erasure/f6-package-named-type/` | T946 |
 | 7. What Q7's three checks do not hold: a compiler that parses a type and ignores it; P itself against perl where perl takes P; every tool that hands a `.pl` to perl | note | none | none: two checks added |
-| 8. `int` and `abs` give a Num past the Ints | hole | `soundness/02-int-is-not-Int/` | T897 |
-| 9. `length` of undef is undef | hole | `soundness/03-length-of-undef/` | T898 |
-| 10. Builtins that write their argument: `chop`, `substr` with four arguments, `open`'s first, `++` on a Bool | hole | `soundness/04-changers/` | T899 |
-| 11. Compound assignment is not named: `/=`, `**=`, `.=`, `x=`, `-=`, `\|\|=`, `//=` | gap | `soundness/05-compound-assignment/` | T900 |
-| 12. A list assignment with too few values stores undef in the targets left over | gap | `soundness/06-list-assignment-short/` | T893 |
-| 13. `returns T` with `return;`, an empty body, a last statement that is not a `return`, a list `return` in a list call | gap | `soundness/07-returns-without-a-value/` | T901 |
-| 14. Where a parameter or a `:param` field is tested: at the call by position it is a hole (a code reference, an empty array among the arguments, `new(@args)`, a method call) | gap | `soundness/08-where-a-parameter-is-tested/` | T902 |
-| 15. Result rows where the guess is wrong: `**`, `&&` and `\|\|`, `srand`, `open`, unary `+`, a line read | gap | `soundness/09-rows/` | T903 |
-| 16. `\` of a typed field or parameter writes through, as of a `my`; a `:repr` instance does not carry the object's tag | to be said | `soundness/10-notes/` | T904 |
+| 8. `int` and `abs` give a Num past the Ints | hole | `soundness/02-int-is-not-Int/` | T947 |
+| 9. `length` of undef is undef | hole | `soundness/03-length-of-undef/` | T948 |
+| 10. Builtins that write their argument: `chop`, `substr` with four arguments, `open`'s first, `++` on a Bool | hole | `soundness/04-changers/` | T949 |
+| 11. Compound assignment is not named: `/=`, `**=`, `.=`, `x=`, `-=`, `\|\|=`, `//=` | gap | `soundness/05-compound-assignment/` | T950 |
+| 12. A list assignment with too few values stores undef in the targets left over | gap | `soundness/06-list-assignment-short/` | T943 |
+| 13. `returns T` with `return;`, an empty body, a last statement that is not a `return`, a list `return` in a list call | gap | `soundness/07-returns-without-a-value/` | T951 |
+| 14. Where a parameter or a `:param` field is tested: at the call by position it is a hole (a code reference, an empty array among the arguments, `new(@args)`, a method call) | gap | `soundness/08-where-a-parameter-is-tested/` | T952 |
+| 15. Result rows where the guess is wrong: `**`, `&&` and `\|\|`, `srand`, `open`, unary `+`, a line read | gap | `soundness/09-rows/` | T953 |
+| 16. `\` of a typed field or parameter writes through, as of a `my`; a `:repr` instance does not carry the object's tag | to be said | `soundness/10-notes/` | T954 |
 
 Tried, and held: no program that is Perl and accepted today would be
 read as annotated (every place a type may stand was checked against what

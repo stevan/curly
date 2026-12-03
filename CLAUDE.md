@@ -33,7 +33,7 @@ after 18) and 18c (Curly modules used from Perl, D343), 20 (`s///`, `split`, `tr
 21c (file tests, `unlink`, `rename`, directories), 22d, and 23 onward
 (the prelude, types, the metaobject protocol, concurrency, tooling).
 Of the types, 25a (scalars, parameters, returns and fields) is
-proposed, reviewed and agreed (D351 to D358, T891 to T904), and waits
+proposed, reviewed and agreed (D365 to D372, T941 to T954), and waits
 for Stevan's word to build.
 
 **Next**: not chosen; Stevan's to say.

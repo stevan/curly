@@ -448,8 +448,8 @@ that names it.
 
 ## What the erasure removes
 
-Nothing yet. From step 25a, agreed and not built (D351 to D358): a
+Nothing yet. From step 25a, agreed and not built (D365 to D372): a
 type before a variable in a `my`, a `for my`, a signature and a
 `field`, and `returns` and a type after a signature. With it `my CLASS
-$x`, refused until then, is in on D354's and D355's terms, and a
-class, role or package named for a type is cut (D352).
+$x`, refused until then, is in on D368's and D369's terms, and a
+class, role or package named for a type is cut (D366).

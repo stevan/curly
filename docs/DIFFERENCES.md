@@ -566,7 +566,7 @@ full when its step is, and its rows join the sections above then.
 - **Strings, the rest** (D120): 16a to 16d (D121 to D131, D254 to
   D258) are built, and their rows are in the sections above; `printf`
   to a handle came with step 21a (D218).
-- **Types, 25a** (D351, D352, D353, D354, D355, D356, D357, D358):
+- **Types, 25a** (D365, D366, D367, D368, D369, D370, D371, D372):
   annotations a program need not have, checked and erased, so most
   of it is nothing a Perl programmer loses. What one would notice,
   each a row here when it is built: `my Dog $spot;`, which perl has,
