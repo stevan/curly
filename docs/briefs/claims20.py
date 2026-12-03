@@ -1,6 +1,6 @@
 # Step 20's statements about perl, as claims.py's rows: what the proposal of
 # 2026-12-03 (PLAN.md, step 20) stands on, and the traps found writing it
-# (TRAPS.md, "Found proposing step 20", T891 to T909). claims.py reads it.
+# (TRAPS.md, "Found proposing step 20", T891 to T909, and "Found by the review of step 20's proposal", T910 to T938). claims.py reads it.
 #
 #     python3 docs/briefs/claims.py T891 20-scalar
 def c(id, where, code, **said):
@@ -44,6 +44,42 @@ STEP20 = [
     c('T908', 'TRAPS; PLAN 20', r"""say join "|", split /,/, "a,b,c", "2.7"; say join "|", split /,/, "a,b,c", 2.7; say join "|", split /,/, "a,b,c", 1.0; say join "|", split /,/, "a,b", 99999999999999999999; say join "|", split /,/, "a,b,c", -2;""", out='a|b,c\na|b,c\na,b,c\na|b\na|b|c\n'),
     c('T908-warns', 'TRAPS; PLAN 20', r"""say join "|", split /,/, "a,b", "x";""", out='a|b\n', err=r'Argument "x" isn\'t numeric in split'),
     c('T909', 'TRAPS; PLAN 20', r"""my $r = qr/(a)\1/; say "baa" =~ /(b)$r/ ? "y" : "n", "bab" =~ /(b)$r/ ? "y" : "n"; my $q = qr/abc/; say "$q"; say ref($q); my $i = qr/a b/xi; say "$i";""", out='ny\n(?^u:abc)\nRegexp\n(?^uix:a b)\n'),
+    # ---- found by the review of step 20's proposal (TRAPS; briefs/step20-review/)
+    c('T910', 'TRAPS; PLAN 20', r"""my $s = "caf\xe9!"; $s =~ tr/\x{2022}\x{e9}/\x{100}/; say join " ", map { sprintf "%X", ord } split //, $s; my $t = "caf\xe9!"; utf8::upgrade($t); $t =~ tr/\x{2022}\x{e9}/\x{100}/; say join " ", map { sprintf "%X", ord } split //, $t; my $u = "ab"; $u =~ tr/ab/x\x{100}/s; say join " ", map { sprintf "%X", ord } split //, $u; my $v = "ab"; utf8::upgrade($v); $v =~ tr/ab/x\x{100}/s; say join " ", map { sprintf "%X", ord } split //, $v;""", out='63 61 66 100 80\n63 61 66 100 21\n100\n78 100\n'),
+    c('T911', 'TRAPS; PLAN 20', r"""my $x = 1/3; $x =~ tr/z/y/; say $x * 3; my $y = 1/3; $y =~ tr/0-9/0-9/; say $y * 3; my $d = 1/3; $d =~ tr/z//d; say $d * 3; my $w = 1/3; my $q = $w =~ tr/z/y/r; say $q * 3; my @a = (1/3); for my $v (@a) { $a[0] =~ tr/z/y/; say $v * 3 }""", out='0.999999999999999\n1\n0.999999999999999\n0.999999999999999\n0.999999999999999\n'),
+    c('T912', 'TRAPS; PLAN 20', r"""my $n = split /(\d)?\d/, "x1"; my @f = split /(\d)?\d/, "x1"; say "$n ", scalar(@f); say "true" if split /(a)?./, "a";""", out='2 1\ntrue\n'),
+    c('T913', 'TRAPS; PLAN 20', r"""my $s = "a1!b"; $s =~ tr/a-z/_/cd; say $s; my $t = "a1!b\0"; $t =~ tr/a-z/_/cd; say $t;""", out='ab\nab_\n'),
+    c('T914', 'TRAPS; PLAN 20', r"""say join "|", map { defined ? "[$_]" : "u" } split /,(a*)/, "x,"; say join "|", map { defined ? "[$_]" : "u" } split /,()/, "a,b,"; say join "|", split /(,)()/, "a,";""", out='[x]\n[a]|[]|[b]\na|,\n'),
+    c('T915', 'TRAPS; PLAN 20', r"""say scalar(my @a = split /(?:^)/, "a\nb\nc"); say scalar(my @b = split m{ (?: ^ ) }x, "a\nb\nc"); say scalar(my @c = split /(^)/, "a\nb\nc"); say scalar(my @d = split /^^/, "a\nb\nc");""", out='3\n3\n1\n1\n'),
+    c('T916', 'TRAPS; PLAN 20', r"""my ($x, $y) = split /,/, "a,,,", 1 - 1; say defined $y ? "d" : "u"; my ($p, $q) = split /,/, "a,,,", -0; say defined $q ? "d" : "u"; my $z = 0; my ($m, $o) = split /,/, "a,,,", $z; say defined $o ? "d" : "u";""", out='d\nd\nu\n'),
+    c('T917', 'TRAPS; PLAN 20', r"""my $s = "b-z"; $s =~ tr/a\x2dz/X/; say $s; $s = "b-z"; $s =~ tr/a\-z/X/; say $s;""", out='bXX\nbXX\n'),
+    c('T918', 'TRAPS; PLAN 20', r"""for ("aa") { my $s = "x4"; say $s =~ tr/a// ** 2 ? "y" : "n"; }""", out='y\n'),
+    c('T919', 'TRAPS; PLAN 20', r"""my ($x, $y, $z) = (split(/,/, "a,,,"), "z"); say $y; my ($p, $q) = (split /,/, "a,,,")[0, 1]; say defined $q ? "d" : "u"; my %h; @h{"a", "b"} = split /,/, "a,,,"; say defined $h{b} ? "d" : "u"; my ($m, $o) = ((split /,/, "a,,,")); say defined $o ? "d" : "u";""", out='z\nu\nu\nd\n'),
+    c('T920', 'TRAPS; PLAN 20', r"""my $s = "aA"; $s =~ tr/\Ua/X/; say $s;""", out='XA\n', err=r'Unrecognized escape \\U passed through'),
+    c('T920-ambiguous', 'TRAPS; PLAN 20', r"""my $s = "abcde"; $s =~ tr/a-c-e/X/; say $s;""", exit=255, err='Ambiguous range in transliteration operator'),
+    c('T921', 'TRAPS; PLAN 20', r"""my $s = "a,b"; $s =~ tr/a/b/r; $s =~ s/a/X/r; split /,/, $s; say $s;""", out='a,b\n', err=r'non-destructive transliteration \(tr///r\) in void context[\s\S]*non-destructive substitution \(s///r\) in void context[\s\S]*Useless use of split in void context'),
+    c('T922', 'TRAPS; PLAN 20', r"""my $s = "abcabc"; my $n = ($s =~ tr/a//d); say "$n $s"; $s = "abcabc"; $n = ($s =~ tr/abc//d); say "$n [$s]"; $s = "abc"; $n = ($s =~ tr///d); say "$n $s";""", out='2 bcbc\n6 []\n0 abc\n'),
+    c('T923', 'TRAPS; PLAN 20', r"""my $n = split /(,)/, "a,b"; say $n; $n = split /(,)(x)?/, "a,b"; say $n;""", out='3\n4\n'),
+    c('T924', 'TRAPS; PLAN 20', r"""say join "|", map { "[$_]" } split ' ', "  a b ", 1; say scalar(my @e = split ' ', "   ", -1); say scalar(my @f = split ' ', "   ", 1); say join "|", map { "[$_]" } split /\s+/, "  a b ", 1;""", out='[a b ]\n0\n0\n[  a b ]\n'),
+    c('T925', 'TRAPS; PLAN 20', r"""my $s = "aba"; $s =~ tr/ab/x/ds; say $s; $s = "aqa"; $s =~ tr/ab/x/ds; say $s;""", out='x\nxqx\n'),
+    c('T926', 'TRAPS; PLAN 20', r"""my @f; my $s = "ab"; $s =~ s{(.)}{push(@f, sub { $1 }) ? "x" : "y"}ge; say $s; say join ",", map { $_->() } @f; my $t = "q"; $t =~ s{(q)}{$f[0]->()}e; say $t;""", out='xx\nb,b\nq\n'),
+    c('T927', 'TRAPS; PLAN 20', r"""my $z = 1/3; my $r = $z =~ s/z/y/r; say $r * 3; my $w = 0.1 + 0.2; my $c = $w =~ s/z/y/r; say $c == 0.3 ? "same" : "not"; my $m = 0.1 + 0.2; my $d = $m =~ s/0/0/r; say $d == 0.3 ? "same" : "not"; my $x = 1/3; $x =~ s/z/y/; say $x * 3;""", out='1\nnot\nsame\n1\n'),
+    c('T928', 'TRAPS; PLAN 20', r"""my @a = ("x", "x"); my $i = 0; $a[$i] =~ s/x/$i++/e; say "@a $i"; my %h = (a => "x", b => "x"); my $k = "a"; $h{$k} =~ s/x/($k = "b")/e; say "$h{a} $h{b} $k"; my @b = ("x", "x"); my $n = 0; sub at { $n++; return 1 } $b[at()] =~ s/x/y/; say "@b $n";""", out='0 x 1\nb x b\nx y 1\n'),
+    c('T929', 'TRAPS; PLAN 20', r"""my %h = (k => "V"); my $h = "S"; my $s = "a"; $s =~ s{a}{$h\{k\}}; say $s; my @x = ("E"); my $x = "S"; my $t = "a"; $t =~ s[a][$x\[0\]]; say $t; my $u = "a"; $u =~ s(a)($h\{k\}); say $u;""", out='V\nE\nS{k}\n'),
+    c('T930', 'TRAPS; PLAN 20', r"""my $s = "axb"; $s =~ s/x/'\/'/e; say $s; my $t = "axb"; $t =~ s{x}{'\}'}e; say $t; my $u = "axb"; $u =~ s/x/'a\\b'/e; say $u;""", out='a/b\na}b\naa\\bb\n'),
+    c('T931', 'TRAPS; PLAN 20', r"""my $s = "ab"; $s =~ s/(a)/[$1[0]]/; say $s; my $t = "ab"; $t =~ s/(a)/[$1{k}]/; say $t; my $u = "ab"; $u =~ s/(a)/[${1}[0]]/; say $u;""", out='[]b\n[]b\n[a[0]]b\n', err=r'Use of uninitialized value \$1\[0\]'),
+    c('T932', 'TRAPS; PLAN 20', r"""my $s = "ab"; $s =~ s/(a)/[$0]/; say $s;""", outre=r'^\[\S*claim\.pl\]b\n$'),
+    c('T933', 'TRAPS; PLAN 20', r"""my $s = "ab"; $s =~ s/(a)(b)/[\2\1]/; say $s;""", out='[ba]\n', err=r'\\2 better written as \$2'),
+    c('T934', 'TRAPS; PLAN 20', r"""my $s = "ab"; $s =~ s/(a)/$1 = "x"/e; say $s;""", exit=255, err='Modification of a read-only value attempted'),
+    c('T935', 'TRAPS; PLAN 20', r"""my $s = "abc"; my $r = $s !~ s/a/X/; say "[$r] $s"; my $t = "abc"; my $q = ($t !~ tr/a/b/); say "[$q] $t";""", out='[] Xbc\n[] bbc\n'),
+    c('T935-r', 'TRAPS; PLAN 20', r"""my $s = "abc"; say $s !~ s/a/X/r;""", exit=255, err=r"Using !~ with s///r doesn't make sense"),
+    c('T935-tr-r', 'TRAPS; PLAN 20', r"""my $s = "abc"; say $s !~ tr/a/X/r;""", exit=255, err=r"Using !~ with tr///r doesn't make sense"),
+    c('T936', 'TRAPS; PLAN 20', r"""my $s = "axb"; $s =~ s{x}{ "}" }e; say $s;""", exit=255, err="Can't find string terminator"),
+    c('T937', 'TRAPS; PLAN 20', 'my $x = "abc";\n$x =~ s{a}#X#;\n{ say "hi" };\nsay $x;', out='hi\nXbc\n'),
+    c('T937-blank', 'TRAPS; PLAN 20', 'my $x = "abc";\n$x =~ s{a} # c\n{b};\nsay $x;', out='bbc\n'),
+    c('T938', 'TRAPS; PLAN 20', r"""my $n = "1234567"; 1 while $n =~ s/^(\d+)(\d{3})/$1,$2/; say $n; "x" =~ /x/; 0 while 0;""", out='1,234,567\n'),
+    c('T938-warns', 'TRAPS; PLAN 20', r"""my $m = 3; 2 while $m-- > 0; say $m;""", out='-1\n', err=r'Useless use of a constant \(2\) in void context'),
+    c('20-e-statements-silent', 'PLAN 20', r"""sub f { 1 } my $s = "ab"; $s =~ s/(a)/f(); "x"/e; say $s;""", out='xb\n'),
     # ---- the rest the proposal stands on
     c('20-scalar', 'PLAN 20', r"""my $c = split /,/, "a,b,c"; say $c; say scalar(split /,/, "a,b,,,");""", out='3\n2\n'),
     c('20-topic', 'PLAN 20', r"""for ("a b") { my @w = split; say scalar(@w) } for ("a,b") { my @w = split /,/; say "@w" } my @w = map { split /,/ } ("a,b", "c,,"); say scalar(@w);""", out='2\na b\n3\n'),

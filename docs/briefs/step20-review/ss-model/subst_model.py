@@ -9,8 +9,8 @@ model's answer from t/models/rematch.py's own matcher (its `matcher` and the
 list /g loop of `match_list`, nothing of the compiler's), runs perl over the
 same cases, and counts every difference. Each case is run four ways:
 
-  G  $t =~ s/PAT/CODE/FLAGSge, CODE recording $&, every group (u for undef)
-     and the match's offsets; the value and the new string
+  G  $t =~ s/PAT/CODE/FLAGSge, CODE giving <$&|$1|$2...> (u for an undef
+     group); the value (F for false) and the new string
   O  the same without /g: the first match only
   R  $s =~ s/PAT/CODE/FLAGSger: the new string, and $s unchanged
   I  $t =~ s/PAT/<$&|$1|$2>/FLAGSg, interpolated (no /e), only where the
@@ -20,6 +20,13 @@ and, in perl alone, the offsets of a `while (m//g)` loop against the
 offsets the s///g's code saw: the claim of T897 without any model.
 
     python3 docs/briefs/step20-review/ss-model/subst_model.py [COUNT] [SEED]
+
+Run for the review (2026-12-03, perl 5.42.0): COUNT 4000, SEEDS 1 to 5,
+20000 patterns, 382468 lines (80000 each of G, O, R and P, 62468 of I),
+0 differences; about seventy seconds on four cores. Made to fail first,
+each way red: split's rule for empty matches in place of /g's (1128 of
+19126 lines at 1000 patterns, seed 7), the groups of the match before
+(1214), 0 in place of false for none (3626).
 
 Half the patterns are rematch.gen_pattern's (step 19's subset by
 construction: no group in a repeat, backreferences to closed groups,
@@ -172,39 +179,56 @@ def main():
             rematch.BUDGET[0] = 10 ** 12
         cases.append((pattern, src, flags, groups, want))
 
-    lines = ['use v5.42;', 'use utf8;', 'use open ":std", ":encoding(UTF-8)";',
-             'sub enc($s) { join ".", map { ord } split //, $s }']
+    prelude = ['use v5.42;', 'use utf8;', 'use open ":std", ":encoding(UTF-8)";',
+               'sub enc($s) { join ".", map { ord } split //, $s }']
+    # One program a chunk of patterns: perl looks a lexical up through every
+    # one declared in a file before it, so one file of them all takes
+    # minutes to compile.
+    chunks = []
     expect = []
-    for ci, (pattern, src, flags, groups, want) in enumerate(cases):
-        c = code(groups)
-        for si, (s, (g, fg), (_, fo)) in enumerate(want):
-            lit = rematch.lit(s)
-            tag = f'{ci}.{si}'
-            # G: /g with /e
-            lines.append(f'{{ my $t = {lit}; my $n = ($t =~ s/{src}/{c}/{flags}ge); say "G{tag} ", ($n eq "" ? "F" : $n), " ", enc($t); }}')
-            expect.append(f'G{tag} ' + (str(len(fg)) if fg else 'F') + ' ' + enc(assemble(s, fg, rec)))
-            # O: once
-            lines.append(f'{{ my $t = {lit}; my $n = ($t =~ s/{src}/{c}/{flags}e); say "O{tag} ", ($n eq "" ? "F" : $n), " ", enc($t); }}')
-            expect.append(f'O{tag} ' + ('1' if fo else 'F') + ' ' + enc(assemble(s, fo, rec)))
-            # R: /r
-            lines.append(f'{{ my $s = {lit}; my $r = $s =~ s/{src}/{c}/{flags}ger; say "R{tag} ", enc($r), " ", enc($s); }}')
-            expect.append(f'R{tag} ' + enc(assemble(s, fg, rec)) + ' ' + enc(s))
-            # I: interpolated, where every group took part in every match
-            if all(x is not None for _, _, gs in fg for x in gs):
-                ins = '<$&' + ''.join(f'|${n}' for n in range(1, groups + 1)) + '>'
-                lines.append(f'{{ my $t = {lit}; my $n = ($t =~ s/{src}/{ins}/{flags}g); say "I{tag} ", ($n eq "" ? "F" : $n), " ", enc($t); }}')
-                expect.append(f'I{tag} ' + (str(len(fg)) if fg else 'F') + ' ' + enc(assemble(s, fg, rec)))
-            # P: perl alone, while (m//g) against what s///g's code saw
-            lines.append(f'{{ my $s = {lit}; my @a; while ($s =~ /{src}/{flags}g) {{ push @a, "$-[0],$+[0]" }} my @b; (my $t = $s) =~ s/{src}/push(@b, "$-[0],$+[0]") ? "" : ""/{flags}ge; say "P{tag} ", ("@a" eq "@b" ? "same" : "differ @a | @b"); }}')
-            expect.append(f'P{tag} same')
-    with tempfile.NamedTemporaryFile('w', suffix='.pl', delete=False, encoding='utf-8') as f:
-        f.write('\n'.join(lines) + '\n')
-        path = f.name
+    for at in range(0, len(cases), 200):
+        lines = list(prelude)
+        for ci in range(at, min(at + 200, len(cases))):
+            pattern, src, flags, groups, want = cases[ci]
+            c = code(groups)
+            for si, (s, (g, fg), (_, fo)) in enumerate(want):
+                lit = rematch.lit(s)
+                tag = f'{ci}.{si}'
+                # G: /g with /e
+                lines.append(f'{{ my $t = {lit}; my $n = ($t =~ s/{src}/{c}/{flags}ge); say "G{tag} ", ($n eq "" ? "F" : $n), " ", enc($t); }}')
+                expect.append(f'G{tag} ' + (str(len(fg)) if fg else 'F') + ' ' + enc(assemble(s, fg, rec)))
+                # O: once
+                lines.append(f'{{ my $t = {lit}; my $n = ($t =~ s/{src}/{c}/{flags}e); say "O{tag} ", ($n eq "" ? "F" : $n), " ", enc($t); }}')
+                expect.append(f'O{tag} ' + ('1' if fo else 'F') + ' ' + enc(assemble(s, fo, rec)))
+                # R: /r
+                lines.append(f'{{ my $s = {lit}; my $r = $s =~ s/{src}/{c}/{flags}ger; say "R{tag} ", enc($r), " ", enc($s); }}')
+                expect.append(f'R{tag} ' + enc(assemble(s, fg, rec)) + ' ' + enc(s))
+                # I: interpolated, where every group took part in every match
+                if all(x is not None for _, _, gs in fg for x in gs):
+                    ins = '<$&' + ''.join(f'|${n}' for n in range(1, groups + 1)) + '>'
+                    lines.append(f'{{ my $t = {lit}; my $n = ($t =~ s/{src}/{ins}/{flags}g); say "I{tag} ", ($n eq "" ? "F" : $n), " ", enc($t); }}')
+                    expect.append(f'I{tag} ' + (str(len(fg)) if fg else 'F') + ' ' + enc(assemble(s, fg, rec)))
+                # P: perl alone, while (m//g) against what s///g's code saw
+                lines.append(f'{{ my $s = {lit}; my @a; while ($s =~ /{src}/{flags}g) {{ push @a, "$-[0],$+[0]" }} my @b; (my $t = $s) =~ s/{src}/push(@b, "$-[0],$+[0]") ? "" : ""/{flags}ge; say "P{tag} ", ("@a" eq "@b" ? "same" : "differ @a | @b"); }}')
+                expect.append(f'P{tag} same')
+        chunks.append(lines)
+
     env = {'PATH': '/usr/bin:/bin', 'PERL_HASH_SEED': '1'}
-    p = subprocess.run([PERL, path], capture_output=True, text=True, env=env, encoding='utf-8')
-    got = p.stdout.splitlines()
-    if p.stderr:
-        print('perl stderr:', p.stderr[:2000])
+
+    def run(lines):
+        with tempfile.NamedTemporaryFile('w', suffix='.pl', delete=False, encoding='utf-8') as f:
+            f.write('\n'.join(lines) + '\n')
+            path = f.name
+        p = subprocess.run([PERL, path], capture_output=True, text=True, env=env, encoding='utf-8')
+        os.unlink(path)
+        return p.stdout.splitlines(), p.stderr
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
+        results = list(pool.map(run, chunks))
+    got = [line for out, _ in results for line in out]
+    err = ''.join(e for _, e in results)
+    if err:
+        print('perl stderr:', err[:2000])
     diffs = 0
     kinds = {}
     stats = {'a match': 0, 'two or more': 0, 'an empty match': 0, 'an undef group': 0, 'two groups set': 0}
@@ -228,7 +252,6 @@ def main():
     if len(got) != len(expect):
         print(f'line count: model {len(expect)}, perl {len(got)}')
         diffs += 1
-    os.unlink(path)
     print('subjects with ' + ', '.join(f'{k}: {v}' for k, v in stats.items()))
     print(f'{len(cases)} patterns, {len(expect)} lines ({", ".join(f"{k} {v}" for k, v in sorted(kinds.items()))}), {diffs} differences')
 
