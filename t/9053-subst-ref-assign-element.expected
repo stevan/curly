@@ -1,0 +1,2 @@
+t/9053-subst-ref-assign-element.pl:5:8: an assignment .= to an element, in brackets before an s/// that changes it: make the assignment a statement of its own first
+exit: 1

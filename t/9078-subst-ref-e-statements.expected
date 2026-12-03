@@ -1,0 +1,2 @@
+t/9078-subst-ref-e-statements.pl:5:14: a ';' in an /e replacement: it is one expression here (D353), and perl keeps the last statement's value; work the rest out before, into a my
+exit: 1

@@ -1,0 +1,2 @@
+t/9044-subst-ref-blank-after-s.pl:5:7: a blank between s and its parts: perl takes it; write the delimiter hard against the s, s/.../.../
+exit: 1

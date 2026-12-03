@@ -1,0 +1,2 @@
+t/9042-subst-ref-bracket-then-slash.pl:5:11: an s/// whose pattern is in brackets takes its replacement in brackets too: s{...}{...} (D227's rule)
+exit: 1

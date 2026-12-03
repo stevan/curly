@@ -1,0 +1,2 @@
+t/9046-subst-ref-ee.pl:6:14: /ee: perl works the replacement out, and then runs what it gives as code, a string eval, which is cut (D20, D353)
+exit: 1

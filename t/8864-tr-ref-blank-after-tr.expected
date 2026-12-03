@@ -1,0 +1,2 @@
+t/8864-tr-ref-blank-after-tr.pl:5:7: a blank between tr and its lists: perl takes it; write the delimiter hard against the tr, tr/.../.../
+exit: 1

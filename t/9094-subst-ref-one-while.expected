@@ -1,0 +1,2 @@
+t/9094-subst-ref-one-while.pl:5:1: this statement only has a value, and nothing is done with it: perl is silent of the constants 0 and 1 there (D361); for 1 while COND; write while (COND) { }
+exit: 1

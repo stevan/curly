@@ -1,0 +1,2 @@
+t/9071-subst-ref-group-element.pl:5:16: '[' hard after $1 in a replacement: perl reads an element of its own @1 there, or goes through $1 as a reference (T931, D352); write $1\[, or ${1}[
+exit: 1

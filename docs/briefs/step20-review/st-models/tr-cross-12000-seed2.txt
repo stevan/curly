@@ -1,0 +1,21 @@
+PASTS "\x{80}\x{e9}ca" =~ tr/\x{100}-\x{102}\x{80}\x{1F600}/\x{100}-\x{102}/ | <258.130.194.130> <258.233.99.97> 
+PASTS "\x{ff}a\x{2c}ba\x{80}" =~ tr/\x{100}\x{2022}\x{2022}\x{80}/\x{100}\x{100}/ | <255.191.194.191.195.130> <255.97.44.98.97.256> 
+PASTS "\x{e9}bc\x{e9}" =~ tr/\x{2022}a-c\x{100}-\x{102}\x{e9}/\x{100}a-c\x{100}/ | <256.128.194.128> <256.98.99.256> 
+PASTS "\x{e9}bc\x{2c}bb" =~ tr/b\x{e9}\x{2022}/\x{1F600}\x{e9}/s | <128512.99.44.128512> <233.128512.99.44.128512> 
+PASTS "a\x{80}\x{ff}b\x{e3}\x{e9}" =~ tr/\x{2022}\x{80}a-c/\x{80}\x{1F600}\x{ff}/ds | <128512.255.227.233> <255.128512.255.227.233> 
+PASTS "az\x{ff}\x{9}" =~ tr/\x{100}\x{1F600}\x{e0}-\x{ff}/\x{100}/s | <97.122.256.128> <97.122.256.9> 
+PASTS "b\x{ff}b\x{80}c" =~ tr/\x{ff}a-c\x{e9}\x{2022}/\x{1F600}\x{100}\x{ff}/s | <128512.255.128.255> <255.128512.255.128.255> 
+PASTS "\x{e3}\x{80}" =~ tr/\x{1F600}\x{80}\x{1F600}\x{1F600}/\x{100}/ | <227.163> <227.256> 
+PASTS "\x{ff}\x{80}\x{80}ac\x{80}" =~ tr/\x{100}-\x{102}\x{1F600}\x{100}\x{ff}/\x{80}\x{80}\x{100}/ | <256.128.194.128.195.130> <256.128.128.97.99.128> 
+PASTS "\x{ff}b\x{2c}" =~ tr/\x{2022}\x{2022}\x{100}\x{e0}-\x{ff}/\x{100}\x{100}/ | <256.128.194> <256.98.44> 
+PASTS "b\x{ff}\x{9}\x{80}" =~ tr/,\x{2022}\x{ff}/,\x{100}/ | <98.256.128.194> <98.256.9.128> 
+PASTS "\x{e3}\x{e3}z\x{80}" =~ tr/\x{100}\x{e9}\x{80}\x{100}/\x{100}/ | <227.163.194.163> <227.227.122.256> 
+PASTS "c\x{2c}\x{e9}\x{e9}" =~ tr/\x{2022}\x{1F600}\x{1F600}\x{e9}/a\x{100}/s | <99.44.256.128> <99.44.256> 
+crosses      /s=0 /c=0: 1688 cases, perl answers two ways on 8
+crosses      /s=0 /c=1: 706 cases, perl answers two ways on 0
+crosses      /s=1 /c=0: 679 cases, perl answers two ways on 5
+crosses      /s=1 /c=1: 315 cases, perl answers two ways on 0
+stays below  /s=0 /c=0: 3616 cases, perl answers two ways on 0
+stays below  /s=0 /c=1: 2413 cases, perl answers two ways on 0
+stays below  /s=1 /c=0: 1514 cases, perl answers two ways on 0
+stays below  /s=1 /c=1: 1069 cases, perl answers two ways on 0

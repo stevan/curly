@@ -1,0 +1,2 @@
+t/8876-tr-ref-range-ambiguous.pl:5:13: a '-' hard after a range in the search list of a tr, and not last: perl dies, 'Ambiguous range in transliteration operator' (T920); write \- for the character
+exit: 1

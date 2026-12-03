@@ -1,0 +1,2 @@
+t/8856-tr-ref-concatenation.pl:5:17: a later piece of a concatenation changes $s, which an earlier piece reads: perl joins the pieces as one operation and reads each late; make the change a statement of its own
+exit: 1

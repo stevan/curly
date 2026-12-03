@@ -1,0 +1,2 @@
+t/8884-tr-ref-identity.pl:5:14: a replacement that makes every character itself: perl leaves the value as it is, where any other tr makes it a string (T911); to count, leave the replacement empty, tr/.../.../ with nothing between the last two
+exit: 1

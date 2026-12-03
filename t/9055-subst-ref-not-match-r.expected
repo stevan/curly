@@ -1,0 +1,2 @@
+t/9055-subst-ref-not-match-r.pl:5:8: '!~' with s///: perl makes the change and gives the opposite of its count, or with /r does not compile it (T935, D355); write !(... =~ s/.../.../)
+exit: 1

@@ -1,0 +1,4 @@
+Useless use of non-destructive transliteration (tr///r) in void context at st-void/void.pl line 3.
+Useless use of split in void context at st-void/void.pl line 4.
+ok
+exit: 0

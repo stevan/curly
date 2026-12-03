@@ -1,0 +1,2 @@
+t/9081-subst-ref-e-sub.pl:6:23: a sub made in an /e replacement: it reads $1 when it is called, from whatever match is current then (T926, D352); work it out before, into a my
+exit: 1

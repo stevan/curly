@@ -1,0 +1,2 @@
+t/8860-tr-ref-y-bar-delimiter.pl:5:7: y|...: a y's delimiters are '/' and, around each part, a bracket (D227's rule, T901): y/.../.../ or y{...}{...}
+exit: 1

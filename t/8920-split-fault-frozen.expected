@@ -1,0 +1,2 @@
+fault: an array was changed while a foreach is over it at t/8920-split-fault-frozen.pl line 6.
+exit: 1

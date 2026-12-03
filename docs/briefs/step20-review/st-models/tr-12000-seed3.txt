@@ -1,0 +1,13 @@
+DIFF A "BA\x{101}AaC9" =~ tr/\N{U+41}-\N{U+43}y-\x{101}/\n/cds | perl <66.65.257.65.67> 2 | model <66.65.257.65.10.67.10> 2
+DIFF A "\x{2d}\x{b}\x{d}9" =~ tr/\x{e9}_\r-/\e/cds | perl <45.13> 2 | model <45.27.13.27> 2
+DIFF A "9\x{102}\x{1f600}\x{100}y" =~ tr/\x{100}-\x{102}/x/cdr | perl <258.256> | model <120.258.120.256.120>
+DIFF A "1c" =~ tr//x/cds | perl <> 2 | model <120> 2
+DIFF A "\x{a}\x{20}" =~ tr/x  /\x{e9}/cds | perl <32> 1 | model <233.32> 1
+DIFF A "b\x{a}\x{e9}\x{0}q" =~ tr/b./9/cd | perl <98.57> 4 | model <98.57.57.57.57> 4
+DIFF A "\x{1f600}c" =~ tr//\N{U+42}/cdr | perl <> | model <66.66>
+DIFF A "\x{101}\x{20}y\x{20}1c" =~ tr//\t/cdr | perl <> | model <9.9.9.9.9.9>
+DIFF A "c\x{2d}" =~ tr/B/,/cds | perl <> 2 | model <44> 2
+DIFF A "\x{9}c\x{a}1\x{e9}c\x{20}" =~ tr/\t/\x41/cdr | perl <9> | model <9.65.65.65.65.65.65>
+DIFF A "c" =~ tr//\t/cdr | perl <> | model <9>
+DIFF A "\x{1f600}y\x{1b}\x{1f601}" =~ tr//1/cd | perl <> 4 | model <49.49.49.49> 4
+cases 12000; perl warned on 0; perl answers two ways (plain, upgraded) on 0; the model differs from perl: reading A 685, reading B 0; batches perl died on 0

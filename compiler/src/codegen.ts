@@ -33,7 +33,8 @@
 // (D28: nothing is global). After every call the caller's line is stored
 // again (D34).
 import { NAMES, PRAGMAS, REPRESENTATIONS, infixOp, prefixOp, stepOp } from './names.ts';
-import type { ArrayOp, Binder, CallRef, Chain, Class, Deref, Expr, If, Invoke, Match, Pos, Program, Sderef, Sort, Stmt, Sub } from './ast.ts';
+import type { ArrayOp, Binder, CallRef, Chain, Class, Deref, Expr, If, Invoke, Pos, Program, Sderef, Sort, Split, Stmt, Sub, Trans } from './ast.ts';
+import type { Regex } from './regex.ts';
 import type { ClassInfo, ClassReach } from './resolver.ts';
 import { behind } from './shapes.ts';
 import type { Resolution } from './resolver.ts';
@@ -187,12 +188,35 @@ const isFile = (b: Code, e: Expr): boolean => {
 
 // A pattern's program (step 19), a constant at the top of the C file, as a
 // string literal is.
-const regexOf = (e: Match, b: Code): string => {
+const regexOf = (e: { regex: Regex }, b: Code): string => {
     const n = b.strings.length + 1;
     const r = e.regex;
     const classes = r.classes.length ? r.classes : [0];
     b.strings.push(`static const int32_t re${n}c[] = { ${r.code.join(', ')} }; static const int32_t re${n}k[] = { ${classes.join(', ')} }; static const rt_regex re${n} = { re${n}c, re${n}k, ${r.groups}, ${r.icase ? 1 : 0}, ${r.global ? 1 : 0}, ${r.code.length}, ${r.marks}, ${r.backrefs ? 1 : 0} };`);
     return `re${n}`;
+};
+
+// A transliteration's table (step 20a), a constant at the top of the C
+// file: its ranges, four words each, and what /c and /s say.
+const transOf = (e: Trans, b: Code): string => {
+    const n = b.strings.length + 1;
+    const t = e.table;
+    const ranges = t.ranges.length ? t.ranges : [0];
+    b.strings.push(`static const int32_t tr${n}r[] = { ${ranges.join(', ')} }; static const rt_trans tr${n} = { tr${n}r, ${t.ranges.length / 4}, ${t.complement ? 1 : 0}, ${t.ckind}, ${t.cto}, ${t.squeeze ? 1 : 0} };`);
+    return `tr${n}`;
+};
+
+// `split`'s string and limit, worked out in that order, the string read
+// where the split runs if it is a variable (D14); and what the runtime is
+// told of its way and its limit: the one written, or the unseen one of a
+// list assignment (T891), which takes the place of none or a written 0.
+const splitArgs = (e: Split, b: Code): string => {
+    const subject = genExpr(e.subject, b);
+    // (The parser gives the unseen limit only where none, or a written 0,
+    // stands: T891.)
+    const limit = e.unseen !== undefined ? `rt_int(${e.unseen})` : e.limit !== undefined ? genExpr(e.limit, b).c : 'rt_undef()';
+    const how = (e.awk ? 1 : 0) | (e.unseen !== undefined || e.limit !== undefined ? 2 : 0);
+    return `&${regexOf(e, b)}, ${subject.c}, ${limit}, ${how}`;
 };
 
 // ---- lists (D76, D80)
@@ -332,6 +356,9 @@ const addItem = (in_: Expr, list: string, b: Code, strict: Strict, given = false
         b.lines.push(`rt_list_add_repeat(cx, ${list}, ${values.c}, ${count.c});`);
     } else if (e.kind === 'arrayop' && e.op === 'splice') {
         genSplice(e, b, list);
+    } else if (e.kind === 'split') {
+        // Its fields, and between them the captures (step 20b).
+        b.lines.push(`rt_split(cx, ${list}, ${splitArgs(e, b)});`);
     } else if (e.kind === 'match' && e.negate !== true) {
         // What it captured (step 19; D235).
         const subject = genExpr(e.subject, b);
@@ -991,6 +1018,132 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
         b.lines.push(`${p} = ${pointTo(b, genExpr(e.else, b, want))};`, '}');
         return { c: `(*${p})`, place: true };
     }
+    // A transliteration (step 20a; D354, D355, D358). A count or a copy
+    // reads its subject's value. A change works its place out once (T928),
+    // reads it, counts, makes the new string and stores it, changed or not
+    // (T911), and is worth the count. A bracketed assignment is done first,
+    // and its target is the place.
+    case 'trans': {
+        const table = transOf(e, b);
+        if (e.table.mode !== 'change') {
+            const subject = genExpr(e.subject, b);
+            return temp(b, `${e.table.mode === 'count' ? 'rt_trans_count' : 'rt_trans_apply'}(cx, &${table}, ${subject.c})`);
+        }
+        const change = (held: string, store: (now: string) => void): C => {
+            const count = temp(b, `rt_trans_count(cx, &${table}, ${held})`);
+            const now = temp(b, `rt_trans_apply(cx, &${table}, ${held})`);
+            store(now.c);
+            return count;
+        };
+        let target: Expr = e.subject;
+        let value: C | undefined;
+        if (target.kind === 'assign') {
+            if (target.target.kind === 'var' || target.target.kind === 'my') {
+                genExpr(target, b);
+                target = target.target;
+            } else {
+                // `($a[$i] = $x) =~ tr/...//` (only `=`, the parser's rule):
+                // the right side first, then the place, once, as `=` has it.
+                value = genExpr(target.value, b);
+                target = target.target;
+            }
+        }
+        if (target.kind === 'elem' || target.kind === 'chain') {
+            const t = target;
+            const { array, last } = t.kind === 'elem' ? { array: variable(b, t), last: t.index } : (({ container, last }) => ({ array: container, last }))(genChain(t, b, true));
+            const at = made(b, t, array, last);
+            if (value !== undefined) b.lines.push(`${elem(t)}_put(cx, ${array}, ${at}, ${value.c});`);
+            const held = temp(b, `${elem(t)}_get(cx, ${array}, ${at})`);
+            return change(held.c, now => b.lines.push(`${elem(t)}_put(cx, ${array}, ${at}, ${now});`));
+        }
+        if (target.kind === 'sderef') {
+            const cell = genCell(target, b, true);
+            if (value !== undefined) b.lines.push(`RT_CELL(${cell}) = ${value.c};`);
+            const held = temp(b, `RT_CELL(${cell})`);
+            return change(held.c, now => b.lines.push(`RT_CELL(${cell}) = ${now};`));
+        }
+        const v = variable(b, target);
+        return change(v, now => b.lines.push(`${v} = ${now};`));
+    }
+    // `split` where one value is wanted: how many values (D359).
+    case 'split': return temp(b, `rt_split_count(cx, ${splitArgs(e, b)})`);
+    // A substitution (step 20c; D352 to D355). The place is worked out once
+    // (T928) and its value read and made a string; every match is found
+    // before any replacement is worked out, the string being the same
+    // throughout (T900); the replacement is worked out once a match, in
+    // order, and added to the new string with the text before its match;
+    // and when something was replaced, the rest is added and the new string
+    // stored in the place, once. It is worth the count, or false (T896).
+    // Under /r the value is the new string, or the subject's value as it is
+    // when nothing matched (T927).
+    case 'subst': {
+        const re = regexOf(e, b);
+        let held: C;
+        let store: ((now: string) => void) | undefined;
+        if (e.copy) {
+            const v = genExpr(e.subject, b);
+            held = v.place ? temp(b, v.c) : v;
+        } else {
+            let target: Expr = e.subject;
+            let value: C | undefined;
+            if (target.kind === 'assign') {
+                if (target.target.kind === 'var' || target.target.kind === 'my') {
+                    genExpr(target, b);
+                    target = target.target;
+                } else {
+                    // `($a[$i] = $x) =~ s///` (only `=`, the parser's rule):
+                    // the right side first, then the place, once.
+                    value = genExpr(target.value, b);
+                    target = target.target;
+                }
+            }
+            if (target.kind === 'elem' || target.kind === 'chain') {
+                // The element read, and stored only when something was
+                // replaced: a substitution that replaces nothing is no
+                // change of an array a `foreach` is over (T906, D80). Its
+                // index is worked out once, before the first match (T928).
+                const t = target;
+                const { array, last } = t.kind === 'elem' ? { array: variable(b, t), last: t.index } : (({ container, last }) => ({ array: container, last }))(genChain(t, b, value !== undefined));
+                const index = genExpr(last, b);
+                const at = index.place ? temp(b, index.c) : index;
+                if (value !== undefined) b.lines.push(`${elem(t)}_store(cx, ${array}, ${at.c}, ${value.c});`);
+                held = temp(b, `${elem(t)}(cx, ${array}, ${at.c})`);
+                store = now => b.lines.push(`${elem(t)}_store(cx, ${array}, ${at.c}, ${now});`);
+            } else if (target.kind === 'sderef') {
+                const cell = genCell(target, b, true);
+                if (value !== undefined) b.lines.push(`RT_CELL(${cell}) = ${value.c};`);
+                held = temp(b, `RT_CELL(${cell})`);
+                store = now => b.lines.push(`RT_CELL(${cell}) = ${now};`);
+            } else {
+                const v = variable(b, target);
+                held = { c: v, place: true };
+                store = now => b.lines.push(`${v} = ${now};`);
+            }
+        }
+        const subject = temp(b, `rt_subst_subject(cx, ${held.c})`);
+        const found = temp(b, 'rt_array_new(cx)');
+        b.lines.push(`rt_subst_find(cx, ${found.c}, &${re}, ${subject.c});`);
+        const [n, k] = [`${re}n`, `${re}k`];
+        b.decls.push(`int64_t ${n} RT_UNUSED;`, `int64_t ${k} RT_UNUSED;`);
+        b.lines.push(`${n} = rt_subst_count(cx, &${re}, ${found.c});`);
+        const made_ = temp(b, 'rt_undef()');
+        b.lines.push(`for (${k} = 0; ${k} < ${n}; ${k}++) {`);
+        const outer = b.out.subst;
+        b.out.subst = { re, subject: subject.c, found: found.c, k };
+        const r = genExpr(e.replacement, b);
+        b.out.subst = outer;
+        b.lines.push(`${made_.c} = rt_subst_add(cx, ${made_.c}, &${re}, ${subject.c}, ${found.c}, ${k}, ${r.c});`, '}');
+        b.lines.push(`if (${n} > 0) {`, `${made_.c} = rt_subst_rest(cx, ${made_.c}, &${re}, ${subject.c}, ${found.c});`);
+        if (store !== undefined) store(made_.c);
+        b.lines.push('}');
+        return temp(b, e.copy ? `${n} > 0 ? ${made_.c} : ${held.c}` : `${n} > 0 ? rt_int(${n}) : rt_bool(0)`);
+    }
+    // `$1` to `$9` and `$&` in a replacement (D352): of the match it is on.
+    case 'group': {
+        const s = b.out.subst;
+        if (s === undefined) throw new Error('a group outside a replacement');
+        return temp(b, `rt_subst_group(cx, &${s.re}, ${s.subject}, ${s.found}, ${s.k}, ${e.n})`);
+    }
     // A match where one value is wanted: a boolean (step 19; D235).
     case 'match': {
         const subject = genExpr(e.subject, b);
@@ -1171,7 +1324,11 @@ const ownerFn = (b: Code): number => b.fn;
 // `declared`, while a `map`'s, a `grep`'s or a `sort`'s block is generated:
 // the slots of the variables it declares, which are emptied as each run of
 // the block ends (R1).
-type Out = { strings: string[]; names: Resolution; frame: Frame; fn: number; sub?: Sub; open: { id: number; thaws: readonly string[] }[]; base: number; declared?: string[] };
+// `subst`: while a substitution's replacement is generated (step 20c), its
+// pattern, string, matches and which match it is on, which `$1` reads; on
+// the record every statement of the function shares, since a block in an
+// /e replacement is statements of its own.
+type Out = { strings: string[]; names: Resolution; frame: Frame; fn: number; sub?: Sub; open: { id: number; thaws: readonly string[] }[]; base: number; declared?: string[]; subst?: { re: string; subject: string; found: string; k: string } };
 
 const inLoop = (out: Out, id: number | undefined, thaws: readonly string[], body: readonly Stmt[]): string[] => {
     if (id === undefined) throw new Error('a loop was not resolved');

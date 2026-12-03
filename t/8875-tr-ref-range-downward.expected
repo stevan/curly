@@ -1,0 +1,2 @@
+t/8875-tr-ref-range-downward.pl:5:10: the range z-a in the search list of a tr runs downward: perl dies, 'Invalid range' (T907)
+exit: 1

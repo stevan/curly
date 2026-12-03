@@ -1,0 +1,2 @@
+t/8881-tr-ref-complement-delete-one.pl:5:14: under /c and /d a replacement: perl makes the first character of the complement the replacement, and deletes the rest (T913); leave the replacement empty to delete them all
+exit: 1

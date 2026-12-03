@@ -1,0 +1,2 @@
+t/9075-subst-ref-prematch.pl:5:12: $` in a replacement: of what a match sets, $1 to $9 and $& are in a replacement, and nothing else (D352, D228)
+exit: 1

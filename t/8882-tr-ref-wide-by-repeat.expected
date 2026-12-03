@@ -1,0 +1,2 @@
+t/8882-tr-ref-wide-by-repeat.pl:5:10: a tr that makes U+00E9, below U+0100, a character past U+00FF: perl 5.42's answer goes by how it holds the string (T910)
+exit: 1

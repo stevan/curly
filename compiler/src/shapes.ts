@@ -35,6 +35,9 @@ export const listy = (in_: Expr): boolean => {
         || (e.kind === 'hashop' && (e.op === 'keys' || e.op === 'values' || e.keys !== undefined))
         || e.kind === 'binder' || e.kind === 'sort'
         || (e.kind === 'match' && e.negate !== true)
+        // `split` gives its fields where a list is wanted, and how many
+        // where one value is: no list-shaped value (step 20b, D359).
+        || e.kind === 'split'
         || (e.kind === 'ternary' && (listy(e.then) || listy(e.else)))
         || (e.kind === 'binary' && infixOp(e.op)?.when !== undefined && listy(e.right));
 };
@@ -139,8 +142,17 @@ const returned = (s: Sub): Expr[] => {
     return found;
 };
 
+// A split where a sub gives it back (step 20b): its fields to a caller
+// that wants a list, how many to one that wants one value (D359), and so
+// not list-shaped; but the sub gives a list, as one that gives an array.
+const counted = (in_: Expr): boolean => {
+    const e = behind(in_);
+    return e.kind === 'split' || (e.kind === 'ternary' && (counted(e.then) || counted(e.else)))
+        || (e.kind === 'binary' && infixOp(e.op)?.when !== undefined && counted(e.right));
+};
+
 // Which subs give a list back, by number, the file being 0: one with a
-// list-shaped `return` or last statement, or one that hands on the values
+// list-shaped `return` or last statement, or a split (step 20b), or one that hands on the values
 // of a call of such a sub; and so on until nothing is added.
 // (And a call through a reference hands on the values of any of `targets`
 // that gives a list: step 14, D163.)
@@ -153,7 +165,7 @@ export const listSubs = (subs: readonly Sub[], calls: ReadonlyMap<Invoke, number
     for (let grew = true; grew;) {
         grew = false;
         for (const [n, s] of subs.entries()) {
-            if (!lists[n + 1] && returned(s).some(e => shaped(e, gives) || handsOn(e, gives))) {
+            if (!lists[n + 1] && returned(s).some(e => shaped(e, gives) || handsOn(e, gives) || counted(e))) {
                 lists[n + 1] = true;
                 grew = true;
             }

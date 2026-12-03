@@ -1,0 +1,2 @@
+t/8878-tr-ref-empty-search.pl:5:11: a replacement list longer than the search list: perl warns, and drops the rest (T907)
+exit: 1

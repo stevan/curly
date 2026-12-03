@@ -1,0 +1,2 @@
+fault: a match without regard to case of a string with a character past ASCII at t/8918-split-fault-icase.pl line 6.
+exit: 1

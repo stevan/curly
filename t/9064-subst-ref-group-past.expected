@@ -1,0 +1,2 @@
+t/9064-subst-ref-group-past.pl:5:14: $2 in a replacement, and the pattern has one group: perl gives undef, and warns (T898, D352)
+exit: 1

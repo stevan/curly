@@ -1,0 +1,2 @@
+t/9086-subst-ref-e-tr.pl:5:19: a tr in an /e replacement: its one expression holds no pattern operator of its own (D353, D364); work it out before, into a my
+exit: 1

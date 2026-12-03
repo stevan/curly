@@ -1,0 +1,2 @@
+t/8853-tr-ref-count-alone.pl:5:1: this tr counts and changes nothing, and nothing is done with its count
+exit: 1

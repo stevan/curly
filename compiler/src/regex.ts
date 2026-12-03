@@ -57,7 +57,11 @@ const show = (c: number) => String.fromCodePoint(c);
 
 // `body` is the pattern as written between its delimiters, `at` where its
 // first character stands, `flags` the letters after it, `flagsAt` theirs.
-export const compileRegex = (body: string, at: Pos, flags: string, flagsAt: Pos): Regex => {
+// `split` (step 20b): the pattern is split's, which may be empty (`//`
+// splits between characters, and is not the last pattern, T66's), and
+// which perl reads as `^` under /m when it is `^` and nothing more,
+// however written (T892, T915).
+export const compileRegex = (body: string, at: Pos, flags: string, flagsAt: Pos, split = false): Regex => {
     // ---- the flags
     const seen = new Set<string>();
     for (const f of flags) {
@@ -67,7 +71,8 @@ export const compileRegex = (body: string, at: Pos, flags: string, flagsAt: Pos)
         if (LATER_FLAGS[f] !== undefined) refuse(`the flag ${LATER_FLAGS[f]} is not in the language (D226)`, flagsAt);
         refuse(`'${f}' after a pattern is no flag of perl's: perl does not compile it`, flagsAt);
     }
-    const icase = seen.has('i'), multi = seen.has('m'), single = seen.has('s'), extended = seen.has('x');
+    const icase = seen.has('i'), single = seen.has('s'), extended = seen.has('x');
+    let multi = seen.has('m');
 
     // ---- the characters, each with where it stands
     const cs: number[] = [];
@@ -491,8 +496,11 @@ export const compileRegex = (body: string, at: Pos, flags: string, flagsAt: Pos)
         return alts.length === 1 ? alts[0]! : { k: 'alt', alts };
     };
 
-    if (end === 0) refuse('the empty pattern: perl matches the last pattern that matched (T66)', at);
+    if (end === 0 && !split) refuse('the empty pattern: perl matches the last pattern that matched (T66)', at);
     const tree = parseAlt();
+    // `^` alone, in any number of `(?:...)`, is `^` under /m to split.
+    const startOnly = (n: Node): boolean => (n.k === 'assert' && n.a === '^') || (n.k === 'group' && n.n === 0 && startOnly(n.body)) || (n.k === 'seq' && n.items.length === 1 && startOnly(n.items[0]!));
+    if (split && startOnly(tree)) multi = true;
     if (i < end) refuse("a ')' with no '(' before it in the pattern: perl does not compile it", here());
     // After a lazy quantifier before a character past U+00FF, perl 5.42
     // runs the next quantifier lazily too when the subject is kept as

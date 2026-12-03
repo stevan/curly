@@ -1,0 +1,2 @@
+t/8850-tr-ref-not-match-copy.pl:5:8: '!~' with tr: perl makes the change and gives the opposite of its count, or with /r does not compile it (T935); write !(... =~ tr/.../.../)
+exit: 1

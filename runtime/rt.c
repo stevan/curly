@@ -1917,3 +1917,6 @@ void rt_internal(rt_ctx *cx, const char *what) {
 #include "io.c"
 #include "file.c"
 #include "regex.c"
+#include "trans.c"
+#include "split.c"
+#include "subst.c"

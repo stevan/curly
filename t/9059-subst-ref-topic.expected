@@ -1,0 +1,2 @@
+t/9059-subst-ref-topic.pl:6:5: $_ is read-only: in perl, changing it changes the list's own element; take the value into a my, or make a new string, s/.../.../r
+exit: 1

@@ -1,0 +1,2 @@
+t/8861-tr-ref-bracket-then-slash.pl:5:12: a tr whose first part is in brackets takes its second in brackets too: tr{...}{...} (D227's rule)
+exit: 1

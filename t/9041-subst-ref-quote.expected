@@ -1,0 +1,2 @@
+t/9041-subst-ref-quote.pl:5:7: s'...: an s///'s delimiters are '/' and, around each part, a bracket (D227's rule, T901): s/.../.../ or s{...}{...}
+exit: 1

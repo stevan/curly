@@ -1,0 +1,2 @@
+t/8866-tr-ref-flag-unknown.pl:5:14: 'i' after tr/// is no flag of perl's: perl does not compile it
+exit: 1

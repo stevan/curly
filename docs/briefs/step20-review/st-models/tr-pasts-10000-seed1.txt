@@ -1,0 +1,7 @@
+PASTS "cBcb" =~ tr/b-\x{e9}\ea/\x{101}0-9/ds | <66.48.257> <48.66.48.257> 
+PASTS "bb\x{2e}" =~ tr/b./B\x{101}/s | <257> <66.257> 
+PASTS "\x{2d}\x{22}1\x{21}" =~ tr/_!--/-\x{100}\x{1F600}-\x{1F602}\\/s | <128512.49.256> <92.128512.49.256> 
+PASTS "z\x{ff}" =~ tr/!y-\x{101}/!--\x{e9}\x{100}/s | <256> <35.256> 
+PASTS "ccb\x{b}" =~ tr/9b-\x{e9}0-9/a\x{1F600}\r/s | <128512.11> <13.128512.11> 
+PASTS "\x{e3}\x{e0}\x{2c}\x{9}" =~ tr/\x{1F600}\x{e0}-\x{ff}/\x{100}/s | <256.128.194.128> <256.44.9> <== replacement not mixed
+cases 10000: mixed replacement 816, of which perl answers two ways 7; not mixed 9184, of which two ways 1

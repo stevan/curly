@@ -1,0 +1,2 @@
+t/8872-tr-ref-control-escape.pl:5:10: \c in the search list of a tr is no escape perl knows there: it warns, and takes the letter (T902)
+exit: 1
