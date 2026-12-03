@@ -380,7 +380,7 @@ someone.
 | `state $n = 0;`, `my sub f { }` | Not built yet: a closure over a `my` says the first, a sub with no name in a `my` the second | idiom | rarely | subs | D160 |
 | `x{,3}`, `x{ 2 }`, a brace in a pattern that is no quantifier's | Refused: `x{0,3}`, `x{2}`, `\{` | habit | rarely | strings | D236 |
 | `my Dog $spot;`, `my Dog $spot = $anything;`, `my Dog ($a, $b);`: perl's own typed lexical, which holds the variable to nothing | It is a type here: refused with no value (`my Maybe[Dog] $spot;` holds undef), a fault when what it is given is no `Dog`, and the list written `my (Dog $a, Dog $b)` (a guess at how often: no census program has one) | habit | rarely | objects, variables | D365, D368, D369 |
-| A class, a role or a package named `Int`, `Num`, `Str`, `Bool`, `Any`, `Maybe`, `ArrayRef`, `HashRef` or `CodeRef` | Refused: each is a type's name (a guess: `Str` and `Maybe` are the likely ones) | accident | rarely | objects | D366 |
+| A class, a role or a package named `Int`, `Num`, `Str`, `Bool`, `Any`, `Maybe`, `ArrayRef`, `HashRef` or `CodeRef` | Refused: each is a type's name (a guess: `Str` and `Maybe` are the likely ones) | habit | rarely | objects | D366 |
 
 ## 4. Accidents
 
