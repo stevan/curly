@@ -599,6 +599,10 @@ const genChain = (e: Chain, b: Code, store: boolean, scalar = false): { containe
         const id = base.kind === 'var' ? b.names.of.get(base) : undefined;
         if (store && base.kind === 'var' && !b.names.readonly.has(id!)) {
             container = kept(temp(b, `rt_vivify(cx, &${variable(b, base)}, ${wanted})`).c, 0);
+            // A typed variable that was undef holds the new container now
+            // (step 25a, T956): held to its type like any write.
+            const typed = b.names.types?.vivified.get(id!);
+            if (typed !== undefined) b.lines.push(typeTest(b.names, b.fn, variable(b, base), typed));
         } else {
             const head = genExpr(base, b);
             container = kept(temp(b, `rt_deref(cx, ${head.c}, ${wanted})`).c, 0);

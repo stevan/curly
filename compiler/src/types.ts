@@ -27,6 +27,8 @@
 //   a field                          as the object is made
 //   a `returns T` sub                what it gives back, at its one way
 //                                    out, wherever it is called (T951)
+//   a store through an undef one     the variable, where the container
+//                                    is made in it (T956)
 //
 // A type is the value's tag (D367), so each test is a mask of tags, or
 // `isa` for a class's name; nothing is converted.
@@ -63,6 +65,11 @@ export type Types = {
     decls: ReadonlyMap<My, Test>;
     // A sub with `returns`.
     returns: ReadonlyMap<Sub, Test>;
+    // Each typed variable, by its declaration's number: a store through
+    // one that is undef makes a container in it, `$m->[0] = 1` (T956),
+    // which is a write no node of the tree is, so the generator tests the
+    // variable where the runtime makes the container.
+    vivified: ReadonlyMap<number, Test>;
 };
 
 const ATOMS: ReadonlyMap<string, Atom> = new Map([['Int', 'int'], ['Num', 'num'], ['Str', 'str'], ['Bool', 'bool'], ['Any', 'any'], ['ArrayRef', 'aref'], ['HashRef', 'href'], ['CodeRef', 'code']]);
@@ -507,5 +514,6 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
     };
 
     walkBody(program.body, { fn: 0 });
-    return { ...names, types: { after, decls, returns } };
+    const vivified = new Map<number, Test>([...declared].map(([id, type]) => [id, testOf(type, sigil(id), false)]));
+    return { ...names, types: { after, decls, returns, vivified } };
 };

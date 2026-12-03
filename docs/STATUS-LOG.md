@@ -782,3 +782,56 @@ tests (t/9000 to t/9024, t/9040 to t/9098) and 3 from `t/models/subst.py`
 (480 cases), and t/5408, t/5468 and t/8886 made `same`; 46 breakages, two
 not caught at first and closed. The census: 80 probes moved, 41 SAME;
 **1,727 SAME, 200 LOUD, 197 REFUSED, 4 UNJUDGED, no WRONG**.
+
+## Step 25a: gradual types on scalars, parameters, returns and fields (2026-12-03)
+
+The proposal, with eight questions, perl's word on every candidate
+syntax and what Chalk gives and does not; its adversarial review by two
+readers (`briefs/step25-review/`, T941 to T955: no WRONG at the step,
+four holes and eight gaps that would each be one at step 26); Stevan's
+answers, each (a), D365 to D372; and the build, with D373 for what the
+decisions left to it. The numbers were first D351 to D358 and T891 to
+T904: step 20 landed on main with the same while this was being agreed,
+and they were moved before the merge.
+
+A type stands before a declared scalar, and `returns T` after a
+signature; `curlyc --erase` makes each token of one blanks, and the
+file is Perl. `compiler/src/types.ts`, a pass after the checker, gives
+every expression a type from the tree and `names.ts`'s rows, and at
+every place a scalar is written or a sub left accepts a subtype, has an
+`Any` and a `Num` into an `Int` tested as the program runs, and refuses
+the rest. The generator makes the tests and stops if one the checker
+asked for is not made; `runtime/type.c` has two functions. A type is
+the value's tag, and converts nothing.
+
+perl referees an annotated test through its erasure, which the compiler
+writes, so the oracle holds the erasure five ways (D371): to the file
+itself, by perl, by the compiler's own run of it, by every file of the
+tree read twice (`t/checks.py erasure`), and by perl on the unerased
+file where perl takes it.
+
+137 golden tests from `briefs/step25a-tests.py`: 23 annotated programs
+(t/9200 to t/9222), three of them every result row over its edge
+values under `CURLY_TYPE_CHECK_ALL`, which every test now runs under;
+70 refusals (t/9240 to t/9309); 44 type faults (t/9310 to t/9353). 7
+unit tests. 72 breakages, all caught, two only after tests were added
+for them (a call's type from its sub's `returns`; an argument after a
+list held by its place); six of the oracle's own checks broken, all
+caught. The review of the build (`briefs/step25a-review/`) found one
+hole, T956: a store through an undef typed variable made a container
+in it, untested; closed where the runtime makes the container. It ran
+under gcc, clang and both sanitizer runs for the step's tests.
+
+`make test` found two mistakes of the builder's after the first build:
+the oracle's regular expression did not read a nested `Maybe`, and a
+row of `DIFFERENCES.md` was rated outside its section. No golden test
+written before the step changed, and the census did not move: **1,727
+SAME, 200 LOUD, 197 REFUSED, 4 UNJUDGED, no WRONG**.
+
+Not done, and said: 25b (what is in a container), 25c (method calls,
+which are `Any`, so a program of objects gets little past its fields
+and signatures), 25d (narrowing by flow: a line read is a `Maybe[Str]`
+and no `Str` in its own loop). The full suite under clang and the
+sanitizers was not run after the step, only the step's tests; the
+runtime's change is `type.c` alone. The step's Size line was not held
+to the workbench's `MODELS.md`, which the session could not read.

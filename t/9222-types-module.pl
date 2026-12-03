@@ -1,4 +1,4 @@
-# inc: t/9221-types-module.lib
+# inc: t/9222-types-module.lib
 # Types in a module, and its typed subs called from the file that uses it.
 use v5.42;
 use Shape25;

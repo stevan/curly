@@ -116,6 +116,13 @@ my @one = ("c");
 say two(@none, "a", 1);
 say two(@one, 3);
 say two(pair());''')
+same('vivified', 'A store through an undef variable whose type holds the container made is as it was (T956).', '''my Maybe[ArrayRef] $list;
+$list->[1] = "b";
+push @$list, "c";
+my Maybe[HashRef] $index;
+$index->{k}{deep} = 1;
+my ArrayRef $made = $list // [];
+say scalar(@$made), " ", join(",", sort keys %$index);''')
 same('returns-forms', 'returns after a name with no signature, on a sub with no name, and a last expression for the return (D365, T951).', '''sub seven returns Int {
     return 7;
 }
@@ -654,6 +661,10 @@ f('code-wrong', 'A string is no CodeRef.', 'sub pass($o) { return $o; }\nmy Code
 f('closure-writes', 'A closure\'s write of an Any is tested where it is.', 'my Int $total = 0;\nmy $add = sub ($k) { $total = $k; };\n$add->(2);\nsay $total;\n$add->("x");\nsay "after";', '2\n', 'my $add', GIVEN.format('$total', 'Int', 'a Str'))
 f('and-gives-right', '&& gives one operand or the other, not a Bool (T953).', 'my Bool $t = true;\nmy Bool $f = false;\nmy Bool $r = $f && 5;\nsay $r ? "t" : "f";\nmy Bool $q = $t && 5;\nsay "after";', 'f\n', 'my Bool $q', GIVEN.format('$q', 'Bool', 'an Int'))
 f('orelse-gives-right', '// gives its right side when the left is undef (T953).', 'my Maybe[Int] $m;\nmy Maybe[Int] $four = 4;\nmy Maybe[Int] $r = $four // 2.5;\nsay $r;\nmy Maybe[Int] $q = $m // 2.5;\nsay "after";', '4\n', 'my Maybe[Int] $q', GIVEN.format('$q', 'Maybe[Int]', 'a Num'))
+f('vivified-element', 'A store through an undef variable makes a container in it, which a Maybe[Int] does not hold (T956).', 'my Maybe[Int] $m;\nsay "before";\n$m->[0] = 1;\nsay "after";', 'before\n', '$m->[0]', GIVEN.format('$m', 'Maybe[Int]', 'an ArrayRef'))
+f('vivified-push', 'push through an undef variable makes an array in it (T956).', 'my Maybe[HashRef] $m;\nsay "before";\npush @$m, 1;\nsay "after";', 'before\n', 'push @$m', GIVEN.format('$m', 'Maybe[HashRef]', 'an ArrayRef'))
+f('vivified-scalar', 'A store to the scalar through an undef variable makes a reference in it (T956).', 'my Maybe[Str] $m;\nsay "before";\n$$m = 5;\nsay "after";', 'before\n', '$$m = 5', GIVEN.format('$m', 'Maybe[Str]', 'a reference to a scalar'))
+f('vivified-field', 'A field is written through as a variable is (T956).', CLASS + 'class Box {\n    field Maybe[Str] $label :param = undef;\n    method touch { $label->{k} = 1; return 1; }\n}\nmy $box = Box->new;\nsay "before";\n$box->touch;\nsay "after";', 'before\n', 'method touch', GIVEN.format('$label', 'Maybe[Str]', 'a HashRef'))
 f('add-assign-any', '$n += e with e Any is a Num at most (T950).', 'my Int $n = 1;\nmy $half = 0.5;\n$n += 1;\nsay $n;\n$n += $half;\nsay "after";', '2\n', '$n += $half', GIVEN.format('$n', 'Int', 'a Num'))
 
 

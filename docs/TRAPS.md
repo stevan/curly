@@ -1526,6 +1526,14 @@ Run under perl 5.42.0 on 2026-12-03.
 | T954 | `class Box { field $n :param; method r() { return \$n; } }`, `$$r = "str"`; `sub g($n) { my $q = \$n; $$q = "str"; return $n; }`; `class Stack :repr(ARRAY)`, `ref`, `reftype`, `blessed` of an instance | `str`, `str`; `Stack ARRAY Stack` | 25 | Q6's refusal is of a typed field and parameter too; a class's name is tested as `isa` is, not by a tag |
 | T955 | `my $n = 512; $n =~ s/5/7/;`, `my $q = 0.5; $q =~ tr/5/0/; say $q ? ...`; `my $miss = ($s =~ s/x/y/);`, `is_bool` of it, `$miss + 0`; `($s =~ s/,/;/g)`, `($s =~ tr/a-c//)`, `split(/;/, $s)` where one value is wanted | a string, true as `0.0`; a Bool, `0`; `2`, `3`, `3` | 25, after 20 | `s///` and a changing `tr` write a string to their place, whatever was there; `s///` gives an Int or the false Bool, so `Any`; `s///r` with no match gives its subject untouched, so the join of `Str` and the subject's type |
 
+## Found by the review of step 25a's build
+
+`briefs/step25a-review/`, rerun by the builder. A hole, not a WRONG: the program printed what perl prints, with a value outside its type in a typed variable and nothing said.
+
+| | The program | perl 5.42, of the erasure | Step | What it constrains |
+|---|---|---|---|---|
+| T956 | `my Maybe[Int] $m; $m->[0] = 1; my Int $n = $m // 0; say ref($n);`; and `$m->{k} = 1`, `push @$m, 1`, `@$m = (1, 2)`, `$$m = 5`, `%$m = (a => 1)`, through a `my`, a parameter and a field | `ARRAY`: a store through an undef variable makes the container and puts a reference to it in the variable | 25a | A store through a variable is a write of it that no node of the tree is: the variable is tested where the runtime makes the container, the one place every such store comes to. Under `CURLY_TYPE_CHECK_ALL` it was `internal: the compiler proved $n Int, and it holds an ArrayRef` |
+
 
 - A `fault` test that perl can't compile passes a check that only
   compares stdout, whenever nothing was printed first. Hence `perl -c`

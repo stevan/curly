@@ -4353,6 +4353,18 @@ string `"42"` is no `Int`, and neither is `10 / 2`: division gives a
     my Int $n = 10 / 2;          # compiles, and stops as it runs: a Num
     my Int $n = int(10 / 2);     # 5
 
+Which of the two a whole number is, an `Int` or a `Num`, is the
+arithmetic's own rule and not always the one a reader would guess.
+`/` and `**` give a `Num`, and so does a literal written with a
+point or an exponent, `5.0`; but `+`, `-` and `*` work in whole
+numbers whenever both operands are whole, so `10 / 2 + 0` and `5.0 +
+0` are `Int`s, while `2.5 + 2.5` is the `Num` 5, and so is `-(10 /
+2)`. A string made a number has its own: `"5.0" + 0` is a `Num` and
+`"5e0" + 0` an `Int`. perl prints `5` for every one of them. The compiler
+calls all of these `Num` and tests them where they reach an `Int`;
+`int(...)` is the one spelling that is always an `Int`, short of the
+largest numbers.
+
 The names are not reserved words. A sub, a method or a hash's key may
 be called `Int` or `returns`. A class, a role or a package may not be
 called `Int`, `Num`, `Str`, `Bool`, `Any`, `Maybe`, `ArrayRef`,
@@ -4398,6 +4410,13 @@ of the call. A field is tested as the object is made.
 `\$n` of a typed variable is refused, a `my`, a parameter or a
 field: a reference would let it be written with nothing looking. A
 sub with no name that uses the variable is fine.
+
+One more write has no assignment in it. A store through a variable
+that is undef makes the array, the hash or the scalar it needs, and
+puts a reference to it in the variable: `my $list; push @$list, 1;`.
+A typed variable is tested there too, so `my Maybe[ArrayRef] $list;
+push @$list, 1;` is as it was and `my Maybe[Int] $m; $m->[0] = 1;`
+stops.
 
 ### undef
 

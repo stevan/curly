@@ -3601,7 +3601,7 @@ count of arguments does. (9) **Every test the checker asks for is in
 the C or the compiler stops**: the generator counts them, a typed place
 with no test being one nothing guards. And under `CURLY_TYPE_CHECK_ALL`
 (D368) a test the checker called proven is made too, and its failing is
-`internal:`, exit 2, the compiler's bug: 71 breakages of the step were
+`internal:`, exit 2, the compiler's bug: 72 breakages of the step were
 run, and the rows that say more than the runtime does are caught by
 that knob and by nothing else. (10) **The oracle chooses the files to
 erase by its own reading**, a regular expression of where an annotation
@@ -3609,7 +3609,11 @@ stands, and `t/checks.py erasure` holds that reading and the parser to
 each other over every Perl file of the tree, more than ten thousand: so a
 program written before the types is never taken for an annotated one
 (D365's third rule), and one the parser erases is never handed to perl
-whole. Rejected: refusing `return CALL` in a sub with `returns` (it
+whole. (11) **A store through a typed variable that is undef is tested
+where the runtime makes the container** (T956, the review of the build:
+`my Maybe[Int] $m; $m->[0] = 1;` left an array's reference in a
+`Maybe[Int]`, with nothing said): a fault there, and `my
+Maybe[ArrayRef] $list; push @$list, 1;` as it was. Rejected: refusing `return CALL` in a sub with `returns` (it
 would make a typed method that hands on another's value unwritable);
 testing a parameter at the call alone (T952); a cast (a second
 spelling, when an untyped variable is one already).

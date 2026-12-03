@@ -109,6 +109,7 @@ MUTATIONS = [
     ("a loop variable's test is not made", GEN, "            loop.push(`    cx->line = ${lineAt(s.pos)};`, `    ${typeTest(out.names, out.fn, inCell(out.names, out.names.of.get(s.var)!) ? `RT_CELL(${x})` : x, test)}`);", ""),
     ("a field's test is not made", GEN, "                lines.push('{', `    cx->line = ${line};`, `    ${typeTest(names, fn, place, test)}`, '}');", ""),
     ('what a sub returns is not tested, in the C', GEN, "    return [`    rt_type_returned(cx, want, r, ${mask}, ${cls}, ${t.cls === undefined ? 0 : t.role ? 2 : 1}, ${cString(t.shown)}, ${cString(t.what)});`];", "    return [];"),
+    ('a store through an undef typed variable is not tested (T956)', GEN, "            if (typed !== undefined) b.lines.push(typeTest(b.names, b.fn, variable(b, base), typed));", ""),
     ('a role is asked as a class is', GEN, "${t.cls === undefined ? 0 : t.role ? 2 : 1}, ${cString(t.shown)}, ${cString(t.what)}, ${t.proven ? 1 : 0});`;", "${t.cls === undefined ? 0 : 1}, ${cString(t.shown)}, ${cString(t.what)}, ${t.proven ? 1 : 0});`;"),
     ('every test is called proven', GEN, "${cString(t.shown)}, ${cString(t.what)}, ${t.proven ? 1 : 0});`;", "${cString(t.shown)}, ${cString(t.what)}, 1);`;"),
     # ---- the runtime

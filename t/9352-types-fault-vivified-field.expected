@@ -1,0 +1,3 @@
+before
+fault: type: $label is Maybe[Str], and was given a HashRef at t/9352-types-fault-vivified-field.pl line 7.
+exit: 1

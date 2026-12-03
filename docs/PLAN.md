@@ -1858,11 +1858,11 @@ to the build is D373: the return tested where the sub leaves and counted
 there, a call's plain arguments held where the call is written, and the
 generator stopping when a test the checker asked for is not in the C.
 
-Tests t/9200 to t/9221 (annotated programs perl referees through the
+Tests t/9200 to t/9222 (annotated programs perl referees through the
 erasure, three of them every result's type run over its edge values
 under `CURLY_TYPE_CHECK_ALL`), t/9240 on (the refusals) and t/9310 on
 (the type faults), all from `briefs/step25a-tests.py`; the unit tests of
-`types.ts` and `erase.ts`; and 71 breakages (`briefs/step25a-mutations.py`),
+`types.ts` and `erase.ts`; and 72 breakages (`briefs/step25a-mutations.py`),
 with six of the oracle's own checks of an erasure (`--oracle`). The
 oracle hands perl an annotated test's erasure at the test's own path,
 holds the erasure to the file itself, compiles it too, and where perl
@@ -1871,6 +1871,17 @@ takes the file unerased holds the two runs to each other (D371);
 parser and by a regular expression of its own, and the two agree on
 which carry an annotation. The census did not move, and no golden test
 written before the step changed.
+
+**The review of the build** (`briefs/step25a-review/`): one hole, T956,
+a store through an undef typed variable, which makes a container in it
+and was no write to the checker; closed by a test where the runtime
+makes the container (D373.11), with t/9349 to t/9352. And one gap in
+what `LANGUAGE.md` said of which whole numbers are `Int`s, said now.
+Nothing else it tried gave way: every result row over undef, a
+reference, a Bool, an object and the empty string, every other
+implicit write, reads before a `my` has run, every way out of a sub,
+the erasure in odd layouts, and unannotated programs against the
+compiler as it was before the step.
 
 #### 25b: what is in a container (outlined)
 
