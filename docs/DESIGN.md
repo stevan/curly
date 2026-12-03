@@ -418,7 +418,9 @@ step, roughly in the order it will matter:
    Perl, if ever, as an actor on a thread of its own (step 29).
 11. **Regex captures** (step 19): settled, D228. Only the list a
    match gives where a list is wanted; `$1` and its kin are not in,
-   and named captures and `%+` wait for step 20.
+   but in an `s///` replacement, where `$1` to `$9` and `$&` are the
+   match being replaced (D352, step 20c); named captures and `%+` wait
+   for 20d (D351).
 12. **Bytes**, for binary files, as a type apart from strings (with
     step 21b; 21a reads each byte as a character, as perl does).
 13. **The syntax of a type** (step 25); **roles**, refereed by a

@@ -62,7 +62,10 @@ browser's Steps view.
 | 18b | Foreign functions (D329) | outlined |
 | 18c | Curly modules used from Perl (D343) | outlined |
 | 19 | Regexes: matching | built |
-| 20 | Regexes: `s///`, `split`, `tr`, `qr` | proposed |
+| 20a | Regexes: `tr` (D351, D358) | next |
+| 20b | Regexes: `split` (D351, D356, D357) | next |
+| 20c | Regexes: `s///` (D351 to D353) | next |
+| 20d | Regexes: `qr`, `\Q$x\E`, named captures (D351) | outlined |
 | 21a | stdin, `@ARGV`, `%ENV`, `exit` | built |
 | 21b | Files and handles | built |
 | 21c | File tests, `unlink`, `rename`, directories | outlined |
@@ -966,9 +969,12 @@ backtracking matcher with perl's order of trying. Decides: the subset
 on backtracking, since a regex is the one place a small program can
 run for ever by accident. Traps: T66, T67.
 
-**Step 19 is built** (matching, with the step limit, D225 to D244). Its proposal, review and "as built" accounts are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md). **Step 20 (substitution, `split`, `tr`) is proposed below, 2026-12-03, and waits for Stevan**; `qr` and named captures are left for a 20d, outlined there.
+**Step 19 is built** (matching, with the step limit, D225 to D244). Its proposal, review and "as built" accounts are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md). **Step 20 (substitution, `split`, `tr`) is agreed** (2026-12-03, D351 to D361: Stevan took every recommendation below), cut in 20a, 20b and 20c, with `qr` and named captures left for a 20d, outlined there.
 
 #### 20, the proposal (2026-12-03)
+
+**Agreed** the same day (Stevan: "I accept all your recommendations,
+record them and build 20a"): Q1 to Q11 are D351 to D361, in order.
 
 Drafted at Stevan's request after step 18d, and **reviewed
 adversarially the same day** by two readers who did not write it, one on
@@ -1279,7 +1285,7 @@ And T910 to T938, found by the review: "What the review found", below.
 
 ##### The questions, each with its recommendation
 
-- **Q1, the cut.** Three sub-steps, each green and committed: **20a
+- **(D351)** **Q1, the cut.** Three sub-steps, each green and committed: **20a
   `tr`**, which needs no matcher and settles the place and the store;
   **20b `split`**, on the matcher; **20c `s///`**, the generated loop,
   `$1` in the replacement, and `/e`. **And a 20d, outlined, not
@@ -1294,7 +1300,7 @@ And T910 to T938, found by the review: "What the review found", below.
   alone, one printing a `qr` and one matching with it. Rejected:
   step 20 whole (too large to review at once, as D225 found of 19); `qr`
   now (machinery for two probes).
-- **Q2, captures in the replacement** (the other half of DESIGN's open
+- **(D352)** **Q2, captures in the replacement** (the other half of DESIGN's open
   item 11): `$1` to `$9`, `${1}` to `${9}` and `$&`, in an `s///`
   replacement only, being the match replaced; a group past the
   pattern's refused, one that took no part a fault. D228 stands
@@ -1312,7 +1318,7 @@ And T910 to T938, found by the review: "What the review found", below.
   `(?<name>...)`, which is 20d's); `` $` `` and `$'` (as cheap as `$&`,
   one probe uses them, to be added when a program asks); `$1` after the
   match (T554 has not moved).
-- **Q3, `/e`**: in, as one expression with Q2's names, no match of its
+- **(D353)** **Q3, `/e`**: in, as one expression with Q2's names, no match of its
   own and no change to the place. **This moves `SURFACE.md`'s row for
   `s///e` from Cut to In**, a row with no decision behind it: the cut
   came before the replacement was code anyway. `/ee` stays cut (D20).
@@ -1324,12 +1330,12 @@ And T910 to T938, found by the review: "What the review found", below.
   Its text is read as perl reads it: the end of a bracketed part found by
   counting brackets in the raw text (T936), the backslash before the
   delimiter taken off (T930).
-- **Q4, what a place is**: a scalar variable, an element by name or
+- **(D354)** **Q4, what a place is**: a scalar variable, an element by name or
   through references, the scalar through a reference, or one of those
   assigned in brackets. Rejected: a scalar variable alone, as `chomp` has
   it (D130), since `$h{$k} =~ s/...//` and `$row->[0] =~ tr/a-z/A-Z/` are
   everywhere; `substr` (D254); a list (that is a loop).
-- **Q5, an expression, not a statement**: `s///` and a changing `tr` have
+- **(D355)** **Q5, an expression, not a statement**: `s///` and a changing `tr` have
   values and stand where a value does, and the checker counts each as a
   change of its place as it counts an assignment (D69, D76), so what perl
   would read late is refused (T905) and the rest agrees. A value nothing
@@ -1339,20 +1345,20 @@ And T910 to T938, found by the review: "What the review found", below.
   statement of its own, as `chomp` is (D130): it would lose `if ($s =~
   s/^-//)`, `while ($s =~ s/  / /)` and `my $n = ($s =~ s/,/;/g)`, the
   commonest uses of the value, to save machinery that exists already.
-- **Q6, a string as `split`'s pattern**: a literal of one space for awk's
+- **(D356)** **Q6, a string as `split`'s pattern**: a literal of one space for awk's
   way, and a literal with no character a pattern reads for the pattern of
   those characters; any other string refused. Rejected: `/.../` alone
   (`split ","` and `split "\t"` are common and mean what they say); every
   string, as perl (`split "."` and `split "|"` are E24-split-dot's trap); a
   string in a variable (D229).
-- **Q7, `split`'s limit**: an Int, a fault otherwise; the unseen limit
+- **(D357)** **Q7, `split`'s limit**: an Int, a fault otherwise; the unseen limit
   of a list assignment taken as perl has it (T891), for the `split`
   itself and nothing round it (T919); a limit of constants that is not a
   number written out refused, since perl folds it to 0 (T916). Rejected: perl's
   truncation of a Num or a numeric string (one more rule, for limits
   nobody writes); refusing a list assignment from a `split` with no limit
   (it is the commonest line there is: `my ($k, $v) = split /=/, $pair;`).
-- **Q8, `tr`'s lists**: no unescaped `$` or `@`, ranges upward, under
+- **(D358)** **Q8, `tr`'s lists**: no unescaped `$` or `@`, ranges upward, under
   `/c` a replacement of at most one character and with `/d` none
   (T913), a table that crosses U+0100 without `/c` refused (T910), a
   written replacement that maps every character to itself refused so that
@@ -1361,21 +1367,21 @@ And T910 to T938, found by the review: "What the review found", below.
   its place in the complement of the search list, T903, which nobody
   means); `$` and `@` as characters (perl's meaning, and safe, but a
   reader takes `tr/$a/$b/` for an interpolation).
-- **Q9, values where one is wanted**: perl's, each: `s///` the count or
+- **(D359)** **Q9, values where one is wanted**: perl's, each: `s///` the count or
   false, `tr` the count, `split` how many values its list has, captures
   among them (T923; D84's choice for `map` and `grep`, made again). But a
   `split` whose pattern captures is refused there, perl's count differing
   from its list when a quantifier gives a group back (T912, a bug of perl
   5.42's). Rejected: refusing every `split` where one value is wanted (the
   count of fields is common, and right when nothing is captured).
-- **Q10, `$_` and a loop's variable stay read-only** (D17): `s///` on them
+- **(D360)** **Q10, `$_` and a loop's variable stay read-only** (D17): `s///` on them
   refused, with a message that says `/r` and `map`. `DIFFERENCES.md`
   calls this "the largest open question for the feel"; the
   recommendation answers it by leaving D17 as it is. Rejected: a loop
   variable writable by `s///` alone (the loop walks copies, D77 and D80,
   so the change could not reach the array: a new meaning, and a proposal
   of its own if ever).
-- **Q11, the refusal of `1 while COND;`** (T938, found by the review, and
+- **(D361)** **Q11, the refusal of `1 while COND;`** (T938, found by the review, and
   not step 20's own): the compiler refuses it, and a lone `"x" =~ /x/;`,
   with "this statement only has a value ... perl warns that it is
   useless", and perl warns of neither: it is silent of the constants 0 and

@@ -3171,6 +3171,157 @@ program compiles; and a name imported twice is quiet by the referee's
 own `no warnings 'shadow'`, as in grey-static's, where perl's
 `export_lexically` warns that the second masks the first.
 
+**D351. Step 20 is cut in three, 20a `tr`, 20b `split`, 20c `s///`, and
+`qr` waits for a 20d.** *(Stevan, 2026-12-03: "I accept all your
+recommendations, record them and build 20a", on the proposal of the same
+day as its review amended it, `PLAN.md` step 20; Q1. D351 to D361 are
+its eleven questions.)* Each part is green and committed before the next:
+20a needs no matcher and settles the place and the store; 20b is on the
+matcher; 20c is the loop the generated code drives, `$1` in the
+replacement and `/e`. **20d, outlined and not proposed**, is `qr`,
+`\Q$x\E` in a pattern, named captures and `%+`: the parts that make a
+pattern as the program runs or need a new kind of value. A `qr` put into
+another pattern goes in as text, its backreferences renumbered (T909), so
+it is not a program run inside another. Rejected: step 20 whole (too
+large to review at once, as D225 found of 19); `qr` now (of the 11 census
+probes with one, 9 wait for something else refused).
+
+**D352. In a replacement, `$1` to `$9`, `${1}` to `${9}` and `$&` are
+the match being replaced; `$1` stays out everywhere else.** *(Stevan,
+2026-12-03, Q2 as recommended; the other half of DESIGN's open item 11.)*
+A replacement runs once a match, and perl's `$1` there is always that
+match's (T898), so D228's fear, `$1` outliving its block and a failed
+match keeping the last one's, cannot be seen from inside one, **but for a
+sub made inside an `/e`**, which reads `$1` when it is called, from
+whatever match is current then (T926, found by the review): so no `sub {
+}` in an `/e`. A group past the pattern's is refused, and one that took
+no part is undef, which a string faults on. Refused in a replacement:
+`$10` and up; `$0` and `${0}`, the program's name to perl (T932); `\1` to
+`\9`, the group to perl where a string has a character (T933); `[`, `{`,
+`->[` and `->{` hard after `$1` to `$9` or `$&`, an element of perl's
+`@1` or `%1` (T931, as T689 for `$!`; `\[` and `${1}[` write the text); a
+backslash before a bracket of the replacement's own delimiter, which perl
+takes off before it interpolates (T929, D131's rule); and any change of
+`$1` or its kin, read-only to perl (T934). Rejected: no captures in a
+replacement (half the `s///` in the census and the examples use one);
+named captures only (20d's, and not how Perl is written); `` $` `` and
+`$'` (one probe; when a program asks); `$1` after the match (T554 stands).
+
+**D353. `s///e` is in, as one expression.** *(Stevan, 2026-12-03, Q3
+as recommended. It moves `SURFACE.md`'s row of `s///e` from Cut to In, a
+row with no decision behind it.)* The replacement is code either way once
+the generated code drives the loop (D83), so `/e` costs the parser
+alone. The expression has D352's names, is worked out where one value is
+wanted and made a string as `.` makes one; it may call subs and read the
+place, which holds its old value until the end (T900). It may not hold a
+match, an `s///`, a `split` or a `tr` of its own (T899), change the place
+or what it names (D76, T900), or make a sub (T926). Its text is read as
+perl reads it: a bracketed part's end found by counting brackets in the
+raw text, quotes and comments unseen (T936), and a backslash before the
+delimiter taken off before the code is read, every other kept (T930).
+`/ee` stays cut, a string `eval` (D20). Rejected: cut (`s/(\d+)/$1 *
+2/ge` would be a loop of `index` and `substr`; 8 probes use `/e`); a block
+of statements (perl warns of one before the last only when it does
+nothing, so refusing `;` is a choice; `my` would be a declaration inside
+an expression).
+
+**D354. What may stand left of `=~` before an `s///` or a `tr` that
+changes: a place.** *(Stevan, 2026-12-03, Q4 as recommended.)* A scalar
+variable; an element, by name or through a chain of references; the
+scalar through a reference (`$$r`, `$r->$*`); or one of those assigned in
+brackets, `(my $t = $s) =~ tr/a-z/A-Z/;`. Its indexes and keys, and the
+calls in them, are worked out once, before anything else of the
+operator, and the store goes to that element (T928). Its value is made a
+string as `=~` makes one (D48, D112, D36). Under `/r`, and for a count
+(`tr` with an empty replacement and neither `/d` nor `/s`, T904), any one
+value. Rejected: a scalar variable alone, as `chomp` has it (D130), since
+`$h{$k} =~ s///` and `$row->[0] =~ tr///` are everywhere; `substr`
+(D254); a list.
+
+**D355. `s///` and a changing `tr` are expressions, each a change of
+its place.** *(Stevan, 2026-12-03, Q5 as recommended.)* They have values
+and stand where a value does, and the checker counts each as a change of
+its place, as an assignment is counted (D69, D76): what perl would read
+late is refused (T905), the rest agrees. A value nothing takes, `s///r`,
+`tr///r` or a count alone, is refused as any statement that only has a
+value (T921). `!~` with either is refused: perl makes the change and turns
+its count round, and under `/r` does not compile (T935). So is `**` after
+either, which binds tighter (T918, as T561). Rejected: a statement of its
+own, as `chomp` is (D130), which loses `if ($s =~ s/^-//)` and `my $n =
+($s =~ tr/a//)` to save machinery that exists.
+
+**D356. A string as `split`'s pattern: one space is awk's way, and a
+string with no character a pattern reads is that pattern.** *(Stevan,
+2026-12-03, Q6 as recommended.)* `split ' '`, `split "\x20"`, `split q(
+)` are awk's way, as perl decides it on the compiled pattern (T893);
+`split ","`, `split "::"`, `split "\t"` are the patterns of their
+characters; any string with one of `\ ^ $ . | ? * + ( ) [ {` is refused,
+perl taking it for a pattern (`split "."` gives nothing, E24-split-dot).
+Rejected: `/.../` alone; every string, as perl; a string in a variable
+(D229).
+
+**D357. `split`'s limit is an Int, and the unseen limit is perl's.**
+*(Stevan, 2026-12-03, Q7 as recommended.)* A limit that is not an Int is
+a fault, where perl truncates `"2.7"` and `2.7` in silence (T908). When
+the right side of a list assignment is the `split` itself, in any
+brackets, and its left a list in brackets of scalars (variables,
+elements, `undef`) with no array, hash or slice among them, a `split`
+with no limit or a written `0` is given one more than the number of
+scalars (T891, T919). A limit made of constants that is not a number
+written out (`1 - 1`, `-0`) is refused: perl folds it to 0 for the unseen
+limit (T916). Rejected: perl's truncation; refusing the commonest line
+there is, `my ($k, $v) = split /=/, $pair;`.
+
+**D358. `tr`'s lists, and what is refused in them.** *(Stevan,
+2026-12-03, Q8 as recommended, with the review's additions.)* Characters,
+ranges upward, the escapes a double-quoted string has for characters,
+and a backslash before `-`, `\` or the delimiter; a `-` first or last is
+itself, and only a `-` written as itself makes a range (T917). Refused:
+an unescaped `$` or `@` (perl takes them as characters, T902); an escape
+perl does not know there, the case escapes `\U \L \u \l \Q \E \F` among
+them (T902, T920); a `-` hard after a range unless it is last (T920); a
+range downward (T907); a replacement longer than the search list, and
+`/d` with a written replacement exactly as long (perl warns, T907, T922);
+under `/c` a replacement of more than one character, and with `/d` any
+(perl maps by places in the complement, T903, T913); a table that makes a
+character below U+0100 one past U+00FF without `/c`, which perl 5.42
+answers by how it holds the string when the crossing comes by the
+replacement's last repeated or under `/s` (T910: refused whichever way
+it comes, one rule blunter than the bug, as D239 was for T569); and a
+written replacement that maps every character to itself (`tr/0-9/0-9/`:
+write `tr/0-9//`), so that every `tr` that needs a place can store
+(T911). What is not a count stores its string whenever the string is not
+empty, changed or not, as perl makes the place a string (T911). Rejected:
+perl's whole `/c` table; `$` and `@` as characters.
+
+**D359. Where one value is wanted: `s///` its count or false, `tr` its
+count, `split` how many values, but not a `split` that captures.**
+*(Stevan, 2026-12-03, Q9 as recommended.)* perl's answer in each, and for
+`split` the count of its list's values, captures among them (T923; D84's
+choice for `map` and `grep`). A `split` whose pattern has a capturing
+group is refused there, perl 5.42's count taking a group a quantifier
+gave back for one that holds something (T912). Rejected: refusing every
+`split` where one value is wanted.
+
+**D360. `$_` and a loop's variable stay read-only for `s///` and `tr`.**
+*(Stevan, 2026-12-03, Q10 as recommended; it answers what
+`DIFFERENCES.md` called "the largest open question for the feel".)* D17
+stands: `s///` and a changing `tr` on them are refused, with a message
+that says `/r` and `map`. `s/a/b/` and `tr/a//` alone are of `$_`
+(D330), so only `/r` and a count stand there. Rejected: a loop variable
+writable by `s///` alone (the loop walks copies, D77 and D80; a new
+meaning, and a proposal of its own if ever).
+
+**D361. The refusal of a statement that only has a value says what perl
+does.** *(Stevan, 2026-12-03, Q11 as recommended; T938, found by the
+review of step 20.)* `1 while COND;` and a lone `"x" =~ /x/;` were
+refused with "perl warns that it is useless", and perl is silent of the
+constants 0 and 1 and of a match alone. The refusal stays, with true
+words where perl says nothing, and `while (COND) { }` named; mended with
+20c, where `1 while $n =~ s/.../$1,$2/;` will be met. Rejected: taking
+`1 while COND;` (one more shape of statement, for what `while (COND) { }`
+says as well); leaving the words.
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

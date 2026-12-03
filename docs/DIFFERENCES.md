@@ -605,11 +605,21 @@ full when its step is, and its rows join the sections above then.
   is a row above, and a role a parent already does, or a parameter's name
   twice among a class's roles, refused where that perl runs code twice or
   dies building the object.
-- **Regexes** (steps 19, 20). Perl's syntax and matching order, a
-  subset, compiled. No `s///e`, no `(?{ })`, no string interpolated
-  as a pattern. **How `s///` and a match read with `$_` read-only
-  and always written is the largest open question for the feel**,
-  and is not decided.
+- **Regexes** (steps 19, 20; 20 cut in three, and `qr` with named
+  captures left for a 20d, D351). Perl's syntax and matching order, a
+  subset, compiled. No `(?{ })`, no string interpolated as a pattern.
+  Agreed and not built: `tr` with perl's lists, and refused where perl
+  warns, maps by places in a complement, or answers by how it holds the
+  string (D358, 20a); in a replacement, and nowhere else, `$1` to `$9`
+  and `$&` (D352); `s///e` as one expression, `/ee` cut (D353); a place
+  on the left of a changing `s///` or `tr` (D354); `s///` an expression,
+  and `!~` with it refused (D355); `split ","` and awk's `' '`, and no
+  string a pattern reads (D356); a limit that is an Int, and perl's
+  unseen one (D357); `split`'s count where one value is wanted, refused
+  when its pattern captures (D359). The open question of the feel is
+  answered: `$_` and a loop's variable stay read-only, so only `/r` and
+  a count stand there, `map { s/^\s+//r } @lines` (D360). And the
+  refusal of `1 while COND;` stays, its words made true (D361).
 - **The core is small** (D22): processes are libraries, each by
   proposal. Of files, step 21c is left (D210): file tests, `unlink`,
   `rename` and directories.
