@@ -1888,10 +1888,15 @@ compiler as it was before the step.
 *Nothing here gives a Perl program a new meaning, and a program with no
 annotation prints what it printed. It does change the runtime for every
 program: one question below is whether each array and hash carries a
-word more. Eight questions, each with options and a recommendation. Not
-yet reviewed adversarially; the Size line was not held to the
-workbench's `MODELS.md`, which the session could not read. Size, by my
-reading: large, about 25a's, most of it in the runtime this time.*
+word or two more. Seven questions, each with options and a
+recommendation. **Reviewed adversarially the same day
+(`briefs/step25b/review/`, T957 to T963): the first text had a hole,
+two more its wording invited, and an answer to Q4 that the review
+argued down. Three recommendations moved (Q2, Q3, Q4), and the text
+below is as amended; "What the review changed" at its end has the
+account.** The Size line was not held to the workbench's `MODELS.md`,
+which the session could not read. Size, by my reading: large, about
+25a's, most of it in the runtime this time.*
 
 **What it is for.** `my Int @a`, `my Str %h`, a slurpy `Int @rest`,
 `field Point @items`, and on a reference `ArrayRef[Int]` and
@@ -1912,7 +1917,8 @@ itself knows what it may hold, or the reference is refused, or the
 annotation promises nothing.
 
 **What perl does at a container's edges**, each run under 5.42.0 and
-under the compiler as it is, which agree on every row:
+under the compiler as it is, which agree on every row (the review
+reran them all):
 
 | Program (after `use v5.42;`) | Both print |
 |---|---|
@@ -1921,30 +1927,35 @@ under the compiler as it is, which agree on every row:
 | `my @a = (1); $#a = 3;` and `defined($a[2])` | undef: so does `$#a = N` |
 | `my %h = (k => 1); my $x = $h{zz};` | undef, and `exists` says not there |
 | `my @a = (1, 2); pop @a; pop @a; my $z = pop @a;` | undef: `pop` and `shift` of nothing |
-| `my ($first, @rest) = @e;` with `@e` empty | `$first` undef |
+| `sub risky { die "no\n" } my %count; try { $count{k} += risky(); } catch ($e) { }` and `exists $count{k}`, `defined $count{k}` | there, and undef: `OP=` makes the element before its right side runs (T957); `=` does not |
+| `my @seen; $seen[$_]++ for (3, 1, 3); say scalar(@seen), " ", join(",", map { $_ // 0 } @seen);` | `4 0,1,0,2`: the counting idiom is made of holes (T962) |
+| `f(); my @a; say "@a"; sub f { push @a, "x"; }` | `x`: a named sub reaches a file's array before its `my`, and the `my` does not empty it (T959) |
 | `my %h = (1 => 2); for my Int $k (keys %h) { }` | (25a) `fault: type: $k is Int, and was given a Str`: a key is a string |
 | `for my Int $n (split /,/, "1,2") { }` | (25a) the same fault: `split` gives strings; `map { int($_) }` over it gives Ints |
 | `sort { $a <=> $b } @a`, `reverse`, `grep`, `values %h` | the values as they were, tags and all |
-| `my @aoa = ([1, 2], [3]); push @{ $hoa{k} }, 2;` | nested containers are references in elements |
+| `class Point { } my Point @ps = ("no point", 3); say "@ps";`, unerased | `no point 3`: `my CLASS @a` is Perl, as `my CLASS $x` is (T963, T945); `sub f(Int @rest)`, `field Int @items` and `my ArrayRef[Int] $r` die as perl compiles them |
 
 **What it costs every program for a container to carry a type**
 (`briefs/step25b/measure.py`). The runtime patched in a copy: one word
-more in each array and hash, and a test of it at each element stored,
-at each read, or both; seven benchmarks that live on containers, each
-at its largest size, nine runs by turns, the least kept. No container
-in them has a type, so this is the price of the test being there.
+more in each array and hash, and a test of it at each element stored
+one at a time, at each read, or both; seven benchmarks that live on
+containers, each at its largest size, the runs by turns, the least
+kept. No container in them has a type, so this is the price of the
+test being there. Three runs of it, the first two before the review
+mended where one test stood:
 
-| | base | on a write | on a read | both |
-|---|---|---|---|---|
-| all seven, CPU seconds | 5.039 | 4.990 (-1.0%) | 5.035 (-0.1%) | 4.911 (-2.5%) |
+| all seven, over the runtime as it is | on a write | on a read | both |
+|---|---|---|---|
+| the proposer's first run | -1.0% | -0.1% | -2.5% |
+| the reviewer's | +1.3% | +6.2% | +5.1% |
+| after the mend | +0.3% | -0.2% | +0.3% |
 
-One program at a time the numbers moved by 15% either way from run to
-run (`queue` was 11% *faster* with the test), so **the cost of the test
-cannot be told from nothing on this machine**: a compare of one word
-against zero, on a branch that is never taken, in a store that already
-makes three calls. What is certain is the memory: 8 bytes on a block
-of 80, for every array and hash. The measurement says the test is
-cheap; it does not say how cheap.
+One program at a time the numbers move by 15% either way from run to
+run. So **the cost cannot be told from nothing on this machine, and is
+bounded at about 5% either way**: no tighter. The first text said "the
+measurement says the test is cheap", which it does not. What is certain
+is the memory: a word on a block of 80 bytes for every array and hash,
+two with Q5 (a).
 
 **Q1. Where the type lives.**
 
@@ -1953,11 +1964,13 @@ cheap; it does not say how cheap.
   Every store of an element is tested against it by the runtime,
   whoever stores and through whatever reference. Recommended. It is
   sound by construction, where 25a had to find every write in the tree
-  and its review found the first text had half of them (T942 to T955,
-  T956); `\@a` stays allowed; `ArrayRef[Int]` can exist; and it is the
-  only form step 26 can build an array of unboxed Ints on. The cost is
-  the word and the test above, and that the runtime has 37 places that
-  write an element, each to be found (Q8 has how).
+  and its reviews found three it had not (T942 to T956); `\@a` stays
+  allowed; `ArrayRef[Int]` can exist; and it is the only form step 26
+  can build an array of unboxed Ints on. The cost is the word and the
+  test above, and that the runtime has 37 places that write an element,
+  each to be found (Q7 has how). **The stamp is put on as the block is
+  made**, where the scope is entered, and not at the `my` (T959: by
+  then a named sub may have pushed to it).
 - (b) **In the name alone**: `my Int @a` is checked wherever the
   source writes `@a`, as a scalar is, and `\@a` of a typed container
   is refused, as `\$n` is. No change to the runtime. But a typed array
@@ -1969,107 +1982,149 @@ cheap; it does not say how cheap.
   later, at a read, and the annotation on the container promises
   nothing, to the reader or to step 26.
 
-**Q2. What a read of an element is.** `$a[$i]` of `my Int @a` is an
-`Int` when there is an element and undef when there is not, and the
-compiler cannot know which.
+**Q2. Undef in a typed container.** The first text made a store that
+leaves a hole a fault, so that every element there is would be of the
+type. The review ended that: `$count{$k}++` and `$a[$i] += $x` make
+their element undef *before* the right side runs, and a `die` there,
+caught, leaves it (T957); to fault that making is to fault the
+commonest line a typed hash has. And the arrays worth a type are the
+ones filled out of order: a count by index, a memo, a sieve (T962).
 
-- (a) **A `T`, tested where it reaches a typed place**: `my Int $x =
-  $a[$i];` compiles, and faults if there was no element, as an `Any`
-  would. Recommended. `pop`, `shift`, `$h{$k}` and `delete` the same.
-  Operators are not typed places (D368), so `$total += $a[$i]` is
-  untouched.
-- (b) A `Maybe[T]`: `my Int $x = $a[$i] // 0;` and nothing less.
-  Honest, and every read of an array then wants a `//`, until 25d.
-- (c) A fault at the read itself, in a typed container, when nothing
-  is there. The simplest type, `T`; and `$h{$k} // "default"`, the
-  commonest line there is, stops working on a typed hash.
+- (a) **An element of a typed container is of its type or undef,
+  always**: the stamp tests a value that is stored, and undef passes.
+  A store past the end, `$#a = N`, `undef $a[0]` and `OP=` are as they
+  were. Recommended, as amended: it is what Perl's containers are.
+  `my Maybe[Int] @a` then says nothing `my Int @a` does not, and is
+  refused as written twice. What it costs: step 26 cannot hold such an
+  array as bare `int64_t`s without also keeping which are there.
+- (b) No undef in a container whose type does not hold it: the first
+  text's answer. Sound only if `OP=` on an element that is not there
+  is a fault too, which stops `$count{$k}++`.
 
-**Q3. Holes.** A store past the end, and `$#a = N` that grows, leave
-undefs (the table).
+**Q3. What a read of an element is.** By Q2 it is a `T` or undef, and
+the compiler cannot know which.
 
-- (a) **A fault, in a container whose type does not hold undef**: `my
-  Int @a; $a[3] = 1;` stops; `my Maybe[Int] @a` takes it.
-  Recommended: then every element there is, is of the type, which is
-  the whole of what the stamp says.
-- (b) Allowed, and an element may be undef whatever the type. Then
-  the stamp says "a T or undef" of every container, and Q2 (b) is the
-  only honest answer to Q2.
+- (a) **A `Maybe[T]`; and a read written at a typed place is tested
+  there and not refused**: `my Int $x = $a[$i];`, `return $h{$k};` in
+  a `returns Int`, `my Int $y = pop @a;` compile, and fault if nothing
+  was there, as an `Any` would. Through anything else it is a
+  `Maybe[T]` like any other: `my Int $x = $c ? $a[5] : 0;` is refused,
+  and written `$a[5] // 0`. Recommended, as amended. The first text
+  called a read "a `T`, tested where it reaches a typed place", and a
+  `T` goes through `?:` and `||` as proven: undef in an `Int` with
+  nothing said (T958). Operators are not typed places (D368), so
+  `$total += $a[$i]` is untouched.
+- (b) A `Maybe[T]`, with no exception: `my Int $x = $a[$i] // 0;`
+  and nothing less. One rule fewer, and a `//` at every read until
+  25d.
+- (c) `Any`: what an element is today. No rule at all; `my Bool $b =
+  $ints[0];` then compiles and faults where (a) refuses it.
 
 **Q4. What an `ArrayRef[T]` takes.** A value reaching such a place is
-a reference to an array that has a stamp, or has none.
+a reference to a container that has a stamp, or has none.
 
-- (a) **One stamped with `T` or a type under it; and one with no
-  stamp is looked through, every element, and stamped `T` from then
-  on** ("adopted"). Recommended. `total([1, 2, 3])`, `total(\@plain)`
-  and `my ArrayRef[Int] $r = [];` all work by the one rule, at the
-  cost of one walk of the array the first time. What it does that may
-  surprise: the array is an `Int` array afterwards for everyone who
-  holds it, so untyped code that then pushes a string on it faults, at
-  its own line. A stamp is never changed once set: `my Num @a` handed
-  to an `ArrayRef[Int]` faults though it holds only Ints, and an `Int`
-  array handed to an `ArrayRef[Num]` is taken, stays `Int`, and faults
-  a store of `2.5` through that reference (the store's own test).
-- (b) Only one born with the type: `[1, 2, 3]` would need its type
-  from the place it is going to, which is a second direction of type
-  checking the compiler does not have; and `total(\@plain)` is a
-  fault.
-- (c) Looked through each time, and never stamped. No surprise for
-  the untyped holder, a walk at every call, and no promise after it.
+- (a) **One whose stamp is `T`, exactly; and `[ ... ]` or `{ ... }`
+  written at a typed place is made with that stamp.** Recommended, as
+  amended. `my ArrayRef[Int] $r = [1, 2, 3];`, `total([map { int($_) }
+  @words])` and `total(\@ints)` of a `my Int @ints` work. A container
+  with no type does not go in: `total(\@plain)` is a fault, and
+  `total([@plain])` is how it is said, a copy made with the stamp,
+  each element tested as it is stored. An `Int` array is not an
+  `ArrayRef[Num]`: the type of a reference is the stamp of what it
+  points at, so what may be stored through it is known as the program
+  compiles, which is what step 26 needs of it. The price is that
+  `sum(ArrayRef[Num] $xs)` does not take a `my Int @a`; a programmer
+  who wants both writes `Num`.
+- (b) **Adoption**, the first text's answer: a container with no
+  stamp is walked, every element, and stamped `T` from then on; one
+  stamped under `T` is taken. `total(\@plain)` works. The review's
+  case against it (T960, T961): whether a program runs comes to
+  depend on the order of two calls that only read (`show($e)` wanting
+  `ArrayRef[Str]` and then `total($e)` wanting `ArrayRef[Int]` faults,
+  the other order does not, and an empty array is stamped by whoever
+  sees it first); a file with no annotation in it faults at its own
+  `push`, because a sub in another file once looked at its array; an
+  `Int` array taken as `ArrayRef[Num]` faults a store of `2.5`
+  through it with every annotation satisfied, so no store through a
+  reference could ever lose its test at step 26.
+- (c) A container with no stamp is walked each time and never
+  stamped. Nothing at a distance; a walk at every call, and no
+  promise after it.
 
-**Q5. A type inside a type.** `ArrayRef[ArrayRef[Int]]`, `my
-ArrayRef[Int] @rows`, `HashRef[ArrayRef[Str]]`.
-
-- (a) **Not in 25b**: an element's type is one of 25a's, so `my
-  ArrayRef @rows` says each row is an array and nothing of what is in
-  it. Recommended, as the cut that keeps a stamp one word and a mask.
-- (b) In: a stamp is then a description that can hold another, the
-  store's test walks it, and so does Q4's "under it". The honest shape
-  of nested data, and machinery.
-
-**Q6. A class's or a role's name as an element's type.** `my Point
+**Q5. A class's or a role's name as an element's type.** `my Point
 @ps`, `ArrayRef[Shape]`.
 
 - (a) **In**. Recommended: a list of objects is what a typed program
-  of classes is made of. The stamp is then a mask and a class, two
-  words and not one.
-- (b) The nine built-in names only, first.
+  of classes is made of. An element of `my Shape @shapes` may be a
+  `Square`; the stamp is `Shape`, and by Q4 a `my Square @sq` is no
+  `ArrayRef[Shape]`. The stamp is a mask and a class, two words.
+- (b) The nine built-in names only, first: one word.
 
-**Q7. What is refused as the program compiles.** With Q1 (a) the
-runtime tests every store, so the compiler need refuse nothing for
-soundness. What it refuses is for the programmer.
+**Q6. A type inside a type, and what is refused as it compiles.**
 
-- (a) **A plain value written where it cannot go**: `push @ints,
-  "x"`, `$ints[0] = "x"`, `my Int @a = (1, "two")`, a typed scalar of
-  the wrong type; and a reference whose own type cannot fit, `my
-  ArrayRef[Int] $r = \@strs` of a `my Str @strs`. Everything else
-  (a list from a call, a `map`, a `split`) is the runtime's.
-  Recommended: 25a's rule for a list (D368, T943).
-- (b) Types for lists: what `map`, `grep`, `sort`, `keys` and
-  `split` give, so that `my Int @n = split /,/, $s;` is refused and
-  not a fault. A row for every list builtin, and the block of a `map`
-  typed. Later, if programs ask.
+- (a) **No nesting in 25b**: an element's type is one of 25a's, so
+  `my ArrayRef @rows` says each row is an array and nothing of what
+  is in it; `ArrayRef[ArrayRef[Int]]` is refused by name. **And the
+  compiler refuses a plain value written where it cannot go**: `push
+  @ints, "x"`, `$ints[0] = "x"`, `my Int @a = (1, "two")`, and a
+  reference whose own type cannot fit, `my ArrayRef[Int] $r =
+  \@strs`. Everything else, a list from a call, a `map`, a `split`,
+  is the runtime's, which tests every store. Recommended: 25a's rule
+  for a list (D368, T943), and a stamp that is a mask and a class.
+- (b) Nesting in: a stamp is then a description that can hold
+  another, and the store's test walks it. The honest shape of nested
+  data, and machinery; a later part.
+- (c) Types for lists: what `map`, `grep`, `sort`, `keys` and `split`
+  give, so that `my Int @n = split /,/, $s;` is refused and not a
+  fault. A row for every list builtin. Later, if programs ask.
 
-**Q8. How it is cut and held.**
+**Q7. How it is cut and held.**
 
-- **25b-i**: Q1 to Q3, Q6, Q7 for named containers, `my T @a`, `my T
-  %h`, a slurpy parameter, a field: the stamp, the stores, the reads.
-  **25b-ii**: `ArrayRef[T]` and `HashRef[T]`, Q4. Recommended as two
-  parts, the second proposed again in short once the first is in,
-  because Q4 is the part most likely to be argued with.
+- **25b-i**: named containers, `my T @a`, `my T %h`, a slurpy
+  parameter, a field: the stamp, the stores, the reads (Q1 to Q3, Q5,
+  Q6). **25b-ii**: `ArrayRef[T]` and `HashRef[T]` (Q4). Recommended as
+  two parts, built one after the other on these answers; the second
+  is small once the first is in.
 - **How the 37 places are found**, which is the build's risk as "every
   way a scalar is written" was 25a's. Not by reading: under
   `CURLY_TYPE_CHECK_ALL`, which every test runs under, each *read* of
-  an element of a stamped container is tested against the stamp too,
-  and its failing is `internal:`, the runtime's bug. A store the build
-  missed then shows the first time any test reads what it wrote. And
-  each place broken on purpose, as 25a's 72 were.
+  an element of a stamped container is tested against the stamp too
+  (undef passing, and a deleted pair's slot skipped), and its failing
+  is `internal:`, the runtime's bug. A store the build missed then
+  shows the first time any test reads what it wrote. And each place
+  broken on purpose, as 25a's 72 were.
+
+**What the answers above settle besides**, each a line the first text
+did not have and the review asked for:
+
+- A copy is a new container with no stamp: `my @b = @ints;`,
+  `[@ints]` (but for Q4's `[ ... ]` at a typed place), `{%h}`.
+  `@a = ()` and `undef @a` keep the stamp, which is never changed or
+  taken off.
+- A block made anew each time a loop's body is entered is stamped
+  each time.
+- `my Any @a` and `ArrayRef[Any]` are `my @a` and `ArrayRef`: no
+  stamp, and nothing asked of one.
+- `@ARGV`, `%ENV`, and an instance of a class with a representation
+  have no stamp, and so are no `ArrayRef[T]` or `HashRef[T]`; a
+  typed copy is.
+- `\@ints` is an `ArrayRef[Int]`; `scalar(@a)` and `$#a` are `Int`s;
+  a slice, `keys`, `values` and every other list is untyped, its
+  values tested where they are stored or bound.
+- A typed slurpy parameter is stamped and then filled, each argument
+  tested as it is stored; the fault names the call's line, as a
+  scalar parameter's does.
+- A fault at a store names the container's type and what was given,
+  and the place where the store is written: `type: an element of an
+  Int array was given a Str`. It cannot name a variable: the
+  container may have none.
 
 **How it moves the documents.** The census: not at all (no probe has
 an annotation). `SURFACE.md`: the Later row of 25b becomes In, with
-the faults of Q3 and Q4. `DIFFERENCES.md`: nothing a Perl programmer
-loses; every decision under "say nothing". `LANGUAGE.md`: "Types"
-gains the containers. `DESIGN.md`: the value's two words are as they
-were; a container's block is a word or two longer, which D25's
+Q4's fault. `DIFFERENCES.md`: `my Dog @pack`, which perl has and which
+checks nothing there, joins `my Dog $spot`'s row (T963); every other
+decision says nothing. `LANGUAGE.md`: "Types" gains the containers.
+`DESIGN.md`: a container's block is a word or two longer, which D25's
 account says. The erasure: `my Int @a` is blanked as `my Int $n` is,
 and the parser reads it already, to refuse it.
 
@@ -2078,6 +2133,21 @@ carries no stamp, and could by the same means, later); a hash's keys
 (strings); what a sub returns where a list is wanted (untyped: `returns`
 is one value, D368, and a list goes back as an `ArrayRef[T]`); 25c
 and 25d.
+
+**What the review changed** (`briefs/step25b/review/FINDINGS.md`). Q2
+was "a hole is a fault": T957 and T962 ended it, and with it the old
+Q2's answer, now Q3, which T958 showed was unsound as worded. Q4 was
+adoption: T960 and T961 are the case against, and it is now (b), kept
+for you to choose with the case beside it. The stamp's moment (T959),
+the lines under "settle besides", and the measurement's words and its
+mended script (F9) are the review's too. What it tried and could not
+break: no element is written but through its container (a loop's
+variable, `$_` and `\$a[1]` are read-only or refused already); `=`
+with a dying right side leaves no element; a store through an element
+that makes a container ends in the runtime's ordinary put; `sort`,
+`reverse`, `splice` and slices copy values with their tags; and no
+order of typed places left a typed scalar pointing at a container with
+an element outside its type, under either answer to Q4.
 
 #### 25c: method calls, overrides, a sub's type (outlined)
 

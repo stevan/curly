@@ -1534,6 +1534,20 @@ Run under perl 5.42.0 on 2026-12-03.
 |---|---|---|---|---|
 | T956 | `my Maybe[Int] $m; $m->[0] = 1; my Int $n = $m // 0; say ref($n);`; and `$m->{k} = 1`, `push @$m, 1`, `@$m = (1, 2)`, `$$m = 5`, `%$m = (a => 1)`, through a `my`, a parameter and a field | `ARRAY`: a store through an undef variable makes the container and puts a reference to it in the variable | 25a | A store through a variable is a write of it that no node of the tree is: the variable is tested where the runtime makes the container, the one place every such store comes to. Under `CURLY_TYPE_CHECK_ALL` it was `internal: the compiler proved $n Int, and it holds an ArrayRef` |
 
+## Found by the review of step 25b's proposal
+
+`briefs/step25b/review/`, each rerun by the proposer under perl and the compiler as it is, which agree on every one. Nothing of 25b was built: each is what the first text would have got wrong.
+
+| | The program | perl 5.42 | Step | What it constrains |
+|---|---|---|---|---|
+| T957 | `sub risky { die "no\n" } my %count; my @a; try { $count{k} += risky(); } catch ($e) { } try { $a[0] += risky(); } catch ($e) { }`, then `exists $count{k}`, `defined $count{k}`, `scalar(@a)`; and `$count{$_}++ for qw(a b a);` | there, undef, `1`: `OP=`, `.=`, `//=` and `++` make the element, undef, before the right side runs, and a `die` caught leaves it; `=` does not. `a=2 b=1` | 25b | An element of a typed container is of its type or undef: no stamp can keep undef out without stopping `$count{$k}++` |
+| T958 | `my @a = (1); my $c = 1; my $x = $c ? $a[5] : 0; my $y = $a[5] \|\| $a[6];` | both undef | 25b | A read of an element is a `Maybe[T]`: called a `T`, it goes through `?:` and `\|\|` as proven and leaves undef in an `Int` |
+| T959 | `f(); my @a; say "after my: @a"; sub f { push @a, "x"; }` | `after my: x`: the `my` does not empty a file's array, which a named sub reached first | 25b | A container is stamped as its block is made, not at its `my` (T942's fact, of a container) |
+| T960 | `my $e = [1, 2, 3]; show($e); say total($e);` with `show` wanting `ArrayRef[Str]` and `total` `ArrayRef[Int]`, and the other order; `my $none = [];` the same; `halve($v)` storing `$xs->[0] / 2` through an `ArrayRef[Num]` after `count($v)` took it as `ArrayRef[Int]` | `1 2 3`, `6`, either order; `2`, `1.5 4` | 25b | Stamping a container where a typed place first sees it makes a program's running turn on the order of calls that only read, and lets no store through a reference be proven: a reference's type is the stamp, exactly, and a container is born with it |
+| T961 | `Journal.pm`, no annotation: `my @entries; sub entries { return \@entries } sub note($what) { push @entries, $what; ... }`; main: `total(Journal::entries())` wanting `ArrayRef[Int]`, then `Journal::note("checked")` | `7`, `3` | 25b | The same: adoption would fault a file with no annotation at its own `push` |
+| T962 | `my @seen; $seen[$_]++ for (3, 1, 3);`; a memo whose first store is index 2; a sieve, `$composite[$j] = true` from index 4; `$#buf = 7` | `4 0,1,0,2`; `6765`; the primes to 29; `8` | 25b | The arrays worth a type are filled out of order: a hole is not a fault |
+| T963 | `class Point { } my Point @ps = ("not a point", 3); my Point %h = (a => 1);`, unerased; `package Int { } my Int @a = (1, "two");` | `ok not a point 3 1`; `ok 1 two` | 25b | `my CLASS @a` is Perl that perl runs, as `my CLASS $x` is (T945): a row of `DIFFERENCES.md` |
+
 
 - A `fault` test that perl can't compile passes a check that only
   compares stdout, whenever nothing was printed first. Hence `perl -c`

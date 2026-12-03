@@ -9,13 +9,25 @@ of each at its largest size, the least of several runs taken by turns.
   base    the runtime as it is
   write   an array and a hash have one more word, `holds`, a mask of the
           tags an element may have, 0 for any; each store of an element,
-          each value appended and each hash value put looks at it
+          each value appended one at a time (`append`: a list being built,
+          and a `push` of one value) and each hash value put looks at it.
+          The copies of many values at once (`rt_list_add_all`, `unshift`,
+          `splice`, a whole array or hash assigned) are not patched: this
+          is the per-element paths, not all 37 places
   read    the same word, looked at on each element read instead
   both    both
 
 No container in these programs has a type, so `holds` is always 0: this
-is what a program with no annotation pays for the test being there. The
-memory is the benchmark launcher's, the most the program held.
+is what a program with no annotation pays for the test being there.
+Memory is not measured: it is arithmetic, a word (or two, with a class
+for a stamp) on a block of 80 bytes for every array and hash.
+
+The review of the proposal (briefs/step25b/review/, F9) found the first
+version of this script had its append test in the wrong function and
+tested a missing element on a read; and its own rerun gave +1.3%, +6.2%
+and +5.1% where the proposer's gave -1.0%, -0.1% and -2.5%. What the
+numbers bound is about 5% either way over all seven and 15% or more for
+one program: nothing tighter.
 
 Nothing in the tree is written: the copies are under build/m25b/."""
 import os
@@ -30,13 +42,13 @@ TEST = 'if (__builtin_expect({a}->holds != 0, 0) && !(({a}->holds >> {v}.tag) & 
 WRITE = [
     ('rt.c', '    if (at < 0 || (uint64_t)at >= a->count) rt_internal(cx, "an element that was made is not there");\n    a->items[at] = scalar(cx, v);',
              '    if (at < 0 || (uint64_t)at >= a->count) rt_internal(cx, "an element that was made is not there");\n    ' + TEST.format(a='a', v='v') + '\n    a->items[at] = scalar(cx, v);'),
-    ('rt.c', '    append(cx, array_of(cx, list), scalar(cx, v));\n}', '    { rt_array *t_ = array_of(cx, list); ' + TEST.format(a='t_', v='v') + ' }\n    append(cx, array_of(cx, list), scalar(cx, v));\n}'),
+    ('rt.c', '    reserve(cx, a, a->count + 1);\n    a->items[a->count++] = v;', '    reserve(cx, a, a->count + 1);\n    ' + TEST.format(a='a', v='v') + '\n    a->items[a->count++] = v;'),
     ('hash.c', '    rt_array *h = made(cx, hash, pair);\n    h->items[2 * pair + 1] = scalar(cx, v);', '    rt_array *h = made(cx, hash, pair);\n    ' + TEST.format(a='h', v='v') + '\n    h->items[2 * pair + 1] = scalar(cx, v);'),
 ]
 READ = [
     ('rt.c', '    int64_t at = place(a->count, i);\n    return at < 0 ? rt_undef() : a->items[at];\n}',
-             '    int64_t at = place(a->count, i);\n    rt_value got_ = at < 0 ? rt_undef() : a->items[at];\n    ' + TEST.format(a='a', v='got_') + '\n    return got_;\n}'),
-    ('hash.c', '    return pair < 0 ? rt_undef() : h->items[2 * pair + 1];\n}', '    rt_value got_ = pair < 0 ? rt_undef() : h->items[2 * pair + 1];\n    ' + TEST.format(a='h', v='got_') + '\n    return got_;\n}'),
+             '    int64_t at = place(a->count, i);\n    if (at < 0) return rt_undef();\n    rt_value got_ = a->items[at];\n    ' + TEST.format(a='a', v='got_') + '\n    return got_;\n}'),
+    ('hash.c', '    return pair < 0 ? rt_undef() : h->items[2 * pair + 1];\n}', '    if (pair < 0) return rt_undef();\n    rt_value got_ = h->items[2 * pair + 1];\n    ' + TEST.format(a='h', v='got_') + '\n    return got_;\n}'),
 ]
 VARIANTS = {'base': [], 'write': WRITE, 'read': READ, 'both': WRITE + READ}
 BENCH = {'array': None, 'hash': None, 'queue': None, 'life': None, 'trees': None, 'objects': None, 'grey-stream': None}
