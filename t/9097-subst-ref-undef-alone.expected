@@ -1,0 +1,2 @@
+t/9097-subst-ref-undef-alone.pl:4:1: this statement only has a value, and nothing is done with it: perl is silent of it (D361)
+exit: 1

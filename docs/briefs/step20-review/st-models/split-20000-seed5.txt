@@ -1,0 +1,58 @@
+drawn 20000, refused by step 19 as a match 30: a count of a string, a{2}, inside a group repeated at least twice (26), a backreference of two digits is octal to perl or another group (4)
+DIFF A-strip say enc(split /,((\x{e9}{0,2},*?),{0,2} *)|a{1,2}.{1,2}/, "ba\x{a0}a\x{a},", 0); perl 4:<98>uu<10> model 6:<98>uu<10><><>
+DIFF A-strip { my $c = split /,((\x{e9}{0,2},*?),{0,2} *)|a{1,2}.{1,2}/, "ba\x{a0}a\x{a},"; say $c; } perl 4 model 6
+DIFF A-count { my $c = split /,((\x{e9}{0,2},*?),{0,2} *)|a{1,2}.{1,2}/, "ba\x{a0}a\x{a},"; say $c; } perl 4 model 2
+DIFF A-count { my $c = split / a() /ix, "a\x{a}a,a\x{a} "; say $c; } perl 7 model 4
+DIFF A-count { my $c = split / \b\w(\D | [1,]){2} /sx, "1ab"; say $c; } perl 2 model 1
+DIFF A-count { my $c = split /(a+?)|a{0,2}^/im, "a\x{a}1"; say $c; } perl 5 model 3
+DIFF A-count { my $c = split / (^) /mx, ",\x{a}11"; say $c; } perl 3 model 2
+DIFF A-strip say enc(split / () /imsx, ", Ba,\x{a}a,"); perl 15:<44><><32><><66><><97><><44><><10><><97><><44> model 16:<44><><32><><66><><97><><44><><10><><97><><44><>
+DIFF A-strip { my $c = split / () /imsx, ", Ba,\x{a}a,"; say $c; } perl 15 model 16
+DIFF A-count { my $c = split / () /imsx, ", Ba,\x{a}a,"; say $c; } perl 15 model 8
+DIFF A-count { my $c = split / \B(\D) /msx, ","; say $c; } perl 2 model 1
+DIFF A-strip { my $c = split /()./ms, "b,1a"; say $c; } perl 0 model 8
+DIFF A-count { my $c = split / (\W?) /x, ","; say $c; } perl 2 model 1
+DIFF A-count { my $c = split / \d(\z) | ,+ /imx, ",ba1,\x{a},"; say $c; } perl 5 model 3
+DIFF A-strip say enc(split / () /x, ",b,b,,\x{e9}"); perl 13:<44><><98><><44><><98><><44><><44><><233> model 14:<44><><98><><44><><98><><44><><44><><233><>
+DIFF A-strip { my $c = split / () /x, ",b,b,,\x{e9}"; say $c; } perl 13 model 14
+DIFF A-count { my $c = split / () /x, ",b,b,,\x{e9}"; say $c; } perl 13 model 7
+DIFF A-strip { my $c = split /(|)$/s, "\x{e9},"; say $c; } perl 1 model 2
+DIFF A-strip { my $c = split /($|)[^a ]+/, "\x{e9},b"; say $c; } perl 0 model 2
+DIFF A-strip say enc(split / (a{2}[^\w] | ) | \1 /ix, "1,,aaba "); perl 15:<49><><44><><44><><97><><97><><98><><97><><32> model 16:<49><><44><><44><><97><><97><><98><><97><><32><>
+DIFF A-strip { my $c = split / (a{2}[^\w] | ) | \1 /ix, "1,,aaba "; say $c; } perl 15 model 16
+DIFF A-strip say enc(split / ( | )( | \A),$ /ix, ","); perl 0: model 3:<><><>
+DIFF A-strip { my $c = split / ( | )( | \A),$ /ix, ","; say $c; } perl 0 model 3
+DIFF A-strip say enc(split / [^\w]\  | () /ix, " \x{a} ,11"); perl 7:<32>u<44><><49><><49> model 8:<32>u<44><><49><><49><>
+DIFF A-strip { my $c = split / [^\w]\  | () /ix, " \x{a} ,11"; say $c; } perl 7 model 8
+DIFF A-strip { my $c = split / ((?:,\ )*) /sx, ",1,"; say $c; } perl 5 model 6
+DIFF A-start say enc(split / (?:^) /ix, "a\x{a}1,ba\x{a}"); perl 2:<97.10><49.44.98.97.10> model 1:<97.10.49.44.98.97.10>
+DIFF A-start { my $c = split / (?:^) /ix, "a\x{a}1,ba\x{a}"; say $c; } perl 2 model 1
+DIFF A-start { my ($v0, $v1) = split / (?:^) /ix, "a\x{a}1,ba\x{a}"; say enc($v0, $v1); } perl 2:<97.10><49.44.98.97.10> model 2:<97.10.49.44.98.97.10>u
+DIFF A-start say enc(split /(?:^)/, "1,a\x{a} "); perl 2:<49.44.97.10><32> model 1:<49.44.97.10.32>
+DIFF A-start { my $c = split /(?:^)/, "1,a\x{a} "; say $c; } perl 2 model 1
+DIFF A-start { my ($v0, $v1, $v2) = split /(?:^)/, "1,a\x{a} "; say enc($v0, $v1, $v2); } perl 3:<49.44.97.10><32>u model 3:<49.44.97.10.32>uu
+DIFF A-start say enc(split /(?:^)/i, "\x{a}1a\x{a}a"); perl 3:<10><49.97.10><97> model 1:<10.49.97.10.97>
+DIFF A-start { my $c = split /(?:^)/i, "\x{a}1a\x{a}a"; say $c; } perl 3 model 1
+DIFF A-start { my ($v0, $v1, $v2) = split /(?:^)/i, "\x{a}1a\x{a}a"; say enc($v0, $v1, $v2); } perl 3:<10><49.97.10><97> model 3:<10.49.97.10.97>uu
+DIFF A-start say enc(split /(?:(?:^))/i, "1B,,a\x{a},", -1); perl 2:<49.66.44.44.97.10><44> model 1:<49.66.44.44.97.10.44>
+DIFF A-start { my $c = split /(?:(?:^))/i, "1B,,a\x{a},"; say $c; } perl 2 model 1
+DIFF A-start { my ($v0) = split /(?:(?:^))/i, "1B,,a\x{a},"; say enc($v0); } perl 1:<49.66.44.44.97.10> model 1:<49.66.44.44.97.10.44>
+DIFF A-start say enc(split /(?:^)/i, "\x{a}\x{a}B,"); perl 3:<10><10><66.44> model 1:<10.10.66.44>
+DIFF A-start { my $c = split /(?:^)/i, "\x{a}\x{a}B,"; say $c; } perl 3 model 1
+DIFF A-start { my ($v0) = split /(?:^)/i, "\x{a}\x{a}B,"; say enc($v0); } perl 1:<10> model 1:<10.10.66.44>
+DIFF A-start say enc(split / (?:(?:^)) /sx, "\x{e9}\x{a0},,\x{a}\x{a0}"); perl 2:<233.160.44.44.10><160> model 1:<233.160.44.44.10.160>
+DIFF A-start { my $c = split / (?:(?:^)) /sx, "\x{e9}\x{a0},,\x{a}\x{a0}"; say $c; } perl 2 model 1
+DIFF A-start { my ($v0) = split / (?:(?:^)) /sx, "\x{e9}\x{a0},,\x{a}\x{a0}"; say enc($v0); } perl 1:<233.160.44.44.10> model 1:<233.160.44.44.10.160>
+DIFF A-start say enc(split /(?:^)/s, "\x{a}1\x{a},1,"); perl 3:<10><49.10><44.49.44> model 1:<10.49.10.44.49.44>
+DIFF A-start { my $c = split /(?:^)/s, "\x{a}1\x{a},1,"; say $c; } perl 3 model 1
+DIFF A-start { my ($v0) = split /(?:^)/s, "\x{a}1\x{a},1,"; say enc($v0); } perl 1:<10> model 1:<10.49.10.44.49.44>
+DIFF A-start say enc(split /(?:^)/, " \x{a},ab", 2); perl 2:<32.10><44.97.98> model 1:<32.10.44.97.98>
+DIFF A-start { my $c = split /(?:^)/, " \x{a},ab"; say $c; } perl 2 model 1
+DIFF A-start { my ($v0) = split /(?:^)/, " \x{a},ab"; say enc($v0); } perl 1:<32.10> model 1:<32.10.44.97.98>
+DIFF A-start { my $c = split /(?:(?:^))/, ",\x{a}\x{e9}"; say $c; } perl 2 model 1
+DIFF A-start { my ($v0, $v1) = split /(?:(?:^))/, ",\x{a}\x{e9}"; say enc($v0, $v1); } perl 2:<44.10><233> model 2:<44.10.233>u
+DIFF A-start { my $c = split /(?:^)/, "ab\x{a0}1a\x{a}a\x{a}"; say $c; } perl 2 model 1
+DIFF A-start { my ($v0, $v1, $v2) = split /(?:^)/, "ab\x{a0}1a\x{a}a\x{a}"; say enc($v0, $v1, $v2); } perl 3:<97.98.160.49.97.10><97.10>u model 3:<97.98.160.49.97.10.97.10>uu
+DIFF B { my $c = split /( \B)* $|(?:,+)[a-c]/, "\x{e9} "; say $c; } perl 2 model 1
+DIFF B { my $c = split /\B\z|(\S\Z$)*./ms, ",a1,abb1"; say $c; } perl 16 model 0
+cases 19970 (three programs each), perl warned on 0; cases that differ from perl, by reading: B 2, A-strip 693, A-count 1667, A-start 62

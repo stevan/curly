@@ -1,0 +1,2 @@
+t/8862-tr-ref-hash-between.pl:5:12: a '#' between the two parts of a tr: perl takes it for the second part's delimiter when it is hard against the first, and for a comment after a blank (T937); write the second part in brackets
+exit: 1

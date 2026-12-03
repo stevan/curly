@@ -1,0 +1,2 @@
+t/9077-subst-ref-e-empty.pl:5:11: an /e replacement with nothing in it: perl takes it for undef, and warns (D353)
+exit: 1

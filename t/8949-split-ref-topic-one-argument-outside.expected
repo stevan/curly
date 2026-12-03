@@ -1,0 +1,2 @@
+t/8949-split-ref-topic-one-argument-outside.pl:4:9: split with no string, which reads $_, outside the block of a for, a map or a grep: $_ is the value they give their block, and is seen there alone (D17)
+exit: 1

@@ -1,0 +1,47 @@
+# D354, T928: a scalar variable, an element by name or through references, the scalar through a reference, a bracketed assignment; the place worked out once.
+use v5.42;
+my %h = (k => "abc");
+$h{k} =~ s/b/B/;
+say $h{k};
+my @a = ("ab", "cd");
+$a[-1] =~ s/c/C/;
+say "@a";
+my $r = ["abc"];
+$r->[0] =~ s/b/B/;
+say $r->[0];
+my $deep = { list => ["ab"] };
+$deep->{list}[0] =~ s/b/B/;
+say $deep->{list}[0];
+my $q = "foo";
+my $p = \$q;
+$$p =~ s/o/0/g;
+say $q;
+$p->$* =~ s/f/F/;
+say $q;
+${$p} =~ s/F/G/;
+say $q;
+my $str = "The cat sat";
+(my $copy = $str) =~ s/cat/dog/;
+say "$str / $copy";
+my $line;
+($line = "  x  ") =~ s/^\s+|\s+$//g;
+say "[$line]";
+my @b = ("q");
+($b[0] = "ab") =~ s/a/A/;
+say "@b";
+my $i = 0;
+my @c = ("x", "x");
+$c[$i] =~ s/x/$i++/e;
+say "@c $i";
+my %g = (a => "x", b => "x");
+my $k = "a";
+$g{$k} =~ s/x/($k = "b")/e;
+say "$g{a} $g{b} $k";
+my $calls = 0;
+sub at () {
+    $calls++;
+    return 0;
+}
+my @d = ("x", "x");
+$d[at()] =~ s/x/y/;
+say "@d $calls";

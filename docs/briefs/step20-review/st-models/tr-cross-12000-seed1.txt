@@ -1,0 +1,28 @@
+PASTS "b\x{ff}cz" =~ tr/\x{100}\x{1F600}\x{ff}/\x{100}/ | <98.256.128.194> <98.256.99.122> 
+PASTS "baa" =~ tr/a-c\x{80}\x{2022}/\x{2022}\x{ff}/ds | <8226> <255.8226> 
+PASTS "\x{80}\x{2c}" =~ tr/\x{80}\x{100}-\x{102}\x{100}-\x{102},/\x{80}\x{80}\x{2022}/s | <8226> <128.8226> 
+PASTS "b\x{2c}ba\x{ff}\x{ff}" =~ tr/ab\x{ff}/\x{2022}\x{80}\x{80}/s | <44.128.8226.128> <128.44.128.8226.128> 
+PASTS "\x{e3}\x{ff}a\x{e9}\x{9}c" =~ tr/\x{e0}-\x{ff}a-cb\x{7e}-\x{82}/\x{7e}-\x{82}\x{2022}/s | <8226.9.8226> <129.8226.9.8226> 
+PASTS "\x{2c}b\x{2c}\x{80}\x{e3}\x{80}" =~ tr/\x{ff}\x{2022}\x{100}-\x{102}\x{e0}-\x{ff}/,\x{100}/ | <44.98.44.128.128.194> <44.98.44.128.256.128> 
+PASTS "c\x{e3}\x{80}\x{9}\x{9}" =~ tr/\x{100}\x{100}\x{1F600}\x{e0}-\x{ff}/a\x{100}/ | <99.256.128.194.128> <99.256.128.9.9> 
+PASTS "\x{e3}z\x{9}\x{ff}" =~ tr/\x{1F600}\x{2022}\x{e0}-\x{ff}/\x{e9}\x{100}/s | <256.128.194.128> <256.122.9.256> 
+PASTS "ac\x{9}\x{9}a\x{e3}" =~ tr/\x{ff}a-c/b,\x{100}/s | <256.9.9.44.227> <44.256.9.9.44.227> 
+PASTS "ab\x{ff}cc\x{ff}" =~ tr/a-c,\x{e0}-\x{ff}\x{1F600}/\x{e9}\x{2022}/s | <8226> <233.8226> 
+PASTS "z\x{e3}b\x{e3}\x{80}" =~ tr/\x{1F600}\x{e0}-\x{ff}/\x{100}/s | <122.256.128.194.128> <122.256.98.256.128> 
+PASTS "\x{e9}\x{e9}" =~ tr/\x{100}-\x{102}\x{2022}\x{100}\x{e0}-\x{ff}/\x{100}-\x{102}/ | <258.130> <258.258> 
+PASTS "\x{e9}\x{80}bb" =~ tr/a-c\x{100}-\x{102}\x{7e}-\x{82}\x{e0}-\x{ff}/\x{1F600}\x{100}-\x{102}\x{ff}/s | <256> <255.256> 
+PASTS "\x{e9}\x{e3}\x{9}\x{e9}\x{ff}\x{2c}" =~ tr/\x{100}-\x{102}\x{ff}/a\x{100}/s | <233.169.194.169.195.130> <233.227.9.233.256.44> 
+PASTS "\x{2c}b\x{ff}\x{9}\x{e9}" =~ tr/\x{2022}\x{e9}\x{100}/\x{100}/ | <44.98.255.191.194> <44.98.255.9.256> 
+PASTS "a\x{2c}" =~ tr/\x{ff},\x{2022}a/\x{100}-\x{102}\x{ff}/s | <257> <255.257> 
+PASTS "c\x{e3}\x{80}" =~ tr/\x{1F600}\x{80}/\x{100}/ | <99.227.163> <99.227.256> 
+PASTS "\x{e9}z\x{2c}a" =~ tr/\x{2022}\x{ff}\x{1F600}\x{e9}/\x{100}/ | <256.128.194.128> <256.122.44.97> 
+PASTS "\x{e3}\x{2c}\x{9}\x{e9}" =~ tr/,\x{e0}-\x{ff}b\x{1F600}/\x{100}-\x{102}\x{ff}/s | <256.9.255> <255.256.9.255> 
+PASTS "\x{e9}\x{ff}" =~ tr/\x{e9},\x{7e}-\x{82}\x{e0}-\x{ff}/\x{e9},\x{1F600}/s | <128512> <233.128512> 
+crosses      /s=0 /c=0: 1692 cases, perl answers two ways on 13
+crosses      /s=0 /c=1: 757 cases, perl answers two ways on 0
+crosses      /s=1 /c=0: 710 cases, perl answers two ways on 19
+crosses      /s=1 /c=1: 317 cases, perl answers two ways on 0
+stays below  /s=0 /c=0: 3499 cases, perl answers two ways on 0
+stays below  /s=0 /c=1: 2501 cases, perl answers two ways on 0
+stays below  /s=1 /c=0: 1484 cases, perl answers two ways on 0
+stays below  /s=1 /c=1: 1040 cases, perl answers two ways on 0

@@ -1410,6 +1410,92 @@ Each run under perl 5.42.0 with `t/oracle/importer.pm` on 2026-12-02.
 | T889 | `A.pm` using the program's own `B.pm` and marking a sub `:export` | With the referee as first written: `Undefined subroutine &B::svref_2object called at t/oracle/importer.pm`, its `require B` having found the program's `B.pm` under `-I` | 18d | The referee loads no module with a capital in its name as the program compiles |
 | T890 | `Test.pm`: `sub Point :export () { "Other" }`; main: `use Test qw(Point); class Point { ... } class Other { ... }`, `Point->new->hi`, `$p isa Point` | `Other hi`, and false for a real `Point`: the import is called for the bare name | 18d | Refused already, program-wide: no sub of any package has a class's name (T407, T876) |
 
+## Found proposing step 20
+
+Run 2026-12-03 under perl 5.42.0; each row is in `briefs/claims20.py`.
+Numbered from T891. The way out is the proposal's (`PLAN.md`, step 20),
+not yet agreed.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T891 | `my ($a, $b, $c) = split /,/, "a,b,,,";` and `my @r = split /,/, "a,b,,,";`; `my ($p, $q, $r) = split //, "ab";`; the same with a limit of 0 | `$c` is the empty string, `@r` has 2: assigned to a list of N scalars, `split` is given a limit of N + 1, so the trailing empty fields are kept; `$r` too; 0 is replaced as no limit is. Elements and `undef` count as scalars; an array among the targets, or anything round the `split` (`reverse`), and there is no such limit | 20 | Agree: N + 1, worked out as the program compiles |
+| T892 | `split /^/, "a\nb\nc"`; `split /^ /x`; `split /^a/, "a\na\nb"`; `split /^\|,/` | `("a\n", "b\n", "c")`; the same; `("", "\na\nb")`; `("a\nb", "c")`: a pattern that is `^` alone is `^` under `/m`, and no other | 20 | Agree |
+| T893 | `split ' ', "  a b  c "`; `split "\x20"`, `split q( )`; `split / /, " a b"`, `split m{ }` | `("a", "b", "c")`; leading blanks skipped for the first two as well; `("", "a", "b")` for the last two: a string of one space, however written, is awk's way, splitting on `\s+` with leading blanks dropped, and the pattern of one space is not. Awk's way splits on U+00A0, U+2028 and U+0085 too, and keeps a trailing empty field under `-1` | 20 | Agree: a string literal of one space |
+| T894 | `split /\|a/, "xaby"`; `split /x*/, "axxb"`; `split /(b*)/, "abbbc"`, against `"abbbc" =~ /(b*)/g` | `("x", "", "b", "y")`; `("a", "b")`; `("a", "bbb", "c")`, where the list `/g` finds `("", "bbb", "", "")`: in `split` a match of no length is never where the field begins, and the matcher backtracks to find a longer one there | 20 | Agree: each search's start is where an empty match is refused (the matcher's `notempty`) |
+| T895 | `split /(,)(x)?/, "a,b,"`; `split /(x)/, "x"`; `split //, "abc", -1`; `split /,/, ",a"` | `("a", ",", undef, "b", ",")`: trailing empty fields go, and an undef from a group with them; `("", "x")`; `("a", "b", "c", "")`; `("", "a")` | 20 | Agree |
+| T896 | `$s =~ s/x/y/` that finds nothing, where one value and where a list is wanted; `"abc" =~ tr/x//`; `$s =~ s/z/X/r` | the empty string, a boolean (`is_bool`), and `("")`; `0`, an integer; the string unchanged: `s///` is false for none where `tr` is 0, and in a list either is one value | 20 | Agree |
+| T897 | `"baaac" =~ s/a*/x/g`; `"ab" =~ s/x*\|a/-/g`; `"a\n" =~ s/$/</g`; `"aaa" =~ s/a*?/-/g` | `xbxxcx`; `---b-`; `a<` newline `<`; seven dashes: the matches of a list `/g` (T544), each replaced | 20 | Agree: one loop for both |
+| T898 | `s/(a)(x)?b/[$1][$2]/`; `s/(a)/[$2]/`; `"zz" =~ /(z)/;` then `s/b/[$1]/`; `s/(a)/$10/`; `s/(a)/\1/` | `[a][]`, `[]b`, `a[]`, `b`, each with `Use of uninitialized value`: a group past the pattern's, or one that took no part, is undef, and never the last match's; `ab`, and `\1 better written as $1` | 20 | A group that took no part is undef, which a string faults on; `$N` past the pattern's groups, `$10` and up, and `\1` refused |
+| T899 | `s/(a)/ "x" =~ s{(x)}{y}r . $1 /e` on `"ab"`; the same with `my $t = "b"; $t =~ m{(b)}; $1`; `s/(a)/f() . $1/e` where `f` matches | `yxb` and `bb`: a match inside the replacement's code changes `$1` for the rest of it; `ab`: a sub's match is undone when it returns | 20 | Refuse a match, substitution, `split` or `tr` in an `/e` replacement; calls are fine |
+| T900 | `$s =~ s/a/$s/g` on `"aaa"`; `s/X/g()/e` where `g` returns `$s`; a sub that dies on the second of three matches under `/ge`, in a `try`; `s/a/($s = "q")/e` and `/ge` | `aaaaaaaaa`; `aaXaa`; the string unchanged: the target keeps its old value until the substitution is done, and is assigned once; `qaa` and `qqq` | 20 | Agree with the first three: the place is stored once, at the end; refuse a replacement that can change the place (D76) |
+| T901 | `s'a'$x'`; `s{a}{ {X} }` | `$xbc`: no interpolation between single quotes; ` {X} bc`: the blanks and the balanced braces are the replacement's | 20 | Only `/` and the brackets (D227's rule); agree with the second |
+| T902 | `my $x = "q"; tr/$x/QX/` on `"a\$x"`; `tr/@/A/`; `tr/./X/`; `tr/\d/X/` | `aQX`: `tr` interpolates nothing, `$` and `x` are two characters; `aAb`; the dot is a dot; `Unrecognized escape \d passed through`, and nothing changed | 20 | Refuse an unescaped `$` or `@` in a list, and an escape perl does not know |
+| T903 | `tr/a-z/XY/c` on `"a1!b"`; `tr/a-z/_/c`; `tr/a-z/_/cs` on `"a12b"`; `tr/a-zA-Z//cd` | `aYYb`: under `/c` each character maps by its place in the complement, so only U+0000 is `X`; `a__b`; `a_b`; `ab` | 20 | Agree with a replacement of at most one character under `/c`; refuse a longer one |
+| T904 | `"abcabc" =~ tr/a//` and `tr/a/a/`; `tr/a//s` and `tr/a//d` on a variable; `"abcabc" =~ tr/a/b/` | `2` and `2`, on a constant; `2 abb` and `2 bcbc`: an empty replacement copies the search list, but `/s` and `/d` still change the string; `Can't modify constant item in transliteration (tr///)` | 20 | A count (an empty replacement, no `/d`, no `/s`) takes any value; every other `tr` needs a place, or `/r` |
+| T905 | `my $x = "a"; say $x, ($x =~ s/a/b/);`; `say $s . ($s =~ tr/a/b/);`; `my $n = ($s =~ tr/a/b/) . $s;` | `b1`; `b1`; `1b`: perl reads `$x` and `$s` when the operator runs, after the change | 20 | Refuse, as D76 refuses a later part that changes what an earlier part names; the last agrees and is taken |
+| T906 | `for my $v (@a) { $a[0] =~ s/x/y/; say $v }` on `("x")`, and with `s/z/y/`; `for (@a) { s/a/b/ }`; `for ("abc") { s/a/b/ }` | `y`: the loop's variable is the element; `x`; `@a` changed; `Modification of a read-only value attempted` | 20 | The fault of D80 when a substitution is made, none when nothing changes; `$_` and a loop's variable stay read-only (D17) |
+| T907 | `tr/abc/c/`; `tr/a-cb/xyzw/`; `tr/a-/x/`, `tr/-a/xy/`; `tr/abc/xy/d`; `tr/a/xyz/`; `tr/z-a//`; `tr/a-c/A-C/rd` | `ccc`: the last of a short replacement repeats; `xyz`: a character twice takes its first; `-` first or last is itself; `xy`: under `/d` those past the replacement go; then a warning that the replacement is longer; `Invalid range "z-a"`, a death; `Useless use of /d modifier` | 20 | Agree with the first four; refuse the last three |
+| T908 | `split /,/, "a,b,c", "2.7"`, and `2.7`, `1.0`, `-2`, `99999999999999999999`; `"x"` | `a\|b,c` twice, `a,b,c`, `a\|b\|c`, `a\|b`, in silence; `Argument "x" isn't numeric` | 20 | Fault on a limit that is not an Int |
+| T909 | `my $r = qr/(a)\1/;` then `"baa" =~ /(b)$r/` and `"bab" =~ /(b)$r/`; `"" . qr/abc/`, `ref(qr/abc/)`, `"" . qr/a b/xi` | no, yes: a `qr` goes into a pattern as text, so its `\1` is the outer pattern's first group, `(b)`; `(?^u:abc)`, `Regexp`, `(?^uix:a b)` | 20d | A `qr` inside a pattern is not a program run inside another: its groups and backreferences are renumbered as text would be, or refused |
+
+## Found by the review of step 20's proposal
+
+`briefs/step20-review/`: two readers who did not write the proposal, one
+on `split` and `tr` (`FINDINGS-split-tr.md`, the `st-*` programs and
+models), one on `s///` (`FINDINGS-subst.md`, `ss-*`). Each finding rerun
+by the proposer under perl 5.42.0 on 2026-12-03; each row is in
+`briefs/claims20.py`. The way out is the amended proposal's, not yet
+agreed.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T910 | `my $s = "caf\xe9!"; $s =~ tr/\x{2022}\x{e9}/\x{100}/;`, and the same after `utf8::upgrade($s)`; `"ab" =~ tr/ab/x\x{100}/s` on a variable, as bytes and upgraded | `caf` U+0100 U+0080, the `!` written over; upgraded, `caf` U+0100 `!`. U+0100 alone; upgraded, `x` U+0100: perl 5.42's answer goes by how it holds the string, when a `tr` without `/c` makes a character below U+0100 one past U+00FF (two bugs of `doop.c`) | 20 | Refuse every `tr` without `/c` that crosses so (a string has no past, D24): blunter than the bug, since `tr/\x{e9}/\x{100}/` alone is answered one way |
+| T911 | `my $x = 1/3; $x =~ tr/z/y/; say $x * 3;`; `tr/0-9/0-9/` on the same; `tr/z//d`; `tr/z/y/r`; `for my $v (@a) { $a[0] =~ tr/z/y/; ... }` | `0.999999999999999`; `1`; `0.999999999999999` for the rest: a `tr` that is not perl's identical one makes the place a string, whether or not a character changed, and an identical one never touches it | 20 | Agree: such a `tr` stores its string always; refuse a non-empty replacement that maps every character to itself |
+| T912 | `my $n = split /(\d)?\d/, "x1";` against the list of the same; `say "true" if split /(a)?./, "a";` | `2` against a list of 1; `true`, the list being empty: perl's count takes a group a quantifier gave back for one that holds something | 20 | Refuse a `split` with a capturing group where one value is wanted |
+| T913 | `tr/a-z/_/cd` on `"a1!b"`, and on `"a1!b\0"` | `ab`; `ab_`: under `/cd` only the complement's first character, U+0000, becomes `_`, and every other is deleted | 20 | Refuse `/c` and `/d` with a replacement that is not empty |
+| T914 | `split /,(a*)/, "x,"`; `split /,()/, "a,b,"`; `split /(,)()/, "a,"` | `("x")`; `("a", "", "b")`; `("a", ",")`: a trailing capture that is the empty string goes as an empty field does | 20 | Agree: every trailing value that is empty or undef goes |
+| T915 | `split /(?:^)/, "a\nb\nc"`; `split m{ (?: ^ ) }x`; `split /(^)/`; `split /^^/` | 3 fields, 3, 1, 1: perl reads a pattern whose program is `^` and nothing more as `^` under `/m`, however it is written | 20 | Agree, on the parsed pattern |
+| T916 | `my ($x, $y) = split /,/, "a,,,", 1 - 1;`, and with `-0`; with a variable that holds 0 | `$y` is `""` twice: a limit perl folds to 0 is 0 for the unseen limit; undef for the variable | 20 | Refuse a limit made of constants that is not a number written out |
+| T917 | `tr/a\x2dz/X/` and `tr/a\-z/X/` on `"b-z"` | `bXX` both: only a `-` written as itself makes a range | 20 | Agree |
+| T918 | `for ("aa") { my $s = "x4"; say $s =~ tr/a// ** 2 ? "y" : "n"; }` | `y`: `**` binds tighter, so `$_` is counted, raised and matched against `$s` as a pattern | 20 | T561's refusal after `tr` and `s` too |
+| T919 | `my ($x, $y, $z) = (split(/,/, "a,,,"), "z");`; `(split /,/, "a,,,")[0, 1]`; `@h{"a", "b"} = split ...`; `((split ...))` | `$y` is `z`; undef; undef; `""`: the unseen limit only when the right side is the `split` itself, in any brackets, and the left a list of scalars | 20 | Agree |
+| T920 | `tr/\Ua/X/` on `"aA"`; `tr/a-c-e/X/` | `XA`, warning `Unrecognized escape \U passed through`; `Ambiguous range in transliteration operator`, a death | 20 | Refuse the case escapes in a list, and a `-` hard after a range unless it is last |
+| T921 | `$s =~ tr/a/b/r;`, `$s =~ s/a/X/r;`, `split /,/, $s;` as statements | each warned of: `Useless use of non-destructive ... in void context`, `Useless use of split in void context` | 20 | Refuse, as any statement that only has a value |
+| T922 | `tr/a//d`, `tr/abc//d`, `tr///d` | `2 bcbc`, `6` and the empty string, `0 abc`: under `/d` an empty replacement deletes; perl warns of `/d` only with a written replacement as long as the search list | 20 | Agree |
+| T923 | `my $n = split /(,)/, "a,b";`; with `/(,)(x)?/` | `3`; `4`: the count is of the list's values, captures among them | 20 | Agree (and T912) |
+| T924 | `split ' ', "  a b ", 1`; `split ' ', "   ", -1` and `1`; `split /\s+/, "  a b ", 1` | `("a b ")`; `()` twice; `("  a b ")`: awk's way drops the leading blanks before the limit counts | 20 | Agree |
+| T925 | `tr/ab/x/ds` on `"aba"` and on `"aqa"` | `x`; `xqx`: under `/s` a deleted character does not end a run, and one left alone does | 20 | Agree |
+| T926 | `s{(.)}{push(@f, sub { $1 }) ? "x" : "y"}ge` on `"ab"`, then each sub called; then one called inside `s{(q)}{$f[0]->()}e` | `xx`, `b,b`, `q`: a sub made in a replacement reads `$1` when it is called, from the match current then | 20 | Refuse `sub { }` in an `/e` replacement |
+| T927 | `my $z = 1/3; my $r = $z =~ s/z/y/r; say $r * 3;`; `0.1 + 0.2` the same, then `== 0.3`; with a match; `s///` without `/r` that finds nothing | `1`; `not`; `same`; `1`: under `/r` with no match the value is the left side's as it is, a number still | 20 | Agree |
+| T928 | `$a[$i] =~ s/x/$i++/e` with `$i` 0; `$h{$k} =~ s/x/($k = "b")/e`; `$b[at()] =~ s/x/y/` | `0 x 1`; `b x b`; `x y 1`, `at` called once: the place is worked out once, before the first match | 20 | Agree, and say so |
+| T929 | `s{a}{$h\{k\}}` with `%h` and `$h`; `s[a][$x\[0\]]`; `s(a)($h\{k\})` | `V`, the element; `E`; `S{k}`: perl takes the backslash off a bracket of the replacement's own delimiter before it interpolates (T278) | 20 | Refuse that backslash, as D131 does in `qq` |
+| T930 | `s/x/'\/'/e`; `s{x}{'\}'}e`; `s/x/'a\\b'/e` | `a/b`; `a}b`; `aa\bb`: in an `/e` the backslash before the delimiter goes before the code is read, and every other stays | 20 | Agree |
+| T931 | `s/(a)/[$1[0]]/`, `[$1{k}]`; `[${1}[0]]` | `[]b` twice, with `Use of uninitialized value $1[0]`: the elements of `@1` and `%1`; `[a[0]]b` | 20 | Refuse `[`, `{`, `->[` and `->{` hard after `$1` to `$9` and `$&` (as T689 for `$!`) |
+| T932 | `s/(a)/[$0]/` | `[` the program's name `]b` | 20 | Refuse `$0` and `${0}` in a replacement |
+| T933 | `s/(a)(b)/[\2\1]/` | `[ba]`, with `\2 better written as $2`: a string's `"\2"` is a character, a replacement's a group | 20 | Refuse `\1` to `\9` |
+| T934 | `s/(a)/$1 = "x"/e` | `Modification of a read-only value attempted`, a death | 20 | `$1` and its kin read-only: a change refused |
+| T935 | `$s !~ s/a/X/` and `$t !~ tr/a/b/` on `"abc"`; with `/r` | `[] Xbc` and `[] bbc`: the change is made and its count turned round; with `/r`, `Using !~ with s///r doesn't make sense` | 20 | Refuse `!~` with `s` and `tr` |
+| T936 | `s{x}{ "}" }e` | `Can't find string terminator '"'`: the end of a bracketed replacement is found by counting brackets in the raw text, quotes and comments unseen | 20 | Agree: found as perl finds it, then read |
+| T937 | `$x =~ s{a}#X#;`, newline, `{ say "hi" };`; `s{a} # c`, newline, `{b}` | `hi` then `Xbc`: a `#` hard after the pattern's bracket is the replacement's delimiter; after a blank, a comment, `bbc` | 20 | Refuse a `#` between the two parts |
+| T938 | `1 while $n =~ s/^(\d+)(\d{3})/$1,$2/;`, `"x" =~ /x/;`, `0 while 0;`; `2 while ...` | `1,234,567` and nothing on stderr: perl does not warn of 0 or 1, or of a lone match, as a statement's value; it warns of 2 | 10, 19 | The refusal "this statement only has a value ... perl warns that it is useless" says what perl does not for these; its words, or `1 while COND;`, are Stevan's to say |
+
+## Found building step 20b
+
+Run 2026-12-03 under perl 5.42.0; the row is in `briefs/claims20.py`.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T939 | `for ("q,r") { my @f = split "," . "", $s; say "@f"; }` with `$s` `"a,b"`; `split "" . "-", "x-y"` | `a b`; `x y`: split's first argument is an expression, and a string with more after it is the pattern the whole makes as the program runs. A build that reads the string alone as the pattern splits `$_`, `q,r`, and joins its count | 20b | Refuse anything but a comma, or the end, after split's pattern (found writing 20b's refusals, before any program met it) |
+
+## Found building step 20c
+
+Run 2026-12-03 under perl 5.42.0; the row is in `briefs/claims20.py`.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T940 | `my $n = $s =~ tr/a// / 2;` with `$s` `"aaaa"`; `say $e =~ s/a/4/er / 2;` | `2`; `2`: after a `tr`, and after an `s///` whose `/e` code ends at its delimiter, a slash is a division. 20a's lexer did not count a `tr` as a value, and refused the first as a pattern that never ends | 20a, 20c | A slash after either is a division (D364; found building 20c, never WRONG: a refusal with false words) |
+
+## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only
   compares stdout, whenever nothing was printed first. Hence `perl -c`

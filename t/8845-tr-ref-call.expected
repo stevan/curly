@@ -1,0 +1,2 @@
+t/8845-tr-ref-call.pl:7:12: what stands left of '=~' is no place, and this tr changes what it is given: perl does not compile it, "Can't modify" (D354); /r gives the new string, tr/.../.../r
+exit: 1

@@ -209,6 +209,14 @@ every one under both.
 | `my @w = ("a bc" =~ /(\w+)/g); say scalar(@w), $w[1];` | `2bc` | Same |
 | `say "\x{212A}" =~ /k/i ? 1 : 0;` | `1` | Fault: `a match without regard to case of a string with a character past ASCII` |
 | `my $p = "b"; say "abc" =~ /$p/ ? 1 : 0;` | `1` | Refused |
+| `my $s = "hello"; (my $t = $s) =~ tr/a-z/A-Z/; say "$s $t";` | `hello HELLO` | Same |
+| `my @w = ("ab"); tr/a-z/A-Z/ for @w; say "@w";` | `AB` | Refused |
+| `my ($x, $y, $z) = split /,/, "a,b,,,"; say defined $z ? "defined" : "undef";` | `defined` | Same |
+| `my @f = split ".", "a.b"; say scalar(@f);` | `0` | Refused |
+| `my $s = "a1b2"; $s =~ s/(\d)/<$1>/g; say $s;` | `a<1>b<2>` | Same |
+| `my $n = 1234567; 1 while $n =~ s/^(\d+)(\d{3})/$1,$2/; say $n;` | `1,234,567` | Refused |
+| `my $s = "ab"; $s =~ s/(a)(x)?b/[$2]/; say $s;` | `[]`, and warns | Fault: `undef where a string is wanted` |
+| `my @l = ("ab"); s/a/x/ for @l; say "@l";` | `xb` | Refused |
 
 ## 1. Idioms you will miss
 
@@ -220,7 +228,7 @@ is where the feel changes.
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
 | `use List::Util qw(sum);`, `use POSIX;`, `use Exporter 'import'; our @EXPORT_OK`, `use Test;` giving `ok` unasked | None of perl's own modules, and no `Exporter`: a module is a file of the program's own, it marks what it exports, `sub ok :export (...)`, and the file that uses it lists what it takes, `use Test qw(ok is);`. An import is the file's alone: not a sub of its package, not a method of a class that calls it, not passed on to a file that uses this one; and no sub or method of the file has its name (a guess at how often: the census is single files) | idiom | often | layout, old code | D344, D347, D349, D350 |
-| A loop variable or `$_` is the element itself: `$_ *= 2 for @a;`, `for my $x (@a) { $x *= 2 }`, `chomp` or `s///` on one | Read-only (108 and 58 of the census's programs). `@a = map { $_ * 2 } @a;`, or `for my $i (0 .. $n) { $a[$i] *= 2 }` | idiom | often | loops | D17 |
+| A loop variable or `$_` is the element itself: `$_ *= 2 for @a;`, `for my $x (@a) { $x *= 2 }`, `chomp`, `s///` or `tr/a-z/A-Z/` on one | Read-only (108 and 58 of the census's programs). `@a = map { $_ * 2 } @a;`, `@w = map { tr/a-z/A-Z/r } @w;`, or `for my $i (0 .. $n) { $a[$i] *= 2 }` | idiom | often | loops | D17, D360 |
 | `last` and `next` are expressions: `my $x = ($done and last);`, `say 1 if $ok or next;` | Statements: alone, under `if` or `unless`, or after a statement and `or` or `and`: `$done and last;` is in (D260) | idiom | often | control | D62 † |
 | `my ($x, $y) = @_;`, `my $self = shift;`, `$_[0]` | A sub names its arguments in a signature. With none, `sub f { ... }`, it takes any arguments and sees none (about 900 of the census's programs use `@_`) | idiom | often | subs, old code | D17, D105 |
 | `eval { ... }; if ($@) { ... }` | Cut, for `try` and `catch` (step 15) | idiom | often | errors, old code | D20 |
@@ -245,7 +253,7 @@ is where the feel changes.
 | `ref($self)->new`, `$obj->new`, and a class method called on an object, `$obj->make`; `my $c = $class; $c->new` | `__CLASS__->new(...)` in a method; a class method, `sub make($class, ...)`, is called on a class's name, `P->make(...)`, and calls `new` on its first parameter alone, `$class->new(...)` (a guess at how often: the census has 16 programs of `class`) | idiom | sometimes | objects | D173, D323 |
 | A `my` in a class's block, shared by its methods: `class P { my $count = 0; method inc { ++$count } }` | Refused: perl runs the block where it stands, so the `my` is undef until then. A file variable above the class, or a field, says it | idiom | sometimes | objects | D171 |
 | `$obj->isa("P")`, `$obj->can("m")`, `$obj->DOES(...)`, and the roles perl's `$obj->does("R")` | Refused: `$obj isa P` and `$obj does R` for the first and the last; the rest are not in the language. `does` takes a role's name as written, and an object or undef: `"C" does R` is a fault, where the roles perl looks the string up as a class's name | idiom | sometimes | objects | D19, D178, D333 |
-| `$1`, `$2`, `$&` after a match: `if ($s =~ /(\d+)/) { say $1 }` | Not in: a match where a list is wanted gives its captures, `my ($n) = $s =~ /(\d+)/;` (a guess: most of the 190 census programs that wait at `=~` use `$1`) | idiom | often | strings | D228 |
+| `$1`, `$2`, `$&` after a match: `if ($s =~ /(\d+)/) { say $1 }` | Not in: a match where a list is wanted gives its captures, `my ($n) = $s =~ /(\d+)/;` (a guess: most of the 190 census programs that wait at `=~` use `$1`). In an `s///`'s replacement they are in, the match being replaced | idiom | often | strings | D228, D352 |
 | A variable in a pattern: `$s =~ /^$prefix/`, `/\Q$x\E/` | Refused: a pattern is known when the program compiles; `index` finds a string | idiom | often | strings | D229 |
 | `while ($s =~ /(\w+)/g) { ... }`, `pos`, `\G`: a match that goes on from where the last left off | Refused: `/g` only where a list is wanted, `for my $w ($s =~ /(\w+)/g) { ... }` | idiom | sometimes | strings, loops | D233 |
 
@@ -311,6 +319,12 @@ someone.
 
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
+| `tr#a#b#`, `y\|a\|b\|`, `tr {a}{b}`: other delimiters for `tr`, or a blank before the first | Refused: `tr/.../.../`, or each part in brackets, `tr{a-z}{A-Z}` (a guess at how often) | habit | rarely | strings | D358 |
+| `1 while $n =~ s/^(\d+)(\d{3})/$1,$2/;`, the commify idiom: a constant alone, under a modifier | Refused, in words that say perl is silent of it: `while ($n =~ s/^(\d+)(\d{3})/$1,$2/) { }` (a guess at how often) | habit | rarely | strings | D361, D364 |
+| `s/(\d+)/my $n = $1; $n * 2/e`, `s/x/f(); g()/e`: statements in an `/e` replacement | Refused: one expression; work the rest out before, into a `my`, or in a sub the replacement calls | habit | rarely | strings | D353 |
+| `($h{$k} .= "!") =~ tr/a-z/A-Z/`, an assigning operator to an element, in brackets, before a `tr` that changes | Refused: the assignment as a statement of its own first; to a scalar variable any operator is in, `($s .= "!") =~ tr/a/b/` | habit | rarely | strings | D362 |
+| `split "."`, `split "|"`, `split '\t'`, `split $sep, $s`: a string, or a variable, as `split`'s pattern | Refused for a string with any of `\ ^ $ . \| ? * + ( ) [ {` in it, which perl reads as a pattern (`split "."` gives nothing at all), and for a variable; `split ","`, `split "\t"` and awk's `' '` are in; write the pattern, `split /\./`; and after the pattern a comma, `split "," . "", $s` being one pattern to perl (a guess at how often) | habit | rarely | strings | D356, D363 |
+| `tr/0-9/0-9/`, a replacement that copies the search list, to count | Refused: perl leaves its place as it is, where any other `tr` makes it a string; `tr/0-9//` counts | habit | rarely | strings | D358 |
 | `use open ':std', ':encoding(UTF-8)';` in the main file alone, for the whole program | In every file of the program, above its first `use` of a module, or in none | habit | rarely | printing, layout | D345 † |
 | `$_` left out before an operator, `length == 1`, `defined ? 1 : 0`, `ref eq ""`, or in empty brackets, `lc()`, `say()` | Refused: write the `$_`. Left out where the expression ends it is read, `say for @a`, `map { lc } @w` (a guess at Met) | idiom | rarely | loops | D330 † |
 | A dereference without braces and a blank before its subscript, `@$r [0]`, or through a scalar a reference holds, `@$$r`, `$$$r`, `$$r->[0]` | Refused: hard against, `@$r[0]`; through the scalar, a `my` first | habit | rarely | data, old code | D330 |
@@ -377,6 +391,15 @@ quiet has met few of them.
 
 | Perl | Curly | Feel | Met | Where | Decision |
 |---|---|---|---|---|---|
+| `tr/$x/y/`, `tr/a/@/`: a `$` or `@` in a `tr` list, which perl takes for the character and a reader for a variable | Refused: `\$`, `\@` | accident | rarely | strings | D358 |
+| `tr/a-z/XY/c`, `tr/a-z/_/cd`, `tr/\xe9/\x{100}/`, `tr/a-c-e//`, `tr/a/xyz/`, `tr/\U...//` | Refused: perl maps by places among the characters the list does not hold, answers by how it holds the string, dies, or warns | accident | rarely | strings | D358 |
+| `my $n = split /(,)/, $s;`, `if (split /(a)?./, $s)`: the count of a split whose pattern captures | Refused, and from a sub to a caller that wants one value a fault: perl's count takes a group a quantifier gave back for one that holds something, 2 for a list of one | accident | rarely | strings | D359 |
+| `split /,/, $s, "2"`, `split /,/, $s, 1 - 1`, a limit of `2.5` in a variable | A limit of constants not written as a number is refused, and one that is not an Int a fault: perl takes each for a number in silence, and folds `1 - 1` to the 0 that gives a split assigned to a list a limit of its own | accident | rarely | strings | D357 |
+| `$s !~ tr/a/b/`; `$s =~ tr/a/b/r;` or a count alone as a statement | Refused: perl makes the change and turns its count round; a value nothing takes is refused, as any is | accident | rarely | strings | D355 |
+| `$s !~ s/a/b/`; `$s =~ s/a/b/r;` alone as a statement | Refused: perl makes the change and turns its count round, or with `/r` does not compile it; a new string nothing takes is refused | accident | rarely | strings | D355 |
+| `s/(a)(x)?/[$2]/`, a group that took no part, read in a replacement | Fault: `undef where a string is wanted`, where perl puts nothing there and warns | accident | rarely | strings | D352 |
+| `s/(a)/[$1[0]]/`, `s/(a)/$0/`, `s/(a)/\1/`, `s/(a)/$2/`: a subscript after a group, perl's program name, a backslash and a digit, a group the pattern lacks | Refused: perl reads an element of its `@1`, the program's name, `$1` with a warning, and undef with one | accident | rarely | strings | D352 |
+| `s/(\w)/ join("", split(m{,}, $1)) /e`, a `split` or a `tr` in an `/e` replacement; `s/x/'\/'/e`, a backslash before the delimiter in one | Refused, though perl runs a `split` and a `tr` there without touching `$1`, and takes the backslash away before it reads the code (the build's own narrowing, Stevan's to undo) | accident | rarely | strings | D353, D364 |
 | A `Name.pmc` beside `Name.pm`; a directory `5.42.0` or `x86_64-linux` under `-I`; a file of the program's called `open.pm` or `Strict.pm` there; `-I ./lib`, `-I lib/` | Each refused: perl would load another file than the one meant, or spell its name another way in a message | accident | rarely | layout | D346 |
 | A sub `Point` in package `Geo` beside a class `Geo::Point` or a class `Point` (perl calls the sub for the class's name); `__PACKAGE__->new`; `Name->f` of a package; a sub named `import` | Each refused | accident | rarely | layout, objects | D346 |
 | `__PACKAGE__` at the top of a module that has no package line (perl gives the package of whichever file loaded it first); a role of another file that reads its file's `my` variable, done by a class after other fields (the roles perl loses the variable) | Each refused | accident | rarely | layout, objects | D348 |
@@ -605,11 +628,17 @@ full when its step is, and its rows join the sections above then.
   is a row above, and a role a parent already does, or a parameter's name
   twice among a class's roles, refused where that perl runs code twice or
   dies building the object.
-- **Regexes** (steps 19, 20). Perl's syntax and matching order, a
-  subset, compiled. No `s///e`, no `(?{ })`, no string interpolated
-  as a pattern. **How `s///` and a match read with `$_` read-only
-  and always written is the largest open question for the feel**,
-  and is not decided.
+- **Regexes** (steps 19, 20; 20 cut in three, and `qr` with named
+  captures left for a 20d, D351). Perl's syntax and matching order, a
+  subset, compiled. No `(?{ })`, no string interpolated as a pattern.
+  Built at 20a to 20c: `tr`, `y`, `split` and `s///`, in the rows
+  above: in a replacement, and nowhere else, `$1` to `$9` and `$&`
+  (D352); `s///e` as one expression, `/ee` cut (D353); a place on the
+  left of a changing `s///` (D354); `s///` an expression, and `!~` with
+  it refused (D355). The open question of the feel is
+  answered: `$_` and a loop's variable stay read-only, so only `/r` and
+  a count stand there, `map { s/^\s+//r } @lines` (D360). And the
+  refusal of `1 while COND;` stays, its words made true (D361).
 - **The core is small** (D22): processes are libraries, each by
   proposal. Of files, step 21c is left (D210): file tests, `unlink`,
   `rename` and directories.

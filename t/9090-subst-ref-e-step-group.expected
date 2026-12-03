@@ -1,0 +1,2 @@
+t/9090-subst-ref-e-step-group.pl:5:13: $& is read-only: perl dies, "Modification of a read-only value attempted" (T934, D352); take the value into a my first
+exit: 1

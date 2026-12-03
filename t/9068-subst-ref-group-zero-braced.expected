@@ -1,0 +1,2 @@
+t/9068-subst-ref-group-zero-braced.pl:5:14: ${0} in a replacement: perl reads the program's name there, not the match (T932); $& is the whole match
+exit: 1

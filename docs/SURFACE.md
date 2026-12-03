@@ -68,7 +68,7 @@ comparison: *in*, *out*, or *n/a*.
 | A variable first after `say`, `print`, `substr(` or `index(`, or after `die`, `warn`, `join`, `reverse` or `sprintf`, a blank, and a sign, a dot, a slash, a star, a percent or a less-than hard against what follows: `say $x -1;` | Cut | | | D56, D286, T111, T125, T696: a file handle, to perl, which dies or doesn't compile. Before a quote, a digit, a variable or a word, after `say`, `print` and `printf`, it is the handle written to (21b, D278) |
 | `$x =- $y`: a sign hard after `=`, and a blank after the sign | Cut | | | D56, T127: perl warns `Reversed -= operator` |
 | A name of more than 251 characters | Cut | | | D55, T126: `Identifier too long` |
-| A statement that only has a value, `$x + 1;`; two joined by a word operator, `$x = 1 and $y = 2;` | Cut | | | D56: perl warns of each (T114) |
+| A statement that only has a value, `$x + 1;`; two joined by a word operator, `$x = 1 and $y = 2;` | Cut | | | D56: perl warns of most (T114); of the constants 0 and 1, a match, `undef` and `()` it is silent, `1 while COND;` among them, and the words say so (D361, D364, T938) |
 | `EXPR or die LIST;`, `EXPR or return ...;`, `or last`, `or next`, and `and` likewise | In | 16 census | | D260 (amends D56, D146): `STATEMENT unless EXPR;` written the other way round; a `my` on the left is the statement's; a list assignment on the left (T670) and a modifier after refused |
 | `undef $x;`, `undef @a;`, `undef %h;`, `undef $a[0];`, through a reference | In | 16 census | | D252: the assignment it is, a statement; a slice refused (T661), its value refused |
 | `state` | Later | | in | D160: no probe of the census needs it, and it is one variable per closure value; proposed when something wants it (T369) |
@@ -324,7 +324,7 @@ Opal's notation, `docs/BUILTINS.md`.
 | `abs`, `int`, `sqrt`, `sin`, `cos`, `atan2`, `exp`, `log`, `hex`, `oct` | In | 22 | D201 to D203, D207. Named unary operators but `atan2`, in brackets. `int` and `abs` an Int where perl gives an integer (T470, T471); the rest a Num; `sqrt` below zero, `log` of zero or below, a negative zero to `atan2` faults (T481, T484); `hex` and `oct` take what perl takes in silence (T473) |
 | `rand`, `srand`, `time` | In | 22c | D205 to D207. perl's drand48, ported (T480); `srand`'s argument an Int of 0 or more, a whole Num below 10^15, or digits (T479); `time` the clock, or `CURLY_TIME` (the virtual clock of every test) |
 | `localtime`, `gmtime`, `sleep`, `times`, `use integer` | Later | 22d | D200 |
-| `split`, `m//`, `s///`, `tr///`, `qr//` | In | 19, 20 |
+| `split`, `m//`, `s///`, `tr///`, `y///`, `qr//` | In | 19, 20a to 20d | D351: `m//` at 19, `tr` and `y` at 20a, `split` at 20b, `s///` at 20c, `qr` at 20d (Later) |
 | `die`, `warn` | In | 15 | D142, D148: list operators; `warn` is `true`. One reference alone is thrown as itself; uncaught, among several values, or in a `warn`, D112's fault |
 | `open(my $fh, MODE, PATH)`, three arguments, `'<'`, `'>'` or `'>>'`; `open(...) or die LIST;` | In | 21b | D270, D271, D274, D290, D275, D285, D287, T685, T686, T688, T694, T698, T699: 1 or undef; the name one value by how it is written, worked out after the handle is made, and refused when it can change the variable; the variable holds a handle either way, and one it held is opened again; only plain files, a name with no NUL and no character past ASCII |
 | `open` with two arguments, a bareword handle, a mode with a layer or a `+`, a mode worked out, a pipe | Cut | | D270, T690 |
@@ -372,13 +372,26 @@ that names it.
 | `/g` where a list is wanted | In | 19 (D233) |
 | A match where one value is wanted, a boolean; where a list is, its captures | In | 19 (D235) |
 | More steps of the matcher in one match than ten million and four for each instruction of the pattern at each byte of the string, which only a pattern with a backreference comes to (or one too large to remember its way through) | Fault | D232, D240, D244 |
-| Named captures, `%+` | Later | 20 |
+| Named captures, `%+` | Later | 20d | D351 |
 | `$1`, `$2`, `$&`, `@-`, `@+` | Cut: a match where a list is wanted gives its captures | D228 |
-| `s///`, `s///g`, `s///r`, `tr///`, `split` | In | 20 |
-| `qr//` and interpolating one into a pattern | Later | 20 |
+| `$1` to `$9`, `${1}` to `${9}` and `$&` in an `s///` replacement | In, the match being replaced; read-only; no subscript after one; no `sub { }` in an `/e`; a key or an index in the text, `$h{$1}` | 20c (D352, D364) |
+| In a replacement: a group the pattern does not have, `$10` and up, `$0` and `${0}`, `\1` to `\9`, `` $` ``, `$'` and `$+`; a backslash before a bracket of the replacement's own delimiter | Cut | D352, T898, T929, T931 to T933 |
+| A group that took no part, read in a replacement | Fault: undef where a string is wanted | D352, T898 |
+| In an `/e` replacement: a match, an `s///`, a `split` or a `tr`; `;`, a comma, a `my`, a heredoc; nothing at all; a change of the place or what it names, or of `$1`; between slashes, a backslash before a slash | Cut | D353, D364, T899, T900, T930, T934, T936 |
+| `tr///` and `y///`, with `c d s r` | In | 20a (D358): lists of characters, ranges upward and a string's escapes; the count, an Int; a change stores its string always (T911); a count reads any value |
+| In a `tr` list: an unescaped `$` or `@`, an escape perl does not know there (`\d`, `\U`), a range downward, a `-` hard after a range and not last; a replacement longer than the search list; `/d` with one as long; under `/c` one of two or more, or with `/d` any; a table that makes a character below U+0100 one past U+00FF; a written replacement that makes every character itself | Cut | D358, T902, T903, T907, T910, T911, T913, T920, T922 |
+| Other delimiters for `tr` and `s`, a `#` between their two parts, a blank between the word and its first delimiter | Cut | D358, D227's rule, T901, T937 |
+| A changing `tr` or `s///` with no place on the left; `!~` with either; `**` after either; a count or an `r` alone as a statement | Cut | D354, D355, T918, T921, T935 |
+| A changing `tr` or `s///` on `$_` or a loop's variable | Cut: read-only; `/r` and `map` | D360 |
+| `s///`, `s///g`, `s///r`, the place, the value | In | 20c (D352 to D355, D364): every match found first; the place stored once, only when something was replaced (T900, T906) |
+| `split`, its pattern `/.../` or `m{...}`, a string of one space (awk's way) or of characters no pattern reads; `//`; `^` alone as `/^/m`; an Int limit; perl's unseen limit of a list assignment; where one value is wanted, how many; of `$_` with no string | In | 20b (D356, D357, D359; T891 to T895, T915, T919, T923, T924) |
+| `split` with a string a pattern reads (`"."`, `"\\."`), a pattern in a variable, `/g`, anything but a comma after the pattern, a fourth argument; a limit of constants not written as a number; where one value is wanted, a pattern that captures; alone as a statement | Cut | D229, D356, D357, D359, T912, T916, T939 |
+| A limit of `split` that is not an Int | Fault | D357, T908 |
+| `qr//`, `\Q$x\E` in a pattern, and interpolating one into a pattern | Later | 20d (D351, T909) |
 | A variable in a pattern; a string interpolated as a pattern | Cut | D229 |
 | `while ($s =~ /x/g)`, a `/g` match where one value is wanted, `pos`, `\G` | Cut | D233 |
-| `s///e`, `(?{ })`, recursion, backtracking verbs | Cut | |
+| `s///e`, one expression | In | 20c (D353) |
+| `s///ee`, `(?{ })`, recursion, backtracking verbs | Cut | D20 for `/ee` |
 | Unicode properties, `\p{...}` | Later | when proposed |
 
 ## Classes

@@ -1,0 +1,8 @@
+split /,((\S$){0,2}).{1,2}$|1/s, "\x{a} bb,b": one value 3, list 1 
+split /((a{2})(?:|)|.+)(,|\x{e9})*\s|(?:[\d\w][\s]\d|,+?)/ms, "a 1\x{a},,": one value 4, list 2 
+split /([^11]$){0,2}\D{1,2}/m, "a,b,1a": one value 6, list 5 
+split /(?:[\s],){1,2}?\W|(?:^(b[a]){1,2}?|([^ab].|\s,\Z)*)\x{e9}/, "\x{e9}\x{e9}": one value 3, list 0 
+split /[^\wa-c]+\s|(?:\B)(,)?\S/, "\x{e9},,": one value 2, list 1 
+split /(\S){0,2}\w|(?:(?:,))\W{0,2}?/m, ",\x{a0}\x{e9}": one value 4, list 3 
+split /([,\d])?\B(?:.(\s,*?\w){0,2},)|\x{e9}^(,{2}){0,2}/s, ",,": one value 2, list 0 
+patterns with a capturing group: 20000; scalar count differs from the list: 7; of those, with a capturing group under a quantifier that allows none: 7

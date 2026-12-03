@@ -1,0 +1,2 @@
+t/9070-subst-ref-backslash-digit.pl:5:17: \2 in a replacement: perl reads it as $2, and warns that it is better written so (T933, D352); write $2
+exit: 1

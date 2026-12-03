@@ -1,0 +1,2 @@
+fault: split's limit is not a whole number: perl takes it for one, in silence at t/8916-split-fault-limit-string.pl line 5.
+exit: 1

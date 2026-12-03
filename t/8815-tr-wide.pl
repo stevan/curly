@@ -1,0 +1,24 @@
+# D358, D24: characters past ASCII, each one character; a table that stays on one side of U+0100.
+use v5.42;
+use utf8;
+use open ":std", ":encoding(UTF-8)";
+my $s = "àéî";
+$s =~ tr/àéî/aei/;
+say $s;
+my $g = "αβγ";
+$g =~ tr/α-ω/Α-Ω/;
+say $g;
+my $e = "a😀b😀";
+my $n = ($e =~ tr/😀//);
+say $n;
+$e =~ tr/😀/\x{1F642}/;
+say $e;
+my $m = "a\x{100}b";
+$m =~ tr/\x{100}-\x{102}/X/;
+say $m;
+my $c = "naïve café";
+$c =~ tr/\x00-\x7f//cd;
+say $c;
+my $k = "ab";
+$k =~ tr/\x00-\x7f/\x{FFFD}/c;
+say $k;

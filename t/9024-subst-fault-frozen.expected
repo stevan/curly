@@ -1,0 +1,4 @@
+ab
+cd
+fault: an array was changed while a foreach is over it at t/9024-subst-fault-frozen.pl line 10.
+exit: 1

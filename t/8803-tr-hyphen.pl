@@ -1,0 +1,23 @@
+# T917, T907: a - first or last is itself, a \- or \x2d too, and only a - written as itself makes a range; a range ending in -.
+use v5.42;
+my $s = "a-b";
+my $n = ($s =~ tr/-//);
+say $n;
+$s = "a-b";
+$s =~ tr/a-/x/;
+say $s;
+$s = "a-b";
+$s =~ tr/-a/xy/;
+say $s;
+$s = "b-z";
+$s =~ tr/a\-z/X/;
+say $s;
+$s = "b-z";
+$s =~ tr/a\x2dz/X/;
+say $s;
+$s = "-.a.";
+$n = ($s =~ tr/--a//);
+say $n;
+$s = "!,-";
+$n = ($s =~ tr/!--//);
+say $n;

@@ -28,7 +28,7 @@ r('hash-on-the-left', "perl warns: Applying pattern match (m//) to %h will act o
 r('list-on-the-left', "perl warns: Useless use of a constant in void context; it matches the last.", 'my $r = ("a", "b") =~ /b/;', '=~', "a list on the left of '=~': perl matches one value, a count or the last (T547)")
 r('string-on-the-right', "perl runs it: the string is a pattern, '1'.", S + 'say $s =~ "a" ? 1 : 0;', '"a"', "the right side of '=~' is a pattern, /.../ or m{...}: anything else is matched as a pattern made as the program runs, which is cut (D229)")
 r('variable-on-the-right', "perl runs it: the variable is a pattern.", S + 'my $p = "a";\nsay $s =~ $p ? 1 : 0;', '$p ?', "the right side of '=~' is a pattern, /.../ or m{...}: anything else is matched as a pattern made as the program runs, which is cut (D229)")
-r('substitution', "perl runs it.", S + '$s =~ s/a/b/;', 's/', 's/// is not in the language yet (step 20)')
+r('substitution', "perl runs it.", S + '$s =~ s/a/b/;', 's/', 's/// is not in the language yet (step 20c)')
 r('empty-pattern', "perl matches the last pattern that matched (T66).", S + 'say $s =~ // ? 1 : 0;', '/ ?', 'the empty pattern: perl matches the last pattern that matched (T66)')
 r('g-where-one-value', "perl runs it, and sets pos($s) (T543).", S + 'say(($s =~ /a/g) ? 1 : 0);', '=~', 'a match under /g where one value is wanted: perl goes on from where the last one left off (pos), which is cut (D233, T543); take the matches as a list')
 r('g-in-a-while', "perl runs it: 'a', 'b' (T543).", S + 'while ($s =~ /(\\w)/g) {\n    last;\n}', '=~', 'a match under /g where one value is wanted: perl goes on from where the last one left off (pos), which is cut (D233, T543); take the matches as a list')
@@ -97,8 +97,8 @@ r('keep', "perl runs it.", S + 'say $s =~ /a\\Kb/ ? 1 : 0;', '\\K', LATER.format
 r('named-backreference', "perl runs it.", S + 'say $s =~ /(a)\\g1/ ? 1 : 0;', '\\g', '\\g, a backreference by a number in braces or by a name, is not in the language yet: write \\1 to \\9 (D226)')
 
 # ---- step 20's, refused as the word (found by the census: son-audit/f/b13.pl)
-r('transliteration', "perl runs it: 'bb'.", S + '$s =~ tr/a/b/;', 'tr/', 'tr/// is not in the language yet (step 20)')
-r('substitution-alone', "perl runs it on $_.", 'for my $x ("a") {\n    my @l = map { s/a/b/r } ($x);\n}', 's/', 's/// is not in the language yet (step 20)')
+# (Its test of tr, t/5467, is a same test since step 20a took tr in, D358.)
+r('substitution-alone', "perl runs it on $_.", 'for my $x ("a") {\n    my @l = map { s/a/b/r } ($x);\n}', 's/', 's/// is not in the language yet (step 20c)')
 
 
 def write(first, table=None):

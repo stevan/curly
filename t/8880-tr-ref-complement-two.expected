@@ -1,0 +1,2 @@
+t/8880-tr-ref-complement-two.pl:5:14: under /c a replacement of more than one character: perl maps each character by its place in the complement of the search list (T903); write one character
+exit: 1

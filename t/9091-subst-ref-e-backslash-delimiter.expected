@@ -1,0 +1,2 @@
+t/9091-subst-ref-e-backslash-delimiter.pl:5:12: a backslash before '/' in an /e replacement: perl takes it away before it reads the code, and keeps every other (T930, D353); write the code without it, or between other delimiters
+exit: 1

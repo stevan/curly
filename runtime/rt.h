@@ -783,5 +783,39 @@ typedef struct rt_regex {
 rt_value rt_match(rt_ctx *cx, const rt_regex *re, rt_value subject);
 rt_value rt_match_not(rt_ctx *cx, const rt_regex *re, rt_value subject);
 void rt_match_list(rt_ctx *cx, rt_value list, const rt_regex *re, rt_value subject);
+// ---- step 20a: a transliteration (runtime/trans.c; D351, D358). The
+// table the compiler made of its two lists: `ranges`, four words each, the
+// first and last character, a kind, and for RT_TR_LINEAR the character the
+// first becomes, for RT_TR_CONSTANT the one each becomes; sorted, apart.
+// Under /c the table takes every character no range holds, and does
+// `ckind` and `cto` with it; under /s it squeezes.
+enum { RT_TR_IDENTITY = 0, RT_TR_LINEAR = 1, RT_TR_CONSTANT = 2, RT_TR_DELETE = 3 };
+typedef struct rt_trans {
+    const int32_t *ranges;
+    int32_t count;
+    int32_t complement;
+    int32_t ckind;
+    int32_t cto;
+    int32_t squeeze;
+} rt_trans;
+rt_value rt_trans_count(rt_ctx *cx, const rt_trans *t, rt_value subject);
+rt_value rt_trans_apply(rt_ctx *cx, const rt_trans *t, rt_value subject);
+// ---- step 20b: split (runtime/split.c; D356, D357, D359): the fields of
+// a string by a pattern, where a list is wanted, or how many there are.
+// `how`: 1, awk's way, the blanks the string begins with skipped first; 2,
+// a limit is given (an Int, else a fault), or the unseen one (T891).
+void rt_split(rt_ctx *cx, rt_value list, const rt_regex *re, rt_value subject, rt_value limit, int64_t how);
+rt_value rt_split_count(rt_ctx *cx, const rt_regex *re, rt_value subject, rt_value limit, int64_t how);
+
+// `s///` (step 20c; subst.c): the place's value made a string; every match
+// it replaces, its bounds and its groups' added to a list; how many; `$1`
+// of match k (n 0 is `$&`); the new string with match k replaced; and with
+// the text after the last match added.
+rt_value rt_subst_subject(rt_ctx *cx, rt_value v);
+void rt_subst_find(rt_ctx *cx, rt_value found, const rt_regex *re, rt_value subject);
+int64_t rt_subst_count(rt_ctx *cx, const rt_regex *re, rt_value found);
+rt_value rt_subst_group(rt_ctx *cx, const rt_regex *re, rt_value subject, rt_value found, int64_t k, int64_t n);
+rt_value rt_subst_add(rt_ctx *cx, rt_value made, const rt_regex *re, rt_value subject, rt_value found, int64_t k, rt_value replacement);
+rt_value rt_subst_rest(rt_ctx *cx, rt_value made, const rt_regex *re, rt_value subject, rt_value found);
 
 #endif

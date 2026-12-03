@@ -1,0 +1,2 @@
+t/9082-subst-ref-e-match.pl:5:18: a match in an /e replacement: perl sets $1 and its kin from it for the rest of the replacement (T899, D353); work it out before, into a my
+exit: 1

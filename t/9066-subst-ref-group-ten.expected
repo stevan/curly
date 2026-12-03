@@ -1,0 +1,2 @@
+t/9066-subst-ref-group-ten.pl:5:13: $10 in a replacement: of the groups, $1 to $9 are in the language (D352)
+exit: 1

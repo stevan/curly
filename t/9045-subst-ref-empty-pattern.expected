@@ -1,0 +1,2 @@
+t/9045-subst-ref-empty-pattern.pl:5:9: the empty pattern: perl matches the last pattern that matched (T66)
+exit: 1

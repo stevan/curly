@@ -1,0 +1,2 @@
+t/8941-split-ref-string-dot.pl:5:15: a string as split's pattern with '.' in it: perl reads the string as a pattern, where '.' means something (D356, E24-split-dot); write the pattern, /.../
+exit: 1

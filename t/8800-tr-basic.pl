@@ -1,0 +1,26 @@
+# D358: a range to a range, a short replacement repeated, /d, /s, an empty replacement that counts; y the same; the count of each.
+use v5.42;
+my $s = "hello";
+my $n = ($s =~ tr/a-y/b-z/);
+say "$s $n";
+$s = "abc";
+$n = ($s =~ tr/abc/c/);
+say "$s $n";
+$s = "abcd";
+$s =~ tr/a-d/AB/;
+say $s;
+$s = "abcd";
+$s =~ tr/a-d/AB/d;
+say $s;
+$s = "a  b   c";
+$s =~ tr/ //s;
+say $s;
+$s = "aabbcc";
+$s =~ tr/a-c//s;
+say $s;
+$s = "abcabc";
+$n = ($s =~ tr/a//);
+say "$n $s";
+$s = "xyz";
+$s =~ y/x-z/X-Z/;
+say $s;

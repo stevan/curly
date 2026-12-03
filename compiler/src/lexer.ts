@@ -54,6 +54,17 @@ export type Token =
     // what stands between its delimiters as written, `bodyPos` where it
     // begins; compiler/src/regex.ts reads it.
     | { kind: 'match'; text: string; body: string; bodyPos: Pos; flags: string; flagsPos: Pos; pos: Pos }
+    // `tr/SEARCH/REPLACEMENT/FLAGS` and `y` (step 20a): the two lists as
+    // written, for trans.ts to read.
+    | { kind: 'trans'; text: string; word: string; search: string; searchPos: Pos; replacement: string; replacementPos: Pos; flags: string; flagsPos: Pos; pos: Pos }
+    // `s/PATTERN/REPLACEMENT/FLAGS` (step 20c): the pattern as written, for
+    // regex.ts, and the replacement a string's text and pieces; under /e
+    // (`code`) the replacement is the tokens that follow, to a `substEnd`.
+    | { kind: 'subst'; text: string; body: string; bodyPos: Pos; flags: string; flagsPos: Pos; pos: Pos; code: boolean; replacement: { value: string; pieces?: Piece[] }; replacementPos: Pos }
+    | { kind: 'substEnd'; text: string; pos: Pos }
+    // `$1` to `$9`, `${1}` to `${9}`, and `$&` (`n` 0), in an /e
+    // replacement's code (D352).
+    | { kind: 'group'; text: string; n: number; pos: Pos }
     | { kind: 'eof'; text: string; pos: Pos };
 
 // An index in a string (D91): a whole number, with a minus or without, or
@@ -61,6 +72,8 @@ export type Token =
 export type Index =
     | { kind: 'int'; text: string; negative: boolean; pos: Pos }
     | { kind: 'var'; name: string; pos: Pos }
+    // In a replacement, `$1` to `$9` and `$&` (step 20c, D364).
+    | { kind: 'group'; n: number; pos: Pos }
     | { kind: 'range'; from: Index; to: Index; pos: Pos };
 
 // A piece of a string that has a variable in it (D92): text, or one of
@@ -91,10 +104,14 @@ export type Piece =
     // `op` the builtin it is.
     | { kind: 'case'; op: 'uc' | 'lc' | 'ucfirst' | 'lcfirst' | 'quotemeta'; pieces: readonly Piece[]; pos: Pos }
     // `$!` (step 21b; D273).
-    | { kind: 'errno'; pos: Pos };
+    | { kind: 'errno'; pos: Pos }
+    // In a replacement (step 20c, D352): `$1` to `$9` and `${1}` to
+    // `${9}`, what that group of the match being replaced captured, and
+    // `$&` (`n` 0), the whole of it.
+    | { kind: 'group'; n: number; pos: Pos };
 
 // A key in a string (D99): a word, or a scalar variable.
-export type Key = { kind: 'word'; text: string } | { kind: 'var'; name: string; pos: Pos };
+export type Key = { kind: 'word'; text: string } | { kind: 'var'; name: string; pos: Pos } | { kind: 'group'; n: number; pos: Pos };
 
 const INDEX = 'in a string an index is a whole number or a scalar variable (D91): take the index into a my first';
 const INDEX_MAX = 9223372036854775807n;
@@ -136,6 +153,13 @@ export const lex = (src: string, file?: number): Token[] => {
     // began), and where in the source it ended.
     let lastLine = 0;
     let lastEnd = 0;
+    // Step 20c (D352): in a replacement's text (`replacing`), and in an /e
+    // replacement's code, `$1` to `$9` and `$&` are the match's (`groups`).
+    // `region`: the code of an /e replacement being read, where it ends
+    // (its closing delimiter), and where the lexer goes on from after it.
+    let groups = false;
+    let replacing = false;
+    let region: { end: number; resume: [number, number, number]; at: Pos } | undefined;
     // How many brackets of a sub's signature are open: there, and nowhere
     // else, a `$` may stand alone, a parameter with no name (D72).
     let signature = 0;
@@ -308,6 +332,9 @@ export const lex = (src: string, file?: number): Token[] => {
             : refuse(INDEX, pos()));
         if (at() === '$') {
             take();
+            // In a replacement a group is a scalar as a variable is
+            // (step 20c, D364): `$a[$1]`.
+            if (groups && (isDigit(at()) || at() === '&')) return { kind: 'group', n: group(where)!, pos: where };
             if (!isWordStart(at())) refuse(INDEX, where);
             const name = run(isWord);
             if (name.length > NAME_MAX_LENGTH) refuse(`a name of more than ${NAME_MAX_LENGTH} characters: perl refuses it as too long`, where);
@@ -365,6 +392,44 @@ export const lex = (src: string, file?: number): Token[] => {
         return found;
     };
 
+    // In a replacement (step 20c, D352), what stands after a `$` just taken
+    // at `where`, if it is one of a match's: `$1` to `$9`, `${1}` to `${9}`
+    // and `$&`, the group's number (0 for `$&`); undefined for anything
+    // else. perl reads `$0` as the program's name (T932), `$10` and up as
+    // groups past the ninth, and a subscript after `$1` or `$&` as an
+    // element of its own `@1`, `%1`, `@&` or `%&` (T931, as T689 for `$!`);
+    // after `${1}` it is text. Of the rest a match sets, none is in.
+    const group = (where: Pos): number | undefined => {
+        const c = at();
+        if (c === '`' || c === "'" || c === '+') {
+            refuse(`$${c} in a replacement: of what a match sets, $1 to $9 and $& are in a replacement, and nothing else (D352, D228)`, where);
+        }
+        const braced = c === '{' && isDigit(src[i + 1] ?? '');
+        if (!braced && !isDigit(c) && c !== '&') return undefined;
+        if (braced) take();
+        const shown = (n: string): string => (braced ? `\${${n}}` : `$${n}`);
+        let n = 0;
+        if (c === '&') take();
+        else {
+            const digits = run(isDigit);
+            if (digits[0] === '0') refuse(`${shown(digits)} in a replacement: perl reads ${digits === '0' ? 'the program\'s name there, not the match (T932); $& is the whole match' : 'no such variable, and does not compile it'}`, where);
+            if (digits.length > 1) refuse(`${shown(digits)} in a replacement: of the groups, $1 to $9 are in the language (D352)`, where);
+            n = Number(digits);
+        }
+        if (braced) {
+            if (at() !== '}') refuse('in a replacement a group in braces is a digit hard against both of them: ${1}', where);
+            take();
+            return n;
+        }
+        const name = c === '&' ? '$&' : `$${n}`;
+        const then = src[i + 2] ?? '';
+        if (at() === '[' || at() === '{' || (src.startsWith('->', i) && (then === '[' || then === '{'))) {
+            const next = at() === '-' ? '->' + then : at();
+            refuse(`'${next}' hard after ${name} in a replacement: perl reads an element of its own ${next.endsWith('[') ? '@' : '%'}${c === '&' ? '&' : n} there, or goes through ${name} as a reference (T931, D352); write ${name}\\${next}${c === '&' ? '' : `, or \${${n}}${next}`}`, pos());
+        }
+        return n;
+    };
+
     // A variable in a double-quoted string, its `$` or `@` just taken at
     // `where` (D92). It is one of a short list of shapes, each hard
     // against its `$` or `@`, or the string is refused: perl takes blanks
@@ -377,6 +442,10 @@ export const lex = (src: string, file?: number): Token[] => {
     // mark by perl's tables (T205). After a name in braces nothing is.
     const variable = (sigil: string, where: Pos): Piece => {
         const from = i - 1;
+        if (groups && sigil === '$') {
+            const n = group(where);
+            if (n !== undefined) return { kind: 'group', n, pos: where };
+        }
         // `$!` (step 21b; D273). perl reads on into an element of `@!` or
         // `%!`, or through an arrow (T689).
         if (sigil === '$' && at() === '!') {
@@ -526,15 +595,20 @@ export const lex = (src: string, file?: number): Token[] => {
         let found: Key;
         if (at() === '$') {
             take();
-            if (!isWordStart(at())) refuse(KEY, keyAt);
-            found = { kind: 'var', name: run(isWord), pos: keyAt };
+            // In a replacement a group is a scalar as a variable is
+            // (step 20c, D364): `$h{$1}`.
+            if (groups && (isDigit(at()) || at() === '&')) found = { kind: 'group', n: group(keyAt)!, pos: keyAt };
+            else {
+                if (!isWordStart(at())) refuse(KEY, keyAt);
+                found = { kind: 'var', name: run(isWord), pos: keyAt };
+            }
         } else {
             if (!isWordStart(at())) refuse(KEY, keyAt);
             found = { kind: 'word', text: run(isWord) };
         }
         if (at() !== '}') refuse(KEY, i >= src.length || at() === '"' ? keyAt : pos());
         take();
-        const name = found.kind === 'var' ? found.name : found.text;
+        const name = found.kind === 'var' ? found.name : found.kind === 'word' ? found.text : '';
         if (name.length > NAME_MAX_LENGTH) refuse(`a name of more than ${NAME_MAX_LENGTH} characters: perl refuses it as too long`, keyAt);
         return found;
     };
@@ -798,7 +872,12 @@ export const lex = (src: string, file?: number): Token[] => {
         }
         // (A handle after `print` is followed by its list, step 21b.)
         if (last?.kind === 'var' && last.handle === true) return false;
+        // (A transliteration and a substitution are values, steps 20a and
+        // 20c, but for an /e's token, after which its code begins; and in
+        // that code `$1`.)
+        if (last?.kind === 'subst') return !last.code;
         return last?.kind === 'int' || last?.kind === 'num' || last?.kind === 'str' || last?.kind === 'qw' || last?.kind === 'match' || last?.kind === ')' || last?.kind === 'var' || last?.kind === 'readline'
+            || last?.kind === 'trans' || last?.kind === 'substEnd' || last?.kind === 'group'
             || last?.kind === ']' || last?.kind === 'array' || last?.kind === 'lastindex' || last?.kind === 'hash'
             || (last?.kind === '}' && (last.subscript === true || last.anon === true || last.deref === true || last.sub === true))
             || (last?.kind === 'op' && WHOLE.has(last.text))
@@ -998,7 +1077,11 @@ export const lex = (src: string, file?: number): Token[] => {
                 b.piece(variable(c, where));
                 inside();
             } else if (c === '\\' && interpolate) {
+                if (brackets.includes(at()) && replacing) refuse(`a backslash before '${at()}' in a replacement between those brackets: perl takes it away before it reads the variables, so that what follows can go on with one (T929, D352); write the replacement between other brackets, or between slashes`, where);
                 if (brackets.includes(at())) refuse(`a backslash before '${at()}' in a qq with that bracket: perl takes it away before it reads the variables, so that what follows can go on with one (T278); write the string with other brackets`, where);
+                // perl reads `\1` to `\9` with no digit after for the group,
+                // and warns (T933); in a string it is a character.
+                if (replacing && at() >= '1' && at() <= '9' && !isDigit(src[i + 1] ?? '')) refuse(`\\${at()} in a replacement: perl reads it as $${at()}, and warns that it is better written so (T933, D352); write $${at()}`, where);
                 if (!b.escape(at(), where)) b.text(escape(where));
                 inside();
             } else if (c === '\\' && i < end && backslashed.includes(at())) {
@@ -1013,6 +1096,7 @@ export const lex = (src: string, file?: number): Token[] => {
     // `q(...)`, `qq(...)` and `qw(...)`, with any of the four brackets
     // hard against the word (D121); the word is next.
     const BRACKETS: Readonly<Record<string, string>> = { '(': ')', '[': ']', '{': '}', '<': '>' };
+    const BRACKETS_OPEN: Readonly<Record<string, string>> = { ')': '(', ']': '[', '}': '{', '>': '<' };
     const quoteLike = (start: Pos): void => {
         const from = i;
         const word = run(isWord);
@@ -1086,6 +1170,141 @@ export const lex = (src: string, file?: number): Token[] => {
         push({ kind: 'match', text: src.slice(from, i), body, bodyPos, flags, flagsPos, pos: start });
     };
 
+    // ---- step 20a: a transliteration (D351, D358)
+
+    // `tr` or `y` and its two lists, the word next. The delimiters are `/`,
+    // or two parts in brackets with blanks and newlines between (D227's
+    // rule, T901); a part's end is found as perl finds it, a backslash
+    // taking the character after it with it and a bracket counted in the
+    // raw text, and what is between is read after, by trans.ts (T936).
+    const transliteration = (start: Pos): void => {
+        const from = i;
+        const word = run(isWord);
+        const open = at();
+        const part = (open: string, close: string): { text: string; at: Pos } => {
+            take();
+            const at = pos();
+            const bodyFrom = i;
+            let end = -1;
+            if (open === '/') {
+                for (let k = i; k < src.length; k++) {
+                    if (src[k] === '\\') k += 1;
+                    else if (src[k] === '/') { end = k; break; }
+                }
+                if (end < 0) refuse(`a ${word} that never ends: it begins here`, start);
+            } else {
+                end = closing(i, open, close, start, `${word}${open}...${close}`);
+            }
+            while (i < end) take(true);
+            return { text: src.slice(bodyFrom, end), at };
+        };
+        let search: { text: string; at: Pos }, replacement: { text: string; at: Pos };
+        if (open === '/') {
+            search = part('/', '/');
+            // The middle `/` ends the first part and begins the second.
+            replacement = part('/', '/');
+            take();
+        } else if (BRACKETS[open] !== undefined) {
+            search = part(open, BRACKETS[open]!);
+            take();
+            while (isBlank(at())) take();
+            if (at() === '#') refuse(`a '#' between the two parts of a ${word}: perl takes it for the second part's delimiter when it is hard against the first, and for a comment after a blank (T937); write the second part in brackets`, pos());
+            const second = at();
+            if (BRACKETS[second] === undefined) refuse(`a ${word} whose first part is in brackets takes its second in brackets too: ${word}{...}{...} (D227's rule)`, pos());
+            replacement = part(second, BRACKETS[second]!);
+            take();
+        } else {
+            return refuse(`${word}${open}...: a ${word}'s delimiters are '/' and, around each part, a bracket (D227's rule, T901): ${word}/.../.../ or ${word}{...}{...}`, start);
+        }
+        const flagsPos = pos();
+        const flags = run(isWord);
+        push({ kind: 'trans', text: src.slice(from, i), word, search: search.text, searchPos: search.at, replacement: replacement.text, replacementPos: replacement.at, flags, flagsPos, pos: start });
+    };
+
+    // ---- step 20c: a substitution (D351 to D355)
+
+    // `s` and its two parts, the `s` next. The delimiters are `/`, or two
+    // parts in brackets with blanks and newlines between and no `#` (T901,
+    // T937); each part's end is found as perl finds it, a backslash taking
+    // the character after it with it and a bracket counted in the raw text
+    // (T936), and what is between is read after. The replacement is a
+    // double-quoted string's text, `$1` to `$9` and `$&` in it the match's
+    // (D352); under /e it is code, read in place as the tokens that follow
+    // this one, to a `substEnd` where its closing delimiter stands (D353).
+    // perl takes a backslash before the delimiter out of that code before
+    // it reads it (T930), and every other backslash stays: here such a
+    // backslash is refused, the code being read where it stands.
+    const substitution = (start: Pos): void => {
+        const from = i;
+        take();
+        const open = at();
+        const ends = (close: string): number => {
+            if (close === '/') {
+                for (let k = i; k < src.length; k++) {
+                    if (src[k] === '\\') k += 1;
+                    else if (src[k] === '/') return k;
+                }
+                return refuse('an s/// that never ends: it begins here', start);
+            }
+            return closing(i, BRACKETS_OPEN[close]!, close, start, `s${BRACKETS_OPEN[close]}...${close}`);
+        };
+        if (open !== '/' && BRACKETS[open] === undefined) {
+            refuse(`s${open}...: an s///'s delimiters are '/' and, around each part, a bracket (D227's rule, T901): s/.../.../ or s{...}{...}`, start);
+        }
+        take();
+        const bodyPos = pos();
+        const bodyFrom = i;
+        const bodyEnd = ends(open === '/' ? '/' : BRACKETS[open]!);
+        while (i < bodyEnd) take(true);
+        const written = src.slice(bodyFrom, bodyEnd);
+        let close = '/';
+        if (open === '/') {
+            // The middle `/` ends the pattern and begins the replacement.
+            take();
+        } else {
+            take();
+            while (isBlank(at())) take();
+            if (at() === '#') refuse(`a '#' between the two parts of an s///: perl takes it for the replacement's delimiter when it is hard against the pattern, and for a comment after a blank (T937); write the replacement in brackets`, pos());
+            const second = at();
+            if (BRACKETS[second] === undefined) refuse(`an s/// whose pattern is in brackets takes its replacement in brackets too: s{...}{...} (D227's rule)`, pos());
+            close = BRACKETS[second]!;
+            take();
+        }
+        const replacementPos = pos();
+        const back: [number, number, number] = [i, line, col];
+        const end = ends(close);
+        while (i < end) take(true);
+        take();
+        const flagsPos = pos();
+        const flags = run(isWord);
+        const text = src.slice(from, i);
+        const resume: [number, number, number] = [i, line, col];
+        [i, line, col] = back;
+        const delimiters = close === '/' ? '/' : BRACKETS_OPEN[close]! + close;
+        if (flags.split('e').length > 2) refuse('/ee: perl works the replacement out, and then runs what it gives as code, a string eval, which is cut (D20, D353)', flagsPos);
+        if (flags.includes('e')) {
+            while (i < end) {
+                if (at() === '\\' && delimiters.includes(src[i + 1] ?? '')) {
+                    refuse(`a backslash before '${src[i + 1]}' in an /e replacement: perl takes it away before it reads the code, and keeps every other (T930, D353); write the code without it, or between other delimiters`, pos());
+                }
+                if (at() === '\\') take(true);
+                if (i < end) take(true);
+            }
+            [i, line, col] = back;
+            push({ kind: 'subst', text, body: written, bodyPos, flags, flagsPos, pos: start, code: true, replacement: { value: '' }, replacementPos });
+            region = { end, resume, at: replacementPos };
+            groups = true;
+            return;
+        }
+        groups = true;
+        replacing = true;
+        const read = body(end, true, '', '', delimiters === '/' ? '' : delimiters);
+        groups = false;
+        replacing = false;
+        [i, line, col] = resume;
+        push({ kind: 'subst', text, body: written, bodyPos, flags, flagsPos, pos: start, code: false, replacement: read, replacementPos });
+    };
+
     // A heredoc waiting for the end of its line, and where the lexer goes
     // on from when it gets there: past the body and its terminator.
     let heredoc: { line: number; resume: number; resumeLine: number; at: Pos } | undefined;
@@ -1148,6 +1367,17 @@ export const lex = (src: string, file?: number): Token[] => {
     };
 
     while (i < src.length) {
+        // The end of an /e replacement's code (step 20c): its closing
+        // delimiter. What went on past it hid the delimiter from the code
+        // perl reads, which ends there (T936).
+        if (region !== undefined && i >= region.end) {
+            if (i > region.end) refuse('what stands in this /e replacement runs on past its closing delimiter: perl finds where the replacement ends first, counting brackets in the raw text, and then reads the code between (T936, D353)', region.at);
+            push({ kind: 'substEnd', text: '', pos: pos() });
+            [i, line, col] = region.resume;
+            region = undefined;
+            groups = false;
+            continue;
+        }
         const c = at();
         const start = pos();
         // A heredoc's line ends here, and the lexer goes on past its body
@@ -1202,7 +1432,8 @@ export const lex = (src: string, file?: number): Token[] => {
             if (start.col === 1 && /^#[ \t]*line[ \t]+[0-9]/.test(src.slice(i, src.indexOf('\n', i) < 0 ? src.length : src.indexOf('\n', i)))) {
                 refuse("a comment that begins its line '# line' and a number is a line directive, to perl, which changes the line and the file a die names: reword it", start);
             }
-            run(ch => ch !== '\n', true);
+            // (In an /e replacement a comment ends where its code does.)
+            run(ch => ch !== '\n' && (region === undefined || i < region.end), true);
         } else if (c === '"' || c === "'") {
             push(string(start));
         } else if (c === '/' && !afterValue() && !bareUnary(tokens.at(-1)) && !afterAttribute()) {
@@ -1215,7 +1446,12 @@ export const lex = (src: string, file?: number): Token[] => {
             && !(tokens.at(-1)?.kind === 'word' && NAMES.get(tokens.at(-1)!.text)?.kind === 'sub')
             && (src[wordEnd(i)] === '/' || BRACKETS[src[wordEnd(i)] ?? ''] !== undefined || '!#%&*+,-.:;=?^|~"\''.includes(src[wordEnd(i)] ?? 'a'))) {
             // Step 20's: perl reads a substitution or a transliteration here.
-            refuse(`${src.slice(i, wordEnd(i))}/// is not in the language yet (step 20)`, start);
+            if (src.slice(i, wordEnd(i)) === 's') {
+                // One in an /e replacement's code would change `$1` for the
+                // rest of it (T899).
+                if (region !== undefined) refuse('an s/// in an /e replacement: perl sets $1 and its kin from it for the rest of the replacement (T899, D353); work it out before, into a my', start);
+                substitution(start);
+            } else transliteration(start);
         } else if (c === 'm' && !afterValue() && !nameNext() && wordEnd(i) === i + 1 && !(tokens.at(-1)?.kind === 'word' && NAMES.get(tokens.at(-1)!.text)?.kind === 'sub')
             && !src.startsWith('=>', past(i + 1, true))
             && (src[i + 1] === '/' || BRACKETS[src[i + 1] ?? ''] !== undefined || '!#%&*+,-.:;=?^|~"\''.includes(src[i + 1] ?? 'a'))) {
@@ -1228,6 +1464,12 @@ export const lex = (src: string, file?: number): Token[] => {
             // perl skips the blanks and takes what comes for the pattern's
             // delimiter (T571).
             refuse("a blank between m and its pattern: perl takes it; write the delimiter hard against the m, m{...}, or /.../ (D227)", start);
+        } else if ((src.slice(i, wordEnd(i)) === 'tr' || src.slice(i, wordEnd(i)) === 'y' || src.slice(i, wordEnd(i)) === 's') && !afterValue() && !nameNext()
+            && !(tokens.at(-1)?.kind === 'word' && NAMES.get(tokens.at(-1)!.text)?.kind === 'sub')
+            && ' \t\n'.includes(src[wordEnd(i)] ?? 'a') && '/{([<'.includes(src[past(wordEnd(i), true)] ?? 'a') && !src.startsWith('=>', past(wordEnd(i), true))) {
+            // perl skips the blanks and takes what comes for the delimiter,
+            // as it does after `m` (T571).
+            refuse(`a blank between ${src.slice(i, wordEnd(i))} and its ${src.slice(i, wordEnd(i)) === 's' ? 'parts' : 'lists'}: perl takes it; write the delimiter hard against the ${src.slice(i, wordEnd(i))}, ${src.slice(i, wordEnd(i))}/.../.../`, start);
         } else if (isDigit(c) || (c === '.' && isDigit(src[i + 1] ?? '') && !afterValue())) {
             push(number(start));
         } else if (isWordStart(c) && !afterValue() && !nameNext() && src.startsWith('=>', past(wordEnd(i), true))) {
@@ -1275,6 +1517,7 @@ export const lex = (src: string, file?: number): Token[] => {
         } else if (c === '<' && src.startsWith('<<>>', i) && !afterValue()) {
             refuse("<<>> reads the files named in @ARGV, or stdin, and is not in the language (D211): read stdin with <STDIN>", start);
         } else if (c === '<' && src[i + 1] === '<' && !afterValue()) {
+            if (region !== undefined) refuse('a heredoc in an /e replacement: perl reads its body from the lines after the replacement; work it out before, into a my', start);
             hereDoc(start);
         } else if (c === '<' && !afterValue() && !bareUnary(tokens.at(-1))) {
             // Where a value may begin, `<` begins a readline or a glob to
@@ -1373,6 +1616,7 @@ export const lex = (src: string, file?: number): Token[] => {
         } else if (c === '$') {
             // A variable is `$name`, and nothing else (D55): perl also
             // takes `$ name` and `${name}`, and warns of the second.
+            const dollar = i;
             take();
             if (signature > 0 && !isWordStart(at())) {
                 push({ kind: 'var', text: '$', name: '', pos: start });
@@ -1412,6 +1656,21 @@ export const lex = (src: string, file?: number): Token[] => {
                 take();
                 if (at() === '{' || at() === '[') refuse(`$!${at()} is an element of perl's own ${at() === '{' ? '%!' : '@!'}, which is not in the language (D273)`, start);
                 push({ kind: 'word', text: '$!', pos: start });
+                continue;
+            }
+            // In an /e replacement's code, `$1` to `$9`, `${1}` to `${9}`
+            // and `$&` are the match's (step 20c, D352).
+            if (groups && (isDigit(at()) || at() === '&' || at() === '`' || at() === "'" || at() === '+' || (at() === '{' && isDigit(src[i + 1] ?? '')))) {
+                const n = group(start);
+                if (n !== undefined) {
+                    if (src.startsWith('::', i)) refuse(`'::' hard after ${src.slice(dollar, i)} in an /e replacement: perl reads a variable of another package`, pos());
+                    push({ kind: 'group', text: src.slice(dollar, i), n, pos: start });
+                    continue;
+                }
+            }
+            if (at() === '{') {
+                if (src[i + 1] === '!' && src[i + 2] === '}') refuse("${!}: perl's $! is written $! (D273)", start);
+                cast('$', start);
                 continue;
             }
             // A match's captures by perl's variables (step 19): not in.

@@ -1,0 +1,2 @@
+t/8870-tr-ref-unknown-escape.pl:5:10: \d in the search list of a tr is no escape perl knows there: it warns, and takes the letter (T902)
+exit: 1

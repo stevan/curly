@@ -1,0 +1,2 @@
+t/8852-tr-ref-copy-alone.pl:5:1: this tr///r makes a new string, and nothing is done with it: perl warns that it is useless (T921)
+exit: 1

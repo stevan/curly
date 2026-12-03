@@ -1,0 +1,2 @@
+t/8842-tr-ref-topic-in-a-map.pl:5:15: $_ is read-only: in perl, changing it changes the list's own element; take the value into a my, or make a new string, tr/.../.../r
+exit: 1

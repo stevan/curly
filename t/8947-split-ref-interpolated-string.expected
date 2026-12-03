@@ -1,0 +1,2 @@
+t/8947-split-ref-interpolated-string.pl:6:15: split's pattern is written out, /.../ or m{...}, or is a string: anything else is a pattern made as the program runs, which is cut (D229, D356)
+exit: 1

@@ -1,0 +1,2 @@
+t/8879-tr-ref-useless-d.pl:5:18: /d with a replacement as long as the search list: there is nothing for it to delete, and perl warns (T922)
+exit: 1

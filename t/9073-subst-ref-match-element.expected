@@ -1,0 +1,2 @@
+t/9073-subst-ref-match-element.pl:5:16: '[' hard after $& in a replacement: perl reads an element of its own @& there, or goes through $& as a reference (T931, D352); write $&\[
+exit: 1

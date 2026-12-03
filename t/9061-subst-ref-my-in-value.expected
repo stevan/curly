@@ -1,0 +1,2 @@
+t/9061-subst-ref-my-in-value.pl:5:10: my $u here: a my begins a statement or a for, or stands in the test of an if or a while, where it is always reached
+exit: 1

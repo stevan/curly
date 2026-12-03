@@ -1,0 +1,2 @@
+t/9087-subst-ref-e-changes-place.pl:5:15: this replacement can change $s, which the s/// is given: perl stores its new string at the end, over the change (T900, D353); work it out before, into a my
+exit: 1

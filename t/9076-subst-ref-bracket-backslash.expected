@@ -1,0 +1,2 @@
+t/9076-subst-ref-bracket-backslash.pl:7:14: a backslash before '{' in a replacement between those brackets: perl takes it away before it reads the variables, so that what follows can go on with one (T929, D352); write the replacement between other brackets, or between slashes
+exit: 1

@@ -1,0 +1,23 @@
+# T897: under /g the matches a list /g finds, an empty one after a match among them.
+use v5.42;
+my $s = "baaac";
+$s =~ s/a*/x/g;
+say $s;
+my $t = "ab";
+$t =~ s/x*|a/-/g;
+say $t;
+my $u = "a\n";
+$u =~ s/$/</g;
+print $u;
+my $v = "aaa";
+$v =~ s/a*?/-/g;
+say $v;
+my $w = "abc";
+$w =~ s/\b/|/g;
+say $w;
+my $x = "a b  c";
+my $n = $x =~ s/\s+/_/g;
+say "$x $n";
+my $y = "aaaa";
+$y =~ s/aa/b/g;
+say $y;
