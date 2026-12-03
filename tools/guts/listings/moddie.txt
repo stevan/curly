@@ -1,0 +1,11 @@
+# source: example moddie
+	static const char *const curly_files[] = { "moddie.pl", "moddie.lib/Out.pm", "moddie.lib/In.pm" };
+	static const int64_t uses_2[] = { 2, 4294967299 };
+	static const int64_t uses_1[] = { 2 };
+	    // ... in curly_main:
+	    rt_uses(cx, uses_2, 2);
+	        cx->line = 8589934596;
+	        rt_die(cx, f[0]);
+	    rt_uses(cx, uses_1, 1);
+	    rt_uses(cx, NULL, 0);
+	        cx->line = 3;

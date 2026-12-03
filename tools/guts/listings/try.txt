@@ -1,0 +1,12 @@
+# source: example try
+	        rt_try try_6_1;
+	        rt_try_begin(cx, &try_6_1);
+	        if (setjmp(try_6_1.jump) == 0) {
+	            // ... line 6: say check(9)
+	                    f[3] = sub_check(cx, RT_LIST, ac1, av1, fl1, NULL);
+	            // ...
+	            rt_try_end(cx, &try_6_1);
+	        } else {
+	            f[0] = rt_caught(cx); // $e
+	            // ... line 7: print "caught: $e"
+	        }

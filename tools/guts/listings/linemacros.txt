@@ -1,0 +1,5 @@
+# source: runtime/rt.h
+	#define RT_LINE_OF(at) ((int64_t)((uint64_t)(at) & 0xffffffffu))
+	#define RT_FILE_OF(cx, at) ((cx)->paths != NULL ? (cx)->paths[(uint64_t)(at) >> 32] : (cx)->file)
+	#define RT_LINE(cx) RT_LINE_OF((cx)->line)
+	#define RT_FILE(cx) RT_FILE_OF(cx, (cx)->line)
