@@ -3747,6 +3747,42 @@ container's type and what was given, `type: an element of an Int
 array was given a Str`, and no variable, the container having perhaps
 none. Building 25b-i waits for Stevan's word.
 
+**D381. 25b-i as built: what D374 to D380 left to the build.** *(The
+builder's choices, under Stevan's "Go", 2026-12-03; his to overturn.)*
+(1) **Where the runtime holds a store to the stamp**: ten places, each
+one that puts into a declared container a value another did not hold,
+an element's store, a value appended, a list pushed, unshifted,
+spliced in or assigned, the rest of a list assignment, a hash's value,
+a list assigned to a hash, a slurpy hash. Not the lists the runtime
+builds for itself, a range's, a repeat's, a sort's, a `reverse`'s, a
+hash's keys and values: a list is no declared container, has no stamp,
+and what is in it is held when it is assigned or pushed; the review of
+the build read each against the generator and agreed. (2) **Under the
+knob every read is held**, fifteen places, a slice's, a `delete`'s and
+what `splice` takes out among them, which the review found the first
+build had left (D380). (3) **`||` gives its left side only when it is
+true, so never undef**: its row is `//`'s, the left less undef or the
+right, and `my Str $name = $names[1] || "anon";` compiles. This
+sharpens 25a's row (D368), where it was one operand or the other.
+(4) **A type stands on the line of its variable**, as a type is on one
+line (D365): `my Int` and `@a` on two lines is refused, of a scalar
+too, so that no comment is between them and the oracle's own reading
+of which files are annotated is the parser's (D371). (5) **What is no
+object does no role and is of no class, to a type**: a stamp's test
+and a typed scalar's ask `does` only of an object, where `does` itself
+faults of anything else in words of its own. (6) **The faults' words**:
+`type: an element of an Int array was given a Str`, `type: a value of
+a Str hash was given an ArrayRef`; the type's name is read back from
+the stamp, which holds no words. A typed slurpy parameter's fault
+names the call's line. (7) **`my Maybe[Str] %h` is refused in the
+lexer's words**, a `%` after a closing bracket being the operator to
+it; `my Maybe[Int] @a` in D375's. (8) Four of 25a's tests, which held
+that a type before an array, a hash, a slurpy parameter and an array
+field was refused, are gone; their numbers are kept. Rejected: a test
+at every place the runtime writes an element, the lists of its own
+too (a compare in each for nothing that can be stamped; the knob's
+reads are what would show a place wrongly left out).
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

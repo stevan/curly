@@ -4323,7 +4323,8 @@ gives back has its type after the signature, behind the word
 `returns`: `sub f(Int $x) returns Str { ... }`, and after the name
 when there is no signature, `method name returns Str { ... }`, `sub
 returns Int { ... }` for a sub with no name. `returns` may stand on a
-line of its own; a type itself is written on one line.
+line of its own; a type itself is written on one line, the line of
+its variable.
 
 Before an array or a hash a type says what each element may be: `my
 Int @counts`, `my Str %name_of`, a slurpy parameter, `sub total(Int
@@ -4506,6 +4507,8 @@ there:
 
 Through anything else it is a `Maybe` like any other: `my Int $x =
 $ok ? $counts[5] : 0;` is refused, and written `$counts[5] // 0`.
+(`$counts[5] || 1` is an `Int` too: `||` hands its left side on only
+when it is true.)
 Arithmetic and tests are not typed places, so `$total += $counts[$i]`
 and `if ($counts[$i] > 3)` are as they were.
 

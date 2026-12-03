@@ -76,7 +76,7 @@ browser's Steps view.
 | 23 | The prelude, in the language | outlined |
 | 24 | Examples: those that don't wait built, the actors wait for 29 | begun |
 | 25a | Gradual types: scalars, parameters, returns and fields, checked and erased (D365 to D373) | built |
-| 25b | Gradual types: what is in a container (D374 to D380, agreed; 25b-i, named containers, then 25b-ii, references) | proposed |
+| 25b | Gradual types: what is in a container (D374 to D381): 25b-i, named containers, built; 25b-ii, references, agreed and waiting | begun |
 | 25c | Gradual types: method calls, overrides, a sub's type | outlined |
 | 25d | Gradual types: narrowing by flow | outlined |
 | 26 | Gradual types: put to work | outlined |
@@ -1883,7 +1883,45 @@ implicit write, reads before a `my` has run, every way out of a sub,
 the erasure in odd layouts, and unannotated programs against the
 compiler as it was before the step.
 
-#### 25b: what is in a container (agreed 2026-12-03, D374 to D380; not built)
+#### 25b: what is in a container (D374 to D381; 25b-i built 2026-12-03, 25b-ii agreed and not built)
+
+**25b-i, as built**: named containers, `my T @a`, `my T %h`, a slurpy
+parameter, an array or hash field. Every array's and hash's block has
+two words more, a stamp, nothing in a program with no annotation; the
+generator stamps a typed container where its block is made, and stops
+if one would get no stamp; the runtime holds every store of a value a
+container did not already hold to the stamp, in ten places
+(`rt.c`'s `held`), undef passing always, and under
+`CURLY_TYPE_CHECK_ALL` every read too, in fifteen (`kept`). `types.ts`
+gives a read of an element the type `Maybe[T]`, tests one written at a
+typed place and refuses it through `?:` (D376), and refuses a plain
+value stored where it cannot go (D379). What the decisions left to the
+build is D381.
+
+Tests t/9400 to t/9409 (annotated programs perl referees through the
+erasure), t/9430 on (the refusals) and t/9460 on (the faults), from
+`briefs/step25b-tests.py`; three more unit tests; 44 breakages
+(`briefs/step25b-mutations.py`), the ten places a store is held each
+taken out in turn. Four of 25a's refusals, of a type before a
+container, are gone. The oracle's reading of which files are annotated
+now takes a type before `@` and `%`, and its rule about a hash's order
+reads an annotated test's erasure: both found by the oracle failing
+loudly on the step's first tests.
+
+**The review of the build** (`briefs/step25b/build-review/`): no hole.
+Three gaps, each mended and tested: five reads the knob did not hold
+to the stamp; a role's stamp, and a role-typed scalar, given what is
+no object faulted in `does`'s words and not a type's; a typed slurpy
+parameter's fault named a default's line. And `||`'s row, sharpened
+(D381.3). It held under everything else the reader tried: every place
+of the runtime that writes an element read against the generator; 110
+static cases; 563 existing tests under the sanitizers with the knob;
+the existing tests with every container given a type, 1,065 the same
+and 265 stopped on a type with what came before it perl's; and 600
+generated programs against perl, none differing.
+
+**25b-ii**, `ArrayRef[T]` and `HashRef[T]` (D377), waits for Stevan's
+word. The proposal, as agreed:
 
 **Answered** (Stevan, 2026-12-03, each question put to him in turn):
 (a) to all seven, as the review amended them. Q1 is D374 (the stamp in
