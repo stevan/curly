@@ -1,0 +1,14 @@
+use v5.42;
+my     $x = 0.05;
+chop($x);
+say $x ? "x is true: the string 0.0" : "x is false: a number";
+my     $n = 512;
+substr($n, 0, 1, "x");
+say $n;
+my      $t = true;
+$t++;
+say $t;
+my            $fh = undef;
+open($fh, '<', '/etc/hostname') or die "no /etc/hostname";
+say ref($fh);
+close($fh);
