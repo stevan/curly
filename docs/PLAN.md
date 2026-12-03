@@ -1354,7 +1354,16 @@ program's. `t/knobs.sh` sets it for every test. The rows themselves
 are to be confirmed against the runtime and D35 before building, not
 taken from Chalk's table, which describes perl (`length` is
 `Maybe[Int]` there; `Int + Int` can be a float there, and here it is
-an `Int` or D23's overflow fault, if I read D23 right).
+an `Int` or D23's overflow fault). That one row is confirmed
+(2026-12-03): `rt_add`, `rt_sub`, `rt_mul` and `rt_neg` return through
+`rt_int` or fault when both operands carry the Int tag, `rt_mod`
+returns an Int whatever it is given, and eleven edge programs print
+what perl prints up to `9223372036854775807 + 1`, which faults
+`integer overflow` where perl prints `9223372036854775808`. Two
+things the reading showed besides: a `Bool` is the Int 1 or 0 to
+arithmetic (D47), so `Bool + Bool` is an `Int`; and a whole Num
+below 2^53 added to an Int gives an Int (D35), so `Num + Int` is a
+`Num` only in Q3's sense, an Int or a Num.
 
 **How it moves the documents.** The census: not at all (rule 3), and
 `make test` holds that. `SURFACE.md`: "What the erasure removes"
