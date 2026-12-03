@@ -30,6 +30,8 @@ stock perl, the compiler must keep to what stock perl runs: no roles
 
 - `trans.pl`: `compileTrans` ported, and a loop that reads cases from
   stdin and prints each one's table or refusal (message and line:column).
+- `trans-classes.pl`: the same with its records as classes (`Pos`,
+  `Atom`, `Seg`, `Piece`) in place of hashes, and `$x->{lo}` as `$x->lo`.
 - `dump.ts`: the same cases through the real `compileTrans`, printed the
   same way.
 - `cases.ts`: every `tr` and `y` the lexer finds in `t/`, `examples/`
@@ -115,6 +117,54 @@ and make `$p->lo` a load from a known slot, and an object one block in
 place of three. The rest of the allocation is the allocator's: D328 put
 an allocator of the runtime's own off until types are in, its prototype
 taking `make bench` from 1.08 of perl's time to 0.90.
+
+## Records as classes
+
+Asked next (Stevan, 2026-12-03): would classes, which have fixed fields,
+do for the records what V8's fixed layouts do? `trans-classes.pl` is
+`trans.pl` with its four kinds of record made classes and nothing else
+changed. It agrees with the TypeScript over the same 69,366 cases,
+under perl and compiled. (Its first version did not: `refuse` built its
+message as `"$pos->line:..."`, which interpolates the object and leaves
+`->line` as text. perl printed the object's address there in silence, in
+703 cases; the compiled program stopped at the first with `a reference
+where a string is wanted`. Never WRONG, on the experiment's own bug.)
+
+| | instructions, 4,000 cases | `malloc` | ms, 40,000 cases |
+|---|---|---|---|
+| hashes (`trans.pl`) | 1,142 million | 1.22 million | 989 |
+| classes (`trans-classes.pl`) | 1,206 million | 1.39 million | 1,050 |
+| classes, each field out of its cell | 995 million | 0.98 million | 896 |
+
+The instructions and `malloc` calls are callgrind's, which do not move
+between runs; the times are the best of twelve, the three interleaved,
+which on this machine move by a tenth between runs. Under perl the class
+version is slower still (1,582 ms to 1,076), every reader a method call.
+
+**As things are, classes cost more than hashes.** A scalar field is a
+cell from construction (D178, T432), and a cell is an array of its own:
+two more `malloc` calls for each field, so a `Piece` of four fields is
+about ten blocks where its hash was three. The third row is what the
+class version measures with its twelve field cells taken out of the
+generated C by hand (a measurement, not a proposal: the readers read
+`RT_FIELD` itself), and it is the first to beat the hashes: 13% fewer
+instructions, 20% fewer `malloc`s, 9% less time. A field that no closure
+captures and no `\` takes a reference to (the compiler can see both in
+the class's own text) would not need a cell; that is a proposal of its
+own, to be weighed against D178's reasons, and needs no types.
+
+**What types would add on top**, measured in the third row: the readers
+are 3.5% of its instructions, finding them by name 2.1%, and the
+constructors 11.9% (the names of `new`'s arguments matched one by one as
+the program runs, and the object made). With a type that says what class
+`$p` is, `$p->lo` could be a load from a known slot, with no call; and a
+literal `Piece->new(lo => ...)` could have its names matched as it
+compiles, which needs no types either. That is at most about a sixth of
+what is left. The rest is what it was: allocation (an object is still two
+blocks), the checks of tags, the copies of loops' lists and the strings of
+`split //`. Classes, the cells gone and types together might take the
+port from about three times Node's time to about two and a half: a
+guess from these numbers, not a measurement.
 
 ## What a whole port would meet
 
