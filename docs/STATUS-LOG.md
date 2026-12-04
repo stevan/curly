@@ -1039,9 +1039,9 @@ reader is told: a field's refusal now says a field is narrowed by no
 test; and `defined $m or exit 3;`, which D394 has as a guard, the
 parser refuses as it always did (D398.9, put to Stevan).
 
-The whole suite, 4,261 golden tests, under gcc: 0 failed. Under clang
+The whole suite, 4,258 golden tests, under gcc: 0 failed. Under clang
 and clang's sanitizers twice, 4,257: 0 failed, on the tree before the
-last mend, which is one refusal's words and four tests. The census did
+last mend, which is one refusal's words and one test. The census did
 not move.
 
 Not done, and said: `exit` after `or` and `and`; a variable captured
