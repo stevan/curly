@@ -1944,7 +1944,26 @@ not move. **Not built, and the first thing 25c is asked**: a `[ ... ]`
 given to a method or among the pairs of `new` is no typed place, and
 faults at the typed parameter or field (D382.1).
 
-REVIEW_PLACEHOLDER
+**The review of the build** (`briefs/step25b-ii/build-review/`): no
+hole, nothing WRONG, no `internal:`, and no program with no annotation
+changed (the generated C of 1,074 programs against the commit before:
+the 20 that differ are this step's tests). Two gaps, each mended. The
+language's account said an argument of a sub called by name is a typed
+place and left out D373.4's condition, that each argument before it is
+one plain value, so `total(uc($l), [1, 2])` faulted with nothing said
+of why: said now. And a refusal's advice, "a copy written here", was
+given behind `?:` and in a list assignment, where a copy written there
+has no stamp and faults: the words now say where the copy is to be
+written. It held under what else the reader tried: every typed place
+against every way of having a reference, 4,222 generated programs each
+ending in a store that would show a reference wrongly let in, none
+shown; 122 other ways of writing a typed scalar or leaving a sub; 175
+stores that make their element; and about 215 probes by hand. Noted
+and left: `my ArrayRef[Int] %rows` is refused in the lexer's words, as
+`my Maybe[Str] %h` is (D381.7); and a blank inside a type's brackets,
+`Maybe[ Int ]`, which the parser takes and the oracle's own reading
+does not, so that `t/checks.py erasure` fails on such a file, loudly:
+25a's, and not mended here.
 
 The proposal for both parts, as agreed:
 

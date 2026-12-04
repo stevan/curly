@@ -4552,8 +4552,14 @@ type, each element tested as it is stored:
 
 The typed places are the right side of `=`, `//=` and `||=` of a
 typed variable, a parameter's or a field's default, what a sub with
-`returns` gives back, and an argument of a sub called by its name. A
-`[ ... ]` anywhere else is an array with no type, as it always was.
+`returns` gives back, and an argument of a sub called by its name
+when each argument before it is plainly one value: a literal, a
+variable, an element of a named array or hash, `\@a`, or an
+operator's result. After a call, `total(uc($label), [1, 2])`, or an
+element through a reference, `total($names->[0], [1, 2])`, the
+compiler does not say which parameter the `[ ... ]` reaches, and it
+is made with no type. A `[ ... ]` anywhere else is an array with no
+type, as it always was.
 
 **The type is exact.** A reference to an array with no type is no
 `ArrayRef[Int]`, whatever is in the array: nothing holds the next

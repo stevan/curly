@@ -1,0 +1,9 @@
+$ node bin/curlyc.ts --erase after-a-call.pl > erased.pl && $CURLY_PERL erased.pl
+ab: 3
+AB: 3
+exit: 0
+
+$ node bin/curlyc.ts -o prog after-a-call.pl && CURLY_TYPE_CHECK_ALL=1 ./prog
+ab: 3
+fault: type: the parameter $xs of total is ArrayRef[Int], and was given an ArrayRef whose array has no type at after-a-call.pl line 9.
+exit: 1

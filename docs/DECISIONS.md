@@ -3829,7 +3829,9 @@ with a representation, `@ARGV` and `%ENV` have none, and fail. (6)
 ArrayRef[Int], and was given an ArrayRef whose array has no type`, or
 `an ArrayRef[Str]`. (7) **A store through an undef
 `Maybe[ArrayRef[Int]]`** makes a container with no stamp, and is a
-fault where the runtime makes it (T956's test, D373.11). (8) Nothing
+fault where the runtime makes it (T956's test, D373.11). `my
+ArrayRef[Int] %rows` is refused in the lexer's words, as D381.7 has it
+of a `Maybe`. (8) Nothing
 of the runtime's blocks or stores changed: the stamp is 25b-i's, and a
 test of a typed reference is three bits more in what a test is
 handed. One of 25a's refusals, that `ArrayRef[Int]` had no meaning

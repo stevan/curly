@@ -1,0 +1,31 @@
+What stands before the [ ... ] in g(FIRST, ["a"]), with sub g($x, ArrayRef[Str] $r, ...):
+SAME: the [ ... ] was made with the type, and the program printed what perl prints.
+FAULT: fault: type: the parameter $r of g is ArrayRef[Str], and was given an ArrayRef whose array has no type
+
+$u // 1          FAULT
+-1               SAME
+!1               SAME
+1 + 1            SAME
+"a" . "b"        SAME
+1 < 2            SAME
+"a" x 2          FAULT
+1 <=> 2          SAME
+scalar(@l)       FAULT
+$l[0]            SAME
+length("abc")    FAULT
+id(1)            FAULT
+$c ? 1 : 2       FAULT
+$c && 1          FAULT
+uc("a")          FAULT
+$o->m            FAULT
+$h{a}            SAME
+$r0->[0]         FAULT
+"@l"             SAME
+int(1.5)         FAULT
+K->new           SAME
+$l[0] + 1        SAME
+-$l[0]           SAME
+defined $u       FAULT
+not 1            REFUSED
+\@l              SAME
+@l == 1          SAME
