@@ -1,2 +1,2 @@
-t/9541-types-of-ref-hash-values.pl:5:20: $r is HashRef[Str], and this is a HashRef[Int]: a reference's type is its hash's, exactly (D377); a copy written here, { %$x }, is made with this type and each value tested as it is stored (D368)
+t/9541-types-of-ref-hash-values.pl:5:20: $r is HashRef[Str], and this is a HashRef[Int]: a reference's type is its hash's, exactly (D377); a copy is made with this type where { %$x } is written straight at a place of it, my HashRef[Str] $copy = { %$x }, each value tested as it is stored (D368)
 exit: 1

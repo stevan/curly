@@ -1,2 +1,2 @@
-t/9543-types-of-ref-passed-reference.pl:6:11: the parameter $xs of total is ArrayRef[Int], and this is an ArrayRef[Str]: a reference's type is its array's, exactly (D377); a copy written here, [ @$x ], is made with this type and each element tested as it is stored (D368)
+t/9543-types-of-ref-passed-reference.pl:6:11: the parameter $xs of total is ArrayRef[Int], and this is an ArrayRef[Str]: a reference's type is its array's, exactly (D377); a copy is made with this type where [ @$x ] is written straight at a place of it, my ArrayRef[Int] $copy = [ @$x ], each element tested as it is stored (D368)
 exit: 1

@@ -882,3 +882,47 @@ inside a type; `docs/guts/page.html` does not draw the stamp;
 `step25a-mutations.py` no longer matches the tree in five places, as a
 record of its step may; and `my Maybe[Str] %h` is refused in the
 lexer's words and not D375's.
+
+## Step 25b-ii: a reference's type with its insides (2026-12-04)
+
+`ArrayRef[T]` and `HashRef[T]`, as agreed in D377, under Stevan's
+"Build step 25b-ii as agreed in D377"; D382 for what the decision left
+to the build. The type of a reference is the stamp of what it points
+at, exactly: `\@ints` of a `my Int @ints` is an `ArrayRef[Int]`, and
+`[ ... ]` or `{ ... }` written at a typed place is a new container,
+stamped and then filled, each element held as it is stored. A
+reference of no known stamp is tested where it reaches the typed
+place, by reading the stamp. Nothing of the runtime's blocks or stores
+moved; `type.c` gained the test and its words.
+
+66 golden tests from `briefs/step25b-ii-tests.py`: 8 annotated
+programs (t/9500 to t/9507), 30 refusals (t/9530 on), 28 faults
+(t/9570 on); one of 25a's refusals gone (t/9245), two tests' words
+moved. 2 unit tests. 44 breakages: 42 caught at first, one after a
+refusal test was added for it (a typed array's reference as a plain
+`HashRef`), and one, that a `[ ... ]` at a typed place is proven to
+the checker, shows in nothing a program prints and is held by a unit
+test, broken by hand and seen red. Writing the tests found that `\@a`
+was no plain value to 25a's rule of a call's arguments, so
+`total(\@strs)` was a fault and not D379's refusal: it is one now
+(D382.3).
+
+The review of the build (`briefs/step25b-ii/build-review/`): no hole,
+nothing WRONG, no `internal:`; 4,222 generated programs, every typed
+place against every way of having a reference, none let in wrongly.
+Two gaps, mended: the condition on an argument of a sub called by
+name, which `LANGUAGE.md` had left out; and a refusal whose advice,
+followed behind `?:`, led to a fault.
+
+The whole suite, 4,013 golden tests, under gcc, clang, and clang's
+sanitizers twice: 0 failed. The census did not move.
+
+Not done, and said: a `[ ... ]` given to a method or among the pairs
+of `new` is no typed place and faults at the typed parameter or field
+(D382.1), the first thing to ask of 25c; a `[ ... ]` after an argument
+that is a call is likewise made with no type; an element read through
+a typed reference is an `Any`; a blank inside a type's brackets,
+`Maybe[ Int ]`, is taken by the parser and not by the oracle's own
+reading, which fails loudly on such a file (25a's); the step's Size
+was not held to the workbench's `MODELS.md`, which the session could
+not read; `docs/guts/page.html` still does not draw the stamp.

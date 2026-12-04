@@ -197,9 +197,9 @@ sub first() returns Int {
 # ------------------------------------------------------------- REFUSED
 IS = '{} is {}, and this is {}{} (D368)'
 STR_HINT = ': a string is made a number by + 0, and a whole one by int(...)'
-def EXACT(kind, copy, each): return f": a reference's type is its {kind}'s, exactly (D377); a copy written here, {copy}, is made with this type and each {each} tested as it is stored"
-ARRAY = EXACT('array', '[ @$x ]', 'element')
-HASH = EXACT('hash', '{ %$x }', 'value')
+def EXACT(kind, copy, each, t): return f": a reference's type is its {kind}'s, exactly (D377); a copy is made with this type where {copy} is written straight at a place of it, my {t} $copy = {copy}, each {each} tested as it is stored"
+def ARRAY(t): return EXACT('array', '[ @$x ]', 'element', t)
+def HASH(t): return EXACT('hash', '{ %$x }', 'value', t)
 NAMES = 'the type {0}: the types are Int, Num, Str, Bool, Any, Maybe[T], ArrayRef, HashRef, CodeRef, ArrayRef[T], HashRef[T], and the name of a class or a role of the program (D366), and no class or role is called {0}'
 
 # ---- how the type is written (D377, D379, D375)
@@ -212,13 +212,13 @@ r('coderef-of', 'ArrayRef and HashRef are the references whose container has a t
 r('unknown-inside', "What is in the brackets is one of the types (D366).", 'my ArrayRef[Dog] $pack = [];', 'Dog', NAMES.format('Dog'))
 r('bare', 'A typed reference with nothing assigned would be undef (D369).', 'my ArrayRef[Int] $r;', 'my', 'my ArrayRef[Int] $r with nothing assigned to it: it would be undef, which an ArrayRef[Int] is not; give it a value, or declare it Maybe[ArrayRef[Int]] (D369)')
 # ---- exactly (D377)
-r('int-as-num', 'An Int array is no ArrayRef[Num]: a Num could be stored through it (D377).', 'my Int @a = (1);\nmy ArrayRef[Num] $r = \\@a;', '=', IS.format('$r', 'ArrayRef[Num]', 'an ArrayRef[Int]', ARRAY), 2)
-r('str-as-int', "A reference whose own type cannot fit (D379).", 'my Str @strs = ("a");\nmy ArrayRef[Int] $r = \\@strs;', '=', IS.format('$r', 'ArrayRef[Int]', 'an ArrayRef[Str]', ARRAY), 2)
-r('class-below', 'A Square array is no ArrayRef[Shape]: a Shape could be stored through it (D377).', CLASS + 'class Shape { }\nclass Square :isa(Shape) { }\nmy Square @sq;\nmy ArrayRef[Shape] $r = \\@sq;', '=', IS.format('$r', 'ArrayRef[Shape]', 'an ArrayRef[Square]', ARRAY))
-r('hash-values', "A hash's reference is held to its values' type (D377).", 'my Int %h;\nmy HashRef[Str] $r = \\%h;', '=', IS.format('$r', 'HashRef[Str]', 'a HashRef[Int]', HASH))
-r('passed', 'A typed reference passed where another type is wanted (D373, D377).', 'sub total(ArrayRef[Int] $xs) { return 1; }\nmy ArrayRef[Str] $s = ["a"];\nsay total($s);', '$s)', IS.format('the parameter $xs of total', 'ArrayRef[Int]', 'an ArrayRef[Str]', ARRAY))
-r('passed-reference', 'A reference to a typed array passed where another type is wanted (D373, D379).', 'sub total(ArrayRef[Int] $xs) { return 1; }\nmy Str @strs;\nsay total(\\@strs);', '\\@strs)', IS.format('the parameter $xs of total', 'ArrayRef[Int]', 'an ArrayRef[Str]', ARRAY))
-r('returned', 'What a sub returns, a reference to a container of another type (D377).', 'sub f() returns ArrayRef[Int] {\n    my Str @s;\n    return \\@s;\n}', '\\@s', IS.format('what f returns', 'ArrayRef[Int]', 'an ArrayRef[Str]', ARRAY))
+r('int-as-num', 'An Int array is no ArrayRef[Num]: a Num could be stored through it (D377).', 'my Int @a = (1);\nmy ArrayRef[Num] $r = \\@a;', '=', IS.format('$r', 'ArrayRef[Num]', 'an ArrayRef[Int]', ARRAY('ArrayRef[Num]')), 2)
+r('str-as-int', "A reference whose own type cannot fit (D379).", 'my Str @strs = ("a");\nmy ArrayRef[Int] $r = \\@strs;', '=', IS.format('$r', 'ArrayRef[Int]', 'an ArrayRef[Str]', ARRAY('ArrayRef[Int]')), 2)
+r('class-below', 'A Square array is no ArrayRef[Shape]: a Shape could be stored through it (D377).', CLASS + 'class Shape { }\nclass Square :isa(Shape) { }\nmy Square @sq;\nmy ArrayRef[Shape] $r = \\@sq;', '=', IS.format('$r', 'ArrayRef[Shape]', 'an ArrayRef[Square]', ARRAY('ArrayRef[Shape]')))
+r('hash-values', "A hash's reference is held to its values' type (D377).", 'my Int %h;\nmy HashRef[Str] $r = \\%h;', '=', IS.format('$r', 'HashRef[Str]', 'a HashRef[Int]', HASH('HashRef[Str]')))
+r('passed', 'A typed reference passed where another type is wanted (D373, D377).', 'sub total(ArrayRef[Int] $xs) { return 1; }\nmy ArrayRef[Str] $s = ["a"];\nsay total($s);', '$s)', IS.format('the parameter $xs of total', 'ArrayRef[Int]', 'an ArrayRef[Str]', ARRAY('ArrayRef[Int]')))
+r('passed-reference', 'A reference to a typed array passed where another type is wanted (D373, D379).', 'sub total(ArrayRef[Int] $xs) { return 1; }\nmy Str @strs;\nsay total(\\@strs);', '\\@strs)', IS.format('the parameter $xs of total', 'ArrayRef[Int]', 'an ArrayRef[Str]', ARRAY('ArrayRef[Int]')))
+r('returned', 'What a sub returns, a reference to a container of another type (D377).', 'sub f() returns ArrayRef[Int] {\n    my Str @s;\n    return \\@s;\n}', '\\@s', IS.format('what f returns', 'ArrayRef[Int]', 'an ArrayRef[Str]', ARRAY('ArrayRef[Int]')))
 r('array-for-hash', 'An array is no hash.', 'my Int @a;\nmy HashRef[Int] $h = \\@a;', '=', IS.format('$h', 'HashRef[Int]', 'an ArrayRef[Int]', ''))
 r('array-for-plain-hash', 'A typed array\'s reference is an ArrayRef, and no HashRef.', 'my Int @a;\nmy HashRef $h = \\@a;', '=', IS.format('$h', 'HashRef', 'an ArrayRef[Int]', ''))
 r('hash-for-plain-array', 'A typed hash\'s reference is a HashRef, and no ArrayRef.', 'my Str %h;\nsub f(ArrayRef $xs) { return 1; }\nf(\\%h);', '\\%h)', IS.format('the parameter $xs of f', 'ArrayRef', 'a HashRef[Str]', ''))

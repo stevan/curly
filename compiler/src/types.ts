@@ -222,7 +222,7 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         // And a reference whose container's type is not known as it
         // compiles: the stamp is asked as the program runs (D377).
         if (into.k === 'refof' && s.k === (into.hash ? 'href' : 'aref')) return false;
-        const hint = s.k === 'refof' && into.k === 'refof' && s.hash === into.hash ? `: a reference's type is its ${s.hash ? 'hash' : 'array'}'s, exactly (D377); a copy written here, ${s.hash ? '{ %$x }' : '[ @$x ]'}, is made with this type and each ${s.hash ? 'value' : 'element'} tested as it is stored`
+        const hint = s.k === 'refof' && into.k === 'refof' && s.hash === into.hash ? `: a reference's type is its ${s.hash ? 'hash' : 'array'}'s, exactly (D377); a copy is made with this type where ${s.hash ? '{ %$x }' : '[ @$x ]'} is written straight at a place of it, my ${show(into)} $copy = ${s.hash ? '{ %$x }' : '[ @$x ]'}, each ${s.hash ? 'value' : 'element'} tested as it is stored`
             : s.k === 'maybe' && sub(s.of, t) ? `: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives ${show(s.of)}`
             : (s.k === 'str' || s.k === 'maybe' && s.of.k === 'str') && (into.k === 'num' || into.k === 'int') ? ': a string is made a number by + 0, and a whole one by int(...)'
             : into.k === 'bool' ? ': the Bools are true and false, and what a comparison, ! or defined gives'
