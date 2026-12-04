@@ -1,0 +1,11 @@
+=== defined-of-an-assignment.pl
+--- perl, on the erasure:
+a5w1w2w5
+b1w2nw!
+cnw!
+[exit 0]
+--- the compiler:
+a5w1w2w5
+b1w2nw!
+cnw!
+[exit 0]

@@ -1,0 +1,8 @@
+use v5.42;
+sub f(Maybe[Int] $m, $c) {
+    defined $m or $c or return -1;
+    return $m // 0;
+}
+say f(4, 0);
+say f(undef, 0);
+say f(undef, 1);

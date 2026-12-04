@@ -1,0 +1,32 @@
+while (my Str $l = <STDIN>) { $c++; } => end 2|[exit 0]|end 2|[exit 0]|
+while (defined(my Str $l = <STDIN>)) { $c++; } => end 2|[exit 0]|end 2|[exit 0]|
+while (my (Str $l) = <STDIN>) { $c++; last; } => end 1|[exit 0]|l.pl:3:20: an assignment of a list is a statement: perl gives the count of its right side as its value (D78)|[refused, exit 1]|
+while (my Str $l = readline(STDIN)) { $c++; } => erase failed: l.pl:3:20: expected a value, found 'readline'|l.pl:3:20: expected a value, found 'readline'|[refused, exit 1]|
+while (my Str $l = <<>>) { $c++; } => erase failed: l.pl:3:20: <<>> reads the files named in @ARGV, or stdin, and is not in the language (D211): read stdin with <STDIN>|l.pl:3:20: <<>> reads the files named in @ARGV, or stdin, and is not in the language (D211): read stdin with <STDIN>|[refused, exit 1]|
+while (my Str $l = <STDIN> // "") { $c++; last; } => end 1|[exit 0]|end 1|[exit 0]|
+while (my Str $l = scalar(<STDIN>)) { $c++; } => erase failed: l.pl:3:27: scalar names an array, found '<STDIN>': scalar(@a), or scalar($r->@*)|l.pl:3:27: scalar names an array, found '<STDIN>': scalar(@a), or scalar($r->@*)|[refused, exit 1]|
+while ((my Str $l = <STDIN>)) { $c++; } => end 2|[exit 0]|end 2|[exit 0]|
+while (defined((my Str $l = <STDIN>))) { $c++; } => end 2|[exit 0]|end 2|[exit 0]|
+while (+(my Str $l = <STDIN>)) { $c++; } => end 2|[exit 0]|end 2|[exit 0]|
+while (my Str $l = +<STDIN>) { $c++; } => end 2|[exit 0]|end 2|[exit 0]|
+while (not not defined(my Str $l = <STDIN>)) { $c++; } => end 2|[exit 0]|l.pl:3:34: $l is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+while (!defined(my Str $l = <STDIN>)) { $c++; last; } => end 0|[exit 0]|l.pl:3:27: $l is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+while ((my Str $l = <STDIN>) && $c < 9) { $c++; } => Value of <HANDLE> construct can be "0"; test with defined() at l.pl line 3.|end 1|[exit 0]|l.pl:3:19: a line assigned on the left of '&&': perl warns that the line can be "0", and wants it tested with defined (D222, T518); assign the line in a statement of its own, and test it with defined(...)|[refused, exit 1]|
+until (!defined(my Str $l = <STDIN>)) { $c++; } => end 2|[exit 0]|l.pl:3:27: $l is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+until (my Str $l = <STDIN>) { $c++; last; } => end 0|[exit 0]|l.pl:3:18: a line read in the test of until: perl tests it with defined in some of these shapes and not others (D212, T501); write while (my $line = <STDIN>) { ... }|[refused, exit 1]|
+$c++ while (my Str $l = <STDIN>); => end 2|[exit 0]|l.pl:3:23: a line read in the test of a while modifier: perl tests it with defined in some of these shapes and not others (D212, T501); write while (my $line = <STDIN>) { ... }|[refused, exit 1]|
+while (my Any $l = <STDIN>) { $c++; } => end 2|[exit 0]|end 2|[exit 0]|
+while (my Maybe[Str] $l = <STDIN>) { $c++; } => end 2|[exit 0]|end 2|[exit 0]|
+while (my Bool $l = <STDIN>) { $c++; } => end 2|[exit 0]|fault: type: $l is Bool, and was given a Str at l.pl line 3.|[exit 1]|
+while (my Num $l = <STDIN>) { $c++; } => end 2|[exit 0]|fault: type: $l is Num, and was given a Str at l.pl line 3.|[exit 1]|
+while (my Int $l = <STDIN>) { $c++; } => end 2|[exit 0]|fault: type: $l is Int, and was given a Str at l.pl line 3.|[exit 1]|
+LINE: while (my Str $l = <STDIN>) { $c++; next LINE; } => end 2|[exit 0]|end 2|[exit 0]|
+if (my Str $l = <STDIN>) { $c++; } => Value of <HANDLE> construct can be "0"; test with defined() at l.pl line 3.|end 1|[exit 0]|l.pl:3:15: a line assigned in the test of an if with no else: perl warns that the line can be "0", and wants it tested with defined (D222, T518); assign the line in a statement of its own, and test it with defined(...)|[refused, exit 1]|
+if (defined(my Str $l = <STDIN>)) { $c++; } => end 1|[exit 0]|l.pl:3:23: $l is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+for (my Str $l = <STDIN>; defined $l; $l = <STDIN>) { $c++; } => end 2|[exit 0]|l.pl:3:16: $l is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+chomp(my Str $l = <STDIN>); $c++; => end 1|[exit 0]|l.pl:3:17: $l is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+my Str $l = <STDIN>; $c++; => end 1|[exit 0]|l.pl:3:11: $l is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+while (my Str $l = <STDIN>) { $c++; while (my Str $l = <STDIN>) { $c += 10; } } => end 11|[exit 0]|end 11|[exit 0]|
+while (my Str $l = <STDIN>) { $c++ } while (my Str $l = <STDIN>) { $c++ } => end 2|[exit 0]|end 2|[exit 0]|
+while (my Str $l = <STDIN>) { $c++; $l = undef; } => end 2|[exit 0]|l.pl:3:40: $l is Str, and this is undef (D368)|[refused, exit 1]|
+my @f; while (my Str $l = <STDIN>) { push @f, sub returns Str { return $l; }; } $c = join "", map { $_->() } @f; => end a|0|[exit 0]|end a|0|[exit 0]|

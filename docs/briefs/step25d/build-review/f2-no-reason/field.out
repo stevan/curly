@@ -1,0 +1,7 @@
+=== field.pl
+--- perl, on the erasure:
+4
+[exit 0]
+--- the compiler:
+field.pl:7:16: what Node->get returns is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int (D368)
+[refused, exit 1]

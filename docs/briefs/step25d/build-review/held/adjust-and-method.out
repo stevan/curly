@@ -1,0 +1,11 @@
+=== adjust-and-method.pl
+--- perl, on the erasure:
+adjust 2
+adjust 0
+92
+[exit 0]
+--- the compiler:
+adjust 2
+adjust 0
+92
+[exit 0]

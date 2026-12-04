@@ -1,0 +1,9 @@
+=== chain-of-assigning-tests.pl
+--- perl, on the erasure:
+d
+u
+[exit 0]
+--- the compiler:
+d
+u
+[exit 0]

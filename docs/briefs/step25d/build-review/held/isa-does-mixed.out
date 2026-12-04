@@ -1,0 +1,13 @@
+=== isa-does-mixed.pl
+--- perl, on the erasure:
+t9tcs1ncLSQUAREq1sqSQUARE1squaresquare11
+xs2ncplainsquare21
+tcnsundefcircle1
+0
+[exit 0]
+--- the compiler:
+t9tcs1ncLSQUAREq1sqSQUARE1squaresquare11
+xs2ncplainsquare21
+tcnsundefcircle1
+0
+[exit 0]

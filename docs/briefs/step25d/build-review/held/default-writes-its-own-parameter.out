@@ -1,0 +1,9 @@
+=== default-writes-its-own-parameter.pl
+--- perl, on the erasure:
+3
+0
+[exit 0]
+--- the compiler:
+3
+0
+[exit 0]

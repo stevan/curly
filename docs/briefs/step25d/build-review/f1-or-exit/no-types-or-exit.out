@@ -1,0 +1,11 @@
+=== no-types-or-exit.pl.txt
+erase failed: no-types-or-exit.pl:3:16: 'or' after a statement joins it to what follows, to perl, which binds 'or' more loosely than '=': write it as an if
+--- the compiler:
+no-types-or-exit.pl:3:16: 'or' after a statement joins it to what follows, to perl, which binds 'or' more loosely than '=': write it as an if
+[refused, exit 1]
+--- perl, on the program with its two annotations taken out by hand (--erase stops where the parser does):
+4
+[exit 3]
+--- the compiler before the step (c1bbca7d):
+no-types-or-exit.pl:3:16: 'or' after a statement joins it to what follows, to perl, which binds 'or' more loosely than '=': write it as an if
+[refused, exit 1]

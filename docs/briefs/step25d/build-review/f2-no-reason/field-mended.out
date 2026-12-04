@@ -1,0 +1,7 @@
+=== field-mended.pl
+--- perl, on the erasure:
+40
+[exit 0]
+--- the compiler:
+40
+[exit 0]

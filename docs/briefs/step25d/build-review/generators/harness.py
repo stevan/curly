@@ -64,7 +64,7 @@ def judge(name, text, argsets=((),), stdin=b'', perl=None):
 def table(programs, argsets=((),), jobs=None, keep=None, stdin=b''):
     """programs: (name, text) pairs. Prints the counts, and every INTERNAL and DIFFERS."""
     programs = list(programs)
-    counts, bad, refusals, faults = {}, [], {}, {}
+    counts, bad, refusals, faults, typed = {}, [], {}, {}, []
     with ThreadPoolExecutor(jobs or os.cpu_count()) as ex:
         for (name, text), (k, why) in zip(programs, ex.map(lambda p: judge(p[0], p[1], argsets, stdin), programs)):
             counts[k] = counts.get(k, 0) + 1
@@ -81,6 +81,7 @@ def table(programs, argsets=((),), jobs=None, keep=None, stdin=b''):
                 m = re.search(r'fault: (.*?) at \S+ line', why)
                 msg = re.sub(r'\$\w+', '$V', m[1] if m else why)[:70]
                 faults[msg] = faults.get(msg, 0) + 1
+                if msg.startswith('type:'): typed.append((name, text, why))
             if keep is not None: keep.append((name, k, why, text))
     print(f'{len(programs)} programs:', ', '.join(f'{k} {counts.get(k, 0)}' for k in ORDER))
     for k in sorted(c for c in counts if c not in ORDER): print('   ', k, counts[k])
@@ -88,6 +89,9 @@ def table(programs, argsets=((),), jobs=None, keep=None, stdin=b''):
     for m, n in sorted(refusals.items(), key=lambda x: -x[1])[:15]: print(f'    {n:6d}  {m}')
     print('faults by their first words:')
     for m, n in sorted(faults.items(), key=lambda x: -x[1])[:15]: print(f'    {n:6d}  {m}')
+    # A fault of a type is the program's own only if the place was not called proven: read each.
+    for name, text, why in typed[:int(os.environ.get('SHOW_TYPED', '0'))]:
+        print('-' * 70); print(name); print(why); print(text)
     for name, text, why in bad[:40]:
         print('#' * 70); print(name); print(why); print(text)
     return len(bad)

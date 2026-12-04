@@ -1,0 +1,7 @@
+=== truth-of-a-number.pl
+--- perl, on the erasure:
+500
+[exit 0]
+--- the compiler:
+truth-of-a-number.pl:3:22: what f returns is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int (D368)
+[refused, exit 1]

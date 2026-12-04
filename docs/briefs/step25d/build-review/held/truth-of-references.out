@@ -1,0 +1,11 @@
+=== truth-of-references.pl
+--- perl, on the erasure:
+c7a0h0t2z2
+
+a1z2
+[exit 0]
+--- the compiler:
+c7a0h0t2z2
+
+a1z2
+[exit 0]
