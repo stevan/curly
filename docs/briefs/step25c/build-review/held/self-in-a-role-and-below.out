@@ -1,0 +1,9 @@
+=== self-in-a-role-and-below.pl
+--- perl, on the erasure:
+8
+9
+[exit 0]
+--- the compiler:
+8
+9
+[exit 0]

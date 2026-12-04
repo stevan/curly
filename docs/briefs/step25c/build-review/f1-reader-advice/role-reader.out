@@ -1,0 +1,7 @@
+=== role-reader.pl
+--- perl, on the erasure:
+3
+[exit 0]
+--- the compiler:
+role-reader.pl:5:6: role Y: the reader m, role Y's, has no returns, and role R0's required m returns Int: what a class ends with keeps to every declaration it is under (D385); write returns Int, or a type under it
+[refused, exit 1]

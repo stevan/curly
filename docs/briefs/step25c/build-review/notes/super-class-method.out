@@ -1,0 +1,7 @@
+=== super-class-method.pl
+--- perl, on the erasure:
+5 x
+[exit 0]
+--- the compiler:
+super-class-method.pl:6:47: ->SUPER::make: no parent of B has a method called make, and perl dies when the call is made
+[refused, exit 1]

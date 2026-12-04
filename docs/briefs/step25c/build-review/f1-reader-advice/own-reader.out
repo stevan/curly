@@ -1,0 +1,7 @@
+=== own-reader.pl
+--- perl, on the erasure:
+2
+[exit 0]
+--- the compiler:
+own-reader.pl:5:29: class B: the reader m, its own, has no returns, and class A's m returns Int: what a class ends with keeps to every declaration it is under (D385); write returns Int, or a type under it
+[refused, exit 1]

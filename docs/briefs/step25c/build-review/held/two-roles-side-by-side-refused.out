@@ -1,0 +1,7 @@
+=== two-roles-side-by-side-refused.pl
+--- perl, on the erasure:
+x is s
+[exit 0]
+--- the compiler:
+two-roles-side-by-side-refused.pl:5:30: class C: the method m, its own, returns Str, and role R's required m returns Int: what a class ends with returns the declared type or one under it (D385)
+[refused, exit 1]

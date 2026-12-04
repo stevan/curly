@@ -1,0 +1,7 @@
+=== requirement-reader.pl
+--- perl, on the erasure:
+hi p
+[exit 0]
+--- the compiler:
+requirement-reader.pl:6:44: class P: the reader name, its own, has no returns, and role Named's required name returns Str: what a class ends with keeps to every declaration it is under (D385); write returns Str, or a type under it
+[refused, exit 1]

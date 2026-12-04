@@ -1,0 +1,7 @@
+=== two-requirements.pl
+--- perl, on the erasure:
+1
+[exit 0]
+--- the compiler:
+two-requirements.pl:5:42: method name twice in role R, required and defined: perl takes the definition in silence, and a requirement the role meets itself says nothing (T826, D335)
+[refused, exit 1]

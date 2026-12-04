@@ -1,0 +1,17 @@
+=== class-methods.pl
+--- perl, on the erasure:
+1
+x
+A 1 2
+A 2 3
+1
+x
+[exit 0]
+--- the compiler:
+1
+x
+A 1 2
+A 2 3
+1
+fault: type: $k is Int, and was given a Str at class-methods.pl line 4.
+[exit 1]

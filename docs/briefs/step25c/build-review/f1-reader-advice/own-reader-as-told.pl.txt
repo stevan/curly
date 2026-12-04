@@ -1,0 +1,6 @@
+use v5.42;
+use experimental "class";
+# The same, written as the refusal says: a field has no returns.
+class A { method m() returns Int { return 1 } }
+class B :isa(A) { field $m :reader returns Int = 2; }
+say B->new->m;

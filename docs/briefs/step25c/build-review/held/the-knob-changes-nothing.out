@@ -1,0 +1,77 @@
+=== the-knob-changes-nothing.pl
+--- perl, on the erasure:
+tick 1
+me
+me
+tick 2
+tick 3
+1 8
+tick 4
+me
+tick 5
+9
+tick 6
+me
+tick 7
+6 7
+tick 8
+tick 9
+8 9
+tick 10
+tick 11
+10 11
+tick 12
+12
+tick 13
+13
+tick 14
+14
+tick 15
+me
+tick 16
+big
+tick 17
+tick 18
+tick 19
+tick 20
+tick 21
+t
+[exit 0]
+--- the compiler:
+tick 1
+me
+me
+tick 2
+tick 3
+1 8
+tick 4
+me
+tick 5
+9
+tick 6
+me
+tick 7
+6 7
+tick 8
+tick 9
+8 9
+tick 10
+tick 11
+10 11
+tick 12
+12
+tick 13
+13
+tick 14
+14
+tick 15
+me
+tick 16
+big
+tick 17
+tick 18
+tick 19
+tick 20
+tick 21
+t
+[exit 0]

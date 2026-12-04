@@ -1,0 +1,11 @@
+As notes/zz-comment.pl (the name .pl.txt keeps the check green), `python3 t/checks.py erasure`:
+
+erasure: 11039 files read by the parser and by t/checks.py, 467 annotated
+FAIL docs/briefs/step25c/build-review/notes/zz-comment.pl: the parser finds 0 tokens of annotation, and t/checks.py's own reading finds one: the two agree on which files are annotated (D371)
+erasure: 1 failed
+
+The same file with the comment `# as in: my Int $x`, which 25a's reading already took:
+
+erasure: 11039 files read by the parser and by t/checks.py, 467 annotated
+FAIL docs/briefs/step25c/build-review/notes/zz-comment.pl: the parser finds 0 tokens of annotation, and t/checks.py's own reading finds one: the two agree on which files are annotated (D371)
+erasure: 1 failed

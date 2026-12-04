@@ -1,0 +1,9 @@
+=== two-roles-side-by-side.pl
+--- perl, on the erasure:
+x is 1
+y is 1
+[exit 0]
+--- the compiler:
+x is 1
+y is 1
+[exit 0]
