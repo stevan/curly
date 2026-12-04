@@ -3845,6 +3845,112 @@ through a typed reference given `Maybe[T]` (D376's rule again for each
 way a reference is followed, and nothing sound turns on it); refusing
 `\@plain` (D377 says fault, and one rule fewer).
 
+**D383. A method call through a typed receiver has the type its
+method declares (step 25c, Q1).** *(Stevan, 2026-12-04: "(a)", each
+question put to him in turn, as the review amended them.)* A receiver
+the checker has a class's or a role's name for: a variable declared
+with one, read where 25a trusts it (D373.2); `Class->new(...)`; a call
+whose `returns` names one; an element of a typed container; `$self`,
+of the class its method is written in, and in a role's method of the
+role. The type is that of the method the class ends with once its
+roles are composed, `returns T` or `Any` for none; a role's is of the
+method it gives or requires. A typed scalar field's reader is a method
+of no parameters returning the field's type, and its writer one that
+takes it and returns an `Any`; an array's or a hash's reader gives a
+list and has no type (T965). `$self->SUPER::m`, `$self->&m` and
+`NAME->m` of a class method name one sub exactly and have its type;
+`$class->m` and `__CLASS__->m` are found as the program runs and stay
+`Any` (T967). A receiver of any other type is left to the runtime.
+The call is proven because D385 holds; under `CURLY_TYPE_CHECK_ALL`
+it is tested where it is written, its failing `internal:`. Rejected:
+the declared type tested at every call (no rule for overrides, and
+step 26 promised nothing); `Any`, as it was.
+
+**D384. A method the receiver's type does not have is refused, when
+the type was written (step 25c, Q2).** *(Stevan, 2026-12-04: "(a)".)*
+`$s->side` of a `my Shape $s`, `side` being `Square`'s alone: `Shape
+has no method side`. Written: the receiver is a variable declared with
+the type, a call whose `returns` names it, or an element of a
+container declared with it. `$self`, and what `Class->new(...)` or
+`__CLASS__->new` gives where it stands, are never refused this (T969):
+nobody wrote their type, a method that calls `$self->area` for its
+subclasses to supply is ordinary Perl, and a program with no
+annotation compiles as it did. The program that means it goes through
+a variable with no type until 25d narrows by `isa` and `does`. What it
+costs: no type says "what I was called on", so `returns Shape { ...;
+return $self }` ends a chain to a subclass's methods; such a method is
+written with no `returns`. Rejected: leaving it, an `Any` and the
+runtime's fault (a misspelt method is then caught only when no class
+at all has the name).
+
+**D385. A class keeps every declaration it is under, or is refused
+(step 25c, Q3).** *(Stevan, 2026-12-04: "(a)".)* For every class, and
+everything it is under, each class above it and each role it or one of
+those does, a role's own roles among them: the method the class ends
+with, for each name that one declares a type for, is held to that
+declaration, whoever wrote the method: the class, a class above it, a
+role, a field's reader or writer (T964 to T966). A role's own method
+is held so to the roles it does. *What it returns*: the declared type
+or one under it, by D366's and D377's relation unchanged; a method
+with no `returns`, an array's or a hash's reader, or a writer keeps to
+no declared return. *What it takes*: at each position where the
+declaration has a typed scalar parameter, a scalar parameter of that
+type, exactly; no name there, a slurpy across it, or no signature
+does not keep to it; defaults and further parameters are free. Where
+the declaration has no type the method is free: types may be added
+below, never dropped or changed. The refusal names the class, the
+method it ends with and where that came from, and the declaration.
+The price: a class with no annotation stops compiling, until it says
+the types too, when something above it gains a type on what it
+overrides, and it may be a class with an empty block (T964). Rejected:
+an override with no types taking the overridden's silently (it faults
+at its own `return` for a type written in another file, T961's
+shape); no rule and a look over every method a call can reach
+(nothing refused, and whether a test is proven or a `[ ... ]` stamped
+turns on code far from the call).
+
+**D386. Arguments are held where a call through a typed receiver is
+written, and so are `new`'s pairs (step 25c, Q4).** *(Stevan,
+2026-12-04: "(a)".)* As a sub's called by name are (D373.4), each
+argument before it being one plain value: a plain value that cannot
+fit its parameter is refused, and a `[ ... ]` or `{ ... }` at a
+parameter typed `ArrayRef[T]` is made with its stamp (D382.1's
+remainder). For `NAME->new(key => VALUE, ...)`: a pair is held while
+every argument before it is one plain value and its key is a word
+before `=>` or a string with nothing interpolated (T968); the value is
+held to the field whose `:param` the key is. A `//=` or `||=`
+parameter or field is refused no plain value. `__CLASS__->new` and
+`$class->new` are as they were. By D385 the parameter's type is the
+same in every method the call can reach. Rejected: the stamp alone;
+neither.
+
+**D387. A `Maybe[C]` receiver's call is typed as `C`'s, and undef is
+the fault it was (step 25c, Q5).** *(Stevan, 2026-12-04: "(a)".)*
+`undef where an object is wanted`, as the program runs; D384 and D386
+hold through it as through a `C`. Rejected: refusing it until written
+through `//` (every linked list, until 25d).
+
+**D388. A role's requirement may say what it returns, `method name
+returns Str;`, and nothing of what it takes (step 25c, Q6).**
+*(Stevan, 2026-12-04: "(a)".)* It erases to `method name ;`, which the
+roles perl takes; a signature on a requirement it does not. Whatever
+meets the requirement in a class is held to it by D385, and two roles
+that require one name hold it to both. The oracle's own reading of
+where an annotation stands learns `returns T;` (D371). Rejected: no
+type on a requirement; the roles perl patched to take a signature
+there (the referee changed for an annotation's sake).
+
+**D389. A sub's own type, `CodeRef` with its insides, is not in 25c;
+and 25c is one part (step 25c, Q7, Q8).** *(Stevan, 2026-12-04: "(a)",
+and "Build it now".)* `CodeRef` says a value is a sub and nothing
+more, and `$f->(...)` is an `Any`: a type for it wants a stamp on
+every sub's block and a spelling the parser has not, for what no
+program of the tree has asked; proposed on its own when one does.
+D385 is held by a generated table, who gives a class its method
+against who declares the type it is held to, each program refused or
+run the same as perl under the knob, since the knob shows nothing of
+a wrong refusal or a wrong stamp.
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

@@ -77,7 +77,7 @@ browser's Steps view.
 | 24 | Examples: those that don't wait built, the actors wait for 29 | begun |
 | 25a | Gradual types: scalars, parameters, returns and fields, checked and erased (D365 to D373) | built |
 | 25b | Gradual types: what is in a container (D374 to D382): 25b-i, named containers, and 25b-ii, references | built |
-| 25c | Gradual types: method calls, overrides, a sub's type | outlined |
+| 25c | Gradual types: method calls, overrides, a requirement's return (D383 to D389) | begun |
 | 25d | Gradual types: narrowing by flow | outlined |
 | 26 | Gradual types: put to work | outlined |
 | 27 | Roles, what step 17 doesn't take | outlined |
@@ -2240,7 +2240,12 @@ that makes a container ends in the runtime's ordinary put; `sort`,
 order of typed places left a typed scalar pointing at a container with
 an element outside its type, under either answer to Q4.
 
-#### 25c: method calls, overrides, a sub's type (proposed 2026-12-04; not agreed)
+#### 25c: method calls, overrides, a sub's type (agreed 2026-12-04, D383 to D389; being built)
+
+**Answered** (Stevan, 2026-12-04, each question put to him in turn):
+(a) to all seven, as the review amended them, and "Build it now". Q1
+is D383, Q2 D384, Q3 D385, Q4 D386, Q5 D387, Q6 D388, Q7 and Q8 D389.
+The proposal as it was put:
 
 *Nothing here gives a Perl program a new meaning, and a program with no
 annotation compiles as it did and prints what it printed. Under the
