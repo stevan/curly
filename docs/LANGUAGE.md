@@ -1463,8 +1463,11 @@ seen by the arguments after it.
 
 Two things perl reads another way are refused:
 
-- **A minus hard against a one-letter name**, `-e(2)`: to perl that
-  is a file test, of a file called `2`. Write `- e(2)` or `-(e(2))`.
+- **A minus hard against a one-letter name**, `-a(2)`: perl reads
+  such a thing as a file test for most letters, `-e(2)` being of a
+  file called `2`, and so does the language for the eight tests it has
+  (see "Asking about a file"). For any other letter it is refused.
+  Write `- a(2)` or `-(a(2))`.
 - **A blank between a name and its bracket, first after `say` or
   `print`**, `say f (1);`: perl takes `f` for a file handle unless it
   has already seen the sub. Anywhere else the blank is fine.
@@ -3798,7 +3801,87 @@ to 0. So `open(...) or die` of a file that is not there exits with 2, a
 
 Not in the language: `open` with two arguments, a mode with a layer or a
 `+` in it, a bareword handle, pipes, `binmode`, `seek`, `tell`,
-`readline`, `$/`, `$.`. File tests, `unlink` and directories are to come.
+`readline`, `$/`, `$.`.
+
+### Asking about a file
+
+Eight tests ask about a file by its name: `-e` (it is there), `-f` (a
+plain file), `-d` (a directory), `-s` (its size in bytes), `-z` (it is
+empty), and `-r`, `-w`, `-x` (the program may read it, write it, run
+it).
+
+    say -e "notes.txt" ? "there" : "not there";
+    say -s "notes.txt";                 # 6
+    say "a directory" if -d ".";
+    if (-s "notes.txt" > 3) { ... }
+
+A test gives `1` when it holds, false when the file is there and it
+does not, and undef when the file could not be asked about, most often
+because it is not there; then `$!` says why. `-s` gives the size, a
+whole number, and 0 for an empty file. The name is a string, as
+`open`'s is; a test of a file handle is a fault.
+
+A test is written hard against its letter and reads what follows as a
+named operator does, up to a comparison: `-s $f > 3` compares the size,
+and `-e "a" . "b"` asks about `ab`. **Its brackets do not end what it
+reads.** To perl `-s($f) + 1` is the size of a file named by `$f + 1`,
+so that is refused; put the brackets round the whole test, `(-s $f) +
+1`. With nothing after it, before a `;`, a `)` or a `,`, a test is of
+`$_`. Anywhere else write it out: `grep { -f $_ } @names`, `-s $_ > 3`.
+
+Refused: a test of a test, `-f -e $name`, which to perl is two tests of
+one file (write `-e $name && -f $name`); `-e _`; and perl's other
+tests (`-l`, `-M` and the rest), `stat`, `chmod`, `chdir` and `glob`,
+which are not in the language.
+
+Two faults keep the language to what perl prints. **`-s` and `-z` of a
+file the program has open for writing**: perl has not yet written
+everything printed to it, and says a smaller size. `close` it first. (A
+handle that nothing holds any more is closed for you.) The same for the
+file the program's own output is going to. And **a test that fails, of
+a name that ends in a newline**: a line read and not chomped, which
+perl warns of.
+
+### Removing, renaming, and directories
+
+`unlink(NAME)` removes a file, `rename(OLD, NEW)` moves one,
+`mkdir(NAME)` and `rmdir(NAME)` make and remove a directory. Each is
+written with brackets and gives `1`, or `0` with `$!` saying why, and
+each may stand as a statement alone.
+
+    mkdir("logs") or die "no logs: $!\n";
+    rename("notes.txt", "logs/notes.txt") or die "not moved: $!\n";
+    say unlink("nope");                 # 0
+
+`unlink` takes one name. perl's takes a list and gives how many it
+removed; here that is a loop. It never removes a directory. `mkdir`
+takes a mode as a second argument, a whole number from 0 to 0o7777;
+a string is a fault, since perl would read `"0755"` as 755 in decimal.
+
+A directory is read through a handle, as a file is. `opendir(my $dh,
+NAME)` is written as `open` is, without the mode, and gives 1 or
+undef. `readdir($dh)` gives the next name and undef after the last;
+where a list is wanted it gives every name that is left.
+`closedir($dh)` closes it.
+
+    opendir(my $dh, "logs") or die "no logs: $!\n";
+    my @names = sort grep { $_ ne "." && $_ ne ".." } readdir($dh);
+    closedir($dh);
+
+The names come in the system's order, with `.` and `..` among them, so
+a program sorts them and skips those two. In a `while`'s test, `while
+(my $name = readdir($dh))` runs until there are no more names, and
+does not stop at a file called `0`: it is tested with `defined`, as a
+line read is.
+
+A handle is a file's or a directory's, not both at once: `opendir` of
+a handle whose file is open is a fault, and so are `readdir` of a
+file's handle and `<$dh>` of a directory's. A directory's handle that
+nothing holds is closed for you.
+
+A call here that fails sets the error that `$!` reads and that an
+uncaught `die` exits with; one that works leaves it alone. So `$!` may
+be read after any of them fails, as after an `open` that failed.
 
 ## Numbers and time
 
@@ -3903,7 +3986,48 @@ so write `rand()`. Both may stand alone as a statement.
 too). A program reads one more environment variable as it starts,
 `CURLY_TIME`, a whole number: when it is set, and not 0, `time` is it,
 always. The tests set it, so no test sees the real clock.
-`localtime`, `gmtime` and `sleep` are not in the language yet.
+
+### Dates, and sleep
+
+`gmtime(N)` takes seconds since 1970 and gives the date in UTC: as a
+string where one value is wanted, and as nine whole numbers where a
+list is, the seconds, minutes, hours, day of the month, month (from
+0), year (less 1900), day of the week (Sunday is 0), day of the year
+(from 0), and a 0, which for `localtime` is 1 while summer time
+holds.
+
+    say scalar gmtime(0);               # Thu Jan  1 00:00:00 1970
+    my ($sec, $min, $hour, $mday, $mon, $year) = gmtime(86400 * 365);
+    say sprintf("%04d-%02d-%02d", $year + 1900, $mon + 1, $mday);   # 1971-01-01
+    my $then = gmtime(1800000000);      # Fri Jan 15 08:00:00 2027
+
+`localtime` is the same in the machine's time zone, the one the
+environment's `TZ` names. Both are named operators: `gmtime $t` and
+`gmtime($t)`. With no argument, where the expression ends, they are of
+`time`. A float is cut down to the whole second below it. The time
+must be from the year 0 through the year 9999; outside that is a
+fault, where perl prints years of many digits and then gives up with
+a warning.
+
+`sleep(N)` waits N whole seconds and gives N. When `CURLY_TIME` is set
+it waits for nothing and moves `time` on by N, so a test that sleeps
+takes no time. A time below zero is a fault. `sleep` alone, which
+sleeps forever, is refused.
+
+`times` and `use integer` are not in the language.
+
+### floor and ceil
+
+`floor(N)` is the greatest whole number not above N and `ceil(N)` the
+least not below it; `use v5.42` brings both in.
+
+    say floor(2.7), " ", ceil(2.1), " ", floor(-2.5), " ", ceil(-2.5);   # 2 3 -3 -2
+    say $a[floor(5 / 2)];
+
+The result is a whole number you can index and shift by. From 10^15 on
+it stays a float, as it is in perl, which prints `floor(1e15)` as
+`1e+15`; printing a whole float of that size is a fault here, as
+everywhere (add 0 to it first).
 
 ## Patterns
 

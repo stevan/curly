@@ -19,8 +19,11 @@ and its numbers are stale on arrival. Current numbers live in
 with it), 17a (classes, and class methods, D323), 17b (roles, refereed
 by the roles perl, mended, D332 to D337), 17c (representations,
 refereed by a translation to blessed packages, D338 to D341), 18a (modules: the program's own files, `use`, packages, D344 to D346), 18d (imports: `:export` and a list on the `use`, refereed by `t/oracle/importer.pm`, D350), 19 (regex matching), 20a (`tr` and `y`, D351 to D362), 20b (`split`, D363), 20c (`s///`, D364), 21a (stdin, `@ARGV`,
-`%ENV`, `exit`) and 21b (files and handles), 22a to 22c (numbers
-and the virtual clock), and 25a (gradual types on scalars, parameters,
+`%ENV`, `exit`), 21b (files and handles) and 21c (file tests,
+`unlink`, `rename`, `mkdir`, `rmdir` and directories, D399 to D406),
+22a to 22c (numbers and the virtual clock) and 22d (`gmtime`,
+`localtime`, `sleep`, `floor` and `ceil`, with `times` and `use
+integer` cut, D407 to D412), and 25a (gradual types on scalars, parameters,
 returns and fields, checked and erased, refereed by perl through
 `curlyc --erase`, D365 to D373), and 25b (what is in a container:
 25b-i, `my Int @a`, `my Str %h`, a stamp on each array and hash,
@@ -42,7 +45,7 @@ and its scaling, two networks; `make grey-bench`); D330, a dereference
 without braces and `$_` where perl reads it unwritten. **Not built**:
 the core modules (`List::Util` and the rest, D347), 18b (foreign functions, D329,
 after 18) and 18c (Curly modules used from Perl, D343), 20d (`qr`, `\Q$x\E` and named captures, D351),
-21c (file tests, `unlink`, `rename`, directories), 22d, 23 (the
+23 (the
 prelude), a sub's own type (D389), and
 26 onward (types put to work, the metaobject protocol, concurrency,
 tooling).
@@ -264,6 +267,7 @@ in `pmmc-labs/esoteric-language-workbench`.
 | `t/census/import_more.py` | More probes for the census ... (full text in `docs/LAYOUT.md`) |
 | `runtime/more16d.c`, `runtime/cases16d.c` | Step 16d's runtime, which rt.c includes ... (full text in `docs/LAYOUT.md`) |
 | `docs/briefs/claims16d.py`, `step16d-tests.py`, `step16d-cases.py`, `step16d-mutations.py`, `step16d-review/` | Step 16d's and the census's part's ... (full text in `docs/LAYOUT.md`) |
+| `runtime/dir.c`, `runtime/date.c`, `docs/briefs/step21c-tests.py`, `step22d-tests.py`, `step21c-22d-mutations.py`, `step21c-22d-review/` | Steps 21c and 22d (D399 to D412): the file tests, `unlink`, `rename`, `mkdir`, `rmdir` and a handle's directory, which rt.c includes after `file.c`; dates, `sleep`, `floor` and `ceil`, after that. The tables their golden tests are written from, t/7100 to t/7224 and t/7250 to t/7294; their breakages; the review of the two proposals, with its probes |
 | `runtime/io.c` | Step 21a: stdin, `@ARGV`, `%ENV`, `exit` and `printf STDERR`, which rt.c includes after `format.c` |
 | `t/models/io.py` | Step 21a's model: lines in every context, bytes and UTF-8, `eof`, `@ARGV`, `%ENV`, `exit`, the handles, and each fault's edge |
 | `docs/briefs/claims21.py`, `step21-refusals.py`, `step21-mutations.py`, `step21-review/` | Step 21a's claims (a row may give perl stdin, `args` and `env`), its refusals' table, its breakages, and the two reviews ... (full text in `docs/LAYOUT.md`) |
@@ -350,7 +354,8 @@ in `pmmc-labs/esoteric-language-workbench`.
   may run (default 60); `JOBS`. A compiled program reads three, the
   collector's knobs: `CURLY_GC_STRESS`, `CURLY_GC_POISON` and
   `CURLY_HEAP_CAP` (D63), which `t/knobs.sh` sets for every test, and
-  since step 22 `CURLY_TIME`, the virtual clock (D206), which it sets too;
+  since step 22 `CURLY_TIME`, the virtual clock (D206), which it sets too,
+  with `TZ=UTC` for `localtime` (step 22d, D408);
   and `CURLY_RE_PLAIN` (D240), the matcher with nothing remembered, which
   no test's knobs set and the matcher's own tests do; and
   `CURLY_TYPE_CHECK_ALL` (step 25a, D368), every typed place tested as

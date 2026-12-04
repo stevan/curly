@@ -222,6 +222,24 @@ for word in ('stat', 'lstat', 'chmod', 'chown', 'utime', 'chdir', 'link', 'symli
     r(f'cut-{word}', 'perl has it.', f'my @r = {word}("a");', word, f"'{word}' is not in the language (D399)")
 
 
+# ---- what the breakages asked for (step21c-22d-mutations.py): written
+# after every other test, so that no number moves. One of 22d's is here
+# for the same reason.
+L = []
+def late(name, why, body, env=None):
+    L.append((name, why, body, env))
+
+late('filetest-root-directory', 'D401: who runs it may run a directory, or may not: root does, of any mode; the owner of one with no x does not. The same line whoever runs the test.',
+     V + MK + 'mk("f", "x");\nmkdir("d", 0o600);\nmkdir("e", 0o700);\nmy $root = -w "/" ? 1 : 0;\nmy $runs = -x "d" ? 1 : 0;\nsay $runs == $root ? "as perl" : "differs";\nsay -x "e" ? "runs" : "no";\nsay -x "f" ? "runs" : "no";\n')
+late('filetest-dropped-collected', 'D402: a handle nothing holds is closed by a collection made for the test, where none has run: the knob is off.',
+     V + 'sub w($n) {\n    open(my $f, ">", $n) or die "no $n\\n";\n    print $f "hello";\n    return 1;\n}\nw("a");\nsay -s "a";\nw("b");\nsay -z "b" ? "empty" : "written";\n', env='CURLY_GC_STRESS=0')
+late('opendir-dropped-collected', 'D404, D282: and a directory\'s, when the system says too many are open.',
+     V + 'my $n = 0;\nfor my $i (1 .. 600) {\n    opendir(my $dh, ".") or die "no more at $i\\n";\n    $n++;\n}\nsay $n;\n', env='CURLY_GC_STRESS=0')
+late('readdir-scalar-loop', 'T983: scalar(readdir) assigned in a while is tested for truth, by perl: the loop ends at the file called 0, wherever the system puts it.',
+     V + MK + 'mkdir("z");\nmk("z/0", "");\nopendir(my $dh, "z") or die "no z\\n";\nmy $name;\nwhile ($name = scalar(readdir($dh))) {\n}\nsay defined($name) ? "stopped at $name" : "the end";\nclosedir($dh);\n')
+late('floor-int-places', 'D410: a whole result below 10^15 is an Int, where an Int is wanted.',
+     V + 'my Int $n = floor(2.5);\nmy Int $m = ceil(2.5);\nsay $n + $m;\nmy @a = (10, 20, 30, 40);\nsay 1 << floor(2.5);\nsay $a[ceil(1.2)];\nsay "x" x floor(3.9);\nsay join(",", 1 .. ceil(2.1));\nsay floor(7.5) % 4;\nsay substr("abcdef", floor(1.5), ceil(1.5));\nsay floor(2.5) | 1;\nmy Int $neg = floor(-2.5);\nsay $neg;\n')
+
 def write(first):
     n = first
     for name, kind, why, body, out, fault, at in T:
@@ -243,6 +261,10 @@ def write(first):
         line = program.count('\n', 0, k) + 1
         col = len(program[program.rfind('\n', 0, k) + 1:k]) + 1
         open(path + '.expected', 'w', encoding='utf-8').write(f'{path}.pl:{line}:{col}: {message}\nexit: 1\n')
+        n += 1
+    for name, why, body, env in L:
+        head = f'# env: {env}\n' if env else ''
+        open(f't/{n}-{name}.pl', 'w', encoding='utf-8').write(f'{head}# {why}\n' + body)
         n += 1
     return n
 

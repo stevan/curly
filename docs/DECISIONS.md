@@ -4373,7 +4373,8 @@ building." The recommendations are Fable 5.2's, 2026-11-27, made in a
 worktree of their own beside step 17a; each is his to overturn.
 `PLAN.md`, step 22, has the text and what was rejected; `TRAPS.md`,
 T470 to T488, the programs; `briefs/claims22.py` holds each to perl.)*
-**D200. Three sub-steps, and a fourth left.** 22a the numeric
+**D200. Three sub-steps, and a fourth left** (built 2026-12-04: D407
+to D412)**.** 22a the numeric
 builtins (`int`, `abs`, `sqrt`, `sin`, `cos`, `exp`, `log`, `atan2`,
 `hex`, `oct`), 22b the bit operators (`& | ^ ~ << >>` and `&= |= ^=
 <<= >>=`), 22c `rand`, `srand` and `time`. Left as 22d: `localtime`,
@@ -4477,6 +4478,66 @@ answer is noted whatever errno says, for macOS's library, which sets
 none. (8) A shift by -2^63 has its test. (9) `atan2(` joins `substr(`
 and `index(` in the file-handle guess, as a function of the table.
 Rejected: perl's fold, modelled, for (1).
+
+**D407 to D412. Step 22d, dates, `sleep`, `floor` and `ceil`: each
+question answered with its recommendation.** *(User, 2026-11-27: "I
+pre-approve all your recommendations, so do not ask me for confirmation
+and just keep building." The recommendations are Fable 5.2's,
+2026-12-04, asked for by Stevan's "Lets finish off step 21 and 22";
+each is his to overturn. `PLAN.md`, step 22, has the proposal;
+`TRAPS.md`, T981, T985, T988, T989 and T992, the programs;
+`briefs/step21c-22d-review/`, the review.)*
+**D407. `gmtime`.** Where a list is wanted, perl's nine numbers
+(seconds, minutes, hours, day of the month, month from 0, year less
+1900, day of the week, day of the year, 0), each an Int; where one
+value is, its string (`Thu Jan  1 00:00:00 1970`). A named unary
+operator; with no argument, of `time`, and only where the expression
+ends (`gmtime + 1` is `gmtime(+1)` to perl: refused, T992). A Num is
+cut down to the whole number below it, as perl cuts it (T981:
+`gmtime(-1.9)` is two seconds before 1970, where `int` would say one).
+**From the year 0 through the year 9999** in UTC, a fault outside
+(T985: perl goes on to years of many digits, and at the far ends gives
+undef and two warnings). A sub that gives one back gives a list (D18).
+Rejected: perl's whole range, for a year no program prints and a
+string with no fixed width.
+**D408. `localtime`** is the same in the machine's zone, by the C
+library's `tzset` and `localtime_r`, as perl's is for an argument in
+those bounds; the bound is the argument's, so a zone west of Greenwich
+prints the year -1 at the first second, as perl does. Its ninth number
+is whether summer time holds. `%ENV` cannot be written (D216), so no
+program moves its zone. **What the C library leaves in errno the first
+time is kept, as perl keeps it** (T988: glibc looks for a file named
+for a POSIX rule, finds none, and an uncaught `die` then exits 2), and
+`$!` may be read after it as after a call that failed. The tests' zone
+is `TZ=UTC`, a line of `t/knobs.sh`; a test of another says so in `#
+env:` with a POSIX rule, which needs no file of zones. Rejected: a
+zone table of the runtime's own.
+**D409. `sleep`.** `sleep(N)` or `sleep N`, a named unary operator that
+may be a statement alone; gives the whole seconds, an Int. Under the
+virtual clock (D206) it waits for nothing and moves the clock on, so
+`time` after it says what perl's says; without, it sleeps. A Num is cut
+to its whole seconds. Below zero is a fault (perl warns and gives 0),
+and so is 2^31 or more (perl sleeps the low 32 bits). `sleep` alone,
+forever to perl, is refused.
+**D410. `floor` and `ceil`**, which `use v5.42` brings from `builtin`:
+named unary operators with an argument always. The C library's, of the
+argument as a double: an Int beyond 2^53 loses its last digits, as in
+perl. **A whole result below 10^15 in size is an Int**; a zero with a
+minus stays the Num it is; from 10^15 on the result is the Num, which
+perl prints as `1e+15` (T989) and which the runtime faults for when
+printed, as it does for any whole Num of that size. perl's are floats
+always; below 10^15 nothing perl prints or computes tells one from the
+integer (the review ran `+ - * / % ** x << | ~ ++ sprintf` on both),
+and an Int is what an index, a shift and a typed place want. The
+proposal's first rule was "below 2^53, as `abs`'s" and was WRONG.
+Rejected: a Num always, which every `$a[floor($n / 2)]` would have to
+pass through `int`.
+**D411. `times` is cut**: four numbers of the machine's that no two
+runs agree on and the virtual clock does not own. Refused by name.
+**D412. `use integer` is cut**, and D16's "until a step proposes it"
+ends for it: a second meaning for every arithmetic operator, chosen by
+a line far from the operator. D200's 22d is built with this entry;
+`trim` and `indexed` stay Later, the prelude's.
 
 ## Step 21: files and the outside
 
@@ -4773,6 +4834,143 @@ letting a list that only opens the handle again through (perl writes to
 the new file, and so would the language: it is refused because an
 `open` is an assignment to its variable for every walk there is, and no
 program was found that wants it).
+
+**D399 to D406. Step 21c, file tests, `unlink`, `rename`, `mkdir`,
+`rmdir` and directories: each question answered with its
+recommendation.** *(User, 2026-11-27: "I pre-approve all your
+recommendations, so do not ask me for confirmation and just keep
+building." The recommendations are Fable 5.2's, 2026-12-04, asked for by
+Stevan's "Lets finish off step 21 and 22"; each is his to overturn.
+`PLAN.md`, step 21, has the proposal; `TRAPS.md`, T976 to T992, the
+programs with perl's output; `briefs/step21c-22d-review/`, the review of
+the proposal by a reader who did not write it, which found six WRONG
+and seven places an implementer could go wrong.)*
+**D399. What 21c is.** In: the file tests `-e -f -d -s -z -r -w -x`;
+`unlink`, `rename`, `mkdir`, `rmdir`; `opendir`, `readdir`, `closedir`.
+Refused by name, until a program asks: every other file test (`-l -p -S
+-b -c -t -o -O -R -W -X -u -g -k -T -B -M -A -C`), `stat` and `lstat`,
+`chmod`, `chown`, `utime`, `chdir`, `link`, `symlink`, `readlink`,
+`glob`, `rewinddir`, `telldir`, `seekdir`. Rejected: `stat`, a list of
+thirteen of the machine's numbers no test can hold to anything; `-M -A
+-C`, days since the program began, which the virtual clock (D206) and
+the file system's clock do not share; `chdir`, a process's state every
+name after it is read against, which D282's directory per run would
+have to follow; `glob`, a pattern language of its own.
+**D400. A file test is one word, a named unary operator (D41).** A
+minus hard against one of the eight letters, with no letter, digit or
+underscore after and no `=>`, wherever a value may begin. Its operand
+is everything that binds tighter than a comparison (`-e "a" . "b"` is
+of `ab`; `-s $f > 100` compares the size). **Brackets do not end its
+operand, to perl** (T976: `-s($n) + 1` asks the size of the file `1`),
+so brackets right after a file test with anything after them that would
+join the operand (`+ - * / % x . ** << >> =~ !~ [ ->`) are refused:
+write `(-s $n) + 1`. Refused besides: a list in the brackets (perl's
+comma: `-s("a", "b")` is of `b`), a file test of a file test (perl
+stacks them, two tests of one file: `-f -e $n`), `-e _` (the last
+`stat`'s answer, state nothing names), a file test where an operator is
+wanted (`$x -e $y`), and a test with nothing after it anywhere but
+where the expression ends, where it is of `$_` (D330): before `? . +`
+and the rest perl reads on or not by a table of its own (`-s . "x"` is
+`(-s $_) . "x"` and `-s + 1` the file `1`), refused with `write -s $_`.
+Rejected: perl's own table of what a test with no operand reads, a
+second D207; brackets that end the operand, which is WRONG.
+**D401. What a file test gives.** `1` where it holds; perl's false (the
+empty string, 0 as a number with no fault) where the file is there and
+it does not; undef where the file could not be asked of, with errno
+set (D405). `-s` gives the size, an Int: **0 for an empty file** (T978:
+the proposal's first text had the empty string, from memory), undef
+for none. The name is `open`'s (D275): undef is D48's fault, a NUL or a
+character past ASCII a fault, a handle or any reference D112's fault
+(perl asks the handle's file; a file test of a handle is not in). `-r
+-w -x` are perl's own reading of the mode, owner and group against the
+program's effective user and every group it is in, ported from
+`cando`: root reads and writes everything and runs what anyone may run,
+or any directory. Not the system's `access`, which asks of the real
+user. **A test that fails of a name ending in a newline is a fault**
+(T987: perl warns `Unsuccessful stat on filename containing newline`,
+D277's rule; the line read and not chomped). Rejected: `access`.
+**D402. `-s` and `-z` of a file the program has open for writing are a
+fault** (`the size of a file the program has open for writing`), the
+file being its device and number, not its name (D276's test): perl has
+not written what the runtime has, and the other way round (T980: perl
+says 0 of a file with `hello` printed to it). First a collection closes
+every handle nothing holds, as perl closed each when it was dropped.
+**And of the file stdout goes to**, when that is a plain file (T986;
+`the size of the file the program prints to`); stderr has no buffer in
+perl or here. The other six
+tests do not turn on what is written. `unlink` and `rename` of an open
+file are the system's, as perl's are. Rejected: flushing every handle
+before the test and giving the size, a number perl does not print.
+**Left open, and 21b's before it** (T990): a write handle held only by
+a cycle, which perl never frees and a collection closes; see D406.
+**D403. `unlink`, `rename`, `mkdir`, `rmdir`.** Brackets always (D41).
+Each gives an Int, 1 or 0, and a failure sets errno. `unlink` takes one
+name: an array, a list, anything list-shaped, or nothing, is refused
+(perl removes each and gives how many; a loop says it, and its count is
+the loop's). A directory is never unlinked: the runtime asks first and
+says EISDIR, as perl does on every system (T979), where a Mac's
+`unlink` would say EPERM. `mkdir(NAME)` and `mkdir(NAME, MODE)`, the
+mode an Int from 0 to 07777, cut by the umask as the system cuts it; a
+string, a Num or an Int outside that is a fault (perl takes `"0755"`
+for 755 decimal, mode 1341). `mkdir()` and `rmdir()` are refused (`$_`
+to perl). Each may be a statement alone, as `close` may. Rejected:
+`unlink` of a list, whose count would be the one thing in the language
+that is "how many of these worked".
+**D404. A directory is read through a handle (D271).** `opendir(my $dh,
+NAME)` is `open`'s shape less the mode (D274): the variable holds undef
+and is given a new handle, or holds a handle, whose directory is closed
+and opened again; 1, or undef and errno. **One handle is a file's or a
+directory's, not both at once**: `opendir` of a handle whose file is
+open and `open` of one whose directory is open are faults (T984: perl
+dies of the first with errno's exit and of the second with 255).
+`readdir($dh)` is the C library's `readdir`, the next name or undef;
+where a list is wanted, every name left. The order is the system's and
+`.` and `..` are among them, as in perl: a program sorts and skips. A
+name's bytes are characters (D280). **D212, D213 and D222 hold of
+`readdir` word for word, as D281 has them of `<$fh>`** (T982): a
+`while`'s test that is one assigned is tested with `defined`, a file
+may be called `0`; `scalar(readdir(...))` is not a `readdir` for this
+(T983: perl tests it for truth). `closedir($dh)` is 1. `readdir` or
+`closedir` of a handle with no directory open, and a file's operation
+on a directory's handle, are faults (perl warns of each). A directory's
+handle nothing holds is closed by a collection and counts toward the
+256 (D282). A sub that gives a `readdir` back gives a list (D18).
+Rejected: a bareword handle (D271); a list made at `opendir`, which
+differs from perl when the directory changes under it.
+**D405. errno, and `$!`.** A call of this step that fails sets perl's
+errno (D272); one that works leaves it as it was (T977: perl run with
+`$! = 77` before each of 78 calls). `$!` may be read while the last
+call to set errno failed: D273's "the last `open` failed" is now "the
+last `open` or the last call of 21c to fail". An uncaught `die` exits
+with what they left, as with `open`'s.
+**D406. 21c as built: what the review found and what is left.** (1)
+The review's findings 4, 5 and 7 are in D401 and D402 above; its
+ambiguities A1 to A3, A5 to A7 are the rules of D400, D403 and D404 as
+written here. (2) **A test's `# file:` header names no file in a
+directory**: the proposal offered it and no test wanted it; each
+program makes its files. (3) **The oracle's directory is not the
+program's** (T991): perl's has the test's source at `t/NAME.pl` and the
+program's has nothing, since D282; a test that lists the directory it
+runs in leaves `t` out, and none makes a `t`. Mending the harness is
+its own change. (4) Two tests turn the collector's stress knob off
+(`# env: CURLY_GC_STRESS=0`), found by breaking the runtime: with a
+collection at every allocation, the collection D402 and D404 ask for
+is never the one that closes anything. (5) **Not mended: a handle held
+only by a cycle** (T990). perl counts references and never frees a
+cycle, so its handle stays open and what was printed stays in perl's
+buffer until the program ends; the collector frees the cycle and
+closes the file, and a later `open` of it for reading (21b as built,
+before this step) or `-s` or `-z` of it (this step) sees bytes perl
+does not: WRONG, and so against the rule. Two mends are known. The
+loud one: remember the file of every write handle closed by a
+collection and fault on a later `open`, `-s` or `-z` of it, which
+faults every program that drops a handle and reads the file, where
+perl is right. The exact one: at a collection, find which handles
+among the garbage are reached from a cycle of garbage, and remember
+only those, which is new machinery in the collector. Put to Stevan,
+not chosen here. (6) `open` of `/dev/stdout` and a line read is 21b's
+hole of the same kind (the review's finding 4), mended for `-s` and
+`-z` only.
 
 ## The merge of step 21 into main
 

@@ -102,6 +102,8 @@ every one under both.
 | Program | perl 5.42 | Curly |
 |---|---|---|
 | `my @a = (1, 2); say for @a;` | `1` `2` | Same |
+| `my @f = ("a", "b"); say unlink(@f);` | `0` | Refused |
+| `say scalar gmtime(253402300800);` | `Sat Jan  1 00:00:00 10000` | Fault: `gmtime of a time outside the years 0 to 9999` |
 | `package Q { sub f() { return "Q" } sub g() { return f() . __PACKAGE__ } } say Q::g();` | `QQ` | Same |
 | `sub f() { return 1 } package Q { sub g() { return f() } } say Q::g();` | dies: `Undefined subroutine &Q::f` | Refused |
 | `my @w = ("A", "B"); my @l = map lc, @w; say "@l";` | `a b` | Same |
@@ -309,6 +311,8 @@ feels like.
 | A later part that calls through a reference beside an earlier part that names a variable: `my @l = ($x, $f->());` | Refused when any sub with no name in the program, or any named one with a `\&name`, may store to the variable: the compiler cannot tell which sub a reference holds (a guess at how often) | habit | sometimes | subs | D163 † |
 | `&$f(...)`, `&{$f}(...)`, `&name(...)`, `&name;` | Refused: `$f->(...)`, `name(...)` | habit | sometimes | subs, old code | D21, D165 |
 | `m!...!`, `m\|...\|`, `m#...#` and the other delimiters perl takes | `/.../`, or `m` and a bracket: `m{...}` | habit | sometimes | strings | D227 † |
+| `unlink @files`, `unlink glob("*.tmp")`, `unlink` for `$_`: a list of names, and how many went | Refused: `unlink` takes one name. A loop (a guess at how often: scripts that clean up do it) | habit | sometimes | data | D403 |
+| `stat`, `-M` and the other file tests, `chmod`, `chdir`, `glob`, `symlink` | Not in the language: refused by name. `-e -f -d -s -z -r -w -x`, `unlink`, `rename`, `mkdir`, `rmdir` and the directory calls are | habit | sometimes | data | D399 |
 
 ## 3. Rare, but you meant it
 
@@ -344,7 +348,11 @@ someone.
 | A bare block is a loop that runs once: `{ ...; last if $x; ... }` | A scope and nothing else; an unlabelled `last` nearest one is refused. Label the loop that is meant | idiom | rarely | control | D59 † |
 | `for my $i (0 .. $#a, 9) { ... push @a, ... }`, `for my $i (reverse 0 .. $#a)`: a range that is not the whole list | The freeze's fault: a loop over one range alone freezes nothing (D259) | habit | rarely | loops | D81, D259 |
 | `int` or `abs` of an answer from 2^63 to 2^64: `int(1e19)`, `abs(-2**63)` | Fault: perl's integer there is unsigned | idiom | rarely | numbers | D201 |
-| `localtime`, `gmtime`, `sleep`, `use integer` | Not yet (22d): `time` is in, and `rand` and `srand` | habit | rarely | numbers | D200 |
+| `-f -r $x`, a stacked file test; `-e _`, the file asked of last | Refused: `-r $x && -f $x` | idiom | rarely | data | D400 |
+| `-e $fh`, `-s $fh`: a file test of a handle | Fault: a test takes a name | habit | rarely | data | D401 |
+| `opendir(DIR, $d)`, a bareword directory handle (which `use v5.42` refuses too) | `opendir(my $dh, $d)` | habit | rarely | data | D404 |
+| `sleep;` for ever; `sleep(-1)`, which warns and gives 0 | Refused; a fault | idiom | rarely | control | D409 |
+| `times`, `use integer` | Cut; `gmtime`, `localtime` and `sleep` are in, the last of step 22 | habit | rarely | numbers | D200, D411, D412 |
 | The flip-flop, `..` where one value is wanted; a range of strings, `"a" .. "e"` | Refused; a string as the end of a range is a fault | idiom | rarely | control, data | D80 |
 | `redo`, `goto`, `continue` blocks | Cut | idiom | rarely | control | D62 |
 | `last` or `next` in a called sub, a sub with no name, or a `map`, `grep` or `sort` block, leaves the loop round it | Refused | habit | rarely | control | D87, D165 |
@@ -420,7 +428,13 @@ quiet has met few of them.
 | `print $fh next_line(), "\n";` where the sub, or the list itself, assigns `$fh` (or changes the array, hash or reference the handle was taken from); `open($fh, '<', pick())` where `pick` assigns `$fh` | Refused: perl has taken the handle before the list or the name is worked out, and writes to, or opens, one that nothing holds (`print() on unopened filehandle`). Take the handle, or the name, into a `my` first | accident | rarely | data | D287 |
 | `undef * 2` is undef of a glob named `2`, in silence | Bare `undef` only where perl can't take what follows for its argument; else `(undef)` | accident | rarely | variables | D48 |
 | A sub named for a word of perl's is never called: after `sub q($x) {...}`, `q(5)` is the string `5` | A sub may have no name perl gives a meaning to (266 words) | accident | rarely | subs | D21 |
-| `-e(2)` is a file test | A minus hard against one letter: refused | accident | rarely | subs | D73 |
+| `-a(2)` is `-(a(2))`, where `-e(2)` is a file test: by the letter | A file test for the eight letters that are, as in perl; a minus hard against any other one letter: refused | accident | rarely | subs | D73, D400 |
+| `-s($f) + 1` is the size of the file `$f + 1`; `-s("a", "b")` is of `b` | Refused: a file test's brackets do not end its operand. `(-s $f) + 1` | accident | rarely | data | D400 |
+| `-s $f` while `$f`'s file is open for writing is short by what perl has not written yet, 0 for a small file; so is `-z` | Fault: `close` first. The same of the file stdout goes to | accident | rarely | data | D402 |
+| `-e $line` with the newline still on it: false, and warns | Fault, when the test fails | accident | rarely | data | D401 |
+| `mkdir($d, "0755")` makes mode 1363 octal less the umask: the string is read as decimal | Fault: the mode is a whole number, `0o755` | accident | rarely | data | D403 |
+| `floor(1e15)` prints `1e+15`: perl's `floor` and `ceil` give floats | A whole number below 10^15; from there the float, a fault when printed | accident | rarely | numbers | D410 |
+| `gmtime` and `localtime` of a time before the year 0 or after 9999 | Fault | accident | rarely | numbers | D407 |
 | `$x & $y == 3` is `$x & ($y == 3)`, and perl warns of a precedence problem | A numeric comparison without brackets as an operand of `&`, `\|` or `^`: refused, `6 & 3 == 3` too, where perl folds and is silent | accident | sometimes | numbers | D208 † |
 | `hex(" ff")`, `oct("755 ")`, `oct("7z")`: perl warns, or stops reading in silence; `hex("100000000")` warns it is not portable | Fault: `hex` and `oct` take what perl takes in silence and whole, up to 32 bits | accident | rarely | numbers | D203 † |
 | `srand(-1)` is `srand(1)`, `srand(1.5)` is `srand(1)`, `srand("1e3")` overflows: perl reads the seed as a string | Fault: an Int of 0 or more, a whole float below 10^15, or digits alone | accident | rarely | numbers | D205 † |
@@ -519,6 +533,12 @@ the same program under perl. None is on stdout but hash order.
   system's last error number when an `open` left one (D272); after a
   number underflowed, where perl's status is that error's, it is a
   fault (D151).
+- **A file written through a handle that only a cycle holds** (D406,
+  T990; not mended). perl never frees a cycle, so the handle is never
+  closed and what was printed waits in perl's buffer until the program
+  ends; here a collection closes it. A program that then reads the
+  file, or asks its size, sees the bytes where perl sees none. `close`
+  what you write.
 - **A hash keeps its keys in the order they were first stored**
   (D27). perl's order changes with every run, so any order agrees
   with it; a program that is to print the same under both sorts.
@@ -598,8 +618,6 @@ full when its step is, and its rows join the sections above then.
   (D391 to D397), are built: nothing a program with no annotation notices but
   the two rows of section 3, and that every array and hash is two
   words longer (D374, D378), which no program can see.
-- **Numbers and time, 22d** (D200): `localtime`, `gmtime`, `sleep`,
-  `times`, `use integer`, `ceil` and `floor`. 22a to 22c are built.
 - **Objects, the rest** (step 17; D19). 17a is built, and its rows
   are in the sections above; what follows is 17b and 17c, built too. `class` as 5.42 has it, on a core
   the runtime holds, `Object`, `Role` and `Class`, of which every
@@ -649,8 +667,8 @@ full when its step is, and its rows join the sections above then.
   a count stand there, `map { s/^\s+//r } @lines` (D360). And the
   refusal of `1 while COND;` stays, its words made true (D361).
 - **The core is small** (D22): processes are libraries, each by
-  proposal. Of files, step 21c is left (D210): file tests, `unlink`,
-  `rename` and directories.
+  proposal. Of files, what step 21c left out waits for a program to
+  ask (D399): `stat`, `chdir`, `glob`, links.
 - **What perl doesn't have** (D5): gradual types, erased before perl
   sees the file; a metaobject protocol; concurrency.
 
@@ -666,7 +684,7 @@ D186, D170, D210, D220, D223, D282, D225, D226, D235, D237, D238, D241, D242,
 D324, D325, D326, D327, D328, D329, D332, D334, D335, D336, D337,
 D338, D339, D340, D342, D343, D367, D370, D371, D373, D375, D376,
 D378, D379, D380, D381, D382, D383, D384, D385, D386, D387, D388,
-D389, D390, D391, D392, D393, D394, D395, D396, D397, D398.
+D389, D390, D391, D392, D393, D394, D395, D396, D397, D398, D405, D408.
 
 ## What this leaves out
 

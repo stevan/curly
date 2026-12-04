@@ -444,8 +444,21 @@ step, roughly in the order it will matter:
    two writes, so the runtime buffers as it likes and a collection
    closes a dropped handle; a message with no newline while a file is
    being read is a fault, perl naming the handle only while it lives;
-   each run of a test in a directory of its own. File tests,
-   `unlink` and directories are 21c's.
+   each run of a test in a directory of its own. **File tests and
+   directories** (step 21c, D399 to D406): eight tests by name, each
+   one word and a named unary operator whose brackets do not end its
+   operand (refused where perl would read on); 1, false, or undef and
+   errno; `-s` and `-z` of a file open for writing a fault; `unlink`
+   of one name, `rename`, `mkdir`, `rmdir`, 1 or 0; a directory read
+   through a handle that is a file's or a directory's and not both;
+   a call that works leaves errno alone. `stat`, `chdir`, `glob` and
+   the other tests refused by name.
+9c. **Dates, `sleep`, `floor` and `ceil`** (step 22d): settled, D407
+   to D412. `gmtime` and `localtime`, nine Ints or the string, of a
+   time from the year 0 through 9999 and a fault outside; `localtime`
+   the C library's, in `TZ`'s zone, the tests' zone UTC; `sleep` moves
+   the virtual clock; `floor` and `ceil` an Int below 10^15; `times`
+   and `use integer` cut.
 10. **Modules** (step 18): `package Name;` (D19), how files are found,
    where `use` stands and what a file may name (D344), and `use open`
    across files (D345) are decided and built (18a, D346), and imports
@@ -479,3 +492,8 @@ step, roughly in the order it will matter:
 14. **The extension of a file that carries type annotations**:
     decided, `.pl` (D371). What is still open of the types is a
     sub's own type (D389), and step 26.
+15. **A write handle held only by a cycle** (D406, T990): perl never
+    closes it, a collection does, and a program that reads the file
+    after sees what perl has not written. WRONG as built, in 21b's
+    `open` and 21c's `-s` and `-z`. Two mends are written out in D406,
+    a loud one and an exact one; neither is chosen.
