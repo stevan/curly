@@ -2245,10 +2245,17 @@ an element outside its type, under either answer to Q4.
 *Nothing here gives a Perl program a new meaning, and a program with no
 annotation compiles as it did and prints what it printed. Under the
 recommendations the runtime does not change at all. Eight questions,
-each with options and a recommendation. The Size line was not held to
-the workbench's `MODELS.md`, which the session could not read. Size, by
-my reading: medium, smaller than 25a, all of it in `types.ts` and none
-in the runtime, if Q7 is answered (a); large with (b).*
+each with options and a recommendation. **Reviewed adversarially the
+same day (`briefs/step25c-review/`, T964 to T969): the first text's
+recommendations stood, but four of its sentences were holes as worded
+and two invited a wrong refusal; the text below is as amended, and
+"What the review changed" at its end has the account.** The Size line
+was not held to the workbench's `MODELS.md`, which the session could
+not read. Size, by my reading: medium to large with Q7 (a), about
+25a's: the type pass mostly, with the parser and `compose.ts` for Q6,
+the generator for the tests and stamps at calls, and the oracle's own
+reading of an annotation; nothing in the runtime. Large and more with
+Q7 (b).*
 
 **What it is for.** `my Shape $s = ...; my Num $a = $s->area;`: today
 `$s->area` is an `Any` whatever `area` declares, tested where it lands.
@@ -2291,19 +2298,31 @@ a role) on the erasure, and under the compiler as it is:
 | `role Named { method name            ; }`, what `method name returns Str;` would erase to | compiles | (the unerased form is refused today) |
 
 **Q1. What a method call through a typed receiver is.** A receiver
-with a type: a variable declared with a class's or a role's name, read
-where 25a trusts it (D373.2); `Class->new(...)`; another such call's
-result; `$self` in a method, of the class or role it is written in.
+with a type is any expression the checker has a class's or a role's
+name for: a variable declared with one, read where 25a trusts it (a
+file's typed variable read in a named sub is an `Any` there, D373.2,
+and its call is as today); `Class->new(...)`; a call whose `returns`
+names one; an element of a typed container (a `Maybe`, Q5); `$self` in
+a method, which is of the class it is written in, and in a role's
+method of the role, whatever class does it. A receiver of any other
+type, `my Int $n; $n->value`, is left as it is, the runtime's fault.
 
 - (a) **The type its method declares**, found from the receiver's
-  type: `C`'s own method or the one it inherits or a role gives it;
-  `returns T` is `T`, and no `returns` is `Any`, as a sub's call is. A
-  reader of a typed field has the field's type. `$self->SUPER::m` and
-  a `my` method's call, `$self->&m`, name one method exactly and have
-  its type. A class method's call, `Shape->make(...)` (D323), is a
-  sub's call by name to this. Proven when Q3's rule holds; under
-  `CURLY_TYPE_CHECK_ALL` tested at the call, its failing `internal:`.
-  Recommended.
+  type: the method `C` ends with once its roles are composed, its own,
+  an inherited one or a role's; `returns T` is `T`, and no `returns`,
+  or `returns Any`, is `Any`, as a sub's call is. For a role, the
+  method it gives or requires (Q6). **The reader of a typed scalar
+  field** is to all of this a method with no parameters that returns
+  the field's type, and its writer one that takes the field's type and
+  returns an `Any`; the reader of an array or a hash field gives a
+  list, and has no type (T965). `$self->SUPER::m` and a `my` method's
+  call, `$self->&m`, name one method exactly and have its type; a `my`
+  method overrides nothing. A class method called on a class's name,
+  `Shape->make(...)` (D323), names one sub exactly and is a sub's call
+  by name to this; called on a class method's first parameter or on
+  `__CLASS__`, it is found as the program runs and stays an `Any`
+  (T967). Proven when Q3's rule holds; under `CURLY_TYPE_CHECK_ALL`
+  tested at the call, its failing `internal:`. Recommended.
 - (b) The declared type, and a test at every such call: no rule for
   overrides is then needed, and step 26 is promised nothing.
 - (c) `Any`, as today.
@@ -2313,52 +2332,95 @@ result; `$self` in a method, of the class or role it is written in.
 object is a `Square`.
 
 - (a) **Refused, when the receiver's type was written**: `Shape has
-  no method side`. It is what a type on a receiver is for, and today a
-  misspelt method is caught only when no class at all has the name.
-  The program that means it says so through a variable with no type,
-  `my $any = $s; $any->side`, until 25d narrows by `isa`. **`$self` is
-  never refused this**: its type was not written, a method that calls
-  `$self->area` for its subclasses to supply is ordinary Perl, and a
-  program with no annotation must compile as it did. Recommended.
+  no method side`. Written: the receiver is a variable declared with
+  the type, or a call whose `returns` names it, or an element of a
+  container declared with it. It is what a type on a receiver is for,
+  and today a misspelt method is caught only when no class at all has
+  the name. The program that means it says so through a variable with
+  no type, `my $any = $s; $any->side`, until 25d narrows by `isa` and
+  `does`. **`$self`, and what `Class->new(...)` or `__CLASS__->new`
+  gives where it stands, are never refused this** (T969): their types
+  were not written, a method that calls `$self->area` for its
+  subclasses to supply is ordinary Perl, and a program with no
+  annotation must compile as it did. Recommended, and a judgement.
+  What it costs besides: there is no type for "what I was called on",
+  so a method written `returns Shape { ...; return $self }` ends a
+  chain, `Square->new->scale(2)->side` being refused; such a method
+  is written with no `returns`.
 - (b) Left alone: an `Any`, and the runtime's fault if the object has
   none.
 
-**Q3. An override.** A method of a class that has the name of a
-method above it, or of a role it does; and a class's method that meets
-a role's requirement (Q6).
+**Q3. An override.** The first text spoke of "a method of a class
+that has the name of a method above it", and the review found five
+ways a class comes by a method it did not write that sentence missed
+(T964 to T966). The rule is of the class as composed:
 
-- (a) **Held, as the program compiles.** Its `returns` is the
-  overridden's type or one under it (`returns Int` for `returns Num`):
-  a return is only read, so what D377 found of a store does not arise.
-  Its parameters' types are the overridden's, exactly, one for one:
-  no soundness turns on that, the method testing its own, but Q4's
-  refusals and its `[ ... ]` are then right whichever method runs
-  (the table's third row is the case). **An override with no
-  `returns`, of a method that has one, is refused**, in words that
-  say what to write. A method with types may override one with none,
-  freely. Recommended. The price: a class with no annotation, below
-  one that gains a `returns`, stops compiling until it says the type
-  too.
+> **For every class, and everything it is under** (each class above
+> it, and each role it or one of those does, a role's own roles
+> among them): **the method the class ends with, for each name that
+> one declares a type for, is held to that declaration**, whoever
+> wrote the method the class ends with: the class, a class above it,
+> a role, a field's reader or writer. And a role's own method is held
+> so to the roles it does.
+
+- (a) **Held, as the program compiles, and a class that does not
+  keep to it is refused**, the refusal naming the class, the method
+  it ends with and where that came from, and the declaration it does
+  not keep. *What it returns*: the declared type or one under it, by
+  D366's and D377's relation unchanged (`returns Int` for `returns
+  Num`; an `ArrayRef[Int]` for an `ArrayRef`, and not for an
+  `ArrayRef[Num]`). A method with no `returns`, an array's or a
+  hash's reader, or a writer does not keep to a declared return.
+  *What it takes*: at each position where the declaration has a typed
+  scalar parameter, the method has a scalar parameter of that type,
+  exactly; a method with no name for it there, a slurpy across it, or
+  no signature does not keep to it. Defaults, and parameters past the
+  declaration's, are free. No soundness turns on the parameters, each
+  method testing its own; Q4's refusals and its `[ ... ]` are then
+  right whichever method runs (the table's third row, and T968).
+  Where the declaration has no type, for the return or for a
+  parameter, the method is free: types may be added below, never
+  dropped or changed. Recommended. **The price, in full**: a class
+  with no annotation stops compiling, until it says the types too,
+  when a class above it or a role it does gains a `returns`, a
+  parameter's type, or a type on a field with a reader or a writer
+  that it overrides; and it may be a class with an empty block, the
+  role over the parent being none of its writing (T964), whose only
+  mend is a method of its own. No program of the tree is refused by
+  it (213 overrides read, `briefs/step25c-review/f10-tree-scan/`).
 - (b) Held, and an override with no `returns` takes the overridden's
   silently, tested as if written. Nothing with no annotation stops
   compiling; it can fault at its own `return` for a type written in
   another file, which is what T961 was.
-- (c) No rule. The compiler looks at every override in the program
-  (fact 2), and a call is proven when all of them keep to the type,
-  and tested otherwise. Nothing is refused; whether a test is proven
-  turns on code far from the call.
+- (c) No rule, and no refusal. The compiler looks at every method a
+  call can reach (fact 2): its result is proven when all of them keep
+  to the declared return, and tested where the call is written
+  otherwise; and Q4 holds an argument only where all of them have the
+  same type at its position. A class with no annotation never stops
+  compiling. Whether a test is proven, and whether a `[ ... ]` is
+  made with a stamp, then turn on code far from the call, and a
+  `returns` on `Shape::area` promises a reader nothing of a
+  `Square`'s.
 
 **Q4. Arguments, and `new`'s pairs.**
 
 - (a) **Held where the call is written, as a sub's called by name
-  are (D373.4)**: a plain value that cannot fit the parameter it
-  reaches is refused, and a `[ ... ]` or `{ ... }` at a parameter
-  typed `ArrayRef[T]` is made with its stamp (D382.1). For
-  `Class->new(key => VALUE, ...)` with each key written as a word or
-  a string, each value is held to the field whose `:param` it is, and
-  a `[ ... ]` there is made with the field's stamp. By Q3 (a) the
-  parameter's type is the same in every override. Recommended: it is
-  the first thing a typed program of classes meets (D382).
+  are (D373.4)**, each argument before it being one plain value: a
+  plain value that cannot fit the parameter it reaches is refused,
+  and a `[ ... ]` or `{ ... }` at a parameter typed `ArrayRef[T]` is
+  made with its stamp (D382.1). Through a `Maybe[C]` receiver as
+  through a `C` (Q5). For `Class->new(key => VALUE, ...)`, the class
+  named: a pair is held while every argument before it is one plain
+  value (a list among them moves every pair after it, T968) and its
+  key is a word before `=>` or a string with nothing interpolated;
+  the value is held to the field whose `:param` the key is, and a
+  `[ ... ]` there is made with the field's stamp. A parameter or a
+  field with `//=` or `||=` takes undef and false for its default's
+  sake, and is refused no plain value (as 25a's are, D373.4).
+  `__CLASS__->new` and `$class->new` are left as they are. By Q3 (a)
+  the parameter's type is the same in every method the call can
+  reach. Recommended: it is the first thing a typed program of
+  classes meets (D382).
 - (b) The `[ ... ]` only, and no refusals.
 - (c) Neither: 25b-ii's spelling stands, a typed variable first.
 
@@ -2376,11 +2438,16 @@ $next->value`.
 and no signature after it (the table's ninth row).
 
 - (a) **`method name returns Str;`**: a return type on a requirement,
-  which erases to `method name ;`, and by Q3's rule every class that
-  does the role gives a `name` that returns a `Str` or one under it.
-  A call through a receiver typed with the role is then a `Str`. No
-  parameter types on a requirement, perl having nowhere to write the
-  parameters. Recommended.
+  which erases to `method name ;`, and by Q3's rule whatever meets
+  the requirement in a class that does the role, the class's own
+  method, an inherited one, another role's, a reader (T966), returns
+  a `Str` or one under it. Two roles may require one name, and the
+  method is held to both. A call through a receiver typed with the
+  role is then a `Str`. No parameter types on a requirement, perl
+  having nowhere to write the parameters. The oracle's own reading of
+  where an annotation stands learns `returns T;` (D371): today it
+  wants a brace after, and a role whose one annotation is on a
+  requirement would go to perl unerased. Recommended.
 - (b) A requirement has no type; a call of one through a role-typed
   receiver is an `Any`.
 - (c) The roles perl patched to take a signature on a requirement:
@@ -2404,9 +2471,15 @@ what it returns.
 **Q8. How it is cut and held.** One part under Q7 (a). Under
 `CURLY_TYPE_CHECK_ALL` every call the checker typed is tested where it
 is written, which is how a hole in Q3's rule would show, as
-`internal:`; each rule broken on purpose; the build reviewed by a
-reader told to use the knob. The runtime does not change, so the
-suite under gcc, clang and the sanitizers is run once, at the end.
+`internal:`. The knob shows nothing of a wrong refusal or a wrong
+stamp, so Q3's rule is held by a table of its own, generated: who
+gives the class its method (itself, a parent, a role, a role's role,
+a reader, a writer) against who declares the type it is held to (the
+same six, and a requirement), each program either refused or run the
+same as perl under the knob. Each rule broken on purpose; the build
+reviewed by a reader told to use the knob. The runtime does not
+change, so the suite under gcc, clang and the sanitizers is run once,
+at the end.
 
 **How it moves the documents.** The census: not at all. `SURFACE.md`:
 the Later row of 25c becomes In, but a sub's own type, which stays
@@ -2419,6 +2492,27 @@ methods. The erasure: `returns T` on a requirement is blanked as any
 type, which is every call of a program with no annotation; `returns`
 as one value (D368); the count of a method's arguments, a fault as it
 is.
+
+**What the review changed** (`briefs/step25c-review/FINDINGS.md`). No
+recommendation moved; the rules under them did. Q3 was a rule of "a
+method of a class that has the name of one above it", and a class
+comes by methods it did not write: a role's over an inherited one, a
+role's over its own role's, a reader, a writer, and a requirement met
+by a parent's method or another role's (T964 to T966). It is now a
+rule of the class as composed, and its price is said in full. Q1's
+"a reader of a typed field has the field's type" was false of an
+array's and a hash's, and of a reader overridden (T965); its class
+methods were exact only when called on a class's name (T967). Q4's
+pairs of `new` were held wherever they stood, and a list before one
+moves it; its `//=` fields were refused their undef (T968). Q2's
+"written" was not defined, and a build that refused whatever Q1 typed
+would have refused `Shape->new->side if $debug;` in a program with no
+annotation (T969). "One for one" is defined. All ten rows of the
+table were rerun and stood. What the review tried and could not
+break: each method still tests its own, writers too; a typed scalar
+field is of its type by the time a reader can run; `SUPER::`, `->&m`
+and `Class->new` are exact; a `:param`'s name is one in a chain, so
+`new`'s pairs keyed in the class named are right; Q5 and Q7.
 
 #### 25d: narrowing by flow (outlined)
 
