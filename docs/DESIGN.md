@@ -239,6 +239,17 @@ Four ideas do the cleaning, and `SURFACE.md` applies them:
   the stamp, a container with none or another's fails, and `[ ... ]`
   written at such a place is a new container stamped and then
   filled.
+- **A method call's type is its method's, because a class keeps
+  every declaration it is under** (step 25c; D383 to D390). The
+  program is closed, every class and role known as it compiles, so the
+  type pass holds each class as composed to its parent's and its
+  roles' declarations, what a method returns and the types of its
+  parameters, and refuses one that does not keep to them. A call
+  through a receiver with a class's type then has the type the
+  receiver's class declares, whichever class the object is of, with no
+  test but under `CURLY_TYPE_CHECK_ALL`. Nothing of it is in the
+  runtime: each method still tests its own parameters and what it
+  returns.
 - **A sub's reference** (step 14; D161) is a reference too, CODE: a
   block of the collector's whose first item is the sub's C function
   and the rest what it captured, each the variable itself, a scalar's
@@ -456,4 +467,4 @@ step, roughly in the order it will matter:
     (step 29).
 14. **The extension of a file that carries type annotations**:
     decided, `.pl` (D371). What is still open of the types is what
-    25c and 25d will propose (D372).
+    25d will propose (D372), and a sub's own type (D389).

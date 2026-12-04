@@ -148,3 +148,41 @@ test('[ ... ] and { ... } written at a typed place are made with its stamp, and 
     refused(V + 'my HashRef[Int] $h = [1];', /^\$h is HashRef\[Int\], and this is an ArrayRef/);
     typed(V + 'my $any = "x";\nmy ArrayRef[Int] $r = [1, undef, $any];\nmy HashRef[Int] $h = { "a" => 1 };');
 });
+
+// Step 25c (D383 to D388).
+const C = V + 'use experimental "class";\n';
+test('a call through a typed receiver has its method\'s type, proven (D383, D387)', () => {
+    const shapes = C + 'class Shape { field Num $w :param :reader; method area() returns Num { return 1; } method plain() { return 1; } }\nclass Square :isa(Shape) { method area() returns Int { return 4; } }\n';
+    const calls = (src: string) => [...typed(shapes + src).calls.values()].map(t => [t.what, t.shown, t.proven]);
+    assert.deepEqual(calls('my Shape $s = Square->new(w => 1);\nmy Num $n = $s->area;\nmy Num $w = $s->w;'), [['what Shape->area returns', 'Num', true], ['what Shape->w returns', 'Num', true]]);
+    assert.deepEqual(calls('my Square $s = Square->new(w => 1);\nmy Int $n = $s->area;'), [['what Square->area returns', 'Int', true]]);
+    assert.deepEqual(calls('my Maybe[Shape] $s;\nmy $n = $s->area;'), [['what Shape->area returns', 'Num', true]]);
+    // No returns, and a receiver with no type: an Any, and no test.
+    assert.deepEqual(calls('my Shape $s = Square->new(w => 1);\nmy $p = $s->plain;\nmy $any = $s;\nmy $n = $any->area;'), []);
+    refused(shapes + 'my Shape $s = Square->new(w => 1);\nmy Bool $ok = $s->area;', /^\$ok is Bool, and this is a Num/);
+});
+
+test('a method the receiver\'s type has not is refused when the type was written, and never of $self or new (D384, T969)', () => {
+    const shapes = C + 'class Shape { method me() returns Shape { return $self; } method go() { return $self->side; } }\nclass Square :isa(Shape) { method side() { return 1; } }\n';
+    typed(shapes + 'say Shape->new->side;\nmy $any = Shape->new;\nsay $any->side;');
+    refused(shapes + 'my Shape $s = Square->new;\nsay $s->side;', /^->side: Shape has no method side, and this is a Shape by its type \(D384\); Square has one/);
+    refused(shapes + 'say Square->new->me->side;', /^->side: Shape has no method side/);
+});
+
+test('a class keeps every declaration it is under, whoever wrote its method (D385, T964)', () => {
+    typed(C + 'class A { method m(Int $x) returns Num { return 1; } }\nclass B :isa(A) { method m(Int $x, $more = 0) returns Int { return 1; } }');
+    refused(C + 'class A { method m() returns Int { return 1; } }\nclass B :isa(A) { method m() { return 1; } }', /^class B: the method m, its own, has no returns, and class A's m returns Int: .*write returns Int/);
+    refused(C + 'class A { method m() returns Int { return 1; } }\nrole R { method m() returns Str { return "x"; } }\nclass B :isa(A) :does(R) { }', /^class B: the method m, role R's, returns Str, and class A's m returns Int/);
+    refused(C + 'role R { method m returns Int; }\nclass B :does(R) { field Str $m :reader = "s"; }', /^class B: the reader m, its own, returns Str, and role R's required m returns Int/);
+    refused(C + 'class A { method m(Int $x) { return 1; } }\nclass B :isa(A) { method m($x) { return 1; } }', /^class B: the method m, its own, gives it no type, and class A's m takes an Int as parameter 1/);
+});
+
+test('arguments and the pairs of new are held where they are written, and a [ ... ] there is made with the stamp (D386, T968)', () => {
+    const bag = C + 'class Bag { field ArrayRef[Int] $items :param; field Int $n :param //= 1; method add(ArrayRef[Int] $xs, Int $k //= 0) { return 1; } }\nsub two() { return (1, 2); }\n';
+    const made = (src: string) => [...typed(bag + src).made.values()].map(m => m.what);
+    assert.deepEqual(made('my Bag $b1 = Bag->new(items => [1], n => undef);\n$b1->add([2], undef);'), ['ArrayRef[Int]', 'ArrayRef[Int]']);
+    // After a list nothing is held; through a receiver with no type neither.
+    assert.deepEqual(made('my $any = Bag->new(two(), items => [1]);\n$any->add([2]);'), []);
+    refused(bag + 'my Bag $b1 = Bag->new(items => 5);', /^the field \$items of Bag is ArrayRef\[Int\], and this is an Int/);
+    refused(bag + 'my Bag $b1 = Bag->new(items => []);\n$b1->add("x");', /^the parameter \$xs of Bag->add is ArrayRef\[Int\], and this is a Str/);
+});

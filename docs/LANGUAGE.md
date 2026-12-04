@@ -4596,12 +4596,97 @@ through it is tested, as through any reference to a typed array. What
 is read through it has no type of its own: `$r->[0]` is tested where
 it goes into a typed place, like any value of no known type.
 
+### Methods
+
+    class Shape {
+        field Num $w :param :reader;
+        method area() returns Num { return $w * $w; }
+        method scale(Num $by) returns Num { return $w * $by; }
+    }
+    class Square :isa(Shape) {
+        method area() returns Int { return 4; }
+        method side() returns Num { return 2; }
+    }
+    my Shape $s = Square->new(w => 3);
+    my Num $area = $s->area;             # a Num: what Shape's area returns
+
+A call through a receiver with a class's type has the type its method
+declares. The receiver is a variable declared with a class's or a
+role's name, what `NAME->new(...)` gives, a call that `returns` one,
+an element of a typed array, or `$self`, which is of the class its
+method is written in. A typed scalar field's reader returns the
+field's type, so `$s->w` is a `Num`. Through a variable with no type a
+call is what it always was, any value, tested where it lands.
+
+The object may be of a class below the receiver's, and it is that
+class's method that runs. So **a class keeps every declaration above
+it**, its parent's and its roles': where one of them says what a
+method returns, the method the class ends with returns that type or
+one under it (`returns Int` for `returns Num`); where one gives a
+parameter a type, the class's method has a parameter of that type
+there, exactly. A method with no `returns` over one that has it is
+refused:
+
+    class Circle :isa(Shape) { method area() { return 3.14; } }
+    # class Circle: the method area, its own, has no returns, and
+    # class Shape's area returns Num ... write returns Num, or a
+    # type under it
+
+It is the method the class *ends with* that is held, whoever wrote
+it: a role's method goes over an inherited one, a reader can stand
+where a method was, and a role's requirement can be met by a parent's
+method; the refusal names where the method came from. Where the
+declaration above says nothing the class is free, and may add types.
+
+The compiler refuses, where the call is written, an argument that
+cannot fit, and a result put where it cannot go: `$s->scale("x")`,
+`my Bool $ok = $s->area;`. And a `[ ... ]` or `{ ... }` given to a
+method's typed parameter, or to a typed field among the pairs of
+`NAME->new(...)`, is at a typed place, and is made with its type:
+
+    class Bag {
+        field ArrayRef[Int] $items :param;
+        method add(ArrayRef[Int] $more) { push @$items, @$more; return scalar(@$items); }
+    }
+    my Bag $bag = Bag->new(items => [1, 2]);
+    $bag->add([3, 4]);
+
+(each argument or pair before it being plainly one value, as for a
+sub; and not through `__CLASS__->new` or a class method's `$class->new`,
+where the class is found as the program runs).
+
+**A method the receiver's type does not have is refused**: `$s->side`
+above, `side` being `Square`'s alone, though perl would run it for
+this object. The program that means it says so through a variable
+with no type, `my $any = $s; $any->side`. `$self` is never refused a
+method, so a class may call what its subclasses supply; nor is what
+`new` gives where it stands. No type says "the class I was called
+on": a method written `returns Shape { ...; return $self }` ends a
+chain to a subclass's methods, and is better written with no
+`returns`.
+
+A `Maybe[Shape]` receiver is called as a `Shape`, and stops the
+program if it is undef, as a call on undef always did.
+
+A role's requirement may say what it returns, on one line, and each
+class that does the role is held to it; a call through a variable
+typed with the role then has that type:
+
+    role Named {
+        method name returns Str;
+        method greet(Str $who) returns Str { return "hi $who from " . $self->name; }
+    }
+
+It cannot say what the method takes: perl has no signature on a
+requirement. A class method, `sub` in a class, has its type when it
+is called on the class's name, `Shape->unit`; on a class method's
+first parameter or on `__CLASS__` it is found as the program runs,
+and is any value.
+
 ### What is to come
 
-A type inside a type; a method call's type, a `[ ... ]` given to a
-method or to `new` made with the parameter's type,
-and a method held to the one it overrides; a type for a sub's own
-arguments; and a variable's type narrowed by a test, so that it is an
+A type inside a type; a sub's own type, `CodeRef` with what it takes
+and gives; and a variable's type narrowed by a test, so that it is an
 `Int` inside `if (defined $n)`. Until the last, a typed loop over
 input reads into a `Maybe[Str]` and takes each line out of it with
 `//`.

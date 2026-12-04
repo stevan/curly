@@ -3951,6 +3951,46 @@ against who declares the type it is held to, each program refused or
 run the same as perl under the knob, since the knob shows nothing of
 a wrong refusal or a wrong stamp.
 
+**D390. 25c as built: what D383 to D389 left to the build.** *(The
+builder's choices, under Stevan's "Build it now", 2026-12-04; his to
+overturn. Each is the simpler of what the decisions allowed.)* (1)
+**D385's rule is checked of a class against its parent and the roles
+it does itself**, their own roles among them, and of a role against
+the roles it does: a type is only ever added or made narrower on the
+way down, so what is further above the parent keeps to already. (2)
+**`$self` has its class's type as a receiver and nowhere else**: `$self`
+handed to a typed parameter, or stored in a typed variable, is the
+`Any` it was and tested as the program runs, so that no method which
+wrote nothing of `$self` is refused for it. In a role's method `$self`
+is of the role, in the role as it stands and in each class it is
+copied into. (3) **"Written", of D384**, is every receiver's type but
+`$self`'s and what `NAME->new(...)` gives; the latter is still nobody's
+writing when it comes through `?:` or `//`. (4) **A call's test under
+the knob is made where one value is wanted of the call**; a call for a
+list or for nothing has none. (5) **`NAME->m` of a class method has
+its type when the resolver finds one sub for it**, and its parameters
+are counted after the class. (6) **A writer's value is named as its
+field is**, `the field $n of C`; a writer returns its object and to
+D383 that is an `Any`, so a chain through a writer refuses no method.
+(7) **A requirement with `returns` is written on one line**, its `;`
+too, as a type is (D365); with a signature it is refused in the words
+it was. (8) **The refusals' words**: `class C: the method m, its own,
+returns Str, and class A's m returns Int: what a class ends with
+returns the declared type or one under it (D385)`, the method named by
+its kind and where it came from (`its own`, `class P's`, `role R's`),
+the declaration by who wrote it, standing at the method when the class
+wrote it and at the class's name otherwise; `->side: Shape has no
+method side, and this is a Shape by its type (D384); Square has one: a
+variable with no type calls whatever its object has`. (9) Programs
+that were faults are refusals now where the receiver has a type: an
+argument that cannot fit, a result put where it cannot go. One of
+25b-ii's fault tests, of `NAME->new(items => [1, 2])`, which is no
+fault any more, holds `__CLASS__->new` instead. Rejected: a class
+checked against everything above it one by one (the same refusals,
+found twice); `$self` typed wherever it is read (a role's method that
+hands `$self` to a parameter typed with a class that does the role
+would stop compiling, and nobody wrote `$self`'s type).
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

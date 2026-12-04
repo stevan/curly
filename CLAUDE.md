@@ -26,7 +26,10 @@ returns and fields, checked and erased, refereed by perl through
 25b-i, `my Int @a`, `my Str %h`, a stamp on each array and hash,
 held at every store, D374 to D381; 25b-ii, `ArrayRef[T]` and
 `HashRef[T]`, a reference to a container of that stamp exactly, and
-`[ ... ]` at a typed place made with it, D377, D382); the examples of step 24 that do not wait, and
+`[ ... ]` at a typed place made with it, D377, D382), and 25c (a
+method call through a typed receiver has its method's type, each class
+held to the declarations above it, arguments and `new`'s pairs held
+where written, a requirement's `returns`, D383 to D390); the examples of step 24 that do not wait, and
 ports of grey-static (`functional/`, `stream/`, `datatypes/util/`,
 `datatypes/numeric/`, `concurrency/util/` and `reactive/`; the actors
 wait for step 29); the
@@ -37,8 +40,7 @@ without braces and `$_` where perl reads it unwritten. **Not built**:
 the core modules (`List::Util` and the rest, D347), 18b (foreign functions, D329,
 after 18) and 18c (Curly modules used from Perl, D343), 20d (`qr`, `\Q$x\E` and named captures, D351),
 21c (file tests, `unlink`, `rename`, directories), 22d, 23 (the
-prelude), 25c and 25d (the rest of the types, D372:
-method calls and a sub's own type; narrowing by flow), and
+prelude), 25d (narrowing by flow, D372) and a sub's own type (D389), and
 26 onward (types put to work, the metaobject protocol, concurrency,
 tooling).
 
@@ -249,6 +251,7 @@ in `pmmc-labs/esoteric-language-workbench`.
 | `compiler/src/types.ts`, `compiler/src/erase.ts`, `runtime/type.c`, `t/harness/annotated.ts`, `docs/briefs/step25a-tests.py`, `step25a-mutations.py`, `step25-review/` | Step 25a: the type pass, which refuses and says what the C tests (D368), after the checker; the erasure (`curlyc --erase`, D365); the runtime's two tests; the oracle's reading of every file by the parser (`t/checks.py erasure`, D371); the three tables its golden tests are written from, t/9200 on; its breakages, and the oracle's own checks broken (`--oracle`); the two readers' review of its proposal |
 | `docs/briefs/step25b-tests.py`, `step25b-mutations.py`, `step25b/` | Step 25b-i: what is in a named container (D374 to D381). The stamp is `runtime/rt.h`'s `holds`, `holds_how` and `holds_of`, and `rt.c`'s `held` and `kept`; the type pass's part is in `types.ts`. The three tables its golden tests are written from, t/9400 on; its breakages; `step25b/measure.py`, what a stamp costs a program with no annotation; `step25b/review/`, the review of the proposal, and `step25b/build-review/`, of the build |
 | `docs/briefs/step25b-ii-tests.py`, `step25b-ii-mutations.py`, `step25b-ii/` | Step 25b-ii: `ArrayRef[T]` and `HashRef[T]` (D377, D382). Nothing of the runtime's but `type.c`'s test of a reference's container's stamp; the type pass's part is `refof` and `expect` in `types.ts`. The three tables its golden tests are written from, t/9500 on; its breakages; `step25b-ii/build-review/`, the review of the build |
+| `docs/briefs/step25c-tests.py`, `step25c-mutations.py`, `step25c-review/`, `step25c/` | Step 25c: method calls, overrides, a requirement's return (D383 to D390). All of it in `types.ts` (`sigOf`, `keeps`, `held`, `called`) but `returns` on a requirement, the parser's and `compose.ts`'s. The tables its golden tests are written from, t/9600 on, D385's own among them (t/9710 on); its breakages; `step25c-review/`, the review of the proposal, and `step25c/build-review/`, of the build |
 | `exp/`, `tools/decisions/` | The workbench's: its experiments (`MODELS.md` cites them) and the decision-log browser |
 | `docs/briefs/fuzz/` | The differential fuzzer: `modgen.py` and `modrun.py`, programs of several files (step 18a), `gen.py`, `run.py`, `front.ts`, `reduce.py`, `breakages.py`, `refusals.py` (D246's and D247's refusal tests), and `README.md`, how to run it, what it found and its totals |
 | `tools/repr-referee/` | The referee of representations (D338): `translate.pl` writes a program's `:repr` classes as blessed packages for perl to run; `check.sh` its own tests |

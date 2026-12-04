@@ -485,5 +485,9 @@ makes blanks of. A program with none is as it was.
 | `ArrayRef[Int]`, `HashRef[Str]`, `Maybe[ArrayRef[Int]]`: a reference to a container whose stamp is the type exactly; `\@ints` is one, and `[ ... ]` or `{ ... }` written at a typed place is made with the stamp | In | 25b-ii (D377, D382) |
 | A reference to a container of another stamp or of none at a place typed `ArrayRef[T]`: `total(\@plain)`, an `Int` array as `ArrayRef[Num]`, a `[ ... ]` that came through a variable, `?:`, a method's argument or `new`'s pairs | Fault: `type: $r is ArrayRef[Int], and was given an ArrayRef whose array has no type`; one whose own type is another, `my ArrayRef[Int] $r = \@strs`, and a plain value in the brackets that cannot go, Cut | 25b-ii (D377, D379, D382) |
 | A type inside a type, `ArrayRef[ArrayRef[Int]]`, `my ArrayRef[Int] @rows`; `my Maybe[Int] @a`, `ArrayRef[Maybe[Int]]` | Later; Cut | D379; D375 |
-| A method call's type; an override held to what it overrides; a role's required method with types; a sub's own type | Later | 25c (D372) |
+| A method call through a typed receiver, `my Shape $s; $s->area`: the type its method declares, a `Maybe[C]` receiver as a `C`'s; its arguments, and the pairs of `NAME->new`, held where written, a `[ ... ]` there made with the stamp | In | 25c (D383, D386, D387) |
+| A method the receiver's written type does not have, `$s->side` of a `Shape` when `side` is `Square`'s | Cut: `Shape has no method side`; through a variable with no type, In; never of `$self` or what `new` gives | 25c (D384, T969) |
+| A class whose method does not keep to a declaration above it, a parent's or a role's: another return type, no `returns`, another parameter type | Cut: `class C: the method m, its own, returns Str, and class A's m returns Int` | 25c (D385, T964 to T966) |
+| `method name returns Str;`, what a role's requirement returns | In; a signature on a requirement, Cut (perl's syntax error) | 25c (D388) |
+| A sub's own type, `CodeRef` with its insides | Later | D389 |
 | A type narrowed by a test: an `Int` inside `if (defined $n)` | Later | 25d (D369, D372) |

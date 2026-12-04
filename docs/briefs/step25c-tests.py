@@ -140,9 +140,11 @@ same('requirement', "A role's requirement says what it returns, and a call throu
         return "hi $who from $n";
     }
 }
-role Counted {
-    method name returns Str;
+role Sized {
     method size returns Int;
+}
+role Counted :does(Sized) {
+    method name returns Str;
 }
 class Rock :does(Named) {
     method name() returns Str { return "rock"; }
@@ -157,6 +159,14 @@ my Counted $c = Pile->new(size => 3, name => "pile");
 my Int $size = $c->size;
 my Named $also = Pile->new(size => 1, name => "heap");
 say "$got $size ", $n->greet("you"), " / ", $also->greet("me"), " / ", $c->name;''')
+same('requirement-alone', "A file whose one annotation is on a requirement is erased for perl like any other (D388, D371).", CLASS + '''role Named {
+    method name returns Str;
+    method greet { return "hi from " . $self->name; }
+}
+class Rock {
+    method name { return "rock"; }
+}
+say Rock->new->name;''')
 same('untyped-receiver', 'A receiver with no type calls whatever its object has, as ever; and a file\'s typed variable read in a named sub is one (D384, D373).', SHAPES + '''my Shape $s = Square->new(w => 3);
 my $any = $s;
 say $any->side;
@@ -199,7 +209,8 @@ r('result', "A call's type is its method's (D383).", SHAPES + 'my Shape $s = Squ
 r('result-reader', "A typed scalar field's reader returns the field's type (D383).", SHAPES + 'my Shape $s = Square->new(w => 3);\nmy Bool $wide = $s->w;', '= $s->w', IS.format('$wide', 'Bool', 'a Num', BOOL_HINT))
 r('result-of-new', 'What new gives is of its class, and its methods have their types (D383).', SHAPES + 'my Str $n = "x";\nmy Bool $ok = Shape->new(w => 1)->name;', '= Shape', IS.format('$ok', 'Bool', 'a Str', BOOL_HINT))
 r('result-self', '$self is of its class to a call (D383).', CLASS + 'class C {\n    method name() returns Str { return "c"; }\n    method n() returns Int { return $self->name; }\n}', 'name; }', IS.format('what C->n returns', 'Int', 'a Str', STR_HINT))
-r('result-super', 'SUPER:: names one method (D383).', CLASS + 'class A { method m() returns Str { return "a"; } }\nclass B :isa(A) {\n    method m() returns Str { my Int $n = $self->SUPER::m; return "b"; }\n}', '= $self', IS.format('$n', 'Int', 'a Str', STR_HINT))
+r('result-super', 'SUPER:: names one method (D383).', CLASS + 'class A { method m() returns Str { return "a"; } }\nclass B :isa(A) {\n    method m() returns Int { my Int $n = $self->SUPER::m; return 1; }\n}', '= $self', IS.format('$n', 'Int', 'a Str', STR_HINT))
+r('result-lexical', 'A my method is one sub exactly (D383).', CLASS + 'class C {\n    my method half() returns Num { return 0.5; }\n    method go() { my Bool $ok = $self->&half; return 1; }\n}', '= $self', IS.format('$ok', 'Bool', 'a Num', BOOL_HINT))
 r('result-class-method', 'A class method called on a class\'s name names one sub (D383).', CLASS + 'class A { sub kind($class) returns Str { return "a"; } }\nmy Int $k = A->kind;', '= A', IS.format('$k', 'Int', 'a Str', STR_HINT))
 r('result-maybe', 'A Maybe[C] receiver is called as a C (D387).', SHAPES + 'my Maybe[Shape] $m = Shape->new(w => 1);\nmy Bool $ok = $m->name;', '= $m', IS.format('$ok', 'Bool', 'a Str', BOOL_HINT))
 r('result-requirement', "A requirement's return is a call's type through the role (D388).", CLASS + 'role Named { method name returns Str; }\nclass Rock :does(Named) { method name() returns Str { return "r"; } }\nmy Named $n = Rock->new;\nmy Int $k = $n->name;', '= $n', IS.format('$k', 'Int', 'a Str', STR_HINT))
@@ -249,6 +260,9 @@ for name, why, sig, got in [
 ]:
     r(f'kept-parameter-{name}', f"A typed parameter's place in an override with {why} (D385).", CLASS + A_TAKES + f'class C :isa(A) {{ method m{sig} }}', f'm{sig[:6]}', TAKES('class C', 'm', 'its own', got, "class A's m", 'an Int'))
 r('kept-parameter-second', 'Each typed position is held, a free one before it or not (D385).', CLASS + 'class A { method m($x, Num $y) { return $y; } }\nclass C :isa(A) { method m(Int $x, Int $y) { return $y; } }', 'm(Int', TAKES('class C', 'm', 'its own', 'takes an Int there', "class A's m", 'a Num', 2))
+r('kept-parameter-slurpy-before', 'A slurpy parameter before a typed place is across it (D385).', CLASS + 'class A { method m($x, Num $y) { return $y; } }\nclass C :isa(A) { method m(@rest) { return 1; } }', 'm(@rest)', TAKES('class C', 'm', 'its own', 'takes a slurpy parameter there', "class A's m", 'a Num', 2))
+r('kept-parameter-maybe', "A parameter's type is the declaration's, exactly: a Maybe of another type is another (D385).", CLASS + 'class A { method m(Maybe[Int] $x) { return 1; } }\nclass C :isa(A) { method m(Maybe[Str] $x) { return 1; } }', 'm(Maybe[Str]', TAKES('class C', 'm', 'its own', 'takes a Maybe[Str] there', "class A's m", 'a Maybe[Int]'))
+r('kept-parameter-reference', "And a reference to another container (D385, T968).", CLASS + 'class A { method m(ArrayRef[Int] $xs) { return 1; } }\nclass C :isa(A) { method m(ArrayRef[Num] $xs) { return 1; } }', 'm(ArrayRef[Num]', TAKES('class C', 'm', 'its own', 'takes an ArrayRef[Num] there', "class A's m", 'an ArrayRef[Int]'))
 r('kept-writer-parameter', "A typed field's writer takes the field's type, and so does a method over it (D385).", CLASS + 'class A { field Int $v :writer(set) = 0; }\nclass C :isa(A) { method set($x) { return $self; } }', 'set($x)', TAKES('class C', 'set', 'its own', 'gives it no type', "class A's set", 'an Int'))
 
 # --------------------------------------------------------------- FAULT

@@ -77,7 +77,7 @@ browser's Steps view.
 | 24 | Examples: those that don't wait built, the actors wait for 29 | begun |
 | 25a | Gradual types: scalars, parameters, returns and fields, checked and erased (D365 to D373) | built |
 | 25b | Gradual types: what is in a container (D374 to D382): 25b-i, named containers, and 25b-ii, references | built |
-| 25c | Gradual types: method calls, overrides, a requirement's return (D383 to D389) | begun |
+| 25c | Gradual types: method calls, overrides, a requirement's return (D383 to D390) | built |
 | 25d | Gradual types: narrowing by flow | outlined |
 | 26 | Gradual types: put to work | outlined |
 | 27 | Roles, what step 17 doesn't take | outlined |
@@ -2240,7 +2240,37 @@ that makes a container ends in the runtime's ordinary put; `sort`,
 order of typed places left a typed scalar pointing at a container with
 an element outside its type, under either answer to Q4.
 
-#### 25c: method calls, overrides, a sub's type (agreed 2026-12-04, D383 to D389; being built)
+#### 25c: method calls, overrides, a requirement's return (built 2026-12-04, D383 to D390)
+
+**As built**: as agreed, and D390 for what the decisions left. Nothing
+in the runtime. The parser reads `returns T` on a role's requirement,
+and `compose.ts` keeps a role's requirements beside the class it makes
+of the role. `types.ts` has what a method says of itself (`sigOf`: a
+method's `returns` and its parameters' types, a typed scalar field's
+reader and writer); D385's rule, each class as the resolver has it,
+its table of the methods it ends with, held to its parent's and its
+roles' (`keeps`); a method call's type from its receiver's (D383,
+D387), a method the type has not (D384), and the arguments and the
+pairs of `NAME->new` held where they are written (`held`, D386), a
+`[ ... ]` there given the place's stamp by 25b-ii's `expect`. The
+generator tests a call the checker typed where one value is wanted of
+it, under `CURLY_TYPE_CHECK_ALL` alone. The oracle's own reading of an
+annotation takes `returns T;`.
+
+Tests t/9600 to t/9610 (annotated programs perl referees through the
+erasure), t/9630 on (the refusals), t/9680 on (the faults), and t/9710
+on D385's table (D389): sixteen rows, who declares against who gives
+the class its method, each a program that keeps to the declaration,
+run the same as perl under the knob, and one that does not, refused;
+all from `briefs/step25c-tests.py`. Four more unit tests; 48 breakages
+(`briefs/step25c-mutations.py`). No golden test written before the
+step changed but one of 25b-ii's, whose fault 25c takes away; the
+census did not move.
+
+BUILD_REVIEW_25C
+
+A sub's own type, `CodeRef` with its insides, is not built (D389).
+
 
 **Answered** (Stevan, 2026-12-04, each question put to him in turn):
 (a) to all seven, as the review amended them, and "Build it now". Q1
