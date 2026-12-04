@@ -197,6 +197,12 @@ my Below $below = Below->new;
 my Int $v = $below->value;
 my ArrayRef[Int] $ints = $below->list;
 say $v + scalar(@$ints);''')
+same('value-like-a-key', "A value that is a field's name is a value: the pairs are counted from the first (D386).", CLASS + '''class P {
+    field Str $kind :param :reader;
+    field Int $n :param :reader;
+}
+my $p = P->new(kind => "n", n => 5);
+say $p->kind, " ", $p->n;''')
 
 # ------------------------------------------------------------- REFUSED
 IS = '{} is {}, and this is {}{} (D368)'

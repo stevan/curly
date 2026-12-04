@@ -390,13 +390,10 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         const fn = names.classes[c]!.table.get(name);
         return fn === undefined ? undefined : names.subs[fn - 1];
     };
-    // Every role a class or a role does itself, its roles' own among them.
-    const rolesOf = (c: number): number[] => {
-        const out = new Set<number>();
-        const add = (r: number): void => { if (r === c || out.has(r)) return; out.add(r); names.classes[r]!.does.forEach(add); };
-        names.classes[c]!.does.forEach(add);
-        return [...out];
-    };
+    // Every role a class or a role does itself, its roles' own among them
+    // (compose.ts names them all); a role's class does the role, which is
+    // no role above it.
+    const rolesOf = (c: number): number[] => names.classes[c]!.does.filter(r => r !== c);
     const requirementOf = (r: number, name: string): Sub | undefined => {
         for (const k of [r, ...rolesOf(r)]) {
             const found = names.classes[k]!.decl.requires?.find(q => q.name === name);

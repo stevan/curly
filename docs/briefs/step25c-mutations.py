@@ -46,7 +46,6 @@ MUTATIONS = [
     ("no class is held to anything", TYPES, "                if (mine !== undefined && mine !== decl) keeps(c, name, mine, decl);\n", ""),
     ("a class is not held to its parent", TYPES, "[...(info.parent >= 0 ? [info.parent] : []), ...rolesOf(c)];", "[...rolesOf(c)];"),
     ("a class is not held to its roles", TYPES, "[...(info.parent >= 0 ? [info.parent] : []), ...rolesOf(c)];", "[...(info.parent >= 0 ? [info.parent] : [])];"),
-    ("a class is not held to its roles' roles", TYPES, "if (r === c || out.has(r)) return; out.add(r); names.classes[r]!.does.forEach(add); };", "if (r === c || out.has(r)) return; out.add(r); };"),
     ("a requirement declares nothing", TYPES, "for (const [name, decl] of [...declared, ...(names.classes[u]!.decl.requires ?? []).map(q => [q.name, q] as const)]) {", "for (const [name, decl] of [...declared]) {"),
     ("a return must be the declared type exactly", TYPES, "else if (!sub(has.ret, says.ret)) refuse(", "else if (!same(has.ret, says.ret)) refuse("),
     ("a return may be wider than the declared type", TYPES, "else if (!sub(has.ret, says.ret)) refuse(", "else if (!sub(says.ret, has.ret)) refuse("),
