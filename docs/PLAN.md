@@ -78,7 +78,7 @@ browser's Steps view.
 | 25a | Gradual types: scalars, parameters, returns and fields, checked and erased (D365 to D373) | built |
 | 25b | Gradual types: what is in a container (D374 to D382): 25b-i, named containers, and 25b-ii, references | built |
 | 25c | Gradual types: method calls, overrides, a requirement's return (D383 to D390) | built |
-| 25d | Gradual types: narrowing by flow (D391 to D397) | begun |
+| 25d | Gradual types: narrowing by flow (D391 to D398) | built |
 | 26 | Gradual types: put to work | outlined |
 | 27 | Roles, what step 17 doesn't take | outlined |
 | 28 | The metaobject protocol | outlined |
@@ -2570,7 +2570,37 @@ field is of its type by the time a reader can run; `SUPER::`, `->&m`
 and `Class->new` are exact; a `:param`'s name is one in a chain, so
 `new`'s pairs keyed in the class named are right; Q5 and Q7.
 
-#### 25d: narrowing by flow (agreed 2026-12-04, D391 to D397; being built)
+#### 25d: narrowing by flow (built 2026-12-04, D391 to D398)
+
+**As built**: as agreed, and D398 for what the decisions left. Nothing
+in the runtime. `types.ts` threads through its reading of each
+function the variables a test has narrowed (`Ctx.narrow`): `factsOf`
+says from the tree what a test says of each variable when it is true
+and when it is false (D393); `walkBody` reads a block's statements in
+order, dropping a variable at the first statement that has a write of
+it (`writesIn`, a read of every node under the statement) and adding
+what a guard or a `//=` says for the statements after (D394, D395);
+`region` gives an arm of `?:` and the right side of `&&` and `||` what
+their test says, less what they write. A variable that anything but
+its own function's statements writes is in `foreign`, found by one
+reading of the program before the rest, and is never narrowed (D391).
+A narrowed read is put among 25c's proven tests of an expression, so
+the generator holds it where it stands under `CURLY_TYPE_CHECK_ALL`
+with nothing new. The typed loop over input is the type pass's
+`lineLoops` and one test in the generator's `while` (D396).
+
+Tests t/9800 to t/9809 (annotated programs perl referees through the
+erasure), t/9830 on (the refusals), t/9880 on (the faults), and t/9900
+on D397's table: 90 rows, each region against where a write stands,
+each test, each of D368's writes, every one a program whose read is
+narrowed, held to perl under the knob, or one whose read is not,
+refused; all from `briefs/step25d-tests.py`. Four more unit tests; 54
+breakages (`briefs/step25d-mutations.py`). No golden test written
+before the step changed, an annotated one among them: none that
+compiled is refused. The census did not move.
+
+BUILD_REVIEW_25D
+
 
 **Answered** (Stevan, 2026-12-04, each question put to him in turn):
 (a) to all six, as the review amended them, and "Build it now". Q1 is

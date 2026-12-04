@@ -490,4 +490,6 @@ makes blanks of. A program with none is as it was.
 | A class whose method does not keep to a declaration above it, a parent's or a role's: another return type, no `returns`, another parameter type | Cut: `class C: the method m, its own, returns Str, and class A's m returns Int` | 25c (D385, T964 to T966) |
 | `method name returns Str;`, what a role's requirement returns | In; a signature on a requirement, Cut (perl's syntax error) | 25c (D388) |
 | A sub's own type, `CodeRef` with its insides | Later | D389 |
-| A type narrowed by a test: an `Int` inside `if (defined $n)` | Later | 25d (D369, D372) |
+| A typed variable narrowed by a test: a `Maybe[T]` a `T` inside `if (defined $v)`, after `return unless defined $v;`, in an arm of `?:` and on the right of `&&`; by `isa` and `does` to what is under its type; `$v //= E;` of an `E` of the type | In, up to the first statement that writes the variable | 25d (D391 to D395) |
+| A variable a sub, a closure, a method or a default writes; a field; an element | Not narrowed: 25a's refusal, which says why of the first | 25d (D391, D392, T973) |
+| `while (my Str $line = <STDIN>)`, a typed loop over input | In: a `Str` in the body, tested there | 25d (D396) |

@@ -591,11 +591,11 @@ full when its step is, and its rows join the sections above then.
 - **Strings, the rest** (D120): 16a to 16d (D121 to D131, D254 to
   D258) are built, and their rows are in the sections above; `printf`
   to a handle came with step 21a (D218).
-- **Types, the rest** (D372): a sub's own type (D389) and narrowing
-  by flow (25d). 25a to 25c, types on scalars, parameters, returns,
-  fields, arrays and hashes, a reference's type with its insides,
-  `ArrayRef[Int]` (D377), and method calls and overrides (D383 to
-  D388), are built: nothing a program with no annotation notices but
+- **Types, the rest** (D372): a sub's own type (D389). 25a to 25d,
+  types on scalars, parameters, returns, fields, arrays and hashes, a
+  reference's type with its insides, `ArrayRef[Int]` (D377), method
+  calls and overrides (D383 to D388), and a type narrowed by a test
+  (D391 to D397), are built: nothing a program with no annotation notices but
   the two rows of section 3, and that every array and hash is two
   words longer (D374, D378), which no program can see.
 - **Numbers and time, 22d** (D200): `localtime`, `gmtime`, `sleep`,
@@ -666,7 +666,7 @@ D186, D170, D210, D220, D223, D282, D225, D226, D235, D237, D238, D241, D242,
 D324, D325, D326, D327, D328, D329, D332, D334, D335, D336, D337,
 D338, D339, D340, D342, D343, D367, D370, D371, D373, D375, D376,
 D378, D379, D380, D381, D382, D383, D384, D385, D386, D387, D388,
-D389, D390, D391, D392, D393, D394, D395, D396, D397.
+D389, D390, D391, D392, D393, D394, D395, D396, D397, D398.
 
 ## What this leaves out
 

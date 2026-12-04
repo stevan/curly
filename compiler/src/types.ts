@@ -522,13 +522,12 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         if ((e.kind === 'subst' && !e.copy) || (e.kind === 'trans' && e.table.mode === 'change')) return ids([behind(e.subject)]);
         return [];
     };
-    const isSub = (n: { kind: string }): boolean => n.kind === 'sub' || n.kind === 'anonsub' || n.kind === 'class';
-    // The writes of each variable under a node, in the function it stands
-    // in: the block of a `map`, a `grep` or a `sort` is part of it.
+    // The writes of each variable under a node, the block of a `map`, a
+    // `grep` or a `sort` among them, which runs where it stands. (And a
+    // sub's written there: a variable one writes is narrowed nowhere.)
     const writesIn = (n: unknown): Map<number, object[]> => {
         const out = new Map<number, object[]>();
         scan(n, node => {
-            if (isSub(node)) return false;
             for (const id of writtenBy(node)) out.set(id, [...(out.get(id) ?? []), node]);
             return true;
         });
@@ -547,7 +546,7 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
             for (const id of writtenBy(node)) if (names.owner[id] !== fn && !names.fieldOf.has(id)) foreign.add(id);
             return true;
         });
-        const readSub = (s: Sub): void => { read(s.params, -1); read(s.body, fnOf.get(s) ?? -1); };
+        const readSub = (s: Sub): void => read([s.params, s.body], fnOf.get(s) ?? -1);
         read(program.body, 0);
     }
     const narrowable = (id: number, ctx: Ctx): boolean => declared.has(id) && !foreign.has(id) && names.owner[id] === ctx.fn && !names.fieldOf.has(id);

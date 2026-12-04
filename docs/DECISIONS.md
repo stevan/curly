@@ -4086,6 +4086,42 @@ D368's writes and where it stands, each program refused or run the
 same as perl under the knob. No annotated program that compiles
 before the step is refused after it, held by compiling every one.
 
+**D398. 25d as built: what D391 to D397 left to the build.** *(The
+builder's choices, under Stevan's "Build it now", 2026-12-04; his to
+overturn. Each is the simpler of what the decisions allowed.)* (1)
+**What the left of `&&` or `||` says of a variable its right side
+writes is dropped**, where the whole is a test: found by the review of
+the proposal's own programs on the first build, which had kept `defined
+$m` through `!defined($m = undef)` because the one write in the test
+was a `defined` of an assignment. `defined($v = E)` speaks of `$v`
+only when it is the test's one write of it. (2) **A write is found by
+reading the tree as it is, every node of it**, a block of `map`, `grep`
+or `sort` among them: an assignment, `++` and `--`, a list assignment,
+`s///` and `tr`; `undef $v`, `chomp`, `chop` and `substr` of four are
+assignments to the parser already. Nothing is listed twice: 25a's
+tests and this read are of the same four nodes. (3) **A signature's
+default is the sub's own**: a sub's default writing the sub's own
+parameter runs before its first statement and ends no narrowing; one
+writing a variable of outside it is a sub's write (T973). (4) **`$v
+OP= E` reads `$v` narrowed** where it is, so `$n += 1` of a narrowed
+`Maybe[Int]` is an `Int` and its store proven. (5) **The typed loop
+over input** is `while (my T $v = <H>)` and `while (defined(my T $v =
+<H>))` with `T` no `Maybe`, as a statement and not as a modifier; the
+line is held to `T` as the body is entered, a fault there naming the
+loop's line, and that test is a real one, not a proven one. (6) **The
+refusal of a variable a sub writes** is 25a's with `; no test narrows
+$m, which a sub, a method or a default writes (D391): take it into a
+variable of this block's own`, wherever such a variable is refused as
+a `Maybe`, a test in sight or not. A field's says nothing more. (7)
+**Narrowing in a closure is not done even of a variable no sub
+writes**, D391 having it of the function that declares the variable;
+it would be sound, and is left for a program to ask. (8) Under the
+knob a narrowed read is tested where one value is wanted of it, which
+is where the generator works a variable out by itself. Rejected: a
+write found from 25a's own marks, in a first reading of the program
+that refuses nothing (two readings of every program, for what the
+tree says at once).
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

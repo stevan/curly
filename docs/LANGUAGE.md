@@ -4687,13 +4687,88 @@ is called on the class's name, `Shape->unit`; on a class method's
 first parameter or on `__CLASS__` it is found as the program runs,
 and is any value.
 
+### A test narrows a type
+
+    sub shout(Maybe[Str] $s) returns Str {
+        return "" unless defined $s;
+        return uc($s);                   # a Str here: the guard left otherwise
+    }
+
+Where a test has shown what a typed variable holds, the variable has
+the narrower type: a `Maybe[T]` is a `T` inside `if (defined $v) { }`,
+in the `else` of `if (!defined $v)`, in the statement before `if
+defined $v`, in an arm of `defined($v) ? ... : ...`, on the right of
+`defined($v) && ...`, in the body of `while (defined $v)`, and in the
+rest of a block after a guard, a statement that leaves when the test
+fails: `return ... unless defined $v;`, `die ... if !defined $v;`,
+`defined($v) or return ...;`, `next unless defined $v;`, or `if
+(!defined $v) { ...; return ...; }`.
+
+The tests are `defined`; `isa` and `does`, which narrow to a class or
+a role under the variable's own type, so that a method the type had
+not can be called:
+
+    sub describe(Shape $s) returns Str {
+        if ($s isa Square) { return "side " . $s->side; }
+        return "area " . $s->area;
+    }
+
+and the variable alone, for a `Maybe` of an object or a reference,
+which is true whenever it is defined (not for a `Maybe[Int]` or a
+`Maybe[Str]`: `0` and `""` are defined and false). They combine
+through `!`, `&&` and `||` as they read.
+
+**A narrowing lasts until the variable is written.** In a block, the
+statements before the first one that assigns the variable anywhere in
+it are narrowed; that statement and everything after it are not. The
+one exception is the right side of a plain assignment to the variable
+itself, so the usual loop works:
+
+    my Maybe[Int] $m = 1;
+    my Int $t = 0;
+    while (defined $m) {
+        $t += $m;
+        $m = $m < 3 ? $m + 1 : undef;    # $m + 1 is read with $m an Int
+    }
+
+A test that itself assigns the variable narrows nothing, but for
+`defined($v = E)`, the queue's loop: `while (defined(my Maybe[Int] $x
+= shift @q))`.
+
+**Only a variable the function itself writes is narrowed.** If a
+named sub, a closure, a method or a signature's default assigns the
+variable, a call between the test and the read could change it, so no
+test narrows it, and the refusal says so:
+
+    my Maybe[Int] $m = 3;
+    sub clear() { $m = undef; }
+    if (defined $m) { clear(); my Int $n = $m; }
+    # $n is Int, and this is a Maybe[Int] ... no test narrows $m,
+    # which a sub, a method or a default writes
+
+For the same reason a field is not narrowed, nor an element of an
+array or a hash: take it into a `my` of the block and test that. A
+narrowing does not reach into a sub written inside the region. A
+variable with no type is never narrowed, so a program with no
+annotation is as it was.
+
+`$v //= E;`, a statement of its own, narrows `$v` for the rest of the
+block when `E` is of the type: `$port //= 80;`. When `E` might be
+undef, a call of a sub with no `returns` or an element of a hash with
+no type, it does not; write `$v //= E // 0`.
+
+A typed loop over input is written as it reads. Perl tests the line
+for defined, so in the body it is a `Str`:
+
+    while (my Str $line = <STDIN>) {
+        chomp($line);
+        ...
+    }
+
 ### What is to come
 
-A type inside a type; a sub's own type, `CodeRef` with what it takes
-and gives; and a variable's type narrowed by a test, so that it is an
-`Int` inside `if (defined $n)`. Until the last, a typed loop over
-input reads into a `Maybe[Str]` and takes each line out of it with
-`//`.
+A type inside a type; and a sub's own type, `CodeRef` with what it
+takes and gives.
 
 ## Memory
 

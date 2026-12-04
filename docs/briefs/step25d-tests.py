@@ -194,6 +194,20 @@ for my $i (0 .. 2) {
     $t += $e;
 }
 say $t;''')
+same('leaving', 'The guards that leave by exit, by last, and written with and (D394).', '''sub fifth(Maybe[Int] $n) returns Int {
+    !defined($n) and return -1;
+    return $n + 2;
+}
+my Int $t = 0;
+for my Maybe[Int] $v (1, 2, undef, 4) {
+    last unless defined $v;
+    $t += $v;
+}
+say fifth(1), fifth(undef), " $t";
+my Maybe[Int] $code = 3;
+exit(3) unless defined $code;
+my Int $c = $code;
+say $c;''')
 
 # ------------------------------------------------------------- REFUSED
 r('truth-of-a-number', 'A defined number may be false: its truth says nothing of defined (D393).', 'my Maybe[Int] $m = 0;\nmy Int $n = $m ? $m : 7;', '= $m', NOT('$n', 'Int'))
@@ -225,6 +239,12 @@ r('into-a-sub', 'A narrowing does not go into a sub written in the region (D394)
 r('another-variable', 'A variable is its declaration: an inner my of the name was not tested (D391).', 'my Maybe[Int] $m = 3;\nif (defined $m) {\n    my Maybe[Int] $m;\n    my Int $n = $m;\n}', '= $m;', NOT('$n', 'Int'))
 r('isa-not-under', 'isa of a class that is not under the variable\'s type narrows nothing (D393).', CLASS + 'class Shape { }\nclass Square :isa(Shape) { method side() { return 1; } }\nclass Other { method side() { return 2; } }\nmy Shape $s = Square->new;\nif ($s isa Other) { say $s->side; }', 'side;', '->side: Shape has no method side, and this is a Shape by its type (D384); Square and Other have one: a variable with no type calls whatever its object has')
 r('isa-false-branch', 'isa false says nothing (D393).', CLASS + 'class Shape { }\nclass Square :isa(Shape) { method side() { return 1; } }\nmy Shape $s = Square->new;\nif (!($s isa Square)) { say "no"; } else { say $s->side; }\nunless ($s isa Square) { say $s->side; }', 'side; }', '->side: Shape has no method side, and this is a Shape by its type (D384); Square has one: a variable with no type calls whatever its object has', 2)
+TAKE = 'sub take(Int $x) { return 1; }\nsub pair($p, $q) { return 1; }\nsub pick() { return 3; }\nmy Maybe[Int] $m = 3;\nmy $z;\n'
+r('write-in-an-arm', 'An arm with a write of the variable anywhere in it is not narrowed (T971).', TAKE + 'my $r = defined($m) ? pair($m = undef, take($m)) : 0;', '$m)) : 0', NOT('the parameter $x of take', 'Int'))
+r('write-in-the-statement', 'A statement with a write of the variable is not narrowed, but the right side of $v = E (T972).', TAKE + 'if (defined $m) { $z = pair($m = undef, take($m)); }', '$m)); }', NOT('the parameter $x of take', 'Int'))
+r('write-then-test', 'A test with a write of the variable says nothing of it, defined of the assignment itself apart (D393).', TAKE + 'if (($m = pick()) && defined $m) { take($m); }', '$m); }', NOT('the parameter $x of take', 'Int'))
+r('in-a-closure-of-its-own', 'A variable is narrowed in the function that declares it, and a closure is another (D391).', 'my Maybe[Int] $m = 3;\nmy $f = sub { if (defined $m) { my Int $n = $m; return $n; } return 0; };', '= $m;', NOT('$n', 'Int'))
+r('field-written', 'A field a method writes is a field still: not narrowed, and not said to be a variable a sub writes (D392).', CLASS + 'class Node {\n    field Maybe[Int] $v :param = undef;\n    method clear() { $v = undef; return 1; }\n    method get() returns Int {\n        if (defined $v) { my Int $n = $v; return $n; }\n        return 0;\n    }\n}', '= $v;', NOT('$n', 'Int'))
 
 # --------------------------------------------------------------- FAULT
 f('line-loop', 'The line is held to the type as the body is entered (D396).', 'my Int $sum = 0;\nsay "before";\nwhile (my Int $n = <STDIN>) {\n    $sum += $n;\n}\nsay $sum;', 'before\n', 'while (my Int $n', 'type: $n is Int, and was given a Str', stdin='4\\n5\\n')

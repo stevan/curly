@@ -250,6 +250,17 @@ Four ideas do the cleaning, and `SURFACE.md` applies them:
   test but under `CURLY_TYPE_CHECK_ALL`. Nothing of it is in the
   runtime: each method still tests its own parameters and what it
   returns.
+- **A test narrows a variable's type in a region of the tree, and no
+  order inside an expression is reasoned about** (step 25d; D391 to
+  D398). The tree has no flow form (D6) and gains none. A typed scalar
+  is written only where the source names it (D368, D370), so the type
+  pass reads from the tree whether a region, a block, an arm, the rest
+  of a block after a guard, has a write of the variable in it; a
+  variable that anything but its own function's statements writes is
+  never narrowed, so that no call ends a narrowing. In a block a
+  narrowing ends at the first statement with a write anywhere in it;
+  an expression with one is not narrowed at all. A narrowed read is
+  proven, and under `CURLY_TYPE_CHECK_ALL` tested where it stands.
 - **A sub's reference** (step 14; D161) is a reference too, CODE: a
   block of the collector's whose first item is the sub's C function
   and the rest what it captured, each the variable itself, a scalar's
@@ -466,5 +477,5 @@ step, roughly in the order it will matter:
     the metaobject protocol's API (D183, step 28); the shape of concurrency, and D13 revisited with it
     (step 29).
 14. **The extension of a file that carries type annotations**:
-    decided, `.pl` (D371). What is still open of the types is what
-    25d will propose (D372), and a sub's own type (D389).
+    decided, `.pl` (D371). What is still open of the types is a
+    sub's own type (D389), and step 26.

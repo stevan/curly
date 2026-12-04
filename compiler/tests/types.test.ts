@@ -186,3 +186,37 @@ test('arguments and the pairs of new are held where they are written, and a [ ..
     refused(bag + 'my Bag $b1 = Bag->new(items => 5);', /^the field \$items of Bag is ArrayRef\[Int\], and this is an Int/);
     refused(bag + 'my Bag $b1 = Bag->new(items => []);\n$b1->add("x");', /^the parameter \$xs of Bag->add is ArrayRef\[Int\], and this is a Str/);
 });
+
+// Step 25d (D391 to D397).
+test('a read a test guards is narrowed and proven, and held where it stands under the knob (D393, D394, D397)', () => {
+    const reads = (src: string) => [...typed(V + src).calls.values()].map(t => [t.what, t.shown, t.proven]);
+    assert.deepEqual(reads('my Maybe[Int] $m = 3;\nif (defined $m) { my Int $n = $m; }'), [['$m', 'Int', true]]);
+    assert.deepEqual(reads('my Maybe[Int] $m = 3;\nmy Int $n = defined($m) ? $m : 0;\nmy $r = defined($m) && $m > 1;'), [['$m', 'Int', true], ['$m', 'Int', true]]);
+    assert.deepEqual(reads('sub f(Maybe[Int] $m) returns Int { return 0 unless defined $m; return $m; }'), [['$m', 'Int', true]]);
+    // Not narrowed: after a write, in another variable's test, in a closure.
+    assert.deepEqual(reads('my Maybe[Int] $m = 3;\nmy Maybe[Int] $k;\nif (defined $m) { $m = undef; my $x = $m; my $y = $k; my $f = sub { return $m; }; }'), []);
+    refused(V + 'my Maybe[Int] $m = 3;\nif (defined $m) { $m = undef; my Int $n = $m; }', /^\$n is Int, and this is a Maybe\[Int\]/);
+    refused(V + 'my Maybe[Int] $m = 3;\nif (defined $m && !defined($m = undef)) { my Int $n = $m; }', /^\$n is Int, and this is a Maybe\[Int\]/);
+});
+
+test('the right side of $v = E and of $v OP= E is read narrowed, and OP= reads $v so (D394, T972)', () => {
+    const stores = (src: string) => [...typed(V + src).after.values()].flat().map(x => [x.test.what, x.test.shown, x.test.proven]);
+    // `$m += 1` of a narrowed Maybe[Int] is an Int plus an Int: proven.
+    assert.deepEqual(stores('sub f(Maybe[Int] $m) { if (defined $m) { $m += 1; } return 1; }'), [['$m', 'Maybe[Int]', true]]);
+    assert.deepEqual(stores('sub f(Maybe[Int] $m) { $m += 1; return 1; }'), [['$m', 'Maybe[Int]', false]]);
+    typed(V + 'sub bump(Int $x) returns Int { return $x + 1; }\nsub f(Maybe[Int] $m) { if (defined $m) { $m = bump($m); } return 1; }');
+});
+
+test('a variable a sub writes is narrowed by no test, and the refusal says so (D391, T973)', () => {
+    refused(V + 'my Maybe[Int] $m = 3;\nsub clear() { $m = undef; }\nif (defined $m) { my Int $n = $m; }', /^\$n is Int, and this is a Maybe\[Int\].*no test narrows \$m, which a sub, a method or a default writes \(D391\)/);
+    refused(V + 'my Maybe[Int] $m = 3;\nsub f($p = ($m = undef)) { return 1; }\nif (defined $m) { my Int $n = $m; }', /no test narrows \$m/);
+    typed(V + 'my Maybe[Int] $m = 3;\nsub show() { return $m // 0; }\nif (defined $m) { my Int $n = $m; }');
+});
+
+test('$v //= E narrows when E is of the type, and a typed loop over input is the loop it reads as (D395, D396)', () => {
+    typed(V + 'sub f(Maybe[Int] $p) returns Int { $p //= 80; return $p; }');
+    refused(V + 'sub g() { return undef; }\nsub f(Maybe[Int] $p) returns Int { $p //= g(); return $p; }', /^what f returns is Int, and this is a Maybe\[Int\]/);
+    const t = typed(V + 'while (my Str $line = <STDIN>) { my Str $kept = $line; }');
+    assert.deepEqual([...t.decls.values()].map(d => [d.what, d.shown, d.proven]), [['$line', 'Str', false]]);
+    assert.deepEqual([...t.after.values()].flat().map(x => x.test.what), ['$kept']);
+});
