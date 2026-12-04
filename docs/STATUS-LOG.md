@@ -1086,6 +1086,9 @@ the added tests turn the collector's stress knob off: with a
 collection at every allocation, the collections the step asks for
 never close anything.
 
+The whole suite, 4,423 golden tests: 0 failed under gcc, under clang,
+and under clang's sanitizers twice.
+
 The census: 1,734 SAME (from 1,727), 200 LOUD, 190 REFUSED, 4
 UNJUDGED, no WRONG. The probes that gained are `sleep`'s and
 `localtime`'s.
