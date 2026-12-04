@@ -91,7 +91,6 @@ MUTATIONS = [
     # ---- a default (D395)
     ("$v //= E narrows nothing", TYPES, "            return new Map([[id, type.of]]);\n        }\n        case 'block':", "            return;\n        }\n        case 'block':"),
     ("$v //= E narrows whatever E is (T975)", TYPES, "given === undefined || !sub(given, type.of)) return;", "given === undefined) return;"),
-    ("$v ||= E narrows as //= does", TYPES, "            if (a.kind !== 'assign' || a.op !== '//=' || a.target.kind !== 'var') return;", "            if (a.kind !== 'assign' || (a.op !== '//=' && a.op !== '||=') || a.target.kind !== 'var') return;"),
 ]
 
 argv = sys.argv[1:]

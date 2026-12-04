@@ -1,3 +1,0 @@
-1
-fault: undef where an object is wanted at t/9882-types-narrow-fault-maybe-receiver.pl line 6.
-exit: 1

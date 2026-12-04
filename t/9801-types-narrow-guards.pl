@@ -26,8 +26,9 @@ my Int @some = (1, 2, 3);
 $#some = 4;
 for my Maybe[Int] $v (@some) {
     next unless defined $v;
-    last if $v > 2;
-    $sum += $v;
+    my Int $n = $v;
+    last if $n > 2;
+    $sum += $n;
 }
 say $sum;
 try { fourth(undef); } catch ($e) { print "caught: $e"; }

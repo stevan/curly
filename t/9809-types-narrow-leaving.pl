@@ -7,7 +7,8 @@ sub fifth(Maybe[Int] $n) returns Int {
 my Int $t = 0;
 for my Maybe[Int] $v (1, 2, undef, 4) {
     last unless defined $v;
-    $t += $v;
+    my Int $n = $v;
+    $t += $n;
 }
 say fifth(1), fifth(undef), " $t";
 my Maybe[Int] $code = 3;

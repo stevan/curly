@@ -73,8 +73,9 @@ my Int @some = (1, 2, 3);
 $#some = 4;
 for my Maybe[Int] $v (@some) {
     next unless defined $v;
-    last if $v > 2;
-    $sum += $v;
+    my Int $n = $v;
+    last if $n > 2;
+    $sum += $n;
 }
 say $sum;
 try { fourth(undef); } catch ($e) { print "caught: $e"; }''')
@@ -201,7 +202,8 @@ same('leaving', 'The guards that leave by exit, by last, and written with and (D
 my Int $t = 0;
 for my Maybe[Int] $v (1, 2, undef, 4) {
     last unless defined $v;
-    $t += $v;
+    my Int $n = $v;
+    $t += $n;
 }
 say fifth(1), fifth(undef), " $t";
 my Maybe[Int] $code = 3;
@@ -245,10 +247,14 @@ r('write-in-the-statement', 'A statement with a write of the variable is not nar
 r('write-then-test', 'A test with a write of the variable says nothing of it, defined of the assignment itself apart (D393).', TAKE + 'if (($m = pick()) && defined $m) { take($m); }', '$m); }', NOT('the parameter $x of take', 'Int'))
 r('in-a-closure-of-its-own', 'A variable is narrowed in the function that declares it, and a closure is another (D391).', 'my Maybe[Int] $m = 3;\nmy $f = sub { if (defined $m) { my Int $n = $m; return $n; } return 0; };', '= $m;', NOT('$n', 'Int'))
 r('field-written', 'A field a method writes is a field still: not narrowed, and not said to be a variable a sub writes (D392).', CLASS + 'class Node {\n    field Maybe[Int] $v :param = undef;\n    method clear() { $v = undef; return 1; }\n    method get() returns Int {\n        if (defined $v) { my Int $n = $v; return $n; }\n        return 0;\n    }\n}', '= $v;', NOT('$n', 'Int'))
+r('and-false-says-nothing', 'A && B false says nothing, of what A says when false neither (D393).', 'my Maybe[Int] $m = 3;\nmy $c = 0;\nif (!(!defined($m) && $c)) { my Int $n = $m; }', '= $m;', NOT('$n', 'Int'))
+r('guard-first-arm-leaves', 'An if with more arms than one is no guard, whichever of them leaves (T974).', 'sub go(Maybe[Int] $m, $c) {\n    if ($c) { return "c"; } elsif (!defined $m) { say "x"; }\n    my Int $n = $m;\n    return "end";\n}', '= $m;', NOT('$n', 'Int'))
+r('or-assign', 'Only //= is a default that narrows (D395).', 'my Maybe[Int] $m;\n$m ||= 5;\nmy Int $n = $m;', '= $m;', NOT('$n', 'Int'))
 
 # --------------------------------------------------------------- FAULT
 f('line-loop', 'The line is held to the type as the body is entered (D396).', 'my Int $sum = 0;\nsay "before";\nwhile (my Int $n = <STDIN>) {\n    $sum += $n;\n}\nsay $sum;', 'before\n', 'while (my Int $n', 'type: $n is Int, and was given a Str', stdin='4\\n5\\n')
 f('loop-of-a-shift', 'Only a read of a line is the loop of D396: a shift is stored and tested as any read of an element is (D376).', 'my Int @q = (1, 2);\nwhile (my Int $x = shift @q) {\n    say $x;\n}\nsay "after";', '1\n2\n', 'while (my Int $x', 'type: $x is Int, and was given undef')
+f('loop-of-a-defined-shift', 'Nor is defined of a shift a read of a line: the store that ends the loop is tested (D396, D376).', 'my Int @q = (0, 2);\nwhile (defined(my Int $x = shift @q)) {\n    say $x;\n}\nsay "after";', '0\n2\n', 'while (defined(my Int $x', 'type: $x is Int, and was given undef')
 f('maybe-receiver', 'A Maybe[C] receiver nothing tested is still the fault it was (D387).', CLASS + 'class Node { method v() returns Int { return 1; } }\nsub get(Maybe[Node] $n) returns Int { return $n->v; }\nsay get(Node->new);\nsay get(undef);', '1\n', 'return $n->v', 'undef where an object is wanted')
 
 # ------------------------------------------------- D397's table
