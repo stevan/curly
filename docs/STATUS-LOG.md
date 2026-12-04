@@ -991,3 +991,63 @@ place to a call through the class above; no type says "the class I
 was called on"; a role's field is named of the class at `new` and of
 the role at its writer; the step's Size was not held to the
 workbench's `MODELS.md`, which the session could not read.
+
+## Step 25d: narrowing by a test (2026-12-04)
+
+Proposed, reviewed adversarially (`briefs/step25d-review/`, T970 to
+T975), answered by Stevan, (a) to all six as the review amended them,
+D391 to D397, and built the same day; D398 for what the decisions
+left. The review of the proposal moved no recommendation and rewrote
+every rule: the first text reasoned about what runs before what inside
+a test or an expression, five holes of one kind, and the text agreed
+reasons about none. A test, an arm or a statement has a write of the
+variable somewhere in it or has none.
+
+A typed scalar variable has a narrower type where a test has shown
+what it holds: in the block or the arm the test guards, in the
+statement before a modifier, on the right of `&&` and `||`, and in the
+rest of a block after a guard, up to the first statement that writes
+it. The tests are `defined`, `isa` and `does` to what is under the
+variable's type, the truth of a `Maybe` of an object or a reference,
+and those through `!`, `&&` and `||`. A variable anything but its own
+function's statements writes is never narrowed, nor a field, nor an
+element. `$v //= E;` narrows when `E` is of the type. `while (my Str
+$line = <STDIN>)` is the loop it reads as. All of it in the type pass,
+with one test in the generator's `while`; nothing in the runtime.
+
+142 golden tests from `briefs/step25d-tests.py`: 10 annotated
+programs (t/9800 on), 38 refusals (t/9830 on), 4 faults (t/9880
+on), and D397's own table (t/9900 on), 90 rows, 37 programs whose read
+is narrowed, held to perl under the knob, and 53 whose read is not,
+refused. 4 unit tests. 53 breakages, all caught: six were not at
+first, each wanting a test (two of the annotated programs read their
+narrowed variable only in arithmetic, where no narrowing is needed),
+and one row was dropped as no breakage at all, its rule guarded twice.
+
+The first build had a hole, which the review of the proposal's own
+programs found within the hour of its being built: `if (defined $m &&
+!defined($m = undef))` narrowed `$m`, the one write in the test being
+a `defined` of an assignment, which D393 lets through. What the left
+of `&&` says of a variable its right side writes is dropped (D398.1,
+t/9837).
+
+The review of the build (`briefs/step25d/build-review/`): no hole.
+About 15,000 programs drawn at random, none `internal:` and none
+differing from perl; every program of the tree through the compiler
+before and after, none that compiled refused. Two gaps in what a
+reader is told: a field's refusal now says a field is narrowed by no
+test; and `defined $m or exit 3;`, which D394 has as a guard, the
+parser refuses as it always did (D398.9, put to Stevan).
+
+The whole suite, 4,261 golden tests, under gcc: 0 failed. Under clang
+and clang's sanitizers twice, 4,257: 0 failed, on the tree before the
+last mend, which is one refusal's words and four tests. The census did
+not move.
+
+Not done, and said: `exit` after `or` and `and`; a variable captured
+and tested in a closure, which would be sound to narrow (D398.7); the
+knob's test of a narrowed read that is an item of a list (D398.8);
+narrowing by the truth of a number or a string, in its true branch,
+which would be sound and which D393 leaves out for what `if ($count)`
+is taken to mean; a sub's own type (D389); the step's Size was not
+held to the workbench's `MODELS.md`, which the session could not read.

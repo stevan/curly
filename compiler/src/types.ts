@@ -278,10 +278,14 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
     // (T958).
     const reaches = (e: Expr, s: Type, t: Type, what: string, at: Pos): boolean => {
         if (direct(e) && s.k === 'maybe' && !sub(s, t)) { judge(s.of, t, what, at); return false; }
-        // (A variable a sub writes is narrowed by no test, D391: say so.)
+        // (A field, and a variable a sub writes, are narrowed by no test,
+        // D391, D392: say so, a test in sight or not.)
         const v = behind(e);
         const id = v.kind === 'var' ? names.of.get(v) : undefined;
-        return judge(s, t, what, at, id !== undefined && foreign.has(id) && s.k === 'maybe' ? `; no test narrows ${sigil(id)}, which a sub, a method or a default writes (D391): take it into a variable of this block's own` : '');
+        const why = id === undefined || s.k !== 'maybe' ? ''
+            : names.fieldOf.has(id) ? `; no test narrows a field, which any method may write (D392): take it into a my of this block and test that`
+            : foreign.has(id) ? `; no test narrows ${sigil(id)}, which a sub, a method or a default writes (D391): take it into a variable of this block's own` : '';
+        return judge(s, t, what, at, why);
     };
     // A plain value written into a typed container where it cannot go
     // (D379): refused, for the programmer; the runtime tests every store.
@@ -543,7 +547,7 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
             if (node.kind === 'sub') { readSub(node as Sub); return false; }
             if (node.kind === 'anonsub') { readSub((node as Expr & { kind: 'anonsub' }).sub); return false; }
             if (node.kind === 'class') { read({ ...node, kind: undefined }, -1); return false; }
-            for (const id of writtenBy(node)) if (names.owner[id] !== fn && !names.fieldOf.has(id)) foreign.add(id);
+            for (const id of writtenBy(node)) if (names.owner[id] !== fn) foreign.add(id);
             return true;
         });
         const readSub = (s: Sub): void => read([s.params, s.body], fnOf.get(s) ?? -1);

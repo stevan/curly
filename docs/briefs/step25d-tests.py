@@ -26,6 +26,7 @@ def f(name, why, body, printed, at, message, nth=1, stdin=None):
 
 MAYBE = '{} is {}, and this is a Maybe[{}]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives {}{} (D368)'
 FOREIGN = '; no test narrows {}, which a sub, a method or a default writes (D391): take it into a variable of this block\'s own'
+FIELD = '; no test narrows a field, which any method may write (D392): take it into a my of this block and test that'
 def NOT(what, t, more=''): return MAYBE.format(what, t, t, t, more)
 
 # ---------------------------------------------------------------- SAME
@@ -236,7 +237,7 @@ r('written-by-a-closure', 'Nor one a closure writes (D391).', 'my Maybe[Int] $m 
 r('written-by-a-default', "Nor one a signature's default writes (T973).", 'my Maybe[Int] $m = 3;\nsub f($p = ($m = undef)) { return 1; }\nif (defined $m) { f(); my Int $n = $m; }', '= $m;', NOT('$n', 'Int', FOREIGN.format('$m')))
 r('written-by-a-method', 'Nor one a method writes (T973).', CLASS + 'my Maybe[Int] $m = 3;\nclass K { method clear() { $m = undef; return 1; } }\nif (defined $m) { K->new->clear; my Int $n = $m; }', '= $m;', NOT('$n', 'Int', FOREIGN.format('$m')))
 r('written-by-an-adjust', 'Nor one an ADJUST writes (T973).', CLASS + 'my Maybe[Int] $m = 3;\nclass K { ADJUST { $m = undef; } }\nif (defined $m) { K->new; my Int $n = $m; }', '= $m;', NOT('$n', 'Int', FOREIGN.format('$m')))
-r('field', 'A field is not narrowed: any method may write it (D392).', CLASS + 'class Node {\n    field Maybe[Int] $v :param = undef;\n    method get() returns Int {\n        if (defined $v) { my Int $n = $v; return $n; }\n        return 0;\n    }\n}', '= $v;', NOT('$n', 'Int'))
+r('field', 'A field is not narrowed: any method may write it (D392).', CLASS + 'class Node {\n    field Maybe[Int] $v :param = undef;\n    method get() returns Int {\n        if (defined $v) { my Int $n = $v; return $n; }\n        return 0;\n    }\n}', '= $v;', NOT('$n', 'Int', FIELD))
 r('into-a-sub', 'A narrowing does not go into a sub written in the region (D394).', 'my Maybe[Int] $m = 3;\nif (defined $m) {\n    my $f = sub { my Int $n = $m; return $n; };\n}', '= $m;', NOT('$n', 'Int'))
 r('another-variable', 'A variable is its declaration: an inner my of the name was not tested (D391).', 'my Maybe[Int] $m = 3;\nif (defined $m) {\n    my Maybe[Int] $m;\n    my Int $n = $m;\n}', '= $m;', NOT('$n', 'Int'))
 r('isa-not-under', 'isa of a class that is not under the variable\'s type narrows nothing (D393).', CLASS + 'class Shape { }\nclass Square :isa(Shape) { method side() { return 1; } }\nclass Other { method side() { return 2; } }\nmy Shape $s = Square->new;\nif ($s isa Other) { say $s->side; }', 'side;', '->side: Shape has no method side, and this is a Shape by its type (D384); Square and Other have one: a variable with no type calls whatever its object has')
@@ -246,7 +247,8 @@ r('write-in-an-arm', 'An arm with a write of the variable anywhere in it is not 
 r('write-in-the-statement', 'A statement with a write of the variable is not narrowed, but the right side of $v = E (T972).', TAKE + 'if (defined $m) { $z = pair($m = undef, take($m)); }', '$m)); }', NOT('the parameter $x of take', 'Int'))
 r('write-then-test', 'A test with a write of the variable says nothing of it, defined of the assignment itself apart (D393).', TAKE + 'if (($m = pick()) && defined $m) { take($m); }', '$m); }', NOT('the parameter $x of take', 'Int'))
 r('in-a-closure-of-its-own', 'A variable is narrowed in the function that declares it, and a closure is another (D391).', 'my Maybe[Int] $m = 3;\nmy $f = sub { if (defined $m) { my Int $n = $m; return $n; } return 0; };', '= $m;', NOT('$n', 'Int'))
-r('field-written', 'A field a method writes is a field still: not narrowed, and not said to be a variable a sub writes (D392).', CLASS + 'class Node {\n    field Maybe[Int] $v :param = undef;\n    method clear() { $v = undef; return 1; }\n    method get() returns Int {\n        if (defined $v) { my Int $n = $v; return $n; }\n        return 0;\n    }\n}', '= $v;', NOT('$n', 'Int'))
+r('field-written', 'A field a method writes is a field still, and its refusal a field\'s (D392).', CLASS + 'class Node {\n    field Maybe[Int] $v :param = undef;\n    method clear() { $v = undef; return 1; }\n    method get() returns Int {\n        if (defined $v) { my Int $n = $v; return $n; }\n        return 0;\n    }\n}', '= $v;', NOT('$n', 'Int', FIELD))
+r('field-guarded', 'A field after a guard of it: the refusal says what a field is (D392).', CLASS + 'class Node {\n    field Maybe[Int] $next :param = undef;\n    method get() returns Int {\n        return 0 unless defined $next;\n        return $next;\n    }\n}', '$next;\n    }', NOT('what Node->get returns', 'Int', FIELD))
 r('and-false-says-nothing', 'A && B false says nothing, of what A says when false neither (D393).', 'my Maybe[Int] $m = 3;\nmy $c = 0;\nif (!(!defined($m) && $c)) { my Int $n = $m; }', '= $m;', NOT('$n', 'Int'))
 r('guard-first-arm-leaves', 'An if with more arms than one is no guard, whichever of them leaves (T974).', 'sub go(Maybe[Int] $m, $c) {\n    if ($c) { return "c"; } elsif (!defined $m) { say "x"; }\n    my Int $n = $m;\n    return "end";\n}', '= $m;', NOT('$n', 'Int'))
 r('or-assign', 'Only //= is a default that narrows (D395).', 'my Maybe[Int] $m;\n$m ||= 5;\nmy Int $n = $m;', '= $m;', NOT('$n', 'Int'))

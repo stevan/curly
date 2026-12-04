@@ -2599,7 +2599,28 @@ breakages (`briefs/step25d-mutations.py`). No golden test written
 before the step changed, an annotated one among them: none that
 compiled is refused. The census did not move.
 
-BUILD_REVIEW_25D
+**The review of the build** (`briefs/step25d/build-review/`): no hole.
+No wrong output, no `internal:` under the knob, and no program that
+compiled before the step is refused after it (all 4,139 of the tree's
+through the compiler before and after: 2,113 the same C, 2,023 the
+same refusal, 3 annotated ones other C that prints the same). About
+15,000 programs drawn at random, a test by a region by a write by
+where the read stands, each that compiles run twelve ways under the
+knob; every guard and nineteen look-alikes, of which only the guards
+compile; fifteen kinds of writer that are not the function's own
+statements, all refused; and its generators seen to go red on copies
+with a rule taken out, eleven of twelve (the twelfth, the last filter
+of `factsOf`, is belt and braces over D398.1). Two gaps in what a
+reader is told, neither in what a program does. A field tested and
+then read was refused in 25a's words with nothing of why: its refusal
+now says a field is narrowed by no test and what to write (D398.6).
+And D394 has `exit` among what a guard leaves by, where `defined $m or
+exit 3;` is refused by the parser, as it was before the step: left,
+said in D398.9, and put to Stevan. Noted and left: under the knob a
+narrowed read that is an item of a list has no test of its own
+(D398.8); `defined $m || die ...;` is refused as a statement that only
+has a value, an older refusal; a variable captured and tested in a
+closure is refused with no word of why (D398.7).
 
 
 **Answered** (Stevan, 2026-12-04, each question put to him in turn):

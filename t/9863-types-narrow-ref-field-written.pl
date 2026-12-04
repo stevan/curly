@@ -1,5 +1,5 @@
 # kind: refused
-# A field a method writes is a field still: not narrowed, and not said to be a variable a sub writes (D392).
+# A field a method writes is a field still, and its refusal a field's (D392).
 use v5.42;
 use experimental "class";
 class Node {

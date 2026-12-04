@@ -4112,12 +4112,21 @@ loop's line, and that test is a real one, not a proven one. (6) **The
 refusal of a variable a sub writes** is 25a's with `; no test narrows
 $m, which a sub, a method or a default writes (D391): take it into a
 variable of this block's own`, wherever such a variable is refused as
-a `Maybe`, a test in sight or not. A field's says nothing more. (7)
+a `Maybe`, a test in sight or not; a field's has `; no test narrows a
+field, which any method may write (D392): take it into a my of this
+block and test that`, which the review of the build asked for. (7)
 **Narrowing in a closure is not done even of a variable no sub
 writes**, D391 having it of the function that declares the variable;
 it would be sound, and is left for a program to ask. (8) Under the
 knob a narrowed read is tested where one value is wanted of it, which
-is where the generator works a variable out by itself. Rejected: a
+is where the generator works a variable out by itself; a read that
+is an item of a list has no test of its own. (9) **`T or exit;` and `T
+and exit;` are not to be written**: D394 has `exit` among what a guard
+may leave by, and the parser refuses `or exit`, as it did before the
+step and of a program with no annotation, in words about an
+assignment that is not there. `exit ... unless T;` is the guard.
+Taking `exit` after `or` is a change to the parser, a construct moved
+in, and is put to Stevan, not made here. Rejected: a
 write found from 25a's own marks, in a first reading of the program
 that refuses nothing (two readings of every program, for what the
 tree says at once).

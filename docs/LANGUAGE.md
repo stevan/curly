@@ -4714,9 +4714,10 @@ not can be called:
     }
 
 and the variable alone, for a `Maybe` of an object or a reference,
-which is true whenever it is defined (not for a `Maybe[Int]` or a
-`Maybe[Str]`: `0` and `""` are defined and false). They combine
-through `!`, `&&` and `||` as they read.
+which is true whenever it is defined. Not for a `Maybe[Int]` or a
+`Maybe[Str]`: `if ($count)` is a test of the number, and one that
+takes `0` for missing; say `defined`. They combine through `!`, `&&`
+and `||` as they read.
 
 **A narrowing lasts until the variable is written.** In a block, the
 statements before the first one that assigns the variable anywhere in
@@ -4747,7 +4748,8 @@ test narrows it, and the refusal says so:
     # which a sub, a method or a default writes
 
 For the same reason a field is not narrowed, nor an element of an
-array or a hash: take it into a `my` of the block and test that. A
+array or a hash: take it into a `my` of the block and test that
+(`my $n = $next; return 0 unless defined $n;`). A
 narrowing does not reach into a sub written inside the region. A
 variable with no type is never narrowed, so a program with no
 annotation is as it was.

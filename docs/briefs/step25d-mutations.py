@@ -36,8 +36,8 @@ MUTATIONS = [
     ("a variable a sub writes is narrowed", TYPES, "declared.has(id) && !foreign.has(id) && names.owner[id] === ctx.fn", "declared.has(id) && names.owner[id] === ctx.fn"),
     ("a variable is narrowed in a closure of the function that declares it", TYPES, "declared.has(id) && !foreign.has(id) && names.owner[id] === ctx.fn", "declared.has(id) && !foreign.has(id)"),
     ("a field is narrowed", TYPES, " && names.owner[id] === ctx.fn && !names.fieldOf.has(id);", " && (names.owner[id] === ctx.fn || names.fieldOf.has(id));"),
-    ("a field a method writes is called a variable a sub writes", TYPES, "if (names.owner[id] !== fn && !names.fieldOf.has(id)) foreign.add(id);", "if (names.owner[id] !== fn) foreign.add(id);"),
-    ("the refusal does not say that a sub writes the variable", TYPES, "id !== undefined && foreign.has(id) && s.k === 'maybe' ? `; no test narrows", "false ? `; no test narrows"),
+    ("a field's refusal does not say what a field is", TYPES, "            : names.fieldOf.has(id) ? `; no test narrows a field, which any method may write (D392): take it into a my of this block and test that`\n", ""),
+    ("the refusal does not say that a sub writes the variable", TYPES, "            : foreign.has(id) ? `; no test narrows ${sigil(id)}, which", "            : false ? `; no test narrows ${sigil(id)}, which"),
     # ---- the writes (D368, D391)
     ("++ is no write", TYPES, "        if (e.kind === 'assign' || e.kind === 'step') return ids([e.target]);", "        if (e.kind === 'assign') return ids([e.target]);"),
     ("an assignment is no write", TYPES, "        if (e.kind === 'assign' || e.kind === 'step') return ids([e.target]);", "        if (e.kind === 'step') return ids([e.target]);"),
