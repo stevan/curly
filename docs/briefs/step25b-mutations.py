@@ -79,6 +79,8 @@ MUTATIONS = [
     ('an array forgets its type', PARSE, "            if (v.kind === 'array') return { kind: 'myarray', name: v.name, pos: t.pos, ...(type ? { type } : {}) };", "            if (v.kind === 'array') return { kind: 'myarray', name: v.name, pos: t.pos };"),
     ('a hash forgets its type', PARSE, "            if (v.kind === 'hash') return { kind: 'myarray', name: v.name, hash: true, pos: t.pos, ...(type ? { type } : {}) };", "            if (v.kind === 'hash') return { kind: 'myarray', name: v.name, hash: true, pos: t.pos };"),
     ('an array in a list forgets its type', PARSE, "else if (d.kind === 'array') items.push({ kind: 'myarray', name: d.name, pos: d.pos, ...(itemType ? { type: itemType } : {}) });", "else if (d.kind === 'array') items.push({ kind: 'myarray', name: d.name, pos: d.pos });"),
+    ('a type before a slurpy array with no name', PARSE, "                if (type !== undefined && v.name === '') refuse(`the type ${type.name} before a parameter with no name: a type is of a variable`, type.pos);\n                params.push(v.name === '' ? { slurpy: true, pos: v.pos }", "                params.push(v.name === '' ? { slurpy: true, pos: v.pos }"),
+    ('a type before a slurpy hash with no name', PARSE, "                if (type !== undefined && v.name === '') refuse(`the type ${type.name} before a parameter with no name: a type is of a variable`, type.pos);\n                params.push(v.name === '' ? { slurpy: true, hash: true, pos: v.pos }", "                params.push(v.name === '' ? { slurpy: true, hash: true, pos: v.pos }"),
     ("a loop's variable may be an array", PARSE, "if (scalarOnly ? v.kind !== 'var' :", "if (false ? v.kind !== 'var' :"),
 ]
 

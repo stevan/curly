@@ -50,8 +50,6 @@ MUTATIONS = [
     ('a package may be named for a type (T946)', PARSE, "            if (TYPE_NAMES.has(named.text)) refuse(", "            if (false) refuse("),
     ('a type may be over lines (T944)', PARSE, "if (open.pos.line !== name.pos.line || close.pos.line !== name.pos.line) refuse(", "if (false) refuse("),
     ("perl's list form is taken (T945)", PARSE, "        if (v.kind === '(') refuse(`${said} ${type.name} (...)", "        if (false) refuse(`${said} ${type.name} (...)"),
-    ('a type before a slurpy array with no name', PARSE, "                if (type !== undefined && v.name === '') refuse(`the type ${type.name} before a parameter with no name: a type is of a variable`, type.pos);\n                params.push(v.name === '' ? { slurpy: true, pos: v.pos }", "                params.push(v.name === '' ? { slurpy: true, pos: v.pos }"),
-    ('a type before a slurpy hash with no name', PARSE, "                if (type !== undefined && v.name === '') refuse(`the type ${type.name} before a parameter with no name: a type is of a variable`, type.pos);\n                params.push(v.name === '' ? { slurpy: true, hash: true, pos: v.pos }", "                params.push(v.name === '' ? { slurpy: true, hash: true, pos: v.pos }"),
     ('a type before a parameter with no name', PARSE, "            if (type !== undefined && v.name === '') refuse(`the type ${type.name} before a parameter with no name: a type is of a variable`, type.pos);\n            let param: Param", "            let param: Param"),
     # ---- the type pass: the names
     ('Maybe[Maybe[T]] is taken', TYPES, "            if (inner) return refuse('Maybe[Maybe[...]]", "            if (false) return refuse('Maybe[Maybe[...]]"),

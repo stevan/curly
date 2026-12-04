@@ -217,13 +217,16 @@ def erasure_problem(path, module=None):
         if src[k] == out[k]:
             k += 1
             continue
+        # (A run goes on over the file's own blanks to the next thing
+        # blanked on the line: a type may have blanks in its brackets,
+        # `Maybe[ Int ]`, which the erasure leaves as they are.)
         end = k
-        while end < len(src) and src[end] != out[end]:
+        while end < len(src) and (src[end] != out[end] or (src[end] in ' \t' and src[end:].lstrip(' \t')[:1] != out[end:].lstrip(' \t')[:1])):
             end += 1
         run = src[k:end]
-        if out[k:end].strip(' ') or '\n' in run:
+        if out[k:end].strip(' \t') or '\n' in run:
             return f'{path}: its erasure changes {run!r} to {out[k:end]!r}, which is not blanks'
-        if not all(re.fullmatch(TYPE + '|returns', word) for word in run.split()):
+        if not re.fullmatch(f'(?:{TYPE}|returns)(?:[ \\t]+(?:{TYPE}|returns))*', run.strip()):
             line = src.count('\n', 0, k) + 1
             return f'{path}:{line}: its erasure blanks {run!r}, which is no type and not `returns` (D371)'
         k = end

@@ -252,6 +252,8 @@ r('before-its-my', 'A named sub\'s store in a file\'s typed array is held like a
 r('type-on-another-line', 'A type stands on the line of its variable, so that no comment is between them (D365, D371).', 'my Int    # the counts\n    @a = (1, 2);', '@a', 'the type Int on one line and @a on another: a type stands on the line of its variable (D365)')
 r('or-of-reads', 'x || y is y when x is false, so undef comes only from the right (T958).', 'my Str @names = ("a");\nmy Str $n = $names[1] || $names[2];', '=', IS.format('$n', 'Str', 'a Maybe[Str]', MAYBE_HINT('Str')), 2)
 r('loop-variable-array', 'A loop\'s variable is a scalar.', 'for my Int @a (1, 2) { }', '@a', "after the type Int comes the variable it is the type of, found '@a'")
+r('nameless-slurpy', 'A type is of a variable: a slurpy parameter with no name has none (D374).', 'sub f(Int @) { return 1; }', 'Int', 'the type Int before a parameter with no name: a type is of a variable')
+r('nameless-slurpy-hash', 'A type is of a variable: a slurpy hash with no name has none (D374).', 'sub f(Str %) { return 1; }', 'Str', 'the type Str before a parameter with no name: a type is of a variable')
 
 # --------------------------------------------------------------- FAULT
 STORED = 'type: {} {} {} was given {}'
