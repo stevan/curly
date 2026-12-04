@@ -1,0 +1,2 @@
+t/9557-types-of-ref-class-item.pl:6:31: an element of this ArrayRef[P] is P, and this is an Int (D368)
+exit: 1

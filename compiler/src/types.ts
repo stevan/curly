@@ -39,6 +39,13 @@
 // type or undef (D375), so a read of one is a `Maybe[T]`; and a read
 // written at a typed place is tested there and not refused (D376).
 //
+// And a reference to one (step 25b-ii; D377, D382): `ArrayRef[T]` is a
+// reference to a container whose stamp is `T`, exactly, so `\@ints` is one
+// and an `Int` array's is no `ArrayRef[Num]`. A reference whose stamp is
+// not known here is tested as the program runs, by reading the stamp. A
+// `[ ... ]` written at such a place (`expect`) is made with the stamp
+// (`made`), and is of the place's type.
+//
 // A type is the value's tag (D367), so each test is a mask of tags, or
 // `isa` for a class's name; nothing is converted.
 //
@@ -59,14 +66,19 @@ import { behind } from './shapes.ts';
 // no annotation names them, and they are under `Any` alone. `undef` is
 // the type of `undef`, and `none` of what gives nothing back, a `die`.
 type Atom = 'int' | 'num' | 'str' | 'bool' | 'any' | 'undef' | 'none' | 'aref' | 'href' | 'code' | 'handle';
-export type Type = { k: Atom } | { k: 'class'; cls: number; role: boolean } | { k: 'maybe'; of: Type };
+// `refof` is `ArrayRef[T]` or `HashRef[T]` (step 25b-ii, D377): a reference
+// to a container whose stamp is `of`, exactly.
+export type Type = { k: Atom } | { k: 'class'; cls: number; role: boolean } | { k: 'maybe'; of: Type } | { k: 'refof'; hash: boolean; of: Type };
 
 // What the C tests: `mask`, the tags the place may hold, by their numbers
 // in rt.h; `cls`, for a class's or a role's name, the class whose slot
 // holds it, tested as `isa` or `does` is; `shown`, the type as written;
 // `what`, the place, for the fault. `proven`: the checker says it cannot
 // fail.
-export type Test = { mask: readonly string[]; cls?: number; role?: boolean; shown: string; what: string; proven: boolean };
+// `ref` (step 25b-ii, D377): the place holds a reference to an array or a
+// hash whose stamp is `mask` and `cls`, exactly, and `undef` says a
+// `Maybe` of one, which undef passes.
+export type Test = { mask: readonly string[]; cls?: number; role?: boolean; shown: string; what: string; proven: boolean; ref?: 'array' | 'hash'; undef?: boolean };
 export type Types = {
     // After this expression, test these variables.
     after: ReadonlyMap<Expr, readonly { node: Expr; test: Test }[]>;
@@ -83,6 +95,9 @@ export type Types = {
     // number, and what its elements may be: the stamp its block is given
     // as it is made.
     stamps: ReadonlyMap<number, Test>;
+    // Step 25b-ii (D377): each `[ ... ]` and `{ ... }` written at a place
+    // typed `ArrayRef[T]` or `HashRef[T]`, and the stamp it is made with.
+    made: ReadonlyMap<Expr, Test>;
 };
 
 const ATOMS: ReadonlyMap<string, Atom> = new Map([['Int', 'int'], ['Num', 'num'], ['Str', 'str'], ['Bool', 'bool'], ['Any', 'any'], ['ArrayRef', 'aref'], ['HashRef', 'href'], ['CodeRef', 'code']]);
@@ -94,20 +109,33 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
     const decls = new Map<My, Test>();
     const returns = new Map<Sub, Test>();
 
-    const show = (t: Type): string => (t.k === 'maybe' ? `Maybe[${show(t.of)}]` : t.k === 'class' ? names.classes[t.cls]!.role ?? names.classes[t.cls]!.name
+    const show = (t: Type): string => (t.k === 'maybe' ? `Maybe[${show(t.of)}]` : t.k === 'refof' ? `${t.hash ? 'HashRef' : 'ArrayRef'}[${show(t.of)}]` : t.k === 'class' ? names.classes[t.cls]!.role ?? names.classes[t.cls]!.name
         : t.k === 'undef' ? 'undef' : t.k === 'none' ? 'nothing' : t.k === 'handle' ? 'a file handle'
         : [...ATOMS].find(([, k]) => k === t.k)![0]);
 
     // What an annotation means (D366).
-    const resolveType = (a: TypeAnn, inner = false): Type => {
+    // `element`: the type of what a named container holds, `my T @a`.
+    const resolveType = (a: TypeAnn, inner = false, element = false): Type => {
         if (a.name === 'Maybe') {
             if (a.arg === undefined) return refuse('Maybe takes the type it may be, Maybe[Int] (D366)', a.pos);
             if (inner) return refuse('Maybe[Maybe[...]]: one Maybe says a value may be undef (D366)', a.pos);
             if (a.arg.name === 'Any') return refuse('Maybe[Any]: Any holds undef already (D366)', a.pos);
             return { k: 'maybe', of: resolveType(a.arg, true) };
         }
+        if (a.arg !== undefined && (a.name === 'ArrayRef' || a.name === 'HashRef')) {
+            // What the container a reference points at holds (D377): one of
+            // an element's types, with nothing inside it (D379), and no
+            // Maybe, an element being of its type or undef already (D375).
+            const what = a.name === 'ArrayRef' ? 'array' : 'hash';
+            if (element) return refuse(`${a.name}[${a.arg.name}] as the type of an element: no type inside a type yet (D379); ${a.name} alone says each is a reference to ${what === 'array' ? 'an array' : 'a hash'}`, a.pos);
+            if (a.arg.name === 'Maybe') return refuse(`${a.name}[Maybe[...]]: an element of a typed ${what} is of its type or undef already (D375); write the type alone`, a.arg.pos);
+            if (a.arg.arg !== undefined) return refuse(`${a.name}[${a.arg.name}[...]]: no type inside a type yet (D379); ${a.name}[${a.arg.name}] says each is a reference`, a.arg.pos);
+            const of = resolveType(a.arg, true);
+            // (`ArrayRef[Any]` is `ArrayRef`, and asks nothing of the stamp.)
+            return of.k === 'any' ? atom(a.name === 'ArrayRef' ? 'aref' : 'href') : { k: 'refof', hash: a.name === 'HashRef', of };
+        }
         if (a.arg !== undefined) {
-            return refuse(TYPE_NAMES.has(a.name) ? `${a.name}[${a.arg.name}]: what a reference's container holds has no type yet (step 25b-ii, D377); ${a.name} alone says what it is` : `${a.name}[...]: Maybe alone takes a type in brackets (D366)`, a.pos);
+            return refuse(TYPE_NAMES.has(a.name) ? `${a.name}[${a.arg.name}]: ${a.name} holds nothing a type says; Maybe, ArrayRef and HashRef alone take a type in brackets (D366, D377)` : `${a.name}[...]: Maybe, ArrayRef and HashRef alone take a type in brackets (D366, D377)`, a.pos);
         }
         const k = ATOMS.get(a.name);
         if (k !== undefined) return atom(k);
@@ -115,7 +143,7 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         if (role !== undefined) return { k: 'class', cls: role, role: true };
         const cls = names.classOf.get(a.name);
         if (cls !== undefined) return { k: 'class', cls, role: false };
-        return refuse(`the type ${a.name}: the types are Int, Num, Str, Bool, Any, Maybe[T], ArrayRef, HashRef, CodeRef, and the name of a class or a role of the program (D366), and no class or role is called ${a.name}`, a.pos);
+        return refuse(`the type ${a.name}: the types are Int, Num, Str, Bool, Any, Maybe[T], ArrayRef, HashRef, CodeRef, ArrayRef[T], HashRef[T], and the name of a class or a role of the program (D366), and no class or role is called ${a.name}`, a.pos);
     };
 
     // Every role a class does, its parents' too.
@@ -123,6 +151,7 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         for (let c = cls; c >= 0; c = names.classes[c]!.parent) if (c === role || names.classes[c]!.does.includes(role)) return true;
         return false;
     };
+    const same = (a: Type, b: Type): boolean => a.k === b.k && (a.k !== 'class' || (b.k === 'class' && a.cls === b.cls && a.role === b.role));
     const REPR: Readonly<Record<string, Atom>> = { ARRAY: 'aref', HASH: 'href', CODE: 'code' };
     // S <: T (D366): `Int <: Num <: Str`; a class under its parents and
     // the roles it does, and with a representation under what it is made
@@ -131,6 +160,11 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         if (t.k === 'any' || s.k === 'none') return true;
         if (t.k === 'maybe') return s.k === 'undef' || sub(s.k === 'maybe' ? s.of : s, t.of);
         if (s.k === 'maybe' || s.k === 'any') return false;
+        // A reference's type is the stamp of what it points at, exactly
+        // (D377): an `ArrayRef[Int]` is no `ArrayRef[Num]`, and is an
+        // `ArrayRef`.
+        if (t.k === 'refof') return s.k === 'refof' && s.hash === t.hash && same(s.of, t.of);
+        if (s.k === 'refof') return t.k === (s.hash ? 'href' : 'aref');
         if (s.k === 'class') {
             if (t.k === 'class') {
                 if (t.role) return doesRole(s.cls, t.cls);
@@ -168,7 +202,12 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
     const testOf = (t: Type, what: string, proven: boolean): Test => {
         const inner = t.k === 'maybe' ? t.of : t;
         const undef = t.k === 'maybe' ? ['UNDEF'] : [];
+        if (inner.k === 'refof') {
+            const of = testOf(inner.of, what, proven);
+            return { ...of, shown: show(t), ref: inner.hash ? 'hash' : 'array', undef: t.k === 'maybe' };
+        }
         if (inner.k === 'class') return { mask: undef, cls: inner.cls, role: inner.role, shown: show(t), what, proven };
+        if (inner.k === 'maybe') throw new Error('a Maybe inside a Maybe');
         return { mask: [...TAGS[inner.k]!, ...undef], shown: show(t), what, proven };
     };
 
@@ -180,7 +219,11 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         // The one narrowing that has no spelling: `int` gives a Num past
         // the Ints (T947).
         if (s.k === 'num' && into.k === 'int') return false;
-        const hint = s.k === 'maybe' && sub(s.of, t) ? `: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives ${show(s.of)}`
+        // And a reference whose container's type is not known as it
+        // compiles: the stamp is asked as the program runs (D377).
+        if (into.k === 'refof' && s.k === (into.hash ? 'href' : 'aref')) return false;
+        const hint = s.k === 'refof' && into.k === 'refof' && s.hash === into.hash ? `: a reference's type is its ${s.hash ? 'hash' : 'array'}'s, exactly (D377); a copy written here, ${s.hash ? '{ %$x }' : '[ @$x ]'}, is made with this type and each ${s.hash ? 'value' : 'element'} tested as it is stored`
+            : s.k === 'maybe' && sub(s.of, t) ? `: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives ${show(s.of)}`
             : (s.k === 'str' || s.k === 'maybe' && s.of.k === 'str') && (into.k === 'num' || into.k === 'int') ? ': a string is made a number by + 0, and a whole one by int(...)'
             : into.k === 'bool' ? ': the Bools are true and false, and what a comparison, ! or defined gives'
             : s.k === 'bool' ? ': a Bool is no Str and no Int here (D366); say which it is to be, ? 1 : 0'
@@ -206,7 +249,7 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         if (node.kind !== 'myarray' || node.type === undefined) continue;
         const said = `${node.hash ? '%' : '@'}${node.name}`;
         if (node.type.name === 'Maybe') refuse(`my Maybe[...] ${said}: an element of a typed ${node.hash ? 'hash' : 'array'} is of its type or undef already (D375); write the type alone`, node.type.pos);
-        const type = resolveType(node.type);
+        const type = resolveType(node.type, false, true);
         if (type.k !== 'any') elements.set(id, type);
     }
     const container = (id: number): string => `${names.isHash[id] ? '%' : '@'}${names.names[id]}`;
@@ -234,9 +277,21 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
     };
     // A plain value written into a typed container where it cannot go
     // (D379): refused, for the programmer; the runtime tests every store.
-    const stored = (e: Expr, s: Type, into: { id: number; type: Type }): void => {
+    const stored = (e: Expr, s: Type, into: { id?: number; type: Type; said?: string }): void => {
         // (Undef is in every container's type, D375.)
-        judge(s.k === 'undef' ? atom('none') : s.k === 'maybe' ? s.of : s, into.type, `an element of ${container(into.id)}`, e.pos);
+        judge(s.k === 'undef' ? atom('none') : s.k === 'maybe' ? s.of : s, into.type, `an element of ${into.said ?? container(into.id!)}`, e.pos);
+    };
+    // Step 25b-ii (D377): `[ ... ]` or `{ ... }` written at a place typed
+    // `ArrayRef[T]` or `HashRef[T]` is made with the stamp `T`, each
+    // element tested as it is stored. `expect` is called of a value before
+    // it is read, where it is written at a typed place and nowhere else:
+    // an assignment's right side, a default, an argument of a sub called
+    // by name, what a sub with `returns` gives back.
+    const expected = new Map<Expr, Type & { k: 'refof' }>();
+    const expect = (in_: Expr, t: Type): void => {
+        const e = behind(in_);
+        const into = t.k === 'maybe' ? t.of : t;
+        if (e.kind === 'anon' && into.k === 'refof' && (e.hash === true) === into.hash) expected.set(e, into);
     };
     const plainItem = (x: Expr): boolean => x.kind === 'int' || x.kind === 'num' || x.kind === 'str' || x.kind === 'interp' || x.kind === 'var' || x.kind === 'constant';
 
@@ -295,15 +350,17 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         const said = s.anon ? 'an anonymous sub' : s.method ? `${s.method.cls}->${s.name}` : s.name;
         for (const p of s.params) {
             const t = p.my === undefined ? undefined : typedVar(p.my);
+            if (t !== undefined && p.default !== undefined) expect(p.default, t.type);
             const given = p.default === undefined ? undefined : typeOf(p.default, ctx);
             if (t === undefined) continue;
             if (given !== undefined) judge(given, t.type, `the parameter ${sigil(t.id)} of ${said}`, p.default!.pos);
             decls.set(p.my!, testOf(t.type, `the parameter ${sigil(t.id)} of ${said}`, false));
         }
-        walkBody(s.body, ctx);
-        if (ret === undefined) return;
         // A last statement that is an expression is a return of it (D18).
         const last = s.body.at(-1);
+        if (ret !== undefined && last?.kind === 'do' && last.novalue !== true) expect(last.expr, ret);
+        walkBody(s.body, ctx);
+        if (ret === undefined) return;
         if (last?.kind === 'do' && last.novalue !== true) returned(last.expr, typeOfDone.get(last.expr)!, ctx, said);
         returns.set(s, testOf(ret, said, false));
     };
@@ -350,6 +407,7 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
                 if (ctx.returns !== undefined) refuse(`return; in ${said}, which returns ${show(ctx.returns)}: it gives undef where one value is wanted and nothing where a list is (T951); a sub with returns gives one value, return undef; in a Maybe`, s.pos);
                 return;
             }
+            if (ctx.returns !== undefined) expect(s.value, ctx.returns);
             const t = typeOf(s.value, ctx);
             if (ctx.returns !== undefined) returned(s.value, t, ctx, said);
             return;
@@ -360,8 +418,9 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
                 if (m.kind === 'sub') { walkSub(m, ctx); continue; }
                 const init = fnOf.get(s.init) ?? ctx.fn;
                 const inInit: Ctx = { fn: init, root: init };
-                const given = m.default === undefined ? undefined : typeOf(m.default, inInit);
                 const t = m.var.kind === 'my' ? typedVar(m.var) : undefined;
+                if (t !== undefined && m.default !== undefined) expect(m.default, t.type);
+                const given = m.default === undefined ? undefined : typeOf(m.default, inInit);
                 if (t === undefined || m.var.kind !== 'my') continue;
                 const what = `the field ${sigil(t.id)} of ${s.name}`;
                 if (given !== undefined) judge(given, t.type, what, m.default!.pos);
@@ -396,8 +455,10 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         }
         case 'assign': {
             const target = e.target;
-            const given = typeOf(e.value, ctx);
             const t = typedVar(target);
+            // (`//=` and `||=` store their right side or nothing.)
+            if (t !== undefined && (e.op === '=' || e.op === '//=' || e.op === '||=')) expect(e.value, t.type);
+            const given = typeOf(e.value, ctx);
             const op = e.op === '=' ? undefined : e.op.slice(0, -1);
             if (t === undefined) {
                 // A typed container's element, or the whole of it, assigned
@@ -453,8 +514,14 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
             return row(RESULTS.get(name?.kind === 'function' && name.changes === e.args.length ? `${e.name} changed` : e.name), args);
         }
         case 'invoke': {
-            const args = each(e.args);
             const called = names.subs[names.calls.get(e)! - 1];
+            // (A `[ ... ]` is true and defined: a `//=` parameter takes it.)
+            for (let k = 0; called !== undefined && k < called.params.length && k < e.args.length && oneValue(e.args[k]!); k++) {
+                const p = called.params[k]!;
+                const t = p.my === undefined || p.slurpy ? undefined : typedVar(p.my);
+                if (t !== undefined) expect(e.args[k]!, t.type);
+            }
+            const args = each(e.args);
             if (called === undefined) return ANY;
             // A call by name, each argument one plain value as far as it
             // goes: which parameter each reaches is known as it compiles,
@@ -534,12 +601,25 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         case 'chain': typeOf(e.head, ctx); typeOf(e.index, ctx); return ANY;
         case 'deref': typeOf(e.head, ctx); return e.last ? atom('int') : ANY;
         case 'sderef': typeOf(e.head, ctx); return ANY;
-        case 'anon': each(e.items); return atom(e.hash ? 'href' : 'aref');
+        case 'anon': {
+            const args = each(e.items);
+            const want = expected.get(e);
+            if (want === undefined) return atom(e.hash ? 'href' : 'aref');
+            // A plain value written where it cannot go (D379); the runtime
+            // tests every one as it is stored.
+            const into = { type: want.of, said: `this ${show(want)}` };
+            if (!e.hash || e.items.every(plainItem)) e.items.forEach((item, k) => { if (plainItem(item) && (!e.hash || k % 2 === 1)) stored(item, args[k]!, into); });
+            return want;
+        }
         case 'ref': {
             // A reference is a way to write a variable unseen (D370, T954).
             const t = e.of.kind === 'var' ? typedVar(e.of) : undefined;
             if (t !== undefined) refuse(`\\${sigil(t.id)}, which is ${show(t.type)}: a reference to a typed variable would let it be written unchecked (D370); a closure over it is fine, and so is a copy`, e.pos);
-            return e.of.kind === 'array' ? atom(e.of.hash ? 'href' : 'aref') : ANY;
+            if (e.of.kind !== 'array') return ANY;
+            // `\@ints` is an `ArrayRef[Int]` (D377): the stamp is on as the
+            // block is made, before anything can take a reference (T959).
+            const c = typedIn(e.of);
+            return c === undefined ? atom(e.of.hash ? 'href' : 'aref') : { k: 'refof', hash: e.of.hash === true, of: c.type };
         }
         case 'anonsub': walkSub(e.sub, ctx); return atom('code');
         case 'callref': each(e.args); typeOf(e.head, ctx); return ANY;
@@ -575,7 +655,9 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         const e = behind(in_);
         if (e.kind === 'binary') { const op = infixOp(e.op); return op !== undefined && op.when === undefined && op.range !== true && op.list !== true; }
         return e.kind === 'int' || e.kind === 'num' || e.kind === 'str' || e.kind === 'interp' || e.kind === 'constant' || e.kind === 'var'
-            || e.kind === 'elem' || (e.kind === 'arrayop' && (e.op === 'pop' || e.op === 'shift')) || e.kind === 'anon' || e.kind === 'anonsub' || e.kind === 'subref' || e.kind === 'new' || e.kind === 'isa' || e.kind === 'unary';
+            || e.kind === 'elem' || (e.kind === 'arrayop' && (e.op === 'pop' || e.op === 'shift')) || e.kind === 'anon' || e.kind === 'anonsub' || e.kind === 'subref' || e.kind === 'new' || e.kind === 'isa' || e.kind === 'unary'
+            // (`\@a`, `\%h`: step 25b-ii, where a reference has a type worth holding at the call.)
+            || e.kind === 'ref';
     };
     // A plain item of a written list, read again for its type alone: a
     // literal or a variable, which has no parts.
@@ -599,5 +681,6 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
     walkBody(program.body, { fn: 0 });
     const vivified = new Map<number, Test>([...declared].map(([id, type]) => [id, testOf(type, sigil(id), false)]));
     const stamps = new Map<number, Test>([...elements].map(([id, type]) => [id, testOf(type, container(id), false)]));
-    return { ...names, types: { after, decls, returns, vivified, stamps } };
+    const made = new Map<Expr, Test>([...expected].map(([e, type]) => [e, testOf(type.of, show(type), false)]));
+    return { ...names, types: { after, decls, returns, vivified, stamps, made } };
 };

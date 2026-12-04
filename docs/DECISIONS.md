@@ -3783,6 +3783,66 @@ at every place the runtime writes an element, the lists of its own
 too (a compare in each for nothing that can be stamped; the knob's
 reads are what would show a place wrongly left out).
 
+**D382. 25b-ii as built: what D377 left to the build.** *(The
+builder's choices, under Stevan's "Build step 25b-ii as agreed in
+D377", 2026-12-04; his to overturn. Each is the simpler of what the
+decisions allowed.)* (1) **Where `[ ... ]` or `{ ... }` is "written at
+a typed place"**, and so made with its stamp: the right side of `=`,
+`//=` and `||=` of a typed scalar; a parameter's and a field's
+default; what a `return` gives, and the last expression, in a sub with
+`returns`; and an argument of a sub called by name, each argument
+before it one plain value, which is when the compiler knows the
+parameter it reaches (D373.4). Parentheses round it change nothing.
+Anywhere else it is made as it always was, with no stamp, and is a
+fault where it reaches the typed place: through `?:`, `//` or `||`; in
+a list assigned, `my (ArrayRef[Int] $a) = ([1]);`; and as an argument
+of a method, of a call through a reference, or among the pairs of
+`new`, whose parameters' types the compiler does not follow until 25c.
+Such a program takes it into a typed variable first, or hands on
+`\@typed`. (2) **What stands in the brackets** is an element's type
+(D379): one of 25a's but a `Maybe`, an element being of its type or
+undef already (D375), and but a typed reference, `ArrayRef[ArrayRef[Int]]`,
+refused by name. `Maybe[ArrayRef[Int]]` is a type, undef or such a
+reference: it puts no container's type inside another's. `my
+ArrayRef[Int] @rows` is refused, D379's "an element's type is one of
+25a's". (3) **A reference whose container's stamp is not known as the
+program compiles**, an `ArrayRef`, a `HashRef`, an `Any`, is tested
+where it reaches the typed place, as a `Num` into an `Int` is (D368);
+`\@plain` of an array declared with no type is among them, a fault as
+D377 has it, though the compiler could tell. One whose own type is
+another, `my ArrayRef[Int] $r = \@strs`, is refused (D379), and at a
+call by name too, `total(\@strs)`: `\@a` and `\%h` are one plain
+value there, which 25a's rule of a call's arguments (D373.4) had not
+counted, so `f(\@a)` of `sub f(Int $n)` is now refused where it was a
+fault. (4) **An
+element read through a typed reference, `$r->[0]`, is an `Any`**, as
+through any reference, tested where it reaches a typed place; and a
+plain value stored through one, `push @$r, "x"`, is the runtime's
+fault and no refusal. The type of a reference is used where the
+reference itself is handed about, which is all D377 asks; what is read
+through it waits for the types to be put to work. (5) **The test** is
+the reference's tag and the stamp of its container, its tags and its
+class's or role's block, equal to the type's. A stamp is never changed
+(D374), so a typed scalar that passed holds from then on; an instance
+with a representation, `@ARGV` and `%ENV` have none, and fail. (6)
+**The faults' words** say what the container given holds: `type: $r is
+ArrayRef[Int], and was given an ArrayRef whose array has no type`, or
+`an ArrayRef[Str]`. (7) **A store through an undef
+`Maybe[ArrayRef[Int]]`** makes a container with no stamp, and is a
+fault where the runtime makes it (T956's test, D373.11). (8) Nothing
+of the runtime's blocks or stores changed: the stamp is 25b-i's, and a
+test of a typed reference is three bits more in what a test is
+handed. One of 25a's refusals, that `ArrayRef[Int]` had no meaning
+yet, is gone, its number kept; two others' words moved. Rejected: a
+stamp for a `[ ... ]` wherever a typed place can be reached through
+`?:` or a list (a rule of reach for each operator, where a variable
+says it); `new`'s pairs read for a typed field's (the one place of
+these a typed program of classes will meet first: it is 25c's, with
+the method call, and is the first thing to ask of it); element reads
+through a typed reference given `Maybe[T]` (D376's rule again for each
+way a reference is followed, and nothing sound turns on it); refusing
+`\@plain` (D377 says fault, and one rule fewer).
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

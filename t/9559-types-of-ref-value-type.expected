@@ -1,0 +1,2 @@
+t/9559-types-of-ref-value-type.pl:4:7: HashRef[Str] as the type of an element: no type inside a type yet (D379); HashRef alone says each is a reference to a hash
+exit: 1

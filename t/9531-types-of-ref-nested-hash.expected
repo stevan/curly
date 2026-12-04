@@ -1,0 +1,2 @@
+t/9531-types-of-ref-nested-hash.pl:4:15: HashRef[ArrayRef[...]]: no type inside a type yet (D379); HashRef[ArrayRef] says each is a reference
+exit: 1

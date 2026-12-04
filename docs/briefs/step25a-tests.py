@@ -535,7 +535,7 @@ STR_HINT = ': a string is made a number by + 0, and a whole one by int(...)'
 BOOL_HINT = ': the Bools are true and false, and what a comparison, ! or defined gives'
 FROM_BOOL = ': a Bool is no Str and no Int here (D366); say which it is to be, ? 1 : 0'
 def MAYBE_HINT(t): return f': it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives {t}'
-NAMES = 'the type {0}: the types are Int, Num, Str, Bool, Any, Maybe[T], ArrayRef, HashRef, CodeRef, and the name of a class or a role of the program (D366), and no class or role is called {0}'
+NAMES = 'the type {0}: the types are Int, Num, Str, Bool, Any, Maybe[T], ArrayRef, HashRef, CodeRef, ArrayRef[T], HashRef[T], and the name of a class or a role of the program (D366), and no class or role is called {0}'
 BARE = 'my {0} ${1} with nothing assigned to it: it would be undef, which {2} {0} is not; give it a value, or declare it Maybe[{0}] (D369)'
 CONTAINER = 'the type {} before {}: what is in an array or a hash has no type yet (step 25b, D372); a scalar has one'
 REF = '\\{0}, which is {1}: a reference to a typed variable would let it be written unchecked (D370); a closure over it is fine, and so is a copy'
@@ -547,8 +547,8 @@ r('unknown-lower-parameter', 'A type is the name of a class or a role when it is
 r('maybe-alone', 'Maybe says a type may be undef, and takes the type.', 'my Maybe $x;', 'Maybe', 'Maybe takes the type it may be, Maybe[Int] (D366)')
 r('maybe-maybe', 'One Maybe says it.', 'my Maybe[Maybe[Int]] $x;', 'Maybe[Int]', 'Maybe[Maybe[...]]: one Maybe says a value may be undef (D366)')
 r('maybe-any', 'Any holds undef already.', 'my Maybe[Any] $x;', 'Maybe', 'Maybe[Any]: Any holds undef already (D366)')
-r('arrayref-of', 'What is in a container waits for 25b (D372).', 'my ArrayRef[Int] $r = [1];', 'ArrayRef', "ArrayRef[Int]: what a reference's container holds has no type yet (step 25b-ii, D377); ArrayRef alone says what it is")
-r('class-of', 'Maybe alone takes a type in brackets.', CLASS + 'class Box { }\nmy Box[Int] $bx = Box->new;', 'Box[', 'Box[...]: Maybe alone takes a type in brackets (D366)')
+r('arrayref-of', 'What is in a container waits for 25b (D372).', 'my ArrayRef[Int] $r = [1];', 'ArrayRef', None)   # in since 25b-ii (D377): its number is kept, and no test is written
+r('class-of', 'Maybe, ArrayRef and HashRef alone take a type in brackets.', CLASS + 'class Box { }\nmy Box[Int] $bx = Box->new;', 'Box[', 'Box[...]: Maybe, ArrayRef and HashRef alone take a type in brackets (D366, D377)')
 r('array', 'What is in a container waits for 25b (D372).', 'my Int @a = (1);', 'Int', None)   # in since 25b-i (D374): its number is kept, and no test is written
 r('hash', 'What is in a container waits for 25b (D372).', 'my Str %h = (a => "b");', 'Str', None)   # in since 25b-i (D374): its number is kept, and no test is written
 r('slurpy', 'What is in a container waits for 25b (D372).', 'sub f(Int @rest) { return 1; }', 'Int', None)   # in since 25b-i (D374): its number is kept, and no test is written

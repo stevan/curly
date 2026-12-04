@@ -76,7 +76,7 @@ browser's Steps view.
 | 23 | The prelude, in the language | outlined |
 | 24 | Examples: those that don't wait built, the actors wait for 29 | begun |
 | 25a | Gradual types: scalars, parameters, returns and fields, checked and erased (D365 to D373) | built |
-| 25b | Gradual types: what is in a container (D374 to D381): 25b-i, named containers, built; 25b-ii, references, agreed and waiting | begun |
+| 25b | Gradual types: what is in a container (D374 to D382): 25b-i, named containers, and 25b-ii, references | built |
 | 25c | Gradual types: method calls, overrides, a sub's type | outlined |
 | 25d | Gradual types: narrowing by flow | outlined |
 | 26 | Gradual types: put to work | outlined |
@@ -1883,7 +1883,7 @@ implicit write, reads before a `my` has run, every way out of a sub,
 the erasure in odd layouts, and unannotated programs against the
 compiler as it was before the step.
 
-#### 25b: what is in a container (D374 to D381; 25b-i built 2026-12-03, 25b-ii agreed and not built)
+#### 25b: what is in a container (D374 to D382; 25b-i built 2026-12-03, 25b-ii 2026-12-04)
 
 **25b-i, as built**: named containers, `my T @a`, `my T %h`, a slurpy
 parameter, an array or hash field. Every array's and hash's block has
@@ -1920,8 +1920,33 @@ the existing tests with every container given a type, 1,065 the same
 and 265 stopped on a type with what came before it perl's; and 600
 generated programs against perl, none differing.
 
-**25b-ii**, `ArrayRef[T]` and `HashRef[T]` (D377), waits for Stevan's
-word. The proposal, as agreed:
+**25b-ii, as built** (2026-12-04): `ArrayRef[T]` and `HashRef[T]`
+(D377). Nothing of the runtime's blocks or stores moved: the stamp is
+25b-i's. `types.ts` has one type more, a reference to a container of
+a stamp, under `ArrayRef` or `HashRef` and under no other such type
+but its own; `\@ints` has it, and a `[ ... ]` or `{ ... }` written at
+a typed place (`expect`, called where a value is about to be read at
+one) is given it, the generator making a new container, stamping it
+and then assigning the list, so that each element goes through the
+stores 25b-i holds. A reference of no known stamp is tested where it
+reaches the typed place: `type.c` reads the stamp and asks that it be
+the type's, tags and class. The generator stops if a `[ ... ]` the
+type pass typed was not stamped. What D377 left to the build is D382:
+which places are typed places, that an element read through a typed
+reference is an `Any`, and the faults' words.
+
+Tests t/9500 to t/9507 (annotated programs perl referees through the
+erasure), t/9530 on (the refusals) and t/9570 on (the faults), from
+`briefs/step25b-ii-tests.py`; two more unit tests; 44 breakages
+(`briefs/step25b-ii-mutations.py`). One of 25a's refusals is gone
+(t/9245) and two tests' words moved (t/9246, t/9432). The census did
+not move. **Not built, and the first thing 25c is asked**: a `[ ... ]`
+given to a method or among the pairs of `new` is no typed place, and
+faults at the typed parameter or field (D382.1).
+
+REVIEW_PLACEHOLDER
+
+The proposal for both parts, as agreed:
 
 **Answered** (Stevan, 2026-12-03, each question put to him in turn):
 (a) to all seven, as the review amended them. Q1 is D374 (the stamp in

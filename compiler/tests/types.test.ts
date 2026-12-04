@@ -113,3 +113,38 @@ test('a plain value stored where it cannot go is refused, and undef never is (D3
     refused(V + 'my Int %h = (a => 1, b => "two");', /^an element of %h is Int, and this is a Str/);
     typed(V + 'my Int %h = ("a" => 1, "b" => 2);');
 });
+
+// Step 25b-ii (D377, D382).
+test('a reference to a typed container is of its stamp, exactly (D377)', () => {
+    const tests = (src: string) => [...typed(V + 'my Int @a = (1);\nmy Str %h;\nmy @plain;\n' + src).after.values()].flat().map(x => [x.test.what, x.test.shown, x.test.mask, x.test.ref, x.test.undef, x.test.proven]);
+    assert.deepEqual(tests('my ArrayRef[Int] $r = \\@a;'), [['$r', 'ArrayRef[Int]', ['INT'], 'array', false, true]]);
+    assert.deepEqual(tests('my HashRef[Str] $r = \\%h;'), [['$r', 'HashRef[Str]', ['INT', 'NUM', 'STR'], 'hash', false, true]]);
+    assert.deepEqual(tests('my Maybe[ArrayRef[Int]] $r = \\@a;'), [['$r', 'Maybe[ArrayRef[Int]]', ['INT'], 'array', true, true]]);
+    // What is not known as it compiles is asked as the program runs.
+    assert.deepEqual(tests('my ArrayRef[Int] $r = \\@plain;'), [['$r', 'ArrayRef[Int]', ['INT'], 'array', false, false]]);
+    assert.deepEqual(tests('my $x = \\@a;\nmy ArrayRef[Int] $r = $x;'), [['$r', 'ArrayRef[Int]', ['INT'], 'array', false, false]]);
+    // A typed reference is a reference; ArrayRef[Any] is ArrayRef.
+    assert.deepEqual(tests('my ArrayRef $r = \\@a;\nmy ArrayRef[Any] $s = \\@plain;').map(t => [t[0], t[1], t[3], t[5]]), [['$r', 'ArrayRef', undefined, true], ['$s', 'ArrayRef', undefined, true]]);
+    refused(V + 'my Int @a;\nmy ArrayRef[Num] $r = \\@a;', /^\$r is ArrayRef\[Num\], and this is an ArrayRef\[Int\]: a reference's type is its array's, exactly \(D377\)/);
+    refused(V + 'my Int @a;\nmy HashRef[Int] $r = \\@a;', /^\$r is HashRef\[Int\], and this is an ArrayRef\[Int\] \(D368\)/);
+    refused(V + 'use experimental "class";\nclass P { }\nclass Q :isa(P) { }\nmy Q @qs;\nmy ArrayRef[P] $r = \\@qs;', /^\$r is ArrayRef\[P\], and this is an ArrayRef\[Q\]/);
+    refused(V + 'my ArrayRef[ArrayRef[Int]] $r = [];', /^ArrayRef\[ArrayRef\[\.\.\.\]\]: no type inside a type yet \(D379\)/);
+    refused(V + 'my ArrayRef[Maybe[Int]] $r = [];', /^ArrayRef\[Maybe\[\.\.\.\]\]: an element of a typed array is of its type or undef already \(D375\)/);
+    refused(V + 'my ArrayRef[Int] @rows;', /^ArrayRef\[Int\] as the type of an element: no type inside a type yet \(D379\)/);
+});
+
+test('[ ... ] and { ... } written at a typed place are made with its stamp, and nowhere else (D377)', () => {
+    const made = (src: string) => [...typed(V + src).made.values()].map(m => [m.what, m.shown, m.mask]);
+    assert.deepEqual(made('my ArrayRef[Int] $r = [1, 2];'), [['ArrayRef[Int]', 'Int', ['INT']]]);
+    // And it is of the place's type to the checker: its test is proven.
+    assert.deepEqual([...typed(V + 'my ArrayRef[Int] $r = [1, 2];\nmy Maybe[HashRef[Str]] $h = {};').after.values()].flat().map(x => [x.test.what, x.test.proven]), [['$r', true], ['$h', true]]);
+    assert.deepEqual(made('my HashRef[Str] $h = { a => "b" };\n$h = {};'), [['HashRef[Str]', 'Str', ['INT', 'NUM', 'STR']], ['HashRef[Str]', 'Str', ['INT', 'NUM', 'STR']]]);
+    assert.deepEqual(made('my Maybe[ArrayRef[Int]] $m;\n$m //= [1];\n$m ||= [2];').length, 2);
+    assert.deepEqual(made('sub f(ArrayRef[Int] $xs = [1]) returns ArrayRef[Num] { return [1.5]; }\nsub g() returns ArrayRef[Str] { ["a"] }\nf([2]);').map(m => m[0]).sort(), ['ArrayRef[Int]', 'ArrayRef[Int]', 'ArrayRef[Num]', 'ArrayRef[Str]']);
+    // Not at a typed place: through ?:, a variable, an untyped parameter, a list assigned.
+    assert.deepEqual(made('my $c = 1;\nmy ArrayRef[Int] $r = $c ? [1] : [2];\nmy $x = [3];\nsub f($xs) { return 1; }\nf([4]);\nmy (ArrayRef[Int] $a1) = ([5]);\nmy ArrayRef $plain = [6];'), []);
+    refused(V + 'my ArrayRef[Int] $r = [1, "two"];', /^an element of this ArrayRef\[Int\] is Int, and this is a Str/);
+    refused(V + 'my HashRef[Int] $h = { a => 1, b => "two" };', /^an element of this HashRef\[Int\] is Int, and this is a Str/);
+    refused(V + 'my HashRef[Int] $h = [1];', /^\$h is HashRef\[Int\], and this is an ArrayRef/);
+    typed(V + 'my $any = "x";\nmy ArrayRef[Int] $r = [1, undef, $any];\nmy HashRef[Int] $h = { "a" => 1 };');
+});

@@ -1,0 +1,2 @@
+t/9533-types-of-ref-hash-of-maybe.pl:4:12: HashRef[Maybe[...]]: an element of a typed hash is of its type or undef already (D375); write the type alone
+exit: 1

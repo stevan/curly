@@ -1,0 +1,2 @@
+t/9551-types-of-ref-representation.pl:6:21: $r is ArrayRef[Int], and this is a Stack (D368)
+exit: 1

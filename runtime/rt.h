@@ -759,7 +759,12 @@ void rt_repr_new(rt_ctx *cx, rt_value *place, rt_value cls, int64_t kind, int64_
 void rt_stamp(rt_ctx *cx, rt_value container, uint32_t mask, rt_value cls, int how);
 
 // Step 25a (runtime/type.c): a typed place held to its type, and what a
-// sub with `returns` gives back.
+// sub with `returns` gives back. `how` is 0, or 1 for a class and 2 for a
+// role in `cls`. Step 25b-ii (D377): with one of the two bits below the
+// place holds a reference to an array or a hash, and `mask`, `cls` and
+// the low bits of `how` are the stamp that container has, exactly;
+// RT_TYPE_OR_UNDEF, and undef passes too (a `Maybe` of one).
+enum { RT_TYPE_ARRAY_OF = 8, RT_TYPE_HASH_OF = 16, RT_TYPE_OR_UNDEF = 32 };
 void rt_type_test(rt_ctx *cx, rt_value v, uint32_t mask, rt_value cls, int how, const char *shown, const char *what, int proven);
 void rt_type_returned(rt_ctx *cx, int want, rt_value r, uint32_t mask, rt_value cls, int how, const char *shown, const char *what);
 

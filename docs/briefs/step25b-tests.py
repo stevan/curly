@@ -229,8 +229,8 @@ EL = 'an element of {}'
 
 r('maybe-array', 'An element is of its type or undef already (D375).', 'my Maybe[Int] @a;', 'Maybe', 'my Maybe[...] @a: an element of a typed array is of its type or undef already (D375); write the type alone')
 r('maybe-hash', 'A value is of its type or undef already (D375): refused, here by the lexer, to which a % after a closing bracket is the operator.', 'my Maybe[Str] %h;', '%h', "after the type Maybe comes the variable it is the type of, found '%'")
-r('nested', 'No type inside a type yet (D379).', 'my ArrayRef[Int] @rows;', 'ArrayRef', "ArrayRef[Int]: what a reference's container holds has no type yet (step 25b-ii, D377); ArrayRef alone says what it is")
-r('unknown', 'An element\'s type is one of the types (D366).', 'my Dog @pack;', 'Dog', 'the type Dog: the types are Int, Num, Str, Bool, Any, Maybe[T], ArrayRef, HashRef, CodeRef, and the name of a class or a role of the program (D366), and no class or role is called Dog')
+r('nested', 'No type inside a type yet (D379).', 'my ArrayRef[Int] @rows;', 'ArrayRef', 'ArrayRef[Int] as the type of an element: no type inside a type yet (D379); ArrayRef alone says each is a reference to an array')
+r('unknown', 'An element\'s type is one of the types (D366).', 'my Dog @pack;', 'Dog', 'the type Dog: the types are Int, Num, Str, Bool, Any, Maybe[T], ArrayRef, HashRef, CodeRef, ArrayRef[T], HashRef[T], and the name of a class or a role of the program (D366), and no class or role is called Dog')
 r('list-item', 'A plain value written where it cannot go (D379).', 'my Int @a = (1, "two");', '"two"', IS.format(EL.format('@a'), 'Int', 'a Str', STR_HINT))
 r('one-item', 'A plain value written where it cannot go (D379).', 'my Bool @flags = 1;', '1;', IS.format(EL.format('@flags'), 'Bool', 'an Int', BOOL_HINT))
 r('push', 'A plain value pushed where it cannot go (D379).', 'my Int @a;\npush @a, 1, "x";', '"x"', IS.format(EL.format('@a'), 'Int', 'a Str', STR_HINT))

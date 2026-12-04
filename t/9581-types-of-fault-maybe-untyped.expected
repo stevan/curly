@@ -1,0 +1,3 @@
+before
+fault: type: $m is Maybe[ArrayRef[Int]], and was given an ArrayRef whose array has no type at t/9581-types-of-fault-maybe-untyped.pl line 6.
+exit: 1

@@ -1,2 +1,2 @@
-t/9240-types-ref-unknown.pl:4:4: the type Foo: the types are Int, Num, Str, Bool, Any, Maybe[T], ArrayRef, HashRef, CodeRef, and the name of a class or a role of the program (D366), and no class or role is called Foo
+t/9240-types-ref-unknown.pl:4:4: the type Foo: the types are Int, Num, Str, Bool, Any, Maybe[T], ArrayRef, HashRef, CodeRef, ArrayRef[T], HashRef[T], and the name of a class or a role of the program (D366), and no class or role is called Foo
 exit: 1

@@ -1,0 +1,3 @@
+before
+fault: type: a value of an Int hash was given an ArrayRef at t/9585-types-of-fault-hash-copy-value.pl line 6.
+exit: 1

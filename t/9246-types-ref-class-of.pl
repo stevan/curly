@@ -1,5 +1,5 @@
 # kind: refused
-# Maybe alone takes a type in brackets.
+# Maybe, ArrayRef and HashRef alone take a type in brackets.
 use v5.42;
 use experimental "class";
 class Box { }

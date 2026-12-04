@@ -1,0 +1,2 @@
+t/9549-types-of-ref-not-a-reference.pl:4:21: $r is ArrayRef[Int], and this is an Int (D368)
+exit: 1

@@ -1,0 +1,3 @@
+before
+fault: type: $r is ArrayRef[Int], and was given an object of Stack at t/9591-types-of-fault-representation.pl line 9.
+exit: 1

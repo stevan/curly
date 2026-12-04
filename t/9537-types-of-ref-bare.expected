@@ -1,0 +1,2 @@
+t/9537-types-of-ref-bare.pl:4:1: my ArrayRef[Int] $r with nothing assigned to it: it would be undef, which an ArrayRef[Int] is not; give it a value, or declare it Maybe[ArrayRef[Int]] (D369)
+exit: 1

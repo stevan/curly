@@ -233,7 +233,12 @@ Four ideas do the cleaning, and `SURFACE.md` applies them:
   stores an element another container did not hold is held to it, and
   undef passes always, an element being of its type or undef (D375).
   Under `CURLY_TYPE_CHECK_ALL` every read is held to it too, which is
-  how a store the runtime forgot would show.
+  how a store the runtime forgot would show. The type of a reference,
+  `ArrayRef[T]`, is the stamp of what it points at, exactly (step
+  25b-ii; D377, D382): a typed scalar holding one is tested by reading
+  the stamp, a container with none or another's fails, and `[ ... ]`
+  written at such a place is a new container stamped and then
+  filled.
 - **A sub's reference** (step 14; D161) is a reference too, CODE: a
   block of the collector's whose first item is the sub's C function
   and the rest what it captured, each the variable itself, a scalar's
@@ -451,4 +456,4 @@ step, roughly in the order it will matter:
     (step 29).
 14. **The extension of a file that carries type annotations**:
     decided, `.pl` (D371). What is still open of the types is what
-    25b, 25c and 25d will propose (D372).
+    25c and 25d will propose (D372).

@@ -8,6 +8,8 @@
 // carries its representation's tag, T954). Nothing is converted, and a
 // value that passes is the value it was.
 
+static void stamp_shown(rt_ctx *cx, const rt_array *a, char *into, size_t size);
+
 // What a value is, for the fault: the type's own name where it has one.
 static void type_given(rt_ctx *cx, rt_value v, char *into, size_t size) {
     switch (v.tag) {
@@ -29,7 +31,33 @@ static void type_given(rt_ctx *cx, rt_value v, char *into, size_t size) {
         : v.tag == RT_TAG_CODE || v.tag == RT_TAG_FN ? "a CodeRef" : "no value");
 }
 
+// And for a place that wants a reference to a typed container (step
+// 25b-ii, D377), what the container it was given holds: the fault is
+// otherwise `is ArrayRef[Int], and was given an ArrayRef`, which says
+// nothing of why.
+static void type_given_to(rt_ctx *cx, rt_value v, int how, char *into, size_t size) {
+    if (!(how & (RT_TYPE_ARRAY_OF | RT_TYPE_HASH_OF)) || (v.tag != RT_TAG_AREF && v.tag != RT_TAG_HREF) || repr_instance(v)) { type_given(cx, v, into, size); return; }
+    const rt_array *a = v.as.a;
+    const char *ref = v.tag == RT_TAG_AREF ? "ArrayRef" : "HashRef";
+    if (a->holds == 0 && a->holds_of == NULL) { snprintf(into, size, "%s %s whose %s has no type", v.tag == RT_TAG_AREF ? "an" : "a", ref, v.tag == RT_TAG_AREF ? "array" : "hash"); return; }
+    char shown[256];
+    stamp_shown(cx, a, shown, sizeof shown);
+    snprintf(into, size, "%s %s[%.200s]", v.tag == RT_TAG_AREF ? "an" : "a", ref, shown);
+}
+
 static int type_holds(rt_ctx *cx, rt_value v, uint32_t mask, rt_value cls, int how) {
+    // A reference to a container stamped exactly so (step 25b-ii, D377):
+    // one with no stamp is none, an instance with a representation among
+    // them, and an Int array is no array of Nums. The stamp is never
+    // changed (D374), so a place that passed once holds from then on.
+    if (how & (RT_TYPE_ARRAY_OF | RT_TYPE_HASH_OF)) {
+        if (v.tag == RT_TAG_UNDEF) return (how & RT_TYPE_OR_UNDEF) != 0;
+        if (v.tag != ((how & RT_TYPE_ARRAY_OF) ? RT_TAG_AREF : RT_TAG_HREF)) return 0;
+        const rt_array *a = v.as.a;
+        // (A role's block is no class's, so which of the two a stamp asks
+        // is told by the block.)
+        return a->holds == (mask | ((uint32_t)1 << RT_TAG_UNDEF)) && a->holds_of == ((how & 3) ? cls.as.a : NULL);
+    }
     if (v.tag < 32 && ((mask >> v.tag) & 1)) return 1;
     // (What is no object is of no class and does no role; `does` would
     // fault of one in its own words.)
@@ -45,7 +73,7 @@ void rt_type_test(rt_ctx *cx, rt_value v, uint32_t mask, rt_value cls, int how, 
     if (proven && !cx->type_all) return;
     if (type_holds(cx, v, mask, cls, how)) return;
     char given[256], both[768];
-    type_given(cx, v, given, sizeof given);
+    type_given_to(cx, v, how, given, sizeof given);
     if (proven) {
         snprintf(both, sizeof both, "type: the compiler proved %.200s %.200s, and it holds %s", what, shown, given);
         rt_internal(cx, both);
@@ -69,7 +97,7 @@ void rt_type_returned(rt_ctx *cx, int want, rt_value r, uint32_t mask, rt_value 
     rt_value v = r.tag == RT_TAG_ARRAY ? rt_list_item(cx, r, 0) : r;
     if (type_holds(cx, v, mask, cls, how)) return;
     char given[256];
-    type_given(cx, v, given, sizeof given);
+    type_given_to(cx, v, how, given, sizeof given);
     snprintf(both, sizeof both, "type: %.200s returns %.200s, and gave back %s", what, shown, given);
     rt_fault(cx, both);
 }

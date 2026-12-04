@@ -1,2 +1,2 @@
-t/9246-types-ref-class-of.pl:6:4: Box[...]: Maybe alone takes a type in brackets (D366)
+t/9246-types-ref-class-of.pl:6:4: Box[...]: Maybe, ArrayRef and HashRef alone take a type in brackets (D366, D377)
 exit: 1

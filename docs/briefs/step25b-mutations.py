@@ -58,7 +58,7 @@ MUTATIONS = [
     ('a slurpy parameter is not stamped', GEN, "                    ...stamp(names, fn, names.of.get(p.rest)!, rest),\n", ""),
     ('a field with no default is not stamped', GEN, "// ${v.hash ? '%' : '@'}${v.name}`, ...stamp(names, fn, names.of.get(v)!, place));", "// ${v.hash ? '%' : '@'}${v.name}`);"),
     ('a field with a default is not stamped', GEN, "c => [`${place} = ${make}_new(cx);`, ...stamp(names, fn, names.of.get(v)!, place), `${make}_assign(cx, ${place}, ${c});`]);", "c => [`${place} = ${make}_new(cx);`, `${make}_assign(cx, ${place}, ${c});`]);"),
-    ('a stamp not made is not noticed, and none is made', GEN, "    return [`rt_stamp(cx, ${at}, ${mask}, ${cls}, ${t.cls === undefined ? 0 : t.role ? 2 : 1});`];", "    return [];"),
+    ('a stamp not made is not noticed, and none is made', GEN, "    return [`rt_stamp(cx, ${at}, ${typeArgs(names, fn, t)});`];", "    return [];"),
     # ---- the type pass
     ('a Maybe of an element is taken (D375)', TYPES, "        if (node.type.name === 'Maybe') refuse(`my Maybe[...] ${said}", "        if (false) refuse(`my Maybe[...] ${said}"),
     ('an element is a T, and not a Maybe[T] (T958)', TYPES, "            return c === undefined ? ANY : maybe(c.type);", "            return c === undefined ? ANY : c.type;"),
@@ -68,7 +68,7 @@ MUTATIONS = [
     ('a read at a typed place is refused (D376)', TYPES, "        if (direct(e) && s.k === 'maybe' && !sub(s, t)) { judge(s.of, t, what, at); return false; }", ""),
     ('a read at a typed place is trusted (D376)', TYPES, "        if (direct(e) && s.k === 'maybe' && !sub(s, t)) { judge(s.of, t, what, at); return false; }", "        if (direct(e) && s.k === 'maybe' && !sub(s, t)) { judge(s.of, t, what, at); return true; }"),
     ('a read at a typed place is held to no type', TYPES, "        if (direct(e) && s.k === 'maybe' && !sub(s, t)) { judge(s.of, t, what, at); return false; }", "        if (direct(e) && s.k === 'maybe' && !sub(s, t)) return false;"),
-    ('a plain value stored is not refused (D379)', TYPES, "        judge(s.k === 'undef' ? atom('none') : s.k === 'maybe' ? s.of : s, into.type, `an element of ${container(into.id)}`, e.pos);", ""),
+    ('a plain value stored is not refused (D379)', TYPES, "        judge(s.k === 'undef' ? atom('none') : s.k === 'maybe' ? s.of : s, into.type, `an element of ${into.said ?? container(into.id!)}`, e.pos);", ""),
     ('undef stored is refused (D375)', TYPES, "        judge(s.k === 'undef' ? atom('none') : s.k === 'maybe' ? s.of : s, into.type,", "        judge(s.k === 'maybe' ? s.of : s, into.type,"),
     ('a plain value pushed is not refused', TYPES, "            if (c !== undefined && (e.op === 'push' || e.op === 'unshift')) e.args.forEach((a, k) => { if (plainItem(a)) stored(a, args[k]!, c); });", ""),
     ("a hash's keys are held as its values are", TYPES, "if (plainItem(item) && (!hash || k % 2 === 1)) stored(item, typeOfPlain(item, ctx), c); });", "if (plainItem(item)) stored(item, typeOfPlain(item, ctx), c); });"),

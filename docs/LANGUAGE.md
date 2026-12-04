@@ -4337,7 +4337,9 @@ below). The variable of a `catch` takes no type.
 number; `Bool`, `true` or `false`; `Any`, any one value, which is
 also what a variable with no type is. `ArrayRef`, `HashRef` and
 `CodeRef` are references, and say nothing of what is in them or what
-the sub takes. The name of a class of the program is the type of its
+the sub takes; `ArrayRef[T]` and `HashRef[T]` are references to an
+array and a hash declared with the type `T` ("References to typed
+arrays and hashes", below). The name of a class of the program is the type of its
 objects, and of the objects of the classes below it; the name of a
 role, of the objects of every class that does it. `Maybe[T]` is a
 `T` or undef: no other type but `Any` holds undef.
@@ -4519,10 +4521,79 @@ values are tested where they are stored or bound, so `for my Int $n
 (@counts)` tests each. A typed slurpy parameter tests each argument
 as the sub is entered, and the fault names the line of the call.
 
+### References to typed arrays and hashes
+
+    sub total(ArrayRef[Int] $xs) returns Int {
+        my Int $t = 0;
+        $t += $_ for @$xs;
+        return $t;
+    }
+    my Int @counts = (3, 1, 2);
+    say total(\@counts);                 # 6
+    say total([4, 5, 6]);                # 15
+
+`ArrayRef[T]` is a reference to an array whose type is `T`, and
+`HashRef[T]` to a hash whose values' is. What stands in the brackets
+is what may stand before an array: any type a scalar has but a
+`Maybe` and another reference's insides, so `ArrayRef[Shape]` and
+`HashRef[Str]`, and not `ArrayRef[ArrayRef[Int]]`.
+`Maybe[ArrayRef[Int]]` is such a reference or undef. `ArrayRef[Any]`
+is `ArrayRef`.
+
+There are two ways to have one. `\@counts`, of an array declared `my
+Int @counts`, is an `ArrayRef[Int]`. And `[ ... ]` or `{ ... }`
+**written at a typed place** is a new array or hash made with that
+type, each element tested as it is stored:
+
+    my ArrayRef[Int] $r = [1, 2, 3];
+    my HashRef[Str] $name_of = { 1 => "one" };
+    say total([map { int($_) } split /,/, $line]);
+    sub evens() returns ArrayRef[Int] { return [2, 4, 6]; }
+
+The typed places are the right side of `=`, `//=` and `||=` of a
+typed variable, a parameter's or a field's default, what a sub with
+`returns` gives back, and an argument of a sub called by its name. A
+`[ ... ]` anywhere else is an array with no type, as it always was.
+
+**The type is exact.** A reference to an array with no type is no
+`ArrayRef[Int]`, whatever is in the array: nothing holds the next
+`push` to it. So
+
+    my @plain = (1, 2);
+    say total(\@plain);
+    # fault: type: the parameter $xs of total is ArrayRef[Int], and
+    #        was given an ArrayRef whose array has no type
+    say total([@plain]);                 # 3: a copy, made with the type
+
+and the copy is how it is said: `[@plain]` at the typed place is a new
+`Int` array, each element tested on its way in. An `Int` array is no
+`ArrayRef[Num]` either, though every `Int` is a `Num`: a `2.5` could
+be stored through the reference, into an array that promised whole
+numbers. And an array of `Square`s is no `ArrayRef[Shape]`. A sub
+that wants both takes `ArrayRef[Num]` and is given `Num` arrays, or
+takes `ArrayRef` and promises nothing. The compiler refuses a
+reference whose type it knows is another (`my ArrayRef[Int] $r =
+\@strs;`), and a plain value in the brackets that cannot go (`[1,
+"two"]`); the rest is tested where the reference reaches the typed
+place.
+
+What is not a typed place, yet: a `[ ... ]` through `?:` or `//`, in
+a list assigned, or handed to a method or among the pairs of `new`.
+There it has no type, and the program stops at the typed parameter or
+field. Take it into a typed variable first:
+
+    my ArrayRef[Int] $items = [1, 2];
+    my $bag = Bag->new(items => $items);     # field ArrayRef[Int] $items :param
+
+A typed reference promises what its array holds, and every store
+through it is tested, as through any reference to a typed array. What
+is read through it has no type of its own: `$r->[0]` is tested where
+it goes into a typed place, like any value of no known type.
+
 ### What is to come
 
-A reference's type with its insides, `ArrayRef[Int]`, and a type
-inside a type; a method call's type,
+A type inside a type; a method call's type, a `[ ... ]` given to a
+method or to `new` made with the parameter's type,
 and a method held to the one it overrides; a type for a sub's own
 arguments; and a variable's type narrowed by a test, so that it is an
 `Int` inside `if (defined $n)`. Until the last, a typed loop over

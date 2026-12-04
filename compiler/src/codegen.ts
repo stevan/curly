@@ -661,12 +661,19 @@ const unfrozen = <T>(b: Code, f: () => T): T => {
 // Step 25a (types.ts): the C that holds a typed place to its type, a mask
 // of the tags it may hold or, for a class's or a role's name, the class in
 // its slot, asked as `isa` and `does` ask.
-const typeTest = (names: Resolution, fn: number, value: string, t: Test): string => {
+// What every test and stamp is handed: the mask, the class and how it is
+// asked. For a reference to a typed container (step 25b-ii, D377) those
+// three are the stamp its container must have, and `how` says so, with
+// rt.h's bits: an array's or a hash's, and whether undef passes.
+const typeArgs = (names: Resolution, fn: number, t: Test): string => {
     const mask = t.mask.length ? t.mask.map(m => `(1u << RT_TAG_${m})`).join(' | ') : '0u';
     const info = t.cls === undefined ? undefined : names.classes[t.cls]!;
     const cls = info === undefined ? 'rt_undef()' : slotOfId(names, fn, t.role ? info.roleSlot : info.slot);
-    return `rt_type_test(cx, ${value}, ${mask}, ${cls}, ${t.cls === undefined ? 0 : t.role ? 2 : 1}, ${cString(t.shown)}, ${cString(t.what)}, ${t.proven ? 1 : 0});`;
+    const ref = t.ref === undefined ? '' : ` | ${t.ref === 'hash' ? 'RT_TYPE_HASH_OF' : 'RT_TYPE_ARRAY_OF'}${t.undef ? ' | RT_TYPE_OR_UNDEF' : ''}`;
+    return `${mask}, ${cls}, ${t.cls === undefined ? 0 : t.role ? 2 : 1}${ref}`;
 };
+const typeTest = (names: Resolution, fn: number, value: string, t: Test): string =>
+    `rt_type_test(cx, ${value}, ${typeArgs(names, fn, t)}, ${cString(t.shown)}, ${cString(t.what)}, ${t.proven ? 1 : 0});`;
 // Step 25b (D374): a typed array's or hash's block given its stamp, the
 // tags its elements may have and for a class's or a role's name the class,
 // as the block is made (T959). `stamped` holds this to types.ts as `tested`
@@ -676,10 +683,7 @@ const stamp = (names: Resolution, fn: number, id: number, at: string): string[] 
     const t = names.types?.stamps.get(id);
     if (t === undefined) return [];
     stamped.add(t);
-    const mask = t.mask.length ? t.mask.map(m => `(1u << RT_TAG_${m})`).join(' | ') : '0u';
-    const info = t.cls === undefined ? undefined : names.classes[t.cls]!;
-    const cls = info === undefined ? 'rt_undef()' : slotOfId(names, fn, t.role ? info.roleSlot : info.slot);
-    return [`rt_stamp(cx, ${at}, ${mask}, ${cls}, ${t.cls === undefined ? 0 : t.role ? 2 : 1});`];
+    return [`rt_stamp(cx, ${at}, ${typeArgs(names, fn, t)});`];
 };
 
 // Where a declaration's value is, in the function that declares it.
@@ -809,6 +813,17 @@ const genExprOf = (e: Expr, b: Code, want: Want = 'scalar'): C => {
     }
     case 'anon': {
         const values = genList(e.items, b);
+        // Written at a place typed `ArrayRef[T]` or `HashRef[T]` (step
+        // 25b-ii, D377): a new container, stamped and then filled, so that
+        // each element is held to the stamp as it is stored.
+        const as = b.names.types?.made.get(e);
+        if (as !== undefined) {
+            stamped.add(as);
+            const make = e.hash ? 'rt_hash' : 'rt_array';
+            const typed = temp(b, `${make}_new(cx)`);
+            b.lines.push(`rt_stamp(cx, ${typed.c}, ${typeArgs(b.names, b.fn, as)});`, `${make}_assign(cx, ${typed.c}, ${values.c});`);
+            return temp(b, `${e.hash ? 'rt_href' : 'rt_aref'}(cx, ${typed.c})`);
+        }
         if (!e.hash) return temp(b, `rt_aref(cx, ${values.c})`);
         const made = temp(b, 'rt_hash_new(cx)');
         b.lines.push(`rt_hash_assign(cx, ${made.c}, ${values.c});`);
@@ -1822,10 +1837,7 @@ const returned = (s: Sub, fn: number, names: Resolution): string[] => {
     const t = names.types?.returns.get(s);
     if (t === undefined) return [];
     tested.add(s);
-    const mask = t.mask.length ? t.mask.map(m => `(1u << RT_TAG_${m})`).join(' | ') : '0u';
-    const info = t.cls === undefined ? undefined : names.classes[t.cls]!;
-    const cls = info === undefined ? 'rt_undef()' : slotOfId(names, fn, t.role ? info.roleSlot : info.slot);
-    return [`    rt_type_returned(cx, want, r, ${mask}, ${cls}, ${t.cls === undefined ? 0 : t.role ? 2 : 1}, ${cString(t.shown)}, ${cString(t.what)});`];
+    return [`    rt_type_returned(cx, want, r, ${typeArgs(names, fn, t)}, ${cString(t.shown)}, ${cString(t.what)});`];
 };
 
 // A sub's function about its lines: the count of its arguments, its frame
@@ -1995,6 +2007,7 @@ const untested = (names: Resolution): string[] => {
     for (const [d, test] of t.decls) if (!tested.has(d)) throw new Error(`a type's test was not generated: ${test.what} at line ${d.pos.line}`);
     for (const [s, test] of t.returns) if (!tested.has(s)) throw new Error(`a type's test was not generated: what ${test.what} returns`);
     for (const test of t.stamps.values()) if (!stamped.has(test)) throw new Error(`a typed container was not stamped: ${test.what}`);
+    for (const [e, test] of t.made) if (!stamped.has(test)) throw new Error(`a typed container was not stamped: the ${test.what} at line ${e.pos.line}`);
     return [];
 };
 
