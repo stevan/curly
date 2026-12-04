@@ -1,0 +1,3 @@
+3
+fault: type: $u is Int, and was given undef at t/9317-types-fault-length-of-undef.pl line 8.
+exit: 1

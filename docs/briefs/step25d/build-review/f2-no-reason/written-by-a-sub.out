@@ -1,0 +1,7 @@
+=== written-by-a-sub.pl
+--- perl, on the erasure:
+3
+[exit 0]
+--- the compiler:
+written-by-a-sub.pl:4:29: $n is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int; no test narrows $m, which a sub, a method or a default writes (D391): take it into a variable of this block's own (D368)
+[refused, exit 1]

@@ -1,0 +1,3 @@
+3
+fault: type: $d is CodeRef, and was given a Str at t/9345-types-fault-code-wrong.pl line 7.
+exit: 1

@@ -1,0 +1,2 @@
+t/9989-types-held-ref-write-concat-assign.pl:8:10: the parameter $x of take is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)
+exit: 1

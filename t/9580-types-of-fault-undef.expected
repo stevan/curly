@@ -1,0 +1,3 @@
+undef
+fault: type: the parameter $xs of total is ArrayRef[Int], and was given undef at t/9580-types-of-fault-undef.pl line 12.
+exit: 1

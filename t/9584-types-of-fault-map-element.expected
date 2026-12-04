@@ -1,0 +1,3 @@
+A B
+fault: type: an element of an Int array was given a Str at t/9584-types-of-fault-map-element.pl line 7.
+exit: 1

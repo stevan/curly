@@ -1,0 +1,2 @@
+t/9535-types-of-ref-coderef-of.pl:4:4: CodeRef[Int]: CodeRef holds nothing a type says; Maybe, ArrayRef and HashRef alone take a type in brackets (D366, D377)
+exit: 1

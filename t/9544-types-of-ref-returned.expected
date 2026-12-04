@@ -1,0 +1,2 @@
+t/9544-types-of-ref-returned.pl:6:12: what f returns is ArrayRef[Int], and this is an ArrayRef[Str]: a reference's type is its array's, exactly (D377); a copy is made with this type where [ @$x ] is written straight at a place of it, my ArrayRef[Int] $copy = [ @$x ], each element tested as it is stored (D368)
+exit: 1

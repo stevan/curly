@@ -1,0 +1,7 @@
+=== closure.pl
+--- perl, on the erasure:
+3
+[exit 0]
+--- the compiler:
+closure.pl:5:12: what an anonymous sub returns is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int (D368)
+[refused, exit 1]

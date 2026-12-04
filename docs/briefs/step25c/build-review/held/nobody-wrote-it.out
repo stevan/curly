@@ -1,0 +1,23 @@
+=== nobody-wrote-it.pl
+--- perl, on the erasure:
+3
+3
+3
+3
+3
+3
+3
+3
+end
+[exit 0]
+--- the compiler:
+3
+3
+3
+3
+3
+3
+3
+3
+end
+[exit 0]

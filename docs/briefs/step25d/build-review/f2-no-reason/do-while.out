@@ -1,0 +1,7 @@
+=== do-while.pl
+--- perl, on the erasure:
+6
+[exit 0]
+--- the compiler:
+do-while.pl:5:23: $m is Maybe[Int], and this is a Maybe[Num] (D368)
+[refused, exit 1]

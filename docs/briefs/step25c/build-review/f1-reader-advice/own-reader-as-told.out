@@ -1,0 +1,5 @@
+=== own-reader-as-told.pl
+erase failed: own-reader-as-told.pl:5:36: expected ';', found 'returns'
+--- the compiler:
+own-reader-as-told.pl:5:36: expected ';', found 'returns'
+[refused, exit 1]

@@ -1,0 +1,2 @@
+t/9452-types-in-ref-type-on-another-line.pl:5:5: the type Int on one line and @a on another: a type stands on the line of its variable (D365)
+exit: 1

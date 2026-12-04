@@ -1,0 +1,2 @@
+t/9252-types-ref-nameless-parameter.pl:4:7: the type Int before a parameter with no name: a type is of a variable
+exit: 1

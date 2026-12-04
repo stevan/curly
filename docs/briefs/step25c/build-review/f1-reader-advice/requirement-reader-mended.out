@@ -1,0 +1,7 @@
+=== requirement-reader-mended.pl
+--- perl, on the erasure:
+hi p
+[exit 0]
+--- the compiler:
+hi p
+[exit 0]

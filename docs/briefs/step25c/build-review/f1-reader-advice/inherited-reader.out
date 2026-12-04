@@ -1,0 +1,7 @@
+=== inherited-reader.pl
+--- perl, on the erasure:
+3
+[exit 0]
+--- the compiler:
+inherited-reader.pl:7:7: class C: the reader m, class P's, has no returns, and role R0's required m returns Int: what a class ends with keeps to every declaration it is under (D385); write returns Int, or a type under it
+[refused, exit 1]

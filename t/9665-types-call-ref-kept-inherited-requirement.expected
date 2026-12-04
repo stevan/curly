@@ -1,0 +1,2 @@
+t/9665-types-call-ref-kept-inherited-requirement.pl:7:7: class C: the method name, class P's, has no returns, and role Named's required name returns Str: what a class ends with keeps to every declaration it is under (D385); write returns Str, or a type under it
+exit: 1

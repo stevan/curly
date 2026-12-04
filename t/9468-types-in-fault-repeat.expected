@@ -1,0 +1,3 @@
+a a
+fault: type: an element of an Int array was given a Str at t/9468-types-in-fault-repeat.pl line 7.
+exit: 1

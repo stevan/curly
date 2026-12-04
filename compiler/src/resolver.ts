@@ -24,6 +24,7 @@
 import { refuse } from './errors.ts';
 import type { AnonSub, Binder, CallRef, Class, ClassCall, Expr, Field, Foreach, Sort, Invoke, Isa, Jump, Loop, My, MyArray, New, Pos, Program, Stmt, Sub, SubRef } from './ast.ts';
 import { listSubs, loneRange } from './shapes.ts';
+import type { Types } from './types.ts';
 import { CORE_CLASSES, REFTYPE_NAMES, HELD_PACKAGES, METHOD_RESERVED, NAMES, PERL_WORDS, isVersionString } from './names.ts';
 
 // Step 17a. A class, as the program declares it (D170 to D178): `parent`
@@ -173,6 +174,8 @@ export type Resolution = {
     // dead then, and a collection may empty them: a handle left in one by
     // a block that has ended is closed, as perl closes it at the brace.
     live: ReadonlyMap<Expr, number>;
+    // Step 25a: what types.ts says the generated C tests; none before it runs.
+    types?: Types;
 };
 
 // What a `foreach` has beside its variable: `list`, a declaration no

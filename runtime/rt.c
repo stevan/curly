@@ -256,6 +256,9 @@ void rt_collect(rt_ctx *cx) {
             a->index = NULL;
             a->count = a->room = a->slots = a->front = 0;
             a->blessed = NULL;
+            a->holds = 0;
+            a->holds_how = 0;
+            a->holds_of = NULL;
             a->dead = 1;
         } else {
             // A buffer's bytes are poisoned with it; a header of one has none.
@@ -315,6 +318,7 @@ int rt_run_args(void (*body)(rt_ctx *cx), const char *file, int argc, char **arg
     // The virtual clock (D206): `time` is this, always, when it is set.
     cx.clock = knob("CURLY_TIME", (uint64_t)INT64_MAX);
     cx.re_plain = knob("CURLY_RE_PLAIN", 1);
+    cx.type_all = knob("CURLY_TYPE_CHECK_ALL", 1);
     // The limit on recursion is counted, and must be reached before the C
     // stack ends (D68): so the stack has to be what the count assumes.
     struct rlimit stack;
@@ -1467,6 +1471,9 @@ rt_value rt_array_new(rt_ctx *cx) {
     a->dead = 0;
     a->frozen = 0;
     a->blessed = NULL;
+    a->holds = 0;
+    a->holds_how = 0;
+    a->holds_of = NULL;
     rt_value v;
     v.tag = RT_TAG_ARRAY;
     v.as.a = a;
@@ -1508,7 +1515,56 @@ static void shift_values(rt_array *a, uint64_t to, uint64_t from, uint64_t count
     if (count != 0) memmove(a->items + to, a->items + from, count * sizeof(rt_value));
 }
 
+// Step 25b (D374, D375): a value about to be stored in a container, held
+// to the container's stamp. One with no stamp, which is every container of
+// a program with no annotation, costs the one compare. Every place that
+// writes an element another did not hold comes here first: an element's
+// own store, a value appended, and each copy of many at once. (What moves
+// within one container, and an undef the runtime puts in itself, need
+// nothing: undef is in every stamp. Nor does a list the runtime builds for
+// itself, a range's, a repeat's, a sort's, a hash's keys and values: a
+// list is no declared container and has no stamp, and what is in it is
+// held when it is assigned or pushed.) The words of the fault are type.c's.
+static void stamp_fault(rt_ctx *cx, const rt_array *a, rt_value v, int read) __attribute__((noreturn));
+static int repr_instance(rt_value v);
+static int stamp_takes(rt_ctx *cx, const rt_array *a, rt_value v) {
+    if (v.tag < 32 && ((a->holds >> v.tag) & 1)) return 1;
+    // (What is no object is of no class and does no role: `does` itself
+    // faults of one, in words of its own, and this is a type's to say.)
+    if (a->holds_of == NULL || (v.tag != RT_TAG_OBJ && !repr_instance(v))) return 0;
+    rt_value named;
+    named.tag = RT_TAG_OBJ;
+    named.as.a = a->holds_of;
+    rt_value is = (a->holds_how & 3) == 2 ? rt_does(cx, v, named) : rt_isa(cx, v, named);
+    return is.as.i != 0;
+}
+static inline void held(rt_ctx *cx, const rt_array *a, rt_value v) {
+    if (__builtin_expect(a->holds == 0 && a->holds_of == NULL, 1)) return;
+    if (!stamp_takes(cx, a, v)) stamp_fault(cx, a, v, 0);
+}
+static void held_all(rt_ctx *cx, const rt_array *a, const rt_value *values, uint64_t count) {
+    if (__builtin_expect(a->holds == 0 && a->holds_of == NULL, 1)) return;
+    for (uint64_t n = 0; n < count; n++) if (!stamp_takes(cx, a, values[n])) stamp_fault(cx, a, values[n], 0);
+}
+// And under CURLY_TYPE_CHECK_ALL an element read from a stamped container
+// is held to the stamp too (D380): one that fails was stored by a place
+// that did not come to `held`, which is the runtime's bug and says so.
+static inline rt_value kept(rt_ctx *cx, const rt_array *a, rt_value v) {
+    if (__builtin_expect(cx->type_all && (a->holds != 0 || a->holds_of != NULL), 0) && v.tag != RT_TAG_ABSENT && !stamp_takes(cx, a, v)) stamp_fault(cx, a, v, 1);
+    return v;
+}
+
+void rt_stamp(rt_ctx *cx, rt_value container, uint32_t mask, rt_value cls, int how) {
+    if (container.tag != RT_TAG_ARRAY && container.tag != RT_TAG_HASH) rt_internal(cx, "a stamp for what is no array and no hash");
+    rt_array *a = container.as.a;
+    if (a->count != 0 || a->holds != 0 || a->holds_of != NULL) rt_internal(cx, "a stamp for a container that is not new");
+    a->holds = mask | ((uint32_t)1 << RT_TAG_UNDEF);
+    a->holds_how = (uint32_t)how | (container.tag == RT_TAG_HASH ? 4 : 0);
+    a->holds_of = how == 0 ? NULL : cls.as.a;
+}
+
 static void append(rt_ctx *cx, rt_array *a, rt_value v) {
+    held(cx, a, v);
     reserve(cx, a, a->count + 1);
     a->items[a->count++] = v;
 }
@@ -1528,6 +1584,8 @@ void rt_list_add_all(rt_ctx *cx, rt_value list, rt_value array) {
     rt_array *from = array_of(cx, array);
     // `push @a, @a`: the count before, since the values move as it grows.
     uint64_t count = from->count;
+    held_all(cx, to, from->items, count);
+    if (cx->type_all) for (uint64_t n = 0; n < count; n++) kept(cx, from, from->items[n]);
     reserve(cx, to, to->count + count);
     for (uint64_t n = 0; n < count; n++) to->items[to->count++] = from->items[n];
 }
@@ -1573,7 +1631,7 @@ void rt_list_add_slice(rt_ctx *cx, rt_value list, rt_value from, rt_value indexe
         int64_t at = place(a->count, whole_of(cx, ix->items[n]));
         if (how == 1 && a->count == 0) continue;
         if (how == 2 && at < 0) rt_fault(cx, "a slice past the end of the array, where perl would make the elements");
-        append(cx, to, at < 0 ? rt_undef() : a->items[at]);
+        append(cx, to, at < 0 ? rt_undef() : kept(cx, a, a->items[at]));
     }
 }
 
@@ -1606,6 +1664,7 @@ void rt_array_assign(rt_ctx *cx, rt_value array, rt_value list) {
     rt_array *a = changing(cx, array);
     rt_array *from = array_of(cx, list);
     if (a == from) return;
+    held_all(cx, a, from->items, from->count);
     reserve(cx, a, from->count);
     for (uint64_t n = 0; n < from->count; n++) a->items[n] = from->items[n];
     a->count = from->count;
@@ -1620,6 +1679,7 @@ void rt_array_rest(rt_ctx *cx, rt_value array, rt_value list, int64_t n) {
     rt_array *a = changing(cx, array);
     rt_array *from = array_of(cx, list);
     uint64_t count = (uint64_t)n < from->count ? from->count - (uint64_t)n : 0;
+    if (count != 0) held_all(cx, a, from->items + n, count);
     reserve(cx, a, count);
     for (uint64_t k = 0; k < count; k++) a->items[k] = from->items[(uint64_t)n + k];
     a->count = count;
@@ -1634,7 +1694,7 @@ rt_value rt_elem_strict(rt_ctx *cx, rt_value array, rt_value index) {
     rt_array *a = array_of(cx, array);
     int64_t at = place(a->count, i);
     if (at < 0) rt_fault(cx, "an element past the end of the array in a foreach, where perl would make it");
-    return a->items[at];
+    return kept(cx, a, a->items[at]);
 }
 
 int rt_range_ends(rt_ctx *cx, rt_value from, rt_value to, int64_t *lo, int64_t *hi) {
@@ -1666,7 +1726,7 @@ rt_value rt_elem(rt_ctx *cx, rt_value array, rt_value index) {
     int64_t i = whole_of(cx, index);
     rt_array *a = array_of(cx, array);
     int64_t at = place(a->count, i);
-    return at < 0 ? rt_undef() : a->items[at];
+    return at < 0 ? rt_undef() : kept(cx, a, a->items[at]);
 }
 
 int64_t rt_elem_make(rt_ctx *cx, rt_value array, rt_value index) {
@@ -1690,12 +1750,13 @@ int64_t rt_elem_make(rt_ctx *cx, rt_value array, rt_value index) {
 rt_value rt_elem_get(rt_ctx *cx, rt_value array, int64_t at) {
     rt_array *a = array_of(cx, array);
     if (at < 0 || (uint64_t)at >= a->count) rt_internal(cx, "an element that was made is not there");
-    return a->items[at];
+    return kept(cx, a, a->items[at]);
 }
 
 rt_value rt_elem_put(rt_ctx *cx, rt_value array, int64_t at, rt_value v) {
     rt_array *a = array_of(cx, array);
     if (at < 0 || (uint64_t)at >= a->count) rt_internal(cx, "an element that was made is not there");
+    held(cx, a, v);
     a->items[at] = scalar(cx, v);
     return v;
 }
@@ -1714,6 +1775,7 @@ rt_value rt_unshift(rt_ctx *cx, rt_value array, rt_value list) {
     rt_array *a = changing(cx, array);
     rt_array *from = array_of(cx, list);
     uint64_t more = from->count;
+    held_all(cx, a, from->items, more);
     // Into the room before the values (D327). When there is not enough, as
     // much again as the array holds is made there, as perl's av_unshift
     // does, so that a run of unshifts moves the values a few times in all
@@ -1738,13 +1800,13 @@ rt_value rt_unshift(rt_ctx *cx, rt_value array, rt_value list) {
 
 rt_value rt_pop(rt_ctx *cx, rt_value array) {
     rt_array *a = changing(cx, array);
-    return a->count == 0 ? rt_undef() : a->items[--a->count];
+    return a->count == 0 ? rt_undef() : kept(cx, a, a->items[--a->count]);
 }
 
 rt_value rt_shift(rt_ctx *cx, rt_value array) {
     rt_array *a = changing(cx, array);
     if (a->count == 0) return rt_undef();
-    rt_value first = a->items[0];
+    rt_value first = kept(cx, a, a->items[0]);
     // The start moved along, and nothing else (D327, T792): a queue drained
     // with shift takes time in its length, and not in its square.
     a->count -= 1;
@@ -1786,8 +1848,9 @@ void rt_splice(rt_ctx *cx, rt_value removed, rt_value array, int given, rt_value
     }
     uint64_t gone = end - start;
     uint64_t came = in->count;
+    held_all(cx, a, in->items, came);
     changing(cx, array);
-    for (uint64_t n = start; n < end; n++) append(cx, out, a->items[n]);
+    for (uint64_t n = start; n < end; n++) append(cx, out, kept(cx, a, a->items[n]));
     // `in` may be the array's own values in a list of their own, never
     // the array: a list is a copy (D76).
     reserve(cx, a, count - gone + came);
@@ -1920,3 +1983,4 @@ void rt_internal(rt_ctx *cx, const char *what) {
 #include "trans.c"
 #include "split.c"
 #include "subst.c"
+#include "type.c"

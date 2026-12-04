@@ -1,0 +1,2 @@
+t/9302-types-ref-ref-field.pl:7:23: \$n, which is Int: a reference to a typed variable would let it be written unchecked (D370); a closure over it is fine, and so is a copy
+exit: 1

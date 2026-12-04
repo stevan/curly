@@ -1,0 +1,8 @@
+=== soft-below.pl
+--- perl, on the erasure:
+B 5
+B 5
+[exit 0]
+--- the compiler:
+soft-below.pl:8:11: the parameter $x of A->k is Int, and this is undef (D368)
+[refused, exit 1]

@@ -782,3 +782,272 @@ tests (t/9000 to t/9024, t/9040 to t/9098) and 3 from `t/models/subst.py`
 (480 cases), and t/5408, t/5468 and t/8886 made `same`; 46 breakages, two
 not caught at first and closed. The census: 80 probes moved, 41 SAME;
 **1,727 SAME, 200 LOUD, 197 REFUSED, 4 UNJUDGED, no WRONG**.
+
+## Step 25a: gradual types on scalars, parameters, returns and fields (2026-12-03)
+
+The proposal, with eight questions, perl's word on every candidate
+syntax and what Chalk gives and does not; its adversarial review by two
+readers (`briefs/step25-review/`, T941 to T955: no WRONG at the step,
+four holes and eight gaps that would each be one at step 26); Stevan's
+answers, each (a), D365 to D372; and the build, with D373 for what the
+decisions left to it. The numbers were first D351 to D358 and T891 to
+T904: step 20 landed on main with the same while this was being agreed,
+and they were moved before the merge.
+
+A type stands before a declared scalar, and `returns T` after a
+signature; `curlyc --erase` makes each token of one blanks, and the
+file is Perl. `compiler/src/types.ts`, a pass after the checker, gives
+every expression a type from the tree and `names.ts`'s rows, and at
+every place a scalar is written or a sub left accepts a subtype, has an
+`Any` and a `Num` into an `Int` tested as the program runs, and refuses
+the rest. The generator makes the tests and stops if one the checker
+asked for is not made; `runtime/type.c` has two functions. A type is
+the value's tag, and converts nothing.
+
+perl referees an annotated test through its erasure, which the compiler
+writes, so the oracle holds the erasure five ways (D371): to the file
+itself, by perl, by the compiler's own run of it, by every file of the
+tree read twice (`t/checks.py erasure`), and by perl on the unerased
+file where perl takes it.
+
+137 golden tests from `briefs/step25a-tests.py`: 23 annotated programs
+(t/9200 to t/9222), three of them every result row over its edge
+values under `CURLY_TYPE_CHECK_ALL`, which every test now runs under;
+70 refusals (t/9240 to t/9309); 44 type faults (t/9310 to t/9353). 7
+unit tests. 72 breakages, all caught, two only after tests were added
+for them (a call's type from its sub's `returns`; an argument after a
+list held by its place); six of the oracle's own checks broken, all
+caught. The review of the build (`briefs/step25a-review/`) found one
+hole, T956: a store through an undef typed variable made a container
+in it, untested; closed where the runtime makes the container. It ran
+under gcc, clang and both sanitizer runs for the step's tests.
+
+`make test` found two mistakes of the builder's after the first build:
+the oracle's regular expression did not read a nested `Maybe`, and a
+row of `DIFFERENCES.md` was rated outside its section. No golden test
+written before the step changed, and the census did not move: **1,727
+SAME, 200 LOUD, 197 REFUSED, 4 UNJUDGED, no WRONG**.
+
+Not done, and said: 25b (what is in a container), 25c (method calls,
+which are `Any`, so a program of objects gets little past its fields
+and signatures), 25d (narrowing by flow: a line read is a `Maybe[Str]`
+and no `Str` in its own loop). The full suite under clang and the
+sanitizers was not run after the step, only the step's tests; the
+runtime's change is `type.c` alone. The step's Size line was not held
+to the workbench's `MODELS.md`, which the session could not read.
+
+## Step 25b-i: what is in a named container (2026-12-03)
+
+The proposal for 25b, with what a stamp on every container costs a
+program with no annotation measured (three runs: -1.0%, +1.3%, +0.3%
+over seven benchmarks, one program moving 15% either way: not told from
+nothing, bounded at about 5%); its adversarial review
+(`briefs/step25b/review/`, T957 to T963), which found a hole in the
+first text and argued two of its answers down; Stevan's answers, each
+(a) as amended, D374 to D380; and the build of the first part, with
+D381 for what the decisions left to it.
+
+`my Int @a`, `my Str %h`, a slurpy `Int @rest`, `field Point @items`.
+Every array's and hash's block is 16 bytes longer, a mask of tags and a
+class, zero in a program with no annotation; a typed container is
+stamped as its block is made; the runtime holds every store of a value
+the container did not hold already to the stamp, in ten places, undef
+passing always, and under `CURLY_TYPE_CHECK_ALL` every read, in
+fifteen. A read of an element is a `Maybe[T]`, tested where it is
+written at a typed place and refused through `?:`; a plain value
+stored where it cannot go is refused.
+
+65 golden tests from `briefs/step25b-tests.py`: 10 annotated programs
+(t/9400 to t/9409), 25 refusals (t/9430 on), 30 faults (t/9460 on);
+one more fault test of 25a's, and four of its refusals gone. 3 unit
+tests. 44 breakages, all caught, one only after a test was added for
+it (what `delete` gives). The review of the build
+(`briefs/step25b/build-review/`) found no hole and three gaps, each
+mended: five reads the knob did not hold, a role's stamp faulting in
+`does`'s words, a typed slurpy's fault naming a default's line. It ran
+the existing tests with every container given a type, and 600
+generated programs against perl: none differed, none `internal:`.
+
+The whole suite, 3,948 golden tests, under gcc, clang, and clang's
+sanitizers twice (the collector's poison on and off): 0 failed, as
+D380 asked. `make test` failed twice on the way and was right both
+times: the oracle's own reading of which files are annotated did not
+take a type before `@` and `%`, so perl was handed files unerased; and
+four of the runtime's unit tests count the bytes a block holds. The
+census did not move: **1,727 SAME, 200 LOUD, 197 REFUSED, 4 UNJUDGED,
+no WRONG**.
+
+Not done, and said: 25b-ii (`ArrayRef[T]`, agreed, D377); a type
+inside a type; `docs/guts/page.html` does not draw the stamp;
+`step25a-mutations.py` no longer matches the tree in five places, as a
+record of its step may; and `my Maybe[Str] %h` is refused in the
+lexer's words and not D375's.
+
+## Step 25b-ii: a reference's type with its insides (2026-12-04)
+
+`ArrayRef[T]` and `HashRef[T]`, as agreed in D377, under Stevan's
+"Build step 25b-ii as agreed in D377"; D382 for what the decision left
+to the build. The type of a reference is the stamp of what it points
+at, exactly: `\@ints` of a `my Int @ints` is an `ArrayRef[Int]`, and
+`[ ... ]` or `{ ... }` written at a typed place is a new container,
+stamped and then filled, each element held as it is stored. A
+reference of no known stamp is tested where it reaches the typed
+place, by reading the stamp. Nothing of the runtime's blocks or stores
+moved; `type.c` gained the test and its words.
+
+66 golden tests from `briefs/step25b-ii-tests.py`: 8 annotated
+programs (t/9500 to t/9507), 30 refusals (t/9530 on), 28 faults
+(t/9570 on); one of 25a's refusals gone (t/9245), two tests' words
+moved. 2 unit tests. 44 breakages: 42 caught at first, one after a
+refusal test was added for it (a typed array's reference as a plain
+`HashRef`), and one, that a `[ ... ]` at a typed place is proven to
+the checker, shows in nothing a program prints and is held by a unit
+test, broken by hand and seen red. Writing the tests found that `\@a`
+was no plain value to 25a's rule of a call's arguments, so
+`total(\@strs)` was a fault and not D379's refusal: it is one now
+(D382.3).
+
+The review of the build (`briefs/step25b-ii/build-review/`): no hole,
+nothing WRONG, no `internal:`; 4,222 generated programs, every typed
+place against every way of having a reference, none let in wrongly.
+Two gaps, mended: the condition on an argument of a sub called by
+name, which `LANGUAGE.md` had left out; and a refusal whose advice,
+followed behind `?:`, led to a fault.
+
+The whole suite, 4,013 golden tests, under gcc, clang, and clang's
+sanitizers twice: 0 failed. The census did not move.
+
+Not done, and said: a `[ ... ]` given to a method or among the pairs
+of `new` is no typed place and faults at the typed parameter or field
+(D382.1), the first thing to ask of 25c; a `[ ... ]` after an argument
+that is a call is likewise made with no type; an element read through
+a typed reference is an `Any`; a blank inside a type's brackets,
+`Maybe[ Int ]`, is taken by the parser and not by the oracle's own
+reading, which fails loudly on such a file (25a's); the step's Size
+was not held to the workbench's `MODELS.md`, which the session could
+not read; `docs/guts/page.html` still does not draw the stamp.
+
+## Step 25a, mended (2026-12-04)
+
+Two things 25b-ii's review and its own record had left. A blank inside
+a type's brackets, `Maybe[ Int ]`, which the parser takes: the oracle's
+own reading of where an annotation stands did not, and its check of
+what an erasure blanked read a type word by word, so `t/checks.py
+erasure` failed on such a file. Both read it now, the parser unchanged;
+t/9223 holds it, and the check was seen red without the mend. And
+`step25a-mutations.py`, six of whose rows no longer matched the tree:
+matched again and run, two of them (a type before a slurpy parameter
+with no name) having had no test, now t/9455 and t/9456 with 25b-i's.
+
+## Step 25c: method calls, overrides, a requirement's return (2026-12-04)
+
+Proposed, reviewed adversarially (`briefs/step25c-review/`, T964 to
+T969), answered by Stevan, (a) to all seven as the review amended
+them, D383 to D389, and built the same day; D390 for what the
+decisions left. The review of the proposal moved no recommendation
+and rewrote the rule under them: an override is not only a method a
+class writes over one above it, a class coming by methods through
+roles, readers and its parents, so D385 is a rule of the class as
+composed.
+
+A call through a receiver with a class's or a role's type has the type
+its method declares, proven, because each class is held as it compiles
+to what its parent and its roles declare, a return the same or under
+it and a typed parameter exactly, and refused otherwise. A method the
+receiver's written type has not is refused, never of `$self` or of
+what `new` gives. Arguments, and the pairs of `NAME->new`, are held
+where they are written, and a `[ ... ]` there is made with the stamp:
+`Bag->new(items => [1, 2])` works, which 25b-ii had left. A role's
+requirement may say what it returns. Nothing in the runtime: the type
+pass, with the parser and `compose.ts` for the requirement, and one
+test in the generator under the knob.
+
+100 golden tests from `briefs/step25c-tests.py`: 12 annotated
+programs (t/9600 on), 48 refusals (t/9630 on), 8 faults (t/9680
+on), and D385's own table (t/9710 on), 16 rows of who declares a type
+against who gives the class its method, each a program that keeps to
+it, held to perl, and one that does not, refused. 4 unit tests. 48
+breakages, all caught: two were not at first, one redundant code that
+was taken out (a role's roles, which `compose.ts` names already), one
+wanting a test (a value that is a field's name). One of 25b-ii's fault
+tests is reworked, its fault being none now.
+
+The review of the build (`briefs/step25c/build-review/`): no hole.
+About 9,000 generated programs against D385, each that compiles called
+through sixteen kinds of receiver under the knob: none `internal:`,
+none differing from perl; every program of the tree with no annotation
+gives the same C or the same refusal as before. One gap, mended: a
+reader of a field with no type was told to "write returns T".
+
+The whole suite, 4,116 golden tests, under gcc, clang, and clang's
+sanitizers twice: 0 failed (clang and the sanitizers on the tree
+before the last mend, which is one refusal's words). The census did
+not move.
+
+Not done, and said: a sub's own type (D389); `$class->new` and
+`__CLASS__->new` hold no pair, so a `[ ... ]` there still faults at
+the field; a type added below a declaration that has none is no typed
+place to a call through the class above; no type says "the class I
+was called on"; a role's field is named of the class at `new` and of
+the role at its writer; the step's Size was not held to the
+workbench's `MODELS.md`, which the session could not read.
+
+## Step 25d: narrowing by a test (2026-12-04)
+
+Proposed, reviewed adversarially (`briefs/step25d-review/`, T970 to
+T975), answered by Stevan, (a) to all six as the review amended them,
+D391 to D397, and built the same day; D398 for what the decisions
+left. The review of the proposal moved no recommendation and rewrote
+every rule: the first text reasoned about what runs before what inside
+a test or an expression, five holes of one kind, and the text agreed
+reasons about none. A test, an arm or a statement has a write of the
+variable somewhere in it or has none.
+
+A typed scalar variable has a narrower type where a test has shown
+what it holds: in the block or the arm the test guards, in the
+statement before a modifier, on the right of `&&` and `||`, and in the
+rest of a block after a guard, up to the first statement that writes
+it. The tests are `defined`, `isa` and `does` to what is under the
+variable's type, the truth of a `Maybe` of an object or a reference,
+and those through `!`, `&&` and `||`. A variable anything but its own
+function's statements writes is never narrowed, nor a field, nor an
+element. `$v //= E;` narrows when `E` is of the type. `while (my Str
+$line = <STDIN>)` is the loop it reads as. All of it in the type pass,
+with one test in the generator's `while`; nothing in the runtime.
+
+142 golden tests from `briefs/step25d-tests.py`: 10 annotated
+programs (t/9800 on), 38 refusals (t/9830 on), 4 faults (t/9880
+on), and D397's own table (t/9900 on), 90 rows, 37 programs whose read
+is narrowed, held to perl under the knob, and 53 whose read is not,
+refused. 4 unit tests. 53 breakages, all caught: six were not at
+first, each wanting a test (two of the annotated programs read their
+narrowed variable only in arithmetic, where no narrowing is needed),
+and one row was dropped as no breakage at all, its rule guarded twice.
+
+The first build had a hole, which the review of the proposal's own
+programs found within the hour of its being built: `if (defined $m &&
+!defined($m = undef))` narrowed `$m`, the one write in the test being
+a `defined` of an assignment, which D393 lets through. What the left
+of `&&` says of a variable its right side writes is dropped (D398.1,
+t/9837).
+
+The review of the build (`briefs/step25d/build-review/`): no hole.
+About 15,000 programs drawn at random, none `internal:` and none
+differing from perl; every program of the tree through the compiler
+before and after, none that compiled refused. Two gaps in what a
+reader is told: a field's refusal now says a field is narrowed by no
+test; and `defined $m or exit 3;`, which D394 has as a guard, the
+parser refuses as it always did (D398.9, put to Stevan).
+
+The whole suite, 4,258 golden tests, under gcc: 0 failed. Under clang
+and clang's sanitizers twice, 4,257: 0 failed, on the tree before the
+last mend, which is one refusal's words and one test. The census did
+not move.
+
+Not done, and said: `exit` after `or` and `and`; a variable captured
+and tested in a closure, which would be sound to narrow (D398.7); the
+knob's test of a narrowed read that is an item of a list (D398.8);
+narrowing by the truth of a number or a string, in its true branch,
+which would be sound and which D393 leaves out for what `if ($count)`
+is taken to mean; a sub's own type (D389); the step's Size was not
+held to the workbench's `MODELS.md`, which the session could not read.

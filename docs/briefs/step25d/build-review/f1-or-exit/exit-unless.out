@@ -1,0 +1,7 @@
+=== exit-unless.pl
+--- perl, on the erasure:
+4
+[exit 3]
+--- the compiler:
+4
+[exit 3]

@@ -1,0 +1,2 @@
+t/9456-types-in-ref-nameless-slurpy-hash.pl:4:7: the type Str before a parameter with no name: a type is of a variable
+exit: 1

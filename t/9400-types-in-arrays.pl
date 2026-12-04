@@ -1,0 +1,28 @@
+# A typed array: every way of storing in it, with values of its type (D374).
+use v5.42;
+my Int @a = (1, 2, 3);
+push @a, 4;
+push @a, 5, 6;
+unshift @a, 0;
+$a[7] = 7;
+splice(@a, 1, 1, 10, 11);
+say "@a";
+my Int @b = @a;
+@b = reverse @b;
+@b = sort { $a <=> $b } @b;
+say "@b";
+@b = ();
+say scalar(@b);
+@b = (1 .. 4);
+@b = (@b, 5) x 2;
+say "@b";
+my ($first, Int @rest) = (1, 2, 3);
+say "$first @rest";
+my Num @n = (1, 2.5);
+my Str @s = (1, 2.5, "three");
+my Bool @flags = (true, false, 1 == 1);
+say "@n|@s|", scalar(@flags);
+$a[0]++;
+$a[1] += 5;
+$a[2] *= 2;
+say "@a[0, 1, 2]";

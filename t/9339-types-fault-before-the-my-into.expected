@@ -1,0 +1,2 @@
+fault: type: $m is Int, and was given undef at t/9339-types-fault-before-the-my-into.pl line 8.
+exit: 1

@@ -1,0 +1,3 @@
+1
+fault: type: $r is ArrayRef[Shape], and was given an ArrayRef[Square] at t/9574-types-of-fault-class-below.pl line 12.
+exit: 1

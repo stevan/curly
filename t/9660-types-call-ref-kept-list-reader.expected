@@ -1,0 +1,2 @@
+t/9660-types-call-ref-kept-list-reader.pl:6:33: class C: the reader m, its own, gives a list, and class A's m returns Int: what a class ends with keeps to every declaration it is under (D385); give C a method of its own that returns Int, or a type under it
+exit: 1

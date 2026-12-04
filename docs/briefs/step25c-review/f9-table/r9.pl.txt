@@ -1,0 +1,5 @@
+use v5.42;
+use experimental "class";
+role Named { method name($x); }
+class P :does(Named) { method name($x) { "p" } }
+say P->new->name(1);

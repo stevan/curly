@@ -1,0 +1,7 @@
+=== own-reader-mended.pl
+--- perl, on the erasure:
+2
+[exit 0]
+--- the compiler:
+2
+[exit 0]

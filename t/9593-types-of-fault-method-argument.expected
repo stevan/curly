@@ -1,0 +1,3 @@
+2
+fault: type: the parameter $xs of Bag->count is ArrayRef[Int], and was given an ArrayRef whose array has no type at t/9593-types-of-fault-method-argument.pl line 11.
+exit: 1

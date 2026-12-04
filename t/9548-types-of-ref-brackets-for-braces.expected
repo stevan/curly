@@ -1,0 +1,2 @@
+t/9548-types-of-ref-brackets-for-braces.pl:4:20: $h is HashRef[Int], and this is an ArrayRef (D368)
+exit: 1

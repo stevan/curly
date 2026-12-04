@@ -1,0 +1,3 @@
+7
+fault: type: h returns Int, and gave back a Str at t/9337-types-fault-returns-in-list.pl line 5.
+exit: 1

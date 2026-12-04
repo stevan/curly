@@ -1,0 +1,4 @@
+1
+2
+fault: type: $i is Int, and was given a Str at t/9322-types-fault-loop-variable.pl line 4.
+exit: 1

@@ -1,0 +1,381 @@
+=== f1-role-over-inherited/a-role-over-inherited.pl
+--- perl, on the erasure:
+n is x
+[exit 0]
+--- the compiler:
+fault: type: $n is Int, and was given a Str at a-role-over-inherited.pl line 7.
+[exit 1]
+=== f1-role-over-inherited/b-untyped-role.pl
+--- perl, on the erasure:
+n is x
+[exit 0]
+--- the compiler:
+fault: type: $n is Int, and was given a Str at b-untyped-role.pl line 7.
+[exit 1]
+=== f1-role-over-inherited/c-role-param.pl
+--- perl, on the erasure:
+R:2
+[exit 0]
+--- the compiler:
+fault: type: the parameter $xs of B->add is ArrayRef[Num], and was given an ArrayRef[Int] at c-role-param.pl line 8.
+[exit 1]
+=== f1-role-over-inherited/d-own-over-both.pl
+--- perl, on the erasure:
+n is c
+[exit 0]
+--- the compiler:
+fault: type: $n is Int, and was given a Str at d-own-over-both.pl line 7.
+[exit 1]
+=== f1-role-over-inherited/e-role-over-subrole.pl
+--- perl, on the erasure:
+xx
+[exit 0]
+--- the compiler:
+fault: type: $x is Int, and was given a Str at e-role-over-subrole.pl line 3.
+[exit 1]
+=== f1-role-over-inherited/f-below-role.pl
+--- perl, on the erasure:
+n is x
+[exit 0]
+--- the compiler:
+fault: type: $n is Int, and was given a Str at f-below-role.pl line 8.
+[exit 1]
+=== f2-readers-writers/a-array-reader.pl
+--- perl, on the erasure:
+Use of uninitialized value $x in concatenation (.) or string at a-array-reader.pl line 5.
+Use of uninitialized value $x in concatenation (.) or string at a-array-reader.pl line 5.
+x is 
+x is 
+x is 7
+[exit 0]
+--- the compiler:
+fault: type: $x is Int, and was given undef at a-array-reader.pl line 5.
+[exit 1]
+=== f2-readers-writers/a2-array-reader-scalar.pl
+--- perl, on the erasure:
+n is 1
+[exit 0]
+--- the compiler:
+fault: Bag->xs returned a list where one value is wanted at a2-array-reader-scalar.pl line 3.
+[exit 1]
+=== f2-readers-writers/a3-hash-reader.pl
+--- perl, on the erasure:
+k v
+k v
+[exit 0]
+--- the compiler:
+k v
+k v
+[exit 0]
+=== f2-readers-writers/a4-hash-reader-keys.pl
+--- perl, on the erasure:
+v is k
+v is 1
+[exit 0]
+--- the compiler:
+fault: type: $v is Int, and was given a Str at a4-hash-reader-keys.pl line 5.
+[exit 1]
+=== f2-readers-writers/b-field-again.pl
+--- perl, on the erasure:
+k is x
+[exit 0]
+--- the compiler:
+fault: type: $k is Int, and was given a Str at b-field-again.pl line 6.
+[exit 1]
+=== f2-readers-writers/c-method-over-reader.pl
+--- perl, on the erasure:
+k is x
+[exit 0]
+--- the compiler:
+fault: type: $k is Int, and was given a Str at c-method-over-reader.pl line 6.
+[exit 1]
+=== f2-readers-writers/d-reader-over-method.pl
+--- perl, on the erasure:
+k is x
+[exit 0]
+--- the compiler:
+fault: type: $k is Int, and was given a Str at d-reader-over-method.pl line 6.
+[exit 1]
+=== f2-readers-writers/e-writer.pl
+--- perl, on the erasure:
+B
+not the object
+[exit 0]
+--- the compiler:
+B
+not the object
+[exit 0]
+=== f2-readers-writers/f-role-reader-over-inherited.pl
+--- perl, on the erasure:
+k is x
+[exit 0]
+--- the compiler:
+fault: type: $k is Int, and was given a Str at f-role-reader-over-inherited.pl line 7.
+[exit 1]
+=== f2-readers-writers/g-writer-today.pl
+--- perl, on the erasure:
+A
+x
+[exit 0]
+--- the compiler:
+A
+fault: type: $n is Int, and was given a Str at g-writer-today.pl line 3.
+[exit 1]
+=== f3-requirement-met-elsewhere/a-inherited.pl
+--- perl, on the erasure:
+ARRAY
+hi ARRAY(0x555b54da5040)
+[exit 0]
+--- the compiler:
+ARRAY
+fault: type: $n is Str, and was given an ArrayRef at a-inherited.pl line 3.
+[exit 1]
+=== f3-requirement-met-elsewhere/b-reader.pl
+--- perl, on the erasure:
+Use of uninitialized value $n in concatenation (.) or string at b-reader.pl line 3.
+hi 
+[exit 0]
+--- the compiler:
+fault: type: $n is Str, and was given undef at b-reader.pl line 3.
+[exit 1]
+=== f3-requirement-met-elsewhere/c-array-reader.pl
+--- perl, on the erasure:
+hi 2
+[exit 0]
+--- the compiler:
+fault: P->name returned a list where one value is wanted at c-array-reader.pl line 4.
+[exit 1]
+=== f3-requirement-met-elsewhere/d-writer.pl
+--- perl, on the erasure:
+Too few arguments for subroutine 'P::name' (got 1; expected 2) at d-writer.pl line 3.
+[exit 255]
+--- the compiler:
+fault: too few arguments for P->name: got 0, expected 1 at d-writer.pl line 3.
+[exit 1]
+=== f3-requirement-met-elsewhere/e-other-role.pl
+--- perl, on the erasure:
+hi HASH(0x56130f44a7c8)
+[exit 0]
+--- the compiler:
+fault: type: $n is Str, and was given a HashRef at e-other-role.pl line 3.
+[exit 1]
+=== f3-requirement-met-elsewhere/f-parent-role.pl
+--- perl, on the erasure:
+hi 2.5
+[exit 0]
+--- the compiler:
+hi 2.5
+[exit 0]
+=== f3-requirement-met-elsewhere/g-two-requirers.pl
+--- perl, on the erasure:
+1
+[exit 0]
+--- the compiler:
+1
+[exit 0]
+=== f4-class-methods/a-class-param.pl
+--- perl, on the erasure:
+kind 1
+kind b
+inst b
+[exit 0]
+--- the compiler:
+kind 1
+fault: type: $k is Int, and was given a Str at a-class-param.pl line 5.
+[exit 1]
+=== f4-class-methods/b-by-name.pl
+--- perl, on the erasure:
+1 b
+[exit 0]
+--- the compiler:
+1 b
+[exit 0]
+=== f4-class-methods/c-class-new.pl
+--- perl, on the erasure:
+1
+ok
+[exit 0]
+--- the compiler:
+1
+ok
+[exit 0]
+=== f5-arguments-and-new/a-new-shifted.pl
+--- perl, on the erasure:
+7
+[exit 0]
+--- the compiler:
+7
+[exit 0]
+=== f5-arguments-and-new/b-new-undef-default.pl
+--- perl, on the erasure:
+5 dflt
+5 dflt
+[exit 0]
+--- the compiler:
+5 dflt
+5 dflt
+[exit 0]
+=== f5-arguments-and-new/c-sub-undef-default.pl
+--- perl, on the erasure:
+5
+5
+d
+[exit 0]
+--- the compiler:
+5
+5
+d
+[exit 0]
+=== f5-arguments-and-new/d-unnamed.pl
+--- perl, on the erasure:
+BB1BB
+[exit 0]
+--- the compiler:
+BB1BB
+[exit 0]
+=== f5-arguments-and-new/e-new-splat.pl
+--- perl, on the erasure:
+4
+3
+[exit 0]
+--- the compiler:
+4
+3
+[exit 0]
+=== f5-arguments-and-new/f-stamp-reaches-untyped.pl
+--- perl, on the erasure:
+2 s
+C
+[exit 0]
+--- the compiler:
+2 s
+C
+[exit 0]
+=== f6-no-annotation/a-new-receiver.pl
+--- perl, on the erasure:
+3
+3
+ran
+[exit 0]
+--- the compiler:
+3
+3
+ran
+[exit 0]
+=== f6-no-annotation/b-self.pl
+--- perl, on the erasure:
+side 3
+3
+[exit 0]
+--- the compiler:
+side 3
+3
+[exit 0]
+=== f6-no-annotation/c-writer-chain.pl
+--- perl, on the erasure:
+3
+[exit 0]
+--- the compiler:
+3
+[exit 0]
+=== f6-no-annotation/d-fluent-typed.pl
+--- perl, on the erasure:
+3
+[exit 0]
+--- the compiler:
+3
+[exit 0]
+=== f7-receivers/a-receivers.pl
+--- perl, on the erasure:
+Can't call method "value" on an undefined value at a-receivers.pl line 16.
+1 5 2 3 2 1
+[exit 255]
+--- the compiler:
+1 5 2 3 2 1
+fault: undef where an object is wanted at a-receivers.pl line 16.
+[exit 1]
+=== f7-receivers/b-not-objects.pl
+--- perl, on the erasure:
+Can't locate object method "value" via package "5" (perhaps you forgot to load "5"?) at b-not-objects.pl line 5.
+[exit 255]
+--- the compiler:
+fault: not an object at b-not-objects.pl line 5.
+[exit 1]
+=== f7-receivers/c-forward.pl
+--- perl, on the erasure:
+4
+[exit 0]
+--- the compiler:
+4
+[exit 0]
+=== f9-table/r1.pl
+--- perl, on the erasure:
+ran
+[exit 0]
+--- the compiler:
+fault: type: $ok is Bool, and was given an Int at r1.pl line 5.
+[exit 1]
+=== f9-table/r10.pl
+--- perl, on the erasure:
+p
+[exit 0]
+--- the compiler:
+p
+[exit 0]
+=== f9-table/r2.pl
+--- perl, on the erasure:
+ran
+[exit 0]
+--- the compiler:
+fault: type: $l is Str, and was given an ArrayRef at r2.pl line 5.
+[exit 1]
+=== f9-table/r3.pl
+--- perl, on the erasure:
+12
+[exit 0]
+--- the compiler:
+fault: type: the parameter $xs of Square->add is ArrayRef[Num], and was given an ArrayRef[Int] at r3.pl line 6.
+[exit 1]
+=== f9-table/r4.pl
+--- perl, on the erasure:
+3
+[exit 0]
+--- the compiler:
+3
+[exit 0]
+=== f9-table/r5.pl
+--- perl, on the erasure:
+Can't locate object method "nope" via package "Square" at r5.pl line 5.
+[exit 255]
+--- the compiler:
+r5.pl:5:47: ->nope: no class of the program has a method called nope, and perl dies when the call is made
+[refused, exit 1]
+=== f9-table/r6.pl
+--- perl, on the erasure:
+x
+[exit 0]
+--- the compiler:
+fault: type: the parameter $by of Shape->scale is Num, and was given a Str at r6.pl line 6.
+[exit 1]
+=== f9-table/r7.pl
+--- perl, on the erasure:
+Can't call method "area" on an undefined value at r7.pl line 4.
+[exit 255]
+--- the compiler:
+fault: undef where an object is wanted at r7.pl line 4.
+[exit 1]
+=== f9-table/r8.pl
+--- perl, on the erasure:
+p
+[exit 0]
+--- the compiler:
+p
+[exit 0]
+=== f9-table/r9.pl.txt (the compiler does not parse it)
+--- perl (the roles perl):
+syntax error at f9-table/r9.pl.txt line 3, near ");"
+Execution of f9-table/r9.pl.txt aborted due to compilation errors.
+[exit 255]
+--- the compiler:
+r9.pl:3:29: expected '{' after the signature, found ';'
+[refused, exit 1]

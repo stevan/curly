@@ -1,0 +1,3 @@
+6
+fault: type: $q is Int, and was given a Num at t/9313-types-fault-divide-assign.pl line 6.
+exit: 1

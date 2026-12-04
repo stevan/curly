@@ -1,0 +1,2 @@
+t/9258-types-ref-package-named-maybe.pl:4:9: package Maybe: Maybe is a type's name (D366), and with such a package perl takes my Maybe $x; as it stands (T946); choose another name
+exit: 1

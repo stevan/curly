@@ -1,0 +1,4 @@
+1
+2
+fault: type: $x is Int, and was given undef at t/9881-types-narrow-fault-loop-of-a-shift.pl line 5.
+exit: 1

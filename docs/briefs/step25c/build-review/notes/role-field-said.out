@@ -1,0 +1,7 @@
+=== role-field-said.pl
+--- perl, on the erasure:
+s
+[exit 0]
+--- the compiler:
+role-field-said.pl:7:11: the field $n of R is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+[refused, exit 1]

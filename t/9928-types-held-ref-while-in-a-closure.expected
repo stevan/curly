@@ -1,0 +1,2 @@
+t/9928-types-held-ref-while-in-a-closure.pl:9:10: the parameter $x of take is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int; no test narrows $m, which a sub, a method or a default writes (D391): take it into a variable of this block's own (D368)
+exit: 1

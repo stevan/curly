@@ -1,0 +1,2 @@
+t/9538-types-of-ref-int-as-num.pl:5:21: $r is ArrayRef[Num], and this is an ArrayRef[Int]: a reference's type is its array's, exactly (D377); a copy is made with this type where [ @$x ] is written straight at a place of it, my ArrayRef[Num] $copy = [ @$x ], each element tested as it is stored (D368)
+exit: 1

@@ -1,0 +1,9 @@
+=== line-loop-scope.pl
+--- perl, on the erasure:
+4
+outer
+[exit 0]
+--- the compiler:
+4
+outer
+[exit 0]

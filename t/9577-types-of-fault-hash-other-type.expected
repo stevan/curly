@@ -1,0 +1,3 @@
+before
+fault: type: $r is HashRef[Str], and was given a HashRef[Int] at t/9577-types-of-fault-hash-other-type.pl line 7.
+exit: 1

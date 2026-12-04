@@ -1,0 +1,3 @@
+use v5.42;
+# the method returns Str; and no more
+say 1;

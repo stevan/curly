@@ -1,0 +1,7 @@
+=== line-loop-closures.pl
+--- perl, on the erasure:
+changed,two,0,last
+[exit 0]
+--- the compiler:
+changed,two,0,last
+[exit 0]

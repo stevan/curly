@@ -1,0 +1,2 @@
+t/9276-types-ref-object-into-aref.pl:6:16: $r is ArrayRef, and this is an A (D368)
+exit: 1

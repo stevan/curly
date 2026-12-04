@@ -1,0 +1,2 @@
+use v5.42;
+sub f() { state Maybe[Int] $m = 3; if (defined $m) { say "d" } $m = undef; } f(); f();

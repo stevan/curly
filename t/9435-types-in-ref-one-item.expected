@@ -1,0 +1,2 @@
+t/9435-types-in-ref-one-item.pl:4:18: an element of @flags is Bool, and this is an Int: the Bools are true and false, and what a comparison, ! or defined gives (D368)
+exit: 1

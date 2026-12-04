@@ -1,0 +1,13 @@
+=== isa-in-expressions.pl
+--- perl, on the erasure:
+1 1 1 9
+2 2 2 2
+3 3 1 0
+-1  1 0
+[exit 0]
+--- the compiler:
+1 1 1 9
+2 2 2 2
+3 3 1 0
+-1  1 0
+[exit 0]

@@ -461,4 +461,35 @@ that names it.
 
 ## What the erasure removes
 
-Nothing yet. From step 25: type annotations.
+Type annotations (step 25a; D365 to D373), which `curlyc --erase`
+makes blanks of. A program with none is as it was.
+
+| Construct | Here | Step |
+|---|---|---|
+| A type before a scalar where it is declared: `my Int $n`, `my (Int $a, Str $b)`, `for my Int $i (...)`, a parameter, `field Int $n` | In | 25a (D365) |
+| `returns T` after a signature, or after the name of a sub or a method with none; on a sub with no name | In | 25a (D365, T941: not Perl 6's `-->`, which is Perl already) |
+| `Int`, `Num`, `Str`, `Bool`, `Any`, `Maybe[T]`, `ArrayRef`, `HashRef`, `CodeRef`, and the name of a class or a role of the program | In | 25a (D366, D367): a type is the value's tag, and nothing is converted |
+| A value of a type that may stand for the place's | In | 25a (D368) |
+| An `Any`, or a `Num` reaching an `Int` | In, and tested as the program runs: `fault: type: $n is Int, and was given a Str` | 25a (D368, T947) |
+| A value of any other type reaching a typed place: a `Str` an `Int`, a `Maybe[T]` a `T`, an `Int` a `Bool` | Cut | D368 |
+| `my Int $n;` with no value; a typed field with no default and no `:param`; `return;` in a sub with `returns` | Cut | D369, T951 |
+| A sub with `returns` that gives back other than one value, or one that is not of the type | Fault, as it leaves | D368, T943, T951 |
+| `\$n` of a typed `my`, parameter or field | Cut | D370, T954 |
+| `chop`, `substr` of four arguments, `s///` and a changing `tr` of a variable whose type does not hold a string; `open` into a typed variable; `++` of a `Bool` | Cut | D368, T949, T955 |
+| `my CLASS $x`, perl's typed lexical | In, as a type: with no value, or as perl's list `my CLASS ($a, $b)`, Cut; given what is no object of the class, Fault | 25a (D365, T945) |
+| A class, a role or a package named `Int`, `Num`, `Str`, `Bool`, `Any`, `Maybe`, `ArrayRef`, `HashRef` or `CodeRef` | Cut | D366, T946 |
+| A type on an array, a hash, a slurpy parameter or an array or hash field: `my Int @a`, `my Str %h`, `my Shape @shapes`; an element of its type or undef | In | 25b-i (D374, D375, D378) |
+| A value stored in a typed container that is not of its type, through its name or any reference to it | Fault: `type: an element of an Int array was given a Str`; a plain value written there, Cut | 25b-i (D374, D379) |
+| A read of an element of a typed container, a `Maybe[T]`: written at a typed place | In, and tested there; through `?:` or `\|\|`, Cut (`//`) | 25b-i (D376, T958) |
+| `my CLASS @a`, perl's typed lexical of an array | In, as a type: each element stored is held to the class | 25b-i (T963) |
+| `ArrayRef[Int]`, `HashRef[Str]`, `Maybe[ArrayRef[Int]]`: a reference to a container whose stamp is the type exactly; `\@ints` is one, and `[ ... ]` or `{ ... }` written at a typed place is made with the stamp | In | 25b-ii (D377, D382) |
+| A reference to a container of another stamp or of none at a place typed `ArrayRef[T]`: `total(\@plain)`, an `Int` array as `ArrayRef[Num]`, a `[ ... ]` that came through a variable, `?:`, a method's argument or `new`'s pairs | Fault: `type: $r is ArrayRef[Int], and was given an ArrayRef whose array has no type`; one whose own type is another, `my ArrayRef[Int] $r = \@strs`, and a plain value in the brackets that cannot go, Cut | 25b-ii (D377, D379, D382) |
+| A type inside a type, `ArrayRef[ArrayRef[Int]]`, `my ArrayRef[Int] @rows`; `my Maybe[Int] @a`, `ArrayRef[Maybe[Int]]` | Later; Cut | D379; D375 |
+| A method call through a typed receiver, `my Shape $s; $s->area`: the type its method declares, a `Maybe[C]` receiver as a `C`'s; its arguments, and the pairs of `NAME->new`, held where written, a `[ ... ]` there made with the stamp | In | 25c (D383, D386, D387) |
+| A method the receiver's written type does not have, `$s->side` of a `Shape` when `side` is `Square`'s | Cut: `Shape has no method side`; through a variable with no type, In; never of `$self` or what `new` gives | 25c (D384, T969) |
+| A class whose method does not keep to a declaration above it, a parent's or a role's: another return type, no `returns`, another parameter type | Cut: `class C: the method m, its own, returns Str, and class A's m returns Int` | 25c (D385, T964 to T966) |
+| `method name returns Str;`, what a role's requirement returns | In; a signature on a requirement, Cut (perl's syntax error) | 25c (D388) |
+| A sub's own type, `CodeRef` with its insides | Later | D389 |
+| A typed variable narrowed by a test: a `Maybe[T]` a `T` inside `if (defined $v)`, after `return unless defined $v;`, in an arm of `?:` and on the right of `&&`; by `isa` and `does` to what is under its type; `$v //= E;` of an `E` of the type | In, up to the first statement that writes the variable | 25d (D391 to D395) |
+| A variable a sub, a closure, a method or a default writes; a field; an element | Not narrowed: 25a's refusal, which says why of the first | 25d (D391, D392, T973) |
+| `while (my Str $line = <STDIN>)`, a typed loop over input | In: a `Str` in the body, tested there | 25d (D396) |

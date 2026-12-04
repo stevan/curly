@@ -1,0 +1,3 @@
+1 8 3
+fault: type: an element of an Int array was given a Str at t/9467-types-in-fault-splice.pl line 8.
+exit: 1

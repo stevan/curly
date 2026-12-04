@@ -180,7 +180,8 @@ export type Ref = { kind: 'ref'; of: ArrayVar | Var; pos: Pos; bracketed?: true 
 // because every rule about what an expression names, what is a list and
 // the order things are worked out in is an array's (T218).
 export type ArrayVar = { kind: 'array'; name: string; hash?: true; pos: Pos; bracketed?: true };
-export type MyArray = { kind: 'myarray'; name: string; hash?: true; pos: Pos; bracketed?: true };
+// `type` (step 25b, D374): `my Int @a`, what each element may be.
+export type MyArray = { kind: 'myarray'; name: string; hash?: true; pos: Pos; bracketed?: true; type?: TypeAnn };
 
 // An element, `$name[index]`, of the array `@name`; and `$#name`.
 // With `hash`, `$name{key}`, of the hash `%name`, `index` its key.
@@ -239,7 +240,14 @@ export type ListAssign = { kind: 'listassign'; targets: readonly Expr[]; my?: tr
 // `implicit` (D330): a `$_` the program left out, after the builtin it
 // names, so that a refusal can say which.
 export type Var = { kind: 'var'; name: string; pos: Pos; bracketed?: true; implicit?: string };
-export type My = { kind: 'my'; name: string; pos: Pos; bracketed?: true };
+// `type` (step 25a, D365): `my Int $n`, the annotation as written.
+export type My = { kind: 'my'; name: string; pos: Pos; bracketed?: true; type?: TypeAnn };
+
+// A type as it is written (step 25a; D365, D366): a name, `Int` or a
+// class's or a role's, and for `Maybe[T]` its `arg`. What a name means is
+// types.ts's to say; the parser knows only where one may stand. `pos` is
+// the name's.
+export type TypeAnn = { name: string; arg?: TypeAnn; pos: Pos };
 
 // `$x = E`, `$x += E`: `pos` is the operator's. Its value is the variable.
 export type Assign = { kind: 'assign'; op: string; target: Var | My | Elem | Chain | ArrayVar | MyArray | Deref | Sderef; value: Expr; pos: Pos; bracketed?: true };
@@ -346,7 +354,9 @@ export type Param = { my?: My; op?: string; default?: Expr; slurpy?: true; hash?
 // A sub with no name (step 14) has `anon`, and a name made for it that no
 // named sub can have, for the generated C.
 // `exported` is a module's `sub NAME :export` (step 18d, D350).
-export type Sub = { kind: 'sub'; name: string; params: readonly Param[]; body: readonly Stmt[]; pos: Pos; named: Pos; end: Pos; anon?: true; method?: Method; exported?: true };
+// `returns` (step 25a, D365): `sub f(...) returns T { }`, the type of the
+// one value it gives back.
+export type Sub = { kind: 'sub'; name: string; params: readonly Param[]; body: readonly Stmt[]; pos: Pos; named: Pos; end: Pos; anon?: true; method?: Method; exported?: true; returns?: TypeAnn };
 
 // Step 17a. What a sub of a class is: a `method`, a `my method`
 // (`lexical`), an `ADJUST` block, the reader or the writer of a field
@@ -381,7 +391,9 @@ export type Field = { kind: 'field'; var: My | MyArray; param?: Attribute; reade
 // class of that pass's too, with `role` set, standing where the role is
 // written, so that its code is read there (D335, T815, T816); no program
 // can name it as a class.
-export type Class = { kind: 'class'; name: string; isa?: Attribute; repr?: Attribute; does?: readonly Attribute[]; body: readonly (Field | Sub)[]; init: Sub; pos: Pos; named: Pos; role?: true; roles?: readonly string[]; adjusts?: readonly Sub[] };
+// `requires` (step 25c, D388): a role's own requirements, which compose.ts
+// takes out of its body and keeps here for the type each may declare.
+export type Class = { kind: 'class'; name: string; isa?: Attribute; repr?: Attribute; does?: readonly Attribute[]; body: readonly (Field | Sub)[]; init: Sub; pos: Pos; named: Pos; role?: true; roles?: readonly string[]; adjusts?: readonly Sub[]; requires?: readonly Sub[] };
 
 // `role NAME { ... }` and `role NAME :does(A, B) { ... }` (step 17b): a
 // class's block (D171) less `sub`, and `method NAME;`, a required method.
@@ -406,4 +418,8 @@ export type Stmt = Use | Pragma | UseMod | Package | Call | Do | Block | If | Wh
 // the package of its `package` line, the files it uses itself, and for a
 // module the `use`s that led to it, outermost first (T855).
 export type SourceFile = { path: string; from: number; to: number; package: string; uses: readonly number[]; chain: readonly Pos[]; end: Pos };
-export type Program = { kind: 'program'; body: readonly Stmt[]; end: Pos; files?: readonly SourceFile[] };
+// `erased` (step 25a, D365): every token of an annotation in the file
+// parsed, a type's and the word `returns`, each with its length: what
+// `curlyc --erase` makes blanks of. A file's own, before the loader makes
+// one program of several.
+export type Program = { kind: 'program'; body: readonly Stmt[]; end: Pos; files?: readonly SourceFile[]; erased?: readonly { pos: Pos; length: number }[] };

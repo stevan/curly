@@ -1,0 +1,3 @@
+before
+fault: type: an element of an Int array was given a Str at t/9466-types-in-fault-unshift.pl line 7.
+exit: 1

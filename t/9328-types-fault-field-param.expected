@@ -1,0 +1,3 @@
+7
+fault: type: the field $n of Point is Int, and was given a Str at t/9328-types-fault-field-param.pl line 6.
+exit: 1

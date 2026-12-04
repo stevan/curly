@@ -1,0 +1,3 @@
+1
+fault: type: a value of an Int hash was given a Str at t/9472-types-in-fault-hash-store.pl line 8.
+exit: 1

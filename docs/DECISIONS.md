@@ -3408,6 +3408,729 @@ and its kin, `=`, an assigning operator, `++` or `--`, is refused naming
 T934; `chop($1)` and `\$1` are refused by the older rules of `chop`
 (D130) and of `\` (D110).
 
+**D365. A type is written before its variable, and a return's type
+after the signature with `returns` (step 25, Q1).** *(Stevan,
+2026-12-03: "I am content with (a)".)* `my Int $n = 0;`, `my (Int $a,
+Str $b) = ...`, `for my Int $i (...)`, `field Int $n :param;`, `sub
+f(Int $x, Str $s = "a") returns Int { }`, `method m returns Str { }`,
+and the same on an anonymous sub. It is perl's own place for a type
+(`my Dog $spot`) and Perl 6's, and in each place perl allows only a
+sigil or a brace, so a word there is a type and the parser guesses
+nothing; every form but `my CLASS $x` and `for my CLASS $x` of a class
+that exists dies as perl compiles it, and those two mean the same
+(`PLAN-ARCHIVE.md`, "25: the proposal", the table, each row run). **Erasure is
+deletion**: `curlyc --erase` makes each character of an annotation a
+blank, but a newline, which it keeps (T944); a type has no comment in
+it; a class's name is erased as any type is (T945). Two rules stand
+over the whole step: a type refuses or faults and does nothing else,
+so a program and its erasure print the same until a type stops it;
+and a program with no annotation compiles to what it did. Rejected:
+the type after a colon, as TypeScript (`my $n : Int` is an attribute
+to perl, and the language has attributes there); types in comments
+(nothing to erase, and a second language in the margins); Perl 6's
+`-->` in the signature for the return, which is Perl already (T941:
+`sub f($a, $b = $a --> 3)` prints `4 1`). perl's own list form, `my
+Dog ($a, $b)`, is refused for this one's.
+
+**D366. The types of 25a: `Int <: Num <: Str`, `Bool` beside them,
+`Any` above all, `Maybe[T]`, `ArrayRef`, `HashRef`, `CodeRef`, and
+the name of any class or role (step 25, Q2).** *(Stevan, 2026-12-03:
+"I am content with the names, Bool beside Str, and Any is fine".)* A
+class is under its parents and the roles it does; `T <: Maybe[T]`;
+`ArrayRef`, `HashRef` and `CodeRef` say nothing of what is in them.
+**`Bool` is not under `Str`**: a judgement, not a finding, since
+nothing is converted (D367) and under would be sound; `my Str $s =
+($a == $b)` is more likely a mistake, and the price is that `my Bool
+$ok = 1;` is refused. **One top, `Any`**, every scalar value, written
+or left unwritten: Chalk keeps `Unknown` apart from `Scalar` because
+it infers, and nothing is inferred for a variable here. **A class, a
+role or a package is not named** `Int`, `Num`, `Str`, `Bool`, `Any`,
+`Maybe`, `ArrayRef`, `HashRef` or `CodeRef` (T946: `package Int { }`
+is accepted until this step, and makes `my Int $x` Perl unerased); a
+sub, a method or a key may be, the names being no reserved words. A
+class's name is tested as `isa` tests it, and an instance of a class
+with a representation is of its class and, for `:repr(ARRAY)`,
+`:repr(HASH)` and `:repr(CODE)`, an `ArrayRef`, a `HashRef` or a
+`CodeRef` too (T954; the builder's recommendation, put to Stevan and
+not answered apart, his to overturn). Left out: what is in a
+container (25b), a sub's own type (25c), a handle, a reference to a
+scalar, and everything of Chalk's lattice that was cut here. Rejected:
+`Bool` under `Str`; two tops.
+
+**D367. A type is the value's tag (step 25, Q3).** *(Stevan,
+2026-12-03: "This is good with me".)* `Int` is the runtime's Int;
+`Num` an Int or a Num; `Str` either or a string; `Bool` a Bool;
+`Maybe[T]` a `T` or undef. Nothing is converted on the way into a
+typed place. So `my Int $n = "42";` is refused, `my Int $n = 10 / 2;`
+compiles and faults as it runs (`/` gives a Num, as perl's own flags
+say, by `B`), and `int(10 / 2)` is the Int 5; a 5 that came from a
+division and reaches an `Int` through untyped code faults, where no
+Perl program could tell it from an integer. That is the price, and it
+is what lets step 26 keep an `Int` in an `int64_t`. Rejected: Chalk's
+membership by value, the string `"42"` an `Int` because it goes to a
+number and back unchanged (each test a parse, and a variable's type
+then says nothing of how it is held); a type that converts what it is
+given (against D365's second rule, and WRONG by D36, a whole Num of
+10^15 made an Int printing otherwise).
+
+**D368. A subtype is accepted, an `Any` and a `Num` into an `Int` are
+tested as the program runs, and anything else is refused (step 25,
+Q4).** *(Stevan, 2026-12-03: "(a) is good".)* Every expression has a
+type the checker works out from the tree: a literal's, an operator's
+or builtin's result, a typed variable's, a typed sub's return,
+`Class->new`'s, and `Any` for everything else (a variable with no
+annotation, an element, a call of an untyped sub, a method call). The
+places are a `my`, an assignment, a parameter, a `returns` and a
+field. A test that fails is a fault naming both types. `Num` into
+`Int` is tested and not refused because it has no other spelling:
+`int` and `abs` give a Num past the Ints (T947), so their rows are
+`Num`. After the review (T942 to T954), part of the decision: **a
+parameter is tested in the sub as it is entered, and a `:param` field
+as the object is made, whoever calls** (T952); **a typed variable is
+written by `=`, by `OP=` (checked as `$v = $v OP e`), by `++` and
+`--`, by a list assignment, and by a builtin whose row says what it
+writes, and by nothing else** (T949, T950; `s///` and a changing
+`tr`, which step 20 brought as this was agreed, are such builtins,
+each writing a string: T955); **each typed target of a
+list assignment, and each binding of a typed loop variable, is
+tested, a missing value being undef** (T943); **a `returns` sub
+returns one value wherever it is called**, each `return` in it having
+an expression, a bare `return;` refused, a last statement that is an
+expression a return of it, and the end reached otherwise a type's
+fault (T943, T951); **no result type is a guess**: each row is read
+from the runtime and held by running it, and a row may turn on its
+arguments' types (T948, T953). `CURLY_TYPE_CHECK_ALL` tests every
+typed place, proven or not, and `t/knobs.sh` sets it. The operators
+are as they were: `$s + 1` of a `Str` compiles, and D15 faults it if
+the string is no number; that is step 26's. Rejected: a test wherever
+two types overlap (fewer refusals and more faults, when step 26 is to
+turn faults into refusals); no tests, as TypeScript (an `Int` would be
+a hope); making `int` fault past the Ints (it changes programs with no
+annotation).
+
+**D369. `Int` does not hold undef: a typed scalar that is no `Maybe`
+has an initialiser, and a `Maybe[T]` becomes a `T` through `//`;
+narrowing by flow is a later part (step 25, Q5).** *(Stevan,
+2026-12-03: "(a) is good, lets pencil in the flow as a later part, I
+think we will need it".)* `my Int $n;` is refused; `$m // 0` and `$m
+// die "..."` are `Int`s; nothing follows an `if (defined $m)` in
+25a. **A typed variable of the file, read in a named sub or a method,
+is tested there as an `Any` is** (T942, found by both readers of the
+review): such a sub can be called before the `my` has run, and perl
+hands it undef. What it costs until the flow comes: `while (my Str
+$line = <STDIN>)` must be `Maybe[Str]`, and is no `Str` inside its
+own loop. Narrowing by flow is 25d (D372). Rejected: no `Maybe` in
+25a (it leaves out every "found or not" return).
+
+**D370. `\` of a typed scalar is refused: a `my`, a parameter or a
+field (step 25, Q6).** *(Stevan, 2026-12-03: "(a) is good".)* A
+reference is a way for untyped code to write a typed variable unseen
+(T954: each of the three can be written through today). A closure
+over one is fine, its writes being in the source. Every other alias
+is closed already (a loop's variable, `$_` and `$a` are read-only,
+D110). Rejected: a cell that carries its type and tests each write
+through a reference (sound, general, and a cost on every cell; cheap
+to add if 25b gives containers the like, and loosening a refusal
+breaks no program); allowed and unchecked.
+
+**D371. A file with annotations is a `.pl` file, and perl referees it
+through the erasure, held by five checks (step 25, Q7).** *(Stevan,
+2026-12-03: "(a) is good".)* It closes D32's and `DESIGN.md`'s open
+item. (1) `t/checks.py`, not the compiler, holds `erase(P)` to `P`:
+they differ only where the one is blank and the other matches the
+grammar of a type. (2) perl runs `erase(P)`, and that is a `same`
+test's `.expected` (D7 stands on check 1). (3) The compiler compiles
+`erase(P)` too, and prints what `P` prints. (4) `--erase` of a file
+with no annotation is the file, over every test, example, benchmark
+and probe. (5) Where perl compiles `P` unerased, it prints of it what
+it prints of `erase(P)`. No check reads perl's words on an unerased
+file: stock perl 5.42.0 dies of a signal on one (T945). The `same`
+tests prove the erasure; the tables of refusals and of type faults
+prove the types. What it costs, and the review counted: the name no
+longer says what perl can take, so the oracle, `differences`, the
+census, the benchmarks, the guts, the claims, the fuzzer, a test's
+modules and the referee of representations each erase first.
+Rejected: a new extension (honest about what is Perl, and each of
+those tools would read the name; two kinds of file, and a rename at a
+program's first type).
+
+**D372. Step 25 is four parts: 25a, then 25b, 25c, 25d (step 25,
+Q8).** *(Stevan, 2026-12-03: "25a is good, order as you suggest".)*
+**25a**: D365 to D371, scalars, parameters, returns and fields.
+**25b**: what is in a container (`my Int @a`, `ArrayRef[Int]`),
+which turns on whether a container carries its element type and tests
+each write, or each read into a typed place is tested and the
+annotation promises nothing; proposed after 25a, with numbers.
+**25c**: a method call through a typed receiver, an override held to
+what it overrides, a role's required method with types, a type for a
+sub. **25d**: narrowing by flow (D369). Each is proposed when its
+turn comes. Building 25a waits for Stevan's word.
+
+**D373. 25a as built: what D365 to D372 left to the build.** *(The
+builder's choices, under Stevan's "go ahead and build 25a", 2026-12-03;
+his to overturn. Each is the simpler of what the decisions allowed.)*
+(1) **What a sub with `returns` gives back is tested in one place, as
+it leaves**, the C's one way out of the sub, for every `return`, a last
+expression and the end alike, and counted there: so `return helper($x);`
+hands the caller's context on as it always did (rule 2 of D365), and is
+a fault only when what came back is not one value of the type. A call
+for nothing is asked nothing. Only a list written out, an array or a
+slice is refused as it compiles; `return $s =~ /x/;` is left to run,
+and faults where a list is wanted of it. (2) **A typed variable of the
+file read in a named sub reads as `Any`** (D369's "tested there"): the
+test is where the value next enters a typed place, which is all "typed"
+means of a value. A variable of a named sub's own, read in a sub with
+no name inside it, keeps its type. (3) **A `Num` into a `Maybe[Int]` is
+tested**, as into an `Int`. (4) **A call's arguments are held to the
+sub's types where the call is written** when the sub is called by name
+and each argument up to it is one plain value (a literal, a variable,
+an operator's result): `f("three")` of `sub f(Int $x)` is refused. Any
+other call is left to the sub, which tests every time (D368, T952). (5)
+**`my Any $x` is a variable with no type**, checked that it is written
+rightly and then left alone; `returns Any` still holds a sub to one
+value. (6) **A type is written on one line**, which is how no comment
+is inside one (D365); `returns` and its type may be lines apart, each
+token blanked where it stands. (7) **`open` into a typed variable is
+refused**: a handle has no type's name (D366), and the checker knows
+one when it sees it. (8) **The faults' words**: `type: $n is Int, and
+was given a Str`, the place and its type and what came, `the parameter
+$n of f` and `the field $n of Point` for those; `type: f returns Int,
+and gave back a Str`, or `gave back nothing`, or `one value, and gave
+back 2`. A parameter's fault names the line of the call, as a wrong
+count of arguments does. (9) **Every test the checker asks for is in
+the C or the compiler stops**: the generator counts them, a typed place
+with no test being one nothing guards. And under `CURLY_TYPE_CHECK_ALL`
+(D368) a test the checker called proven is made too, and its failing is
+`internal:`, exit 2, the compiler's bug: 72 breakages of the step were
+run, and the rows that say more than the runtime does are caught by
+that knob and by nothing else. (10) **The oracle chooses the files to
+erase by its own reading**, a regular expression of where an annotation
+stands, and `t/checks.py erasure` holds that reading and the parser to
+each other over every Perl file of the tree, more than ten thousand: so a
+program written before the types is never taken for an annotated one
+(D365's third rule), and one the parser erases is never handed to perl
+whole. (11) **A store through a typed variable that is undef is tested
+where the runtime makes the container** (T956, the review of the build:
+`my Maybe[Int] $m; $m->[0] = 1;` left an array's reference in a
+`Maybe[Int]`, with nothing said): a fault there, and `my
+Maybe[ArrayRef] $list; push @$list, 1;` as it was. Rejected: refusing `return CALL` in a sub with `returns` (it
+would make a typed method that hands on another's value unwritable);
+testing a parameter at the call alone (T952); a cast (a second
+spelling, when an untyped variable is one already).
+
+**D374. A container carries what its elements may be: a stamp, tested
+at every store (step 25b, Q1).** *(Stevan, 2026-12-03: "(a) is good".)*
+`my Int @a`, `my Str %h`, a slurpy `Int @rest`, `field Point @items`: a
+hash's type is its values', its keys strings as they are. A scalar is
+written only where the source names it, which is how 25a found its
+writes (D368, D370); a container is handed about by reference, and
+whoever holds one can put anything in it (`my $r = \@a; push @$r,
+"four";`). So each array and hash has a stamp, none for one with no
+type, and the runtime tests every element stored against it, whoever
+stores and through whatever reference. **The stamp goes on as the block
+is made**, where its scope is entered, not at the `my` (T959: a named
+sub may have pushed to a file's array by then); it is never changed or
+taken off, `@a = ()` and `undef @a` keep it, and a copy (`my @b =
+@ints;`, `[@ints]`, `{%h}`) is a new container with none. What it
+costs every program, annotated or not: a word or two in each array and
+hash (D378), and a compare at each store; three runs over seven
+benchmarks gave -1.0%, +1.3% and +0.3%, one program moving 15% either
+way, so the time cannot be told from nothing on this machine and is
+bounded at about 5% (`briefs/step25b/measure.py`). Rejected: the type
+in the name alone, with `\@a` of a typed container refused as `\$n`
+is (no change to the runtime, and a typed array could never go to a
+sub by reference, nor `ArrayRef[Int]` exist); no test on a write and
+one at each read into a typed place (a wrong `push` faults elsewhere,
+later, and the annotation promises nothing, to a reader or to step
+26).
+
+**D375. An element of a typed container is of its type or undef,
+always (step 25b, Q2).** *(Stevan, 2026-12-03: "(a) is good".)* The
+stamp tests a value that is stored, and undef passes. A store past the
+end, `$#a = N`, `undef $a[0]` and `OP=` are as they were. The
+proposal's first answer made a hole a fault, and its review ended that
+(T957, T962): `$count{$k}++` and `$a[$i] += $x` make their element,
+undef, before the right side runs, and a `die` there, caught, leaves
+it; and the arrays worth a type, a count by index, a memo, a sieve,
+are filled out of order. `my Maybe[Int] @a` says nothing `my Int @a`
+does not, and is refused. What it costs: step 26 cannot hold such an
+array as bare `int64_t`s without also keeping which are there.
+Rejected: no undef where the type does not hold it (sound only if
+`OP=` of an element that is not there faults too, which stops
+`$count{$k}++`).
+
+**D376. A read of an element is a `Maybe[T]`, and one written at a
+typed place is tested there, not refused (step 25b, Q3).** *(Stevan,
+2026-12-03: "(a) is good".)* `$a[$i]`, `$h{$k}`, `pop`, `shift` and
+`delete` of a container stamped `T`. `my Int $x = $a[$i];`, `my Int $y
+= pop @a;` and `return $h{$k};` in a `returns Int` compile, and fault
+if nothing was there, as an `Any` would. Through anything else the
+read is a `Maybe[T]` like any other: `my Int $x = $c ? $a[5] : 0;` is
+refused, and written `$a[5] // 0`. The first text called a read "a
+`T`, tested where it reaches a typed place", and a `T` goes through
+`?:` and `||` as proven, leaving undef in an `Int` with nothing said
+(T958). Operators are no typed places (D368): `$total += $a[$i]` is
+untouched. Rejected: a `Maybe[T]` with no exception (one rule fewer,
+and a `//` at every read until 25d); `Any`, as an element is today (no
+rule at all, and `my Bool $b = $ints[0];` is then a fault where this
+refuses it).
+
+**D377. An `ArrayRef[T]` or a `HashRef[T]` takes a container whose
+stamp is `T`, exactly; and `[ ... ]` or `{ ... }` written at a typed
+place is made with that stamp (step 25b, Q4).** *(Stevan, 2026-12-03:
+"(a) is good".)* `total(\@ints)` of a `my Int @ints`, `my
+ArrayRef[Int] $r = [1, 2, 3];` and `total([map { int($_) } @words])`
+work, each element of the new array tested as it is stored. A
+container with no stamp does not go in: `total(\@plain)` is a fault,
+and `total([@plain])`, a copy made with the stamp, is how it is said.
+An `Int` array is no `ArrayRef[Num]`, and a `my Square @sq` no
+`ArrayRef[Shape]`: the type of a reference is the stamp of what it
+points at, so what may be stored through it is known as the program
+compiles, which is what step 26 needs of it. `\@ints` is an
+`ArrayRef[Int]`. `ArrayRef[Any]` is `ArrayRef`, and asks nothing.
+`@ARGV`, `%ENV` and an instance of a class with a representation have
+no stamp. Rejected, after the review's case (T960, T961): adoption,
+the first text's answer, a container with no stamp walked and stamped
+where a typed place first sees it, and one stamped under `T` taken
+(whether a program runs then turns on the order of two calls that
+only read; an empty array is whoever's saw it first; a file with no
+annotation faults at its own `push` because another file's sub once
+looked at its array; and a store of `2.5` through an `ArrayRef[Num]`
+of an `Int` array faults with every annotation satisfied, so no store
+through a reference could ever lose its test); a walk each time and
+no stamp (nothing at a distance, a walk at every call, and no promise
+after it).
+
+**D378. A class's or a role's name is an element's type (step 25b,
+Q5).** *(Stevan, 2026-12-03: "(a) is good".)* `my Point @ps`,
+`ArrayRef[Shape]`. An element of `my Shape @shapes` may be a `Square`,
+tested as `isa` and `does` test; the stamp is `Shape`. So a stamp is a
+mask of tags and a class, two words on every array and hash. Rejected:
+the built-in names alone, at first (one word, and a typed program of
+classes without its lists).
+
+**D379. No type inside a type yet, and the compiler refuses a plain
+value written where it cannot go (step 25b, Q6).** *(Stevan,
+2026-12-03: "(a) for both is good".)* An element's type is one of
+25a's: `my ArrayRef @rows` says each row is an array and nothing of
+what is in it, and `ArrayRef[ArrayRef[Int]]` is refused by name. The
+runtime tests every store (D374), so the compiler refuses nothing for
+soundness' sake; it refuses, for the programmer, `push @ints, "x"`,
+`$ints[0] = "x"`, `my Int @a = (1, "two")`, and a reference whose own
+type cannot fit, `my ArrayRef[Int] $r = \@strs`: 25a's rule for a
+list (D368, T943). A list from a call, a `map` or a `split` is the
+runtime's: `my Int @n = split /,/, $line;` compiles and faults,
+`split` giving strings. `scalar(@a)` and `$#a` are `Int`s; a slice,
+`keys`, `values` and every other list is untyped. Rejected: nesting
+now (a stamp that holds another, a store's test that walks it, and
+D377's "exactly" made a comparison of shapes: a later part); types for
+lists, a row for every list builtin and a `map`'s block typed (later,
+if programs ask).
+
+**D380. 25b is two parts, and its build is held by a test at every
+read (step 25b, Q7).** *(Stevan, 2026-12-03: "two parts is good".)*
+**25b-i**: named containers, `my T @a`, `my T %h`, a slurpy parameter,
+a field: the stamp, the stores, the reads (D374 to D376, D378, D379).
+**25b-ii**: `ArrayRef[T]` and `HashRef[T]` (D377). The runtime has 37
+places that write an element, and they are not to be found by reading,
+as 25a's writes were and three were missed: under
+`CURLY_TYPE_CHECK_ALL` each read of an element of a stamped container
+is tested against the stamp too, undef passing and a deleted pair's
+slot skipped, and its failing is `internal:`, the runtime's bug; a
+store the build missed shows the first time a test reads what it
+wrote. Each place is broken on purpose besides; the build is reviewed
+by a reader told to use the knob; and the whole suite is run under
+gcc, clang and the sanitizers, the runtime's change being no one small
+file this time. A typed slurpy parameter is stamped and then filled,
+its fault naming the call's line; a fault at a store names the
+container's type and what was given, `type: an element of an Int
+array was given a Str`, and no variable, the container having perhaps
+none. Building 25b-i waits for Stevan's word.
+
+**D381. 25b-i as built: what D374 to D380 left to the build.** *(The
+builder's choices, under Stevan's "Go", 2026-12-03; his to overturn.)*
+(1) **Where the runtime holds a store to the stamp**: ten places, each
+one that puts into a declared container a value another did not hold,
+an element's store, a value appended, a list pushed, unshifted,
+spliced in or assigned, the rest of a list assignment, a hash's value,
+a list assigned to a hash, a slurpy hash. Not the lists the runtime
+builds for itself, a range's, a repeat's, a sort's, a `reverse`'s, a
+hash's keys and values: a list is no declared container, has no stamp,
+and what is in it is held when it is assigned or pushed; the review of
+the build read each against the generator and agreed. (2) **Under the
+knob every read is held**, fifteen places, a slice's, a `delete`'s and
+what `splice` takes out among them, which the review found the first
+build had left (D380). (3) **`||` gives its left side only when it is
+true, so never undef**: its row is `//`'s, the left less undef or the
+right, and `my Str $name = $names[1] || "anon";` compiles. This
+sharpens 25a's row (D368), where it was one operand or the other.
+(4) **A type stands on the line of its variable**, as a type is on one
+line (D365): `my Int` and `@a` on two lines is refused, of a scalar
+too, so that no comment is between them and the oracle's own reading
+of which files are annotated is the parser's (D371). (5) **What is no
+object does no role and is of no class, to a type**: a stamp's test
+and a typed scalar's ask `does` only of an object, where `does` itself
+faults of anything else in words of its own. (6) **The faults' words**:
+`type: an element of an Int array was given a Str`, `type: a value of
+a Str hash was given an ArrayRef`; the type's name is read back from
+the stamp, which holds no words. A typed slurpy parameter's fault
+names the call's line. (7) **`my Maybe[Str] %h` is refused in the
+lexer's words**, a `%` after a closing bracket being the operator to
+it; `my Maybe[Int] @a` in D375's. (8) Four of 25a's tests, which held
+that a type before an array, a hash, a slurpy parameter and an array
+field was refused, are gone; their numbers are kept. Rejected: a test
+at every place the runtime writes an element, the lists of its own
+too (a compare in each for nothing that can be stamped; the knob's
+reads are what would show a place wrongly left out).
+
+**D382. 25b-ii as built: what D377 left to the build.** *(The
+builder's choices, under Stevan's "Build step 25b-ii as agreed in
+D377", 2026-12-04; his to overturn. Each is the simpler of what the
+decisions allowed.)* (1) **Where `[ ... ]` or `{ ... }` is "written at
+a typed place"**, and so made with its stamp: the right side of `=`,
+`//=` and `||=` of a typed scalar; a parameter's and a field's
+default; what a `return` gives, and the last expression, in a sub with
+`returns`; and an argument of a sub called by name, each argument
+before it one plain value, which is when the compiler knows the
+parameter it reaches (D373.4). Parentheses round it change nothing.
+Anywhere else it is made as it always was, with no stamp, and is a
+fault where it reaches the typed place: through `?:`, `//` or `||`; in
+a list assigned, `my (ArrayRef[Int] $a) = ([1]);`; and as an argument
+of a method, of a call through a reference, or among the pairs of
+`new`, whose parameters' types the compiler does not follow until 25c.
+Such a program takes it into a typed variable first, or hands on
+`\@typed`. (2) **What stands in the brackets** is an element's type
+(D379): one of 25a's but a `Maybe`, an element being of its type or
+undef already (D375), and but a typed reference, `ArrayRef[ArrayRef[Int]]`,
+refused by name. `Maybe[ArrayRef[Int]]` is a type, undef or such a
+reference: it puts no container's type inside another's. `my
+ArrayRef[Int] @rows` is refused, D379's "an element's type is one of
+25a's". (3) **A reference whose container's stamp is not known as the
+program compiles**, an `ArrayRef`, a `HashRef`, an `Any`, is tested
+where it reaches the typed place, as a `Num` into an `Int` is (D368);
+`\@plain` of an array declared with no type is among them, a fault as
+D377 has it, though the compiler could tell. One whose own type is
+another, `my ArrayRef[Int] $r = \@strs`, is refused (D379), and at a
+call by name too, `total(\@strs)`: `\@a` and `\%h` are one plain
+value there, which 25a's rule of a call's arguments (D373.4) had not
+counted, so `f(\@a)` of `sub f(Int $n)` is now refused where it was a
+fault. (4) **An
+element read through a typed reference, `$r->[0]`, is an `Any`**, as
+through any reference, tested where it reaches a typed place; and a
+plain value stored through one, `push @$r, "x"`, is the runtime's
+fault and no refusal. The type of a reference is used where the
+reference itself is handed about, which is all D377 asks; what is read
+through it waits for the types to be put to work. (5) **The test** is
+the reference's tag and the stamp of its container, its tags and its
+class's or role's block, equal to the type's. A stamp is never changed
+(D374), so a typed scalar that passed holds from then on; an instance
+with a representation, `@ARGV` and `%ENV` have none, and fail. (6)
+**The faults' words** say what the container given holds: `type: $r is
+ArrayRef[Int], and was given an ArrayRef whose array has no type`, or
+`an ArrayRef[Str]`. (7) **A store through an undef
+`Maybe[ArrayRef[Int]]`** makes a container with no stamp, and is a
+fault where the runtime makes it (T956's test, D373.11). `my
+ArrayRef[Int] %rows` is refused in the lexer's words, as D381.7 has it
+of a `Maybe`. (8) Nothing
+of the runtime's blocks or stores changed: the stamp is 25b-i's, and a
+test of a typed reference is three bits more in what a test is
+handed. One of 25a's refusals, that `ArrayRef[Int]` had no meaning
+yet, is gone, its number kept; two others' words moved. Rejected: a
+stamp for a `[ ... ]` wherever a typed place can be reached through
+`?:` or a list (a rule of reach for each operator, where a variable
+says it); `new`'s pairs read for a typed field's (the one place of
+these a typed program of classes will meet first: it is 25c's, with
+the method call, and is the first thing to ask of it); element reads
+through a typed reference given `Maybe[T]` (D376's rule again for each
+way a reference is followed, and nothing sound turns on it); refusing
+`\@plain` (D377 says fault, and one rule fewer).
+
+**D383. A method call through a typed receiver has the type its
+method declares (step 25c, Q1).** *(Stevan, 2026-12-04: "(a)", each
+question put to him in turn, as the review amended them.)* A receiver
+the checker has a class's or a role's name for: a variable declared
+with one, read where 25a trusts it (D373.2); `Class->new(...)`; a call
+whose `returns` names one; an element of a typed container; `$self`,
+of the class its method is written in, and in a role's method of the
+role. The type is that of the method the class ends with once its
+roles are composed, `returns T` or `Any` for none; a role's is of the
+method it gives or requires. A typed scalar field's reader is a method
+of no parameters returning the field's type, and its writer one that
+takes it and returns an `Any`; an array's or a hash's reader gives a
+list and has no type (T965). `$self->SUPER::m`, `$self->&m` and
+`NAME->m` of a class method name one sub exactly and have its type;
+`$class->m` and `__CLASS__->m` are found as the program runs and stay
+`Any` (T967). A receiver of any other type is left to the runtime.
+The call is proven because D385 holds; under `CURLY_TYPE_CHECK_ALL`
+it is tested where it is written, its failing `internal:`. Rejected:
+the declared type tested at every call (no rule for overrides, and
+step 26 promised nothing); `Any`, as it was.
+
+**D384. A method the receiver's type does not have is refused, when
+the type was written (step 25c, Q2).** *(Stevan, 2026-12-04: "(a)".)*
+`$s->side` of a `my Shape $s`, `side` being `Square`'s alone: `Shape
+has no method side`. Written: the receiver is a variable declared with
+the type, a call whose `returns` names it, or an element of a
+container declared with it. `$self`, and what `Class->new(...)` or
+`__CLASS__->new` gives where it stands, are never refused this (T969):
+nobody wrote their type, a method that calls `$self->area` for its
+subclasses to supply is ordinary Perl, and a program with no
+annotation compiles as it did. The program that means it goes through
+a variable with no type until 25d narrows by `isa` and `does`. What it
+costs: no type says "what I was called on", so `returns Shape { ...;
+return $self }` ends a chain to a subclass's methods; such a method is
+written with no `returns`. Rejected: leaving it, an `Any` and the
+runtime's fault (a misspelt method is then caught only when no class
+at all has the name).
+
+**D385. A class keeps every declaration it is under, or is refused
+(step 25c, Q3).** *(Stevan, 2026-12-04: "(a)".)* For every class, and
+everything it is under, each class above it and each role it or one of
+those does, a role's own roles among them: the method the class ends
+with, for each name that one declares a type for, is held to that
+declaration, whoever wrote the method: the class, a class above it, a
+role, a field's reader or writer (T964 to T966). A role's own method
+is held so to the roles it does. *What it returns*: the declared type
+or one under it, by D366's and D377's relation unchanged; a method
+with no `returns`, an array's or a hash's reader, or a writer keeps to
+no declared return. *What it takes*: at each position where the
+declaration has a typed scalar parameter, a scalar parameter of that
+type, exactly; no name there, a slurpy across it, or no signature
+does not keep to it; defaults and further parameters are free. Where
+the declaration has no type the method is free: types may be added
+below, never dropped or changed. The refusal names the class, the
+method it ends with and where that came from, and the declaration.
+The price: a class with no annotation stops compiling, until it says
+the types too, when something above it gains a type on what it
+overrides, and it may be a class with an empty block (T964). Rejected:
+an override with no types taking the overridden's silently (it faults
+at its own `return` for a type written in another file, T961's
+shape); no rule and a look over every method a call can reach
+(nothing refused, and whether a test is proven or a `[ ... ]` stamped
+turns on code far from the call).
+
+**D386. Arguments are held where a call through a typed receiver is
+written, and so are `new`'s pairs (step 25c, Q4).** *(Stevan,
+2026-12-04: "(a)".)* As a sub's called by name are (D373.4), each
+argument before it being one plain value: a plain value that cannot
+fit its parameter is refused, and a `[ ... ]` or `{ ... }` at a
+parameter typed `ArrayRef[T]` is made with its stamp (D382.1's
+remainder). For `NAME->new(key => VALUE, ...)`: a pair is held while
+every argument before it is one plain value and its key is a word
+before `=>` or a string with nothing interpolated (T968); the value is
+held to the field whose `:param` the key is. A `//=` or `||=`
+parameter or field is refused no plain value. `__CLASS__->new` and
+`$class->new` are as they were. By D385 the parameter's type is the
+same in every method the call can reach. Rejected: the stamp alone;
+neither.
+
+**D387. A `Maybe[C]` receiver's call is typed as `C`'s, and undef is
+the fault it was (step 25c, Q5).** *(Stevan, 2026-12-04: "(a)".)*
+`undef where an object is wanted`, as the program runs; D384 and D386
+hold through it as through a `C`. Rejected: refusing it until written
+through `//` (every linked list, until 25d).
+
+**D388. A role's requirement may say what it returns, `method name
+returns Str;`, and nothing of what it takes (step 25c, Q6).**
+*(Stevan, 2026-12-04: "(a)".)* It erases to `method name ;`, which the
+roles perl takes; a signature on a requirement it does not. Whatever
+meets the requirement in a class is held to it by D385, and two roles
+that require one name hold it to both. The oracle's own reading of
+where an annotation stands learns `returns T;` (D371). Rejected: no
+type on a requirement; the roles perl patched to take a signature
+there (the referee changed for an annotation's sake).
+
+**D389. A sub's own type, `CodeRef` with its insides, is not in 25c;
+and 25c is one part (step 25c, Q7, Q8).** *(Stevan, 2026-12-04: "(a)",
+and "Build it now".)* `CodeRef` says a value is a sub and nothing
+more, and `$f->(...)` is an `Any`: a type for it wants a stamp on
+every sub's block and a spelling the parser has not, for what no
+program of the tree has asked; proposed on its own when one does.
+D385 is held by a generated table, who gives a class its method
+against who declares the type it is held to, each program refused or
+run the same as perl under the knob, since the knob shows nothing of
+a wrong refusal or a wrong stamp.
+
+**D390. 25c as built: what D383 to D389 left to the build.** *(The
+builder's choices, under Stevan's "Build it now", 2026-12-04; his to
+overturn. Each is the simpler of what the decisions allowed.)* (1)
+**The rule of D385 is checked of a class against its parent and the
+roles it does itself**, their own roles among them, and of a role against
+the roles it does: a type is only ever added or made narrower on the
+way down, so what is further above the parent keeps to already. (2)
+**`$self` has its class's type as a receiver and nowhere else**: `$self`
+handed to a typed parameter, or stored in a typed variable, is the
+`Any` it was and tested as the program runs, so that no method which
+wrote nothing of `$self` is refused for it. In a role's method `$self`
+is of the role, in the role as it stands and in each class it is
+copied into. (3) **"Written", of D384**, is every receiver's type but
+`$self`'s and what `NAME->new(...)` gives; the latter is still nobody's
+writing when it comes through `?:` or `//`. (4) **A call's test under
+the knob is made where one value is wanted of the call**; a call for a
+list or for nothing has none. (5) **`NAME->m` of a class method has
+its type when the resolver finds one sub for it**, and its parameters
+are counted after the class. (6) **A writer's value is named as its
+field is**, `the field $n of C`; a writer returns its object and to
+D383 that is an `Any`, so a chain through a writer refuses no method.
+(7) **A requirement with `returns` is written on one line**, its `;`
+too, as a type is (D365); with a signature it is refused in the words
+it was. (8) **The refusals' words**: `class C: the method m, its own,
+returns Str, and class A's m returns Int: what a class ends with
+returns the declared type or one under it (D385)`, the method named by
+its kind and where it came from (`its own`, `class P's`, `role R's`),
+the declaration by who wrote it, standing at the method when the class
+wrote it and at the class's name otherwise; `->side: Shape has no
+method side, and this is a Shape by its type (D384); Square has one: a
+variable with no type calls whatever its object has`. (9) Programs
+that were faults are refusals now where the receiver has a type: an
+argument that cannot fit, a result put where it cannot go. One of
+25b-ii's fault tests, of `NAME->new(items => [1, 2])`, which is no
+fault any more, holds `__CLASS__->new` instead. Rejected: a class
+checked against everything above it one by one (the same refusals,
+found twice); `$self` typed wherever it is read (a role's method that
+hands `$self` to a parameter typed with a class that does the role
+would stop compiling, and nobody wrote `$self`'s type).
+
+**D391. What is narrowed: a typed scalar variable every write of which
+is in the statements of the function that declares it (step 25d,
+Q1).** *(Stevan, 2026-12-04: "(a)", each question put to him in turn,
+as the review amended them.)* A `my`, a parameter, a loop's variable,
+read in the sub it is declared in, or in the file's own statements for
+a file's. A write is every place 25a tests the variable after (D368)
+and `undef $v`. A write inside a sub, a closure, a method, a
+signature's default, an `ADJUST` or a field's initialiser written
+among those statements is not in them (T973): a variable with one is
+never narrowed, and its refusal says so. The block of a `map`, a
+`grep` or a `sort` runs where it stands and is part of its statement.
+So no call can end a narrowing. A variable is its declaration, not
+its name. One with no type is never narrowed, and a program with no
+annotation compiles as it did. Rejected: a variable a sub writes,
+narrowed until any call (a rule that must know everything that calls
+back); fields too.
+
+**D392. A field is not narrowed (step 25d, Q2).** *(Stevan,
+2026-12-04: "(a)".)* Any method called between a test and a read may
+write it. `my $n = $next;` and the test is of `$n`. D387 stands, so
+`defined($next) ? $next->total : 0` compiles as it did, undef a fault.
+Rejected: narrowed until the next call of anything.
+
+**D393. The tests that narrow, and to what (step 25d, Q3).** *(Stevan,
+2026-12-04: "(a)".)* A test narrows a variable only if the whole test
+has no write of it (T970), `defined($v = E)` apart. `defined $v`: a
+`Maybe[T]` is a `T`. `defined($v = E)` and `defined(my T $v = E)`: the
+same, the write being done before the test is made. `$v isa C`, `$v
+does R`: the variable is of that, when it is under the variable's own
+type, a class below its class, a class that does its role, a role
+that does its role; of anything else the test narrows nothing, there
+being no type that is two things at once. `$v` alone, of a `Maybe` of
+a class, a role, `ArrayRef`, `HashRef` or `CodeRef`: it is defined;
+not of a `Maybe` of `Int`, `Num`, `Str` or `Bool`, which may be
+defined and false. `!A` changes true for false. `A && B`: true, what
+each says when true, `B` read with what `A` says; false, nothing.
+`A || B`: false, what each says when false, `B` read with what `A`
+says when false; true, nothing. Read from the tree as the parser has
+it. Rejected: `defined` alone.
+
+**D394. Where a narrowing holds, and where it ends (step 25d, Q4).**
+*(Stevan, 2026-12-04: "(a)".)* **No order inside an expression is
+reasoned about** (T970 to T972). The regions, and nothing else is
+one. A block: of `if`, `unless`, each `elsif` (its own test true and
+every test before it false) and the `else` (every test false), a test
+of the chain with a write of the variable narrowing nothing and
+ending what the tests before it gave the arms after it; of `while
+(T)`, and of `until (T)` for the test false. One statement:
+`STATEMENT if T;`, `unless`, `while`, `until`. An expression: an arm
+of `?:`, the right side of `&&`, `||`, `and`, `or`. The rest of a
+block after a guard, in exactly these shapes: `LEAVE unless T;`,
+`LEAVE if T;`, `T or LEAVE;`, `T and LEAVE;`, and `if (T) { ...;
+LEAVE; }` with no `elsif` and no `else`, `LEAVE` a `return`, `die`,
+`next`, `last` or `exit` with no modifier and, in the last shape, the
+block's last statement (T974). Not the block of `do { } while`, which
+runs first, nor any part of a `for (;;)`. In a block, statements
+before the first that has a write of the variable anywhere in it are
+narrowed, and that statement and all after it are not; but a
+statement that is exactly `$v = E;` or `$v OP= E;`, no modifier, `E`
+with no write of `$v`, reads `E` narrowed. An expression is narrowed
+only if it has no write of the variable at all. A write's target has
+the declared type wherever it stands. A narrowing does not go into a
+sub written in the region. Rejected: no "rest of the block" (the
+commonest guard in Perl unserved); a region ended only where a write
+is reached, branch by branch (the flow analysis D6 put off).
+
+**D395. `$v //= E;` narrows for the rest of the block when `E`'s type
+is under `T`, and no other write narrows (step 25d, Q5).** *(Stevan,
+2026-12-04: "(a)".)* A statement with no modifier; `E` a literal, a
+typed variable, a call that `returns` it. Not an `Any`, which may be
+undef and whose store is tested against `Maybe[T]`, where undef
+passes (T975): `$v //= E // 0`. Rejected: any `E`, the store tested
+against `T` (`$m //= f();` of an `f` that gives undef runs today and
+would fault); every assignment narrowing to what was assigned (a
+second mechanism); neither.
+
+**D396. `while (my T $v = <H>)` is the loop it reads as (step 25d,
+Q6).** *(Stevan, 2026-12-04: "(a)".)* The variable is a `T` in the
+body, tested there each time round, and the store that ends the loop
+is not tested, the variable going out of scope with the loop and
+nothing able to read it. The same of `while (defined(my T $v =
+<H>))`. Only of a `my` in the test of a `while`, and only of a read
+of a line: perl adds no `defined` for `shift`. Rejected: no special
+form, each such loop saying `Maybe` for a value its body never sees
+undef.
+
+**D397. 25d is one part, held by a test at every narrowed read (step
+25d, Q7).** *(Stevan, 2026-12-04: "Build it now".)* Under
+`CURLY_TYPE_CHECK_ALL` each read the checker narrowed is tested where
+it stands against the narrowed type, its failing `internal:`. A
+generated table: each test against each region against each of
+D368's writes and where it stands, each program refused or run the
+same as perl under the knob. No annotated program that compiles
+before the step is refused after it, held by compiling every one.
+
+**D398. 25d as built: what D391 to D397 left to the build.** *(The
+builder's choices, under Stevan's "Build it now", 2026-12-04; his to
+overturn. Each is the simpler of what the decisions allowed.)* (1)
+**What the left of `&&` or `||` says of a variable its right side
+writes is dropped**, where the whole is a test: found by the review of
+the proposal's own programs on the first build, which had kept `defined
+$m` through `!defined($m = undef)` because the one write in the test
+was a `defined` of an assignment. `defined($v = E)` speaks of `$v`
+only when it is the test's one write of it. (2) **A write is found by
+reading the tree as it is, every node of it**, a block of `map`, `grep`
+or `sort` among them: an assignment, `++` and `--`, a list assignment,
+`s///` and `tr`; `undef $v`, `chomp`, `chop` and `substr` of four are
+assignments to the parser already. Nothing is listed twice: 25a's
+tests and this read are of the same four nodes. (3) **A signature's
+default is the sub's own**: a sub's default writing the sub's own
+parameter runs before its first statement and ends no narrowing; one
+writing a variable of outside it is a sub's write (T973). (4) **`$v
+OP= E` reads `$v` narrowed** where it is, so `$n += 1` of a narrowed
+`Maybe[Int]` is an `Int` and its store proven. (5) **The typed loop
+over input** is `while (my T $v = <H>)` and `while (defined(my T $v =
+<H>))` with `T` no `Maybe`, as a statement and not as a modifier; the
+line is held to `T` as the body is entered, a fault there naming the
+loop's line, and that test is a real one, not a proven one. (6) **The
+refusal of a variable a sub writes** is 25a's with `; no test narrows
+$m, which a sub, a method or a default writes (D391): take it into a
+variable of this block's own`, wherever such a variable is refused as
+a `Maybe`, a test in sight or not; a field's has `; no test narrows a
+field, which any method may write (D392): take it into a my of this
+block and test that`, which the review of the build asked for. (7)
+**Narrowing in a closure is not done even of a variable no sub
+writes**, D391 having it of the function that declares the variable;
+it would be sound, and is left for a program to ask. (8) Under the
+knob a narrowed read is tested where one value is wanted of it, which
+is where the generator works a variable out by itself; a read that
+is an item of a list has no test of its own. (9) **`T or exit;` and `T
+and exit;` are not to be written**: D394 has `exit` among what a guard
+may leave by, and the parser refuses `or exit`, as it did before the
+step and of a program with no annotation, in words about an
+assignment that is not there. `exit ... unless T;` is the guard.
+Taking `exit` after `or` is a change to the parser, a construct moved
+in, and is put to Stevan, not made here. Rejected: a
+write found from 25a's own marks, in a first reading of the program
+that refuses nothing (two readings of every program, for what the
+tree says at once).
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of

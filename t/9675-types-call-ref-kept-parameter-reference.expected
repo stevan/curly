@@ -1,0 +1,2 @@
+t/9675-types-call-ref-kept-parameter-reference.pl:6:26: class C: the method m, its own, takes an ArrayRef[Num] there, and class A's m takes an ArrayRef[Int] as parameter 1: a parameter's type is the declaration's, exactly (D385)
+exit: 1

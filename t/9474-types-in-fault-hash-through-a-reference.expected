@@ -1,0 +1,3 @@
+on
+fault: type: a value of a Bool hash was given an Int at t/9474-types-in-fault-hash-through-a-reference.pl line 8.
+exit: 1

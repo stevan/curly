@@ -1,0 +1,2 @@
+t/9290-types-ref-chop-num.pl:5:1: $x is Num, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+exit: 1

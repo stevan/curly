@@ -1,0 +1,2 @@
+t/9308-types-ref-return-method.pl:7:16: what C->m returns is Str, and this is an ArrayRef (D368)
+exit: 1

@@ -1,0 +1,3 @@
+4
+fault: type: $q is Maybe[Int], and was given a Num at t/9348-types-fault-orelse-gives-right.pl line 8.
+exit: 1

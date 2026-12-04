@@ -1,0 +1,2 @@
+use v5.42;
+use experimental "class"; class A { } class B :isa(A) { } my A $v = B->new; my $n = "B"; say $v isa $n ? "y" : "n";

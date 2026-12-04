@@ -1,0 +1,1 @@
+words-of-a-hash.pl:2:29: an element of this HashRef[Int] is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)

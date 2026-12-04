@@ -1,0 +1,2 @@
+t/9444-types-in-ref-class-element.pl:7:11: an element of @ps is P, and this is an Int (D368)
+exit: 1

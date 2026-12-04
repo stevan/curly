@@ -1,0 +1,2 @@
+t/9633-types-call-ref-result-self.pl:7:44: what C->n returns is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+exit: 1

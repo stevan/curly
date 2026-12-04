@@ -1,0 +1,2 @@
+t/9275-types-ref-class-not-role.pl:7:9: $r is R, and this is an A (D368)
+exit: 1

@@ -1,0 +1,2 @@
+t/9306-types-ref-return-list.pl:5:12: f returns Int, one value, and this is a list (D368): where a list is wanted perl gives back every value of it
+exit: 1

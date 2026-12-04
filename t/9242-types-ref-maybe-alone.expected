@@ -1,0 +1,2 @@
+t/9242-types-ref-maybe-alone.pl:4:4: Maybe takes the type it may be, Maybe[Int] (D366)
+exit: 1

@@ -1,0 +1,2 @@
+t/9735-types-kept-ref-subrole-required.pl:6:6: role R: the method m, role R's, returns Str, and role S's required m returns Int: what a class ends with returns the declared type or one under it (D385)
+exit: 1

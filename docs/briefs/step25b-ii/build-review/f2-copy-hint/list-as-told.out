@@ -1,0 +1,7 @@
+$ node bin/curlyc.ts --erase list-as-told.pl > erased.pl && $CURLY_PERL erased.pl
+1 a
+exit: 0
+
+$ node bin/curlyc.ts -o prog list-as-told.pl && CURLY_TYPE_CHECK_ALL=1 ./prog
+fault: type: $x is ArrayRef[Int], and was given an ArrayRef whose array has no type at list-as-told.pl line 4.
+exit: 1

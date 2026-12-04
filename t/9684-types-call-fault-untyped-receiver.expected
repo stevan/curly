@@ -1,0 +1,3 @@
+6
+fault: type: the parameter $by of Shape->scale is Num, and was given a Str at t/9684-types-call-fault-untyped-receiver.pl line 19.
+exit: 1

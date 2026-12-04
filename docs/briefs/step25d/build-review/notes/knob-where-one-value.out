@@ -1,0 +1,16 @@
+=== knob-where-one-value.pl
+--- perl, on the erasure:
+undef
+[exit 0]
+--- the compiler:
+knob-where-one-value.pl:6:19: $n is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int (D368)
+[refused, exit 1]
+
+##### under the broken copy, m4:
+=== knob-where-one-value.pl
+--- perl, on the erasure:
+undef
+[exit 0]
+--- the compiler:
+internal: type: the compiler proved $m Int, and it holds undef at knob-where-one-value.pl line 6.
+[exit 2]

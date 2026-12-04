@@ -1,0 +1,3 @@
+before
+fault: type: the parameter $xs of total is ArrayRef[Int], and was given a Str at t/9579-types-of-fault-not-a-reference.pl line 11.
+exit: 1

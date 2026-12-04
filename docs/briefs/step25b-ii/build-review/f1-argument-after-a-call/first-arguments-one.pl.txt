@@ -1,0 +1,7 @@
+use v5.42;
+use experimental "class";
+class K { method m() { 1 } }
+sub g($x, ArrayRef[Str] $r, ArrayRef[Int] $z = [0]) { push @$r, "x"; return "ok @$r @$z"; }
+sub id($x) { $x }
+my $u; my @l = (1); my $c = 1; my $o = K->new; my %h = (a => 1); my $r0 = [1];
+say g(length("abc"), ["a"]);

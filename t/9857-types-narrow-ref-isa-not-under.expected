@@ -1,0 +1,2 @@
+t/9857-types-narrow-ref-isa-not-under.pl:9:29: ->side: Shape has no method side, and this is a Shape by its type (D384); Square and Other have one: a variable with no type calls whatever its object has
+exit: 1

@@ -222,6 +222,45 @@ Four ideas do the cleaning, and `SURFACE.md` applies them:
   (D111, D114). The collector walks from a container to what it
   holds with a stack of its own, so a chain of references takes none of
   C's, and a cycle is collected like anything else (D26).
+- **A container may carry what its elements may be** (step 25b; D374
+  to D380). A scalar variable is written only where the program names
+  it, so its type is the compiler's to hold (step 25a); a container is
+  written through any reference to it, so its type is in its block: a
+  stamp, a bit for each tag an element may have and for a class's or a
+  role's name the class, two words that every array and hash has and
+  that are nothing in a program with no annotation. It is put on as
+  the block is made and never changed; every place of the runtime that
+  stores an element another container did not hold is held to it, and
+  undef passes always, an element being of its type or undef (D375).
+  Under `CURLY_TYPE_CHECK_ALL` every read is held to it too, which is
+  how a store the runtime forgot would show. The type of a reference,
+  `ArrayRef[T]`, is the stamp of what it points at, exactly (step
+  25b-ii; D377, D382): a typed scalar holding one is tested by reading
+  the stamp, a container with none or another's fails, and `[ ... ]`
+  written at such a place is a new container stamped and then
+  filled.
+- **A method call's type is its method's, because a class keeps
+  every declaration it is under** (step 25c; D383 to D390). The
+  program is closed, every class and role known as it compiles, so the
+  type pass holds each class as composed to its parent's and its
+  roles' declarations, what a method returns and the types of its
+  parameters, and refuses one that does not keep to them. A call
+  through a receiver with a class's type then has the type the
+  receiver's class declares, whichever class the object is of, with no
+  test but under `CURLY_TYPE_CHECK_ALL`. Nothing of it is in the
+  runtime: each method still tests its own parameters and what it
+  returns.
+- **A test narrows a variable's type in a region of the tree, and no
+  order inside an expression is reasoned about** (step 25d; D391 to
+  D398). The tree has no flow form (D6) and gains none. A typed scalar
+  is written only where the source names it (D368, D370), so the type
+  pass reads from the tree whether a region, a block, an arm, the rest
+  of a block after a guard, has a write of the variable in it; a
+  variable that anything but its own function's statements writes is
+  never narrowed, so that no call ends a narrowing. In a block a
+  narrowing ends at the first statement with a write anywhere in it;
+  an expression with one is not narrowed at all. A narrowed read is
+  proven, and under `CURLY_TYPE_CHECK_ALL` tested where it stands.
 - **A sub's reference** (step 14; D161) is a reference too, CODE: a
   block of the collector's whose first item is the sub's C function
   and the rest what it captured, each the variable itself, a scalar's
@@ -423,7 +462,8 @@ step, roughly in the order it will matter:
    for 20d (D351).
 12. **Bytes**, for binary files, as a type apart from strings (with
     step 21b; 21a reads each byte as a character, as perl does).
-13. **The syntax of a type** (step 25); **roles**, refereed by a
+13. **The syntax of a type**, agreed (D365 to D370; step 25a, not
+    built); **roles**, refereed by a
     perl with Stevan's roles (D181), his branch ported to 5.42.0
     (D186, `tools/perl-roles/`); the core of the object
     system bootstrapped in the runtime (D182); representations and
@@ -436,5 +476,6 @@ step, roughly in the order it will matter:
     a translation to blessed packages (D338 to D341, built at 17c);
     the metaobject protocol's API (D183, step 28); the shape of concurrency, and D13 revisited with it
     (step 29).
-14. **The extension of a file that carries type annotations** (step
-    25). A program is a `.pl` file until then.
+14. **The extension of a file that carries type annotations**:
+    decided, `.pl` (D371). What is still open of the types is a
+    sub's own type (D389), and step 26.

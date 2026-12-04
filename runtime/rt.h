@@ -68,6 +68,17 @@ typedef struct rt_array {
     // instance (T829). NULL for every other block. It is set once, as `new`
     // makes the block, and nothing copies it: a copy is a new block.
     struct rt_array *blessed;
+    // What its elements may be (step 25b; D374, D378): the stamp of a
+    // container declared with a type, a bit for each tag an element may
+    // have, undef's among them always (D375), and for a class's or a
+    // role's name the class's or the role's block, asked as `isa` and
+    // `does` ask (`holds_how` 1 and 2; and 4 says the block is a hash,
+    // for a fault's words). All zero for a container with no type, which
+    // is every one a program with no annotation has. Put on as the block
+    // is made and never changed (T959); a copy is a new block with none.
+    uint32_t holds;
+    uint32_t holds_how;
+    struct rt_array *holds_of;
 } rt_array;
 
 // A Str (D24): Unicode characters, held as UTF-8, and never changed once
@@ -246,6 +257,9 @@ typedef struct rt_ctx {
     // A fourth, for the tests alone (D240): the matcher without what it
     // remembers, its runs and its skips, to hold the matcher with them to.
     uint64_t re_plain;      // CURLY_RE_PLAIN
+    // Step 25a (D368): every typed place tested as the program runs, the
+    // ones the checker proved too, whose failing is then the compiler's.
+    uint64_t type_all;      // CURLY_TYPE_CHECK_ALL
     // What the collector has reached and not yet walked (step 13a): a
     // container holds references to others, a chain of them may be as
     // long as memory allows, and C's stack is not used for it. Kept
@@ -740,6 +754,19 @@ void rt_new_args(rt_ctx *cx, const char *cls, int64_t argc, rt_value **argv, rt_
 // own; then the generated constructor runs each `ADJUST`.
 enum { RT_REPR_SCALAR = 1, RT_REPR_ARRAY = 2, RT_REPR_HASH = 3, RT_REPR_CODE = 4 };
 void rt_repr_new(rt_ctx *cx, rt_value *place, rt_value cls, int64_t kind, int64_t argc, rt_value **argv, rt_value *flat);
+
+// Step 25b (D374): a container given its stamp, as it is made.
+void rt_stamp(rt_ctx *cx, rt_value container, uint32_t mask, rt_value cls, int how);
+
+// Step 25a (runtime/type.c): a typed place held to its type, and what a
+// sub with `returns` gives back. `how` is 0, or 1 for a class and 2 for a
+// role in `cls`. Step 25b-ii (D377): with one of the two bits below the
+// place holds a reference to an array or a hash, and `mask`, `cls` and
+// the low bits of `how` are the stamp that container has, exactly;
+// RT_TYPE_OR_UNDEF, and undef passes too (a `Maybe` of one).
+enum { RT_TYPE_ARRAY_OF = 8, RT_TYPE_HASH_OF = 16, RT_TYPE_OR_UNDEF = 32 };
+void rt_type_test(rt_ctx *cx, rt_value v, uint32_t mask, rt_value cls, int how, const char *shown, const char *what, int proven);
+void rt_type_returned(rt_ctx *cx, int want, rt_value r, uint32_t mask, rt_value cls, int how, const char *shown, const char *what);
 
 // A fault (D13): stdout as far as it got, then
 // `fault: WHAT at FILE line N.` on stderr, and exit 1. Never returns, and

@@ -1,0 +1,2 @@
+t/9631-types-call-ref-result-reader.pl:17:15: $wide is Bool, and this is a Num: the Bools are true and false, and what a comparison, ! or defined gives (D368)
+exit: 1

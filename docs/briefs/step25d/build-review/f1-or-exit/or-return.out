@@ -1,0 +1,9 @@
+=== or-return.pl
+--- perl, on the erasure:
+4
+-1
+[exit 0]
+--- the compiler:
+4
+-1
+[exit 0]

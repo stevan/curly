@@ -1,0 +1,2 @@
+t/9554-types-of-ref-argument-item.pl:5:15: an element of this ArrayRef[Int] is Int, and this is a Bool: a Bool is no Str and no Int here (D366); say which it is to be, ? 1 : 0 (D368)
+exit: 1

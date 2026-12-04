@@ -1,0 +1,17 @@
+=== reader-in-a-parents-adjust.pl
+--- perl, on the erasure:
+A field
+B field
+A adjust
+k 5
+B adjust
+5
+[exit 0]
+--- the compiler:
+A field
+B field
+A adjust
+k 5
+B adjust
+5
+[exit 0]

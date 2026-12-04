@@ -1,0 +1,2 @@
+t/9272-types-ref-code-into-aref.pl:4:16: $r is ArrayRef, and this is a CodeRef (D368)
+exit: 1

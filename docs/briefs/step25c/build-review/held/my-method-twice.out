@@ -1,0 +1,9 @@
+=== my-method-twice.pl
+--- perl, on the erasure:
+9
+p
+[exit 0]
+--- the compiler:
+9
+p
+[exit 0]

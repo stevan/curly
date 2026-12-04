@@ -1,0 +1,22 @@
+# s///, tr, chomp, chop and substr of four on a Str, which each store a string (T949, T955).
+use v5.42;
+my Str $s = "hello world\n";
+chomp($s);
+$s =~ s/world/there/;
+say $s;
+$s =~ tr/a-z/A-Z/;
+say $s;
+chop($s);
+say $s;
+substr($s, 0, 1, "J");
+say $s;
+my Str $n = 512;
+$n =~ s/5/7/;
+say $n;
+my Int $count = ($s =~ tr/L//);
+say $count;
+my Str $copy = ($s =~ s/J/H/r);
+say "$copy $s";
+my Int $k = 5;
+chomp($k);
+say $k + 1;

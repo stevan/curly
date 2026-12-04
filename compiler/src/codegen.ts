@@ -36,6 +36,7 @@ import { NAMES, PRAGMAS, REPRESENTATIONS, infixOp, prefixOp, stepOp } from './na
 import type { ArrayOp, Binder, CallRef, Chain, Class, Deref, Expr, If, Invoke, Pos, Program, Sderef, Sort, Split, Stmt, Sub, Trans } from './ast.ts';
 import type { Regex } from './regex.ts';
 import type { ClassInfo, ClassReach } from './resolver.ts';
+import type { Test } from './types.ts';
 import { behind } from './shapes.ts';
 import type { Resolution } from './resolver.ts';
 import { handsOn, listy, readsLine, shaped, voidGlobal, voidOneValue } from './shapes.ts';
@@ -598,6 +599,10 @@ const genChain = (e: Chain, b: Code, store: boolean, scalar = false): { containe
         const id = base.kind === 'var' ? b.names.of.get(base) : undefined;
         if (store && base.kind === 'var' && !b.names.readonly.has(id!)) {
             container = kept(temp(b, `rt_vivify(cx, &${variable(b, base)}, ${wanted})`).c, 0);
+            // A typed variable that was undef holds the new container now
+            // (step 25a, T956): held to its type like any write.
+            const typed = b.names.types?.vivified.get(id!);
+            if (typed !== undefined) b.lines.push(typeTest(b.names, b.fn, variable(b, base), typed));
         } else {
             const head = genExpr(base, b);
             container = kept(temp(b, `rt_deref(cx, ${head.c}, ${wanted})`).c, 0);
@@ -653,7 +658,61 @@ const unfrozen = <T>(b: Code, f: () => T): T => {
 // order they run in, and the first of two faults is the left one. Nothing
 // that can fault is ever an argument of a call: C doesn't say which
 // argument it would evaluate first.
+// Step 25a (types.ts): the C that holds a typed place to its type, a mask
+// of the tags it may hold or, for a class's or a role's name, the class in
+// its slot, asked as `isa` and `does` ask.
+// What every test and stamp is handed: the mask, the class and how it is
+// asked. For a reference to a typed container (step 25b-ii, D377) those
+// three are the stamp its container must have, and `how` says so, with
+// rt.h's bits: an array's or a hash's, and whether undef passes.
+const typeArgs = (names: Resolution, fn: number, t: Test): string => {
+    const mask = t.mask.length ? t.mask.map(m => `(1u << RT_TAG_${m})`).join(' | ') : '0u';
+    const info = t.cls === undefined ? undefined : names.classes[t.cls]!;
+    const cls = info === undefined ? 'rt_undef()' : slotOfId(names, fn, t.role ? info.roleSlot : info.slot);
+    const ref = t.ref === undefined ? '' : ` | ${t.ref === 'hash' ? 'RT_TYPE_HASH_OF' : 'RT_TYPE_ARRAY_OF'}${t.undef ? ' | RT_TYPE_OR_UNDEF' : ''}`;
+    return `${mask}, ${cls}, ${t.cls === undefined ? 0 : t.role ? 2 : 1}${ref}`;
+};
+const typeTest = (names: Resolution, fn: number, value: string, t: Test): string =>
+    `rt_type_test(cx, ${value}, ${typeArgs(names, fn, t)}, ${cString(t.shown)}, ${cString(t.what)}, ${t.proven ? 1 : 0});`;
+// Step 25b (D374): a typed array's or hash's block given its stamp, the
+// tags its elements may have and for a class's or a role's name the class,
+// as the block is made (T959). `stamped` holds this to types.ts as `tested`
+// holds the tests: a typed container with no stamp is one nothing guards.
+const stamped = new WeakSet<object>();
+const stamp = (names: Resolution, fn: number, id: number, at: string): string[] => {
+    const t = names.types?.stamps.get(id);
+    if (t === undefined) return [];
+    stamped.add(t);
+    return [`rt_stamp(cx, ${at}, ${typeArgs(names, fn, t)});`];
+};
+
+// Where a declaration's value is, in the function that declares it.
+const declValue = (names: Resolution, d: Expr): string => {
+    const id = names.of.get(d)!;
+    return inCell(names, id) ? `RT_CELL(f[${names.slots[id]}])` : `f[${names.slots[id]}]`;
+};
+// Every test types.ts asked for that has been generated: `generate` holds
+// the two to each other, since a test the code never makes is a typed
+// place nothing guards. (Keyed by the tree's own nodes, which no two
+// compiles share.)
+const tested = new WeakSet<object>();
+
+// An expression, and after it the tests of the typed variables it wrote
+// (step 25a): an assignment's, a `++`'s, a list assignment's targets'.
 const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
+    const c = genExprOf(e, b, want);
+    // Step 25c (D383): a call the checker gave its method's declared type,
+    // held to it under the knob, where one value is wanted of it.
+    const call = b.names.types?.calls.get(e);
+    if (call !== undefined && want === 'scalar') b.lines.push(typeTest(b.names, b.fn, c.c, call));
+    const after = b.names.types?.after.get(e);
+    if (after === undefined) return c;
+    for (const { node, test } of after) b.lines.push(typeTest(b.names, b.fn, variable(b, node), test));
+    tested.add(e);
+    return c;
+};
+
+const genExprOf = (e: Expr, b: Code, want: Want = 'scalar'): C => {
     switch (e.kind) {
     // The checker has seen every literal: it is 0 to 2^63 - 1.
     case 'int': return { c: `rt_int(INT64_C(${e.value}))`, place: false };
@@ -703,7 +762,7 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
     // `my @a`: a new array each time the `my` is reached; the file's are
     // made as the program starts (T156).
     case 'myarray':
-        if (!isFile(b, e)) b.vars.push(`${variable(b, e)} = ${e.hash ? `rt_hash_new(cx); // my %${e.name}` : `rt_array_new(cx); // my @${e.name}`}`);
+        if (!isFile(b, e)) b.vars.push(`${variable(b, e)} = ${e.hash ? `rt_hash_new(cx); // my %${e.name}` : `rt_array_new(cx); // my @${e.name}`}`, ...stamp(b.names, b.fn, b.names.of.get(e)!, variable(b, e)));
         if (!isFile(b, e)) b.out.declared?.push(variable(b, e));
         return { c: variable(b, e), place: true };
     // Where one value is wanted, an array is its count, at once (T21),
@@ -758,6 +817,17 @@ const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
     }
     case 'anon': {
         const values = genList(e.items, b);
+        // Written at a place typed `ArrayRef[T]` or `HashRef[T]` (step
+        // 25b-ii, D377): a new container, stamped and then filled, so that
+        // each element is held to the stamp as it is stored.
+        const as = b.names.types?.made.get(e);
+        if (as !== undefined) {
+            stamped.add(as);
+            const make = e.hash ? 'rt_hash' : 'rt_array';
+            const typed = temp(b, `${make}_new(cx)`);
+            b.lines.push(`rt_stamp(cx, ${typed.c}, ${typeArgs(b.names, b.fn, as)});`, `${make}_assign(cx, ${typed.c}, ${values.c});`);
+            return temp(b, `${e.hash ? 'rt_href' : 'rt_aref'}(cx, ${typed.c})`);
+        }
         if (!e.hash) return temp(b, `rt_aref(cx, ${values.c})`);
         const made = temp(b, 'rt_hash_new(cx)');
         b.lines.push(`rt_hash_assign(cx, ${made.c}, ${values.c});`);
@@ -1522,9 +1592,18 @@ const genStmt = (s: Stmt, out: Out): string[] => {
         }
         const test = genWhole(s.test, lineAt(s.pos), out, failed);
         const id = out.names.loops.get(s);
+        // `while (my T $v = <H>)` (step 25d, D396): the line is held to the
+        // type as the body is entered, each time round; the store that
+        // ends the loop is not.
+        const t0 = behind(s.test);
+        const got = t0.kind === 'apply' && t0.args.length === 1 ? behind(t0.args[0]!) : t0;
+        const line = got.kind === 'assign' && got.target.kind === 'my' ? got.target : undefined;
+        const held = line === undefined ? undefined : out.names.types?.decls.get(line);
+        const hold = held === undefined ? [] : [`cx->line = ${lineAt(s.pos)};`, typeTest(out.names, out.fn, declValue(out.names, line!), held)];
+        if (held !== undefined) tested.add(line!);
         return [
             'for (;;) {',
-            ...indent([...test.vars, ...test.code, '{', ...indent(inLoop(out, id, [], s.body)), '}', `next_${id}: RT_UNUSED;`]),
+            ...indent([...test.vars, ...test.code, ...hold, '{', ...indent(inLoop(out, id, [], s.body)), '}', `next_${id}: RT_UNUSED;`]),
             '}',
             `last_${id}: RT_UNUSED;`,
         ];
@@ -1591,6 +1670,12 @@ const genStmt = (s: Stmt, out: Out): string[] => {
             b.lines.push(`${slot(each.list)} = ${list.c};`);
             if (frozen !== undefined) b.lines.push(`${frozen} = ${b.frozen};`);
             loop = [`for (; at_${id} < rt_list_length(cx, ${slot(each.list)}); at_${id}++) {`, `    ${x} = rt_list_item(cx, ${slot(each.list)}, at_${id}); // $${s.var.name}`, ...wrap];
+        }
+        // `for my T $v` (step 25a): each value as it is bound (T943).
+        const test = out.names.types?.decls.get(s.var);
+        if (test !== undefined) {
+            loop.push(`    cx->line = ${lineAt(s.pos)};`, `    ${typeTest(out.names, out.fn, inCell(out.names, out.names.of.get(s.var)!) ? `RT_CELL(${x})` : x, test)}`);
+            tested.add(s.var);
         }
         const thaws = [...each.arrays.map(a => `rt_thaw(cx, ${slot(a)});`), ...(frozen ? [`rt_thaw_all(cx, ${frozen});`] : [])];
         return [
@@ -1686,6 +1771,11 @@ const genSub = (s: Sub, fn: number, strings: string[], names: Resolution): strin
         lines.push(`${slot} = *self; // $self`, ...(inCell(names, selfId) ? [`rt_cell_wrap(cx, &${slot});`] : []));
     }
     if (s.method?.how === 'init') return genInit(s, fn, out, lines);
+    // A typed parameter is tested here, in the sub, whoever calls (T952),
+    // and the fault names the caller's line, as a wrong count's does: a
+    // default before it may have named its own.
+    const typed = s.params.some(p => (p.my !== undefined && names.types?.decls.has(p.my)) || (p.rest !== undefined && names.types?.stamps.has(names.of.get(p.rest)!)));
+    if (typed) lines.push('int64_t line_in = cx->line;');
     for (const [n, p] of s.params.entries()) {
         const slot = p.my === undefined ? undefined : `f[${names.slots[names.of.get(p.my)!]}]`;
         const given = p.op === '//=' ? `a${n} != NULL && !rt_is_undef(cx, *a${n})`
@@ -1699,7 +1789,11 @@ const genSub = (s: Sub, fn: number, strings: string[], names: Resolution): strin
             // Filled now, at its turn, from where the arguments are (T191).
             if (p.rest !== undefined) {
                 const rest = `f[${names.slots[names.of.get(p.rest)!]}]`;
+                // (A typed one is stamped and then filled, each argument
+                // held to it as it is stored: step 25b, D380.)
                 lines.push(p.hash ? `${rest} = rt_hash_new(cx); // %${p.rest.name}` : `${rest} = rt_array_new(cx); // @${p.rest.name}`,
+                    ...stamp(names, fn, names.of.get(p.rest)!, rest),
+                    ...(names.types?.stamps.has(names.of.get(p.rest)!) ? ['cx->line = line_in;'] : []),
                     `${p.hash ? 'rt_slurp_hash' : 'rt_slurp'}(cx, ${rest}, argc, argv, flat, ${n});`);
             }
         } else if (p.op === undefined) {
@@ -1709,6 +1803,11 @@ const genSub = (s: Sub, fn: number, strings: string[], names: Resolution): strin
         } else {
             const fallback = genWhole(p.default, lineAt(p.pos), out, c => (slot === undefined ? [] : [`${slot} = ${c};`])).code;
             lines.push(`if (${given}) {`, ...indent(copy), '} else {', ...indent(fallback), '}', ...cell);
+        }
+        const test = p.my === undefined ? undefined : names.types?.decls.get(p.my);
+        if (test !== undefined) {
+            lines.push('cx->line = line_in;', typeTest(names, fn, declValue(names, p.my!), test));
+            tested.add(p.my!);
         }
     }
     const last = s.body.at(-1);
@@ -1744,6 +1843,16 @@ const genSub = (s: Sub, fn: number, strings: string[], names: Resolution): strin
     return closeSub(s, fn, names, out, lines);
 };
 
+// What a sub with `returns` gives back (step 25a; T943, T951), at the one
+// place every way out of it comes to: a `return`, its last expression, or
+// its end.
+const returned = (s: Sub, fn: number, names: Resolution): string[] => {
+    const t = names.types?.returns.get(s);
+    if (t === undefined) return [];
+    tested.add(s);
+    return [`    rt_type_returned(cx, want, r, ${typeArgs(names, fn, t)}, ${cString(t.shown)}, ${cString(t.what)});`];
+};
+
 // A sub's function about its lines: the count of its arguments, its frame
 // opened and closed.
 const closeSub = (s: Sub, fn: number, names: Resolution, out: Out, lines: string[]): string[] => {
@@ -1770,6 +1879,7 @@ const closeSub = (s: Sub, fn: number, names: Resolution, out: Out, lines: string
         `    frame.base = ${names.frames[fn]};`,
         ...indent(lines),
         'done: RT_UNUSED;',
+        ...returned(s, fn, names),
         '    rt_leave(cx, &frame);',
         '    return r;',
         '}',
@@ -1801,14 +1911,20 @@ const genInit = (s: Sub, fn: number, out: Out, lines: string[]): string[] => {
             } else {
                 lines.push('{', ...indent(fallback), '}');
             }
+            // A typed field, as the object is made (step 25a, T952).
+            const test = names.types?.decls.get(v);
+            if (test !== undefined) {
+                lines.push('{', `    cx->line = ${line};`, `    ${typeTest(names, fn, place, test)}`, '}');
+                tested.add(v);
+            }
             lines.push(`rt_cell_wrap(cx, &${place});`);
         } else {
             const make = v.hash ? 'rt_hash' : 'rt_array';
             if (field.default === undefined) {
-                lines.push(`${place} = ${make}_new(cx); // ${v.hash ? '%' : '@'}${v.name}`);
+                lines.push(`${place} = ${make}_new(cx); // ${v.hash ? '%' : '@'}${v.name}`, ...stamp(names, fn, names.of.get(v)!, place));
             } else {
                 // The list first, in a temporary, then the container.
-                const list = genListWhole([field.default], line, out, c => [`${place} = ${make}_new(cx);`, `${make}_assign(cx, ${place}, ${c});`]);
+                const list = genListWhole([field.default], line, out, c => [`${place} = ${make}_new(cx);`, ...stamp(names, fn, names.of.get(v)!, place), `${make}_assign(cx, ${place}, ${c});`]);
                 lines.push('{', ...indent(list.code), '}');
             }
         }
@@ -1895,6 +2011,19 @@ const prototype = (names: Resolution, n: number): string =>
 
 // `file` is the program's path as the driver was given it, which is the
 // path perl is given too (D10): a fault names it.
+// Every test types.ts asked for was generated, or the compiler stops: a
+// typed place the code does not test is one nothing guards.
+const untested = (names: Resolution): string[] => {
+    const t = names.types;
+    if (t === undefined) return [];
+    for (const [e, tests] of t.after) if (!tested.has(e)) throw new Error(`a type's test was not generated: ${tests[0]!.test.what} at line ${e.pos.line}`);
+    for (const [d, test] of t.decls) if (!tested.has(d)) throw new Error(`a type's test was not generated: ${test.what} at line ${d.pos.line}`);
+    for (const [s, test] of t.returns) if (!tested.has(s)) throw new Error(`a type's test was not generated: what ${test.what} returns`);
+    for (const test of t.stamps.values()) if (!stamped.has(test)) throw new Error(`a typed container was not stamped: ${test.what}`);
+    for (const [e, test] of t.made) if (!stamped.has(test)) throw new Error(`a typed container was not stamped: the ${test.what} at line ${e.pos.line}`);
+    return [];
+};
+
 export const generate = (program: Program, names: Resolution, file: string): string => {
     const out: Out = { strings: [], names, frame: { temporaries: 0 }, fn: 0, open: [], base: 0 };
     const subs = names.subs.flatMap((s, n) => genSub(s, n + 1, out.strings, names));
@@ -1975,11 +2104,15 @@ export const generate = (program: Program, names: Resolution, file: string): str
         ...(names.classes.length ? ['    rt_core(cx);'] : []),
         ...roles,
         ...made,
+        // The file's typed arrays and hashes, stamped before anything of
+        // the program runs (step 25b, T959), a class being there by now.
+        ...names.names.flatMap((_, id) => (names.owner[id] === 0 && names.slots[id]! < names.file && isFileSlot(names, id) ? indent(stamp(names, 0, id, `f[${names.slots[id]}]`)) : [])),
         '    cx->shared = f;',
         ...indent(body),
         '    rt_leave(cx, &frame);',
         '}',
         '',
+        ...untested(names),
         'int main(int argc, char **argv) {',
         `    return rt_run_args(curly_main, ${cString(file)}, argc, argv);`,
         '}',

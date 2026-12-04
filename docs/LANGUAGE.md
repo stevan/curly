@@ -4285,6 +4285,493 @@ nothing to take its value is refused; so are `!~` with an `s///`, and
 `s///` on `$_`). `1 while COND;` is refused, `while (COND) { }` saying
 the same.
 
+## Types
+
+A program need not have any. A scalar variable, a parameter, a field
+and what a sub gives back may each be given a type, and the compiler
+then holds every value that reaches it to the type: it refuses the
+program where it can see the value is wrong, and where it cannot see,
+the program tests the value as it runs and stops if it is wrong. A
+type does nothing else. It converts nothing and chooses nothing, so a
+program with types prints what the same program without them prints,
+until a type stops it.
+
+    use v5.42;
+    my Int $count = 0;
+    sub area(Num $w, Num $h = $w) returns Num {
+        return $w * $h;
+    }
+    $count++;
+    say area(3), " ", area(2, 2.5), " $count";
+
+The annotations are not Perl. Take them out, each character made a
+blank, and what is left is the Perl program this one was written
+over, with every line and column where it was:
+
+    node bin/curlyc.ts --erase area.pl
+
+prints it (`--module Name` for a module's file), and perl runs what it
+prints. That is how every test with a type in it is refereed.
+
+### Where a type is written
+
+Before the variable it is the type of, wherever a scalar is declared:
+`my Int $n = 0;`, in a list, `my (Int $n, Str $s) = (1, "a");`, a
+loop's variable, `for my Int $i (1 .. 3)`, a parameter, `sub f(Int
+$x, Str $s = "a")`, and a field, `field Int $n :param;`. What a sub
+gives back has its type after the signature, behind the word
+`returns`: `sub f(Int $x) returns Str { ... }`, and after the name
+when there is no signature, `method name returns Str { ... }`, `sub
+returns Int { ... }` for a sub with no name. `returns` may stand on a
+line of its own; a type itself is written on one line, the line of
+its variable.
+
+Before an array or a hash a type says what each element may be: `my
+Int @counts`, `my Str %name_of`, a slurpy parameter, `sub total(Int
+@rest)`, and a field, `field Point @points;` ("Arrays and hashes",
+below). The variable of a `catch` takes no type.
+
+### The types
+
+`Int`, a whole number; `Num`, any number; `Str`, a string or a
+number; `Bool`, `true` or `false`; `Any`, any one value, which is
+also what a variable with no type is. `ArrayRef`, `HashRef` and
+`CodeRef` are references, and say nothing of what is in them or what
+the sub takes; `ArrayRef[T]` and `HashRef[T]` are references to an
+array and a hash declared with the type `T` ("References to typed
+arrays and hashes", below). The name of a class of the program is the type of its
+objects, and of the objects of the classes below it; the name of a
+role, of the objects of every class that does it. `Maybe[T]` is a
+`T` or undef: no other type but `Any` holds undef.
+
+An `Int` may stand where a `Num` or a `Str` is wanted, and a `Num`
+where a `Str` is: a number is a string to every string operation, as
+in Perl. Nothing else goes the other way or sideways. A `Bool` is
+neither a `Str` nor an `Int`, though `true + true` is 2: `my Bool $ok
+= 1;` is refused, and so is `my Str $s = ($x == $y);`.
+
+A type is what a value *is*, not what it could be made into. The
+string `"42"` is no `Int`, and neither is `10 / 2`: division gives a
+`Num`, whatever its value, and `int(10 / 2)` is the whole number.
+
+    my Int $n = "42";            # refused: a Str
+    my Int $n = 10 / 2;          # compiles, and stops as it runs: a Num
+    my Int $n = int(10 / 2);     # 5
+
+Which of the two a whole number is, an `Int` or a `Num`, is the
+arithmetic's own rule and not always the one a reader would guess.
+`/` and `**` give a `Num`, and so does a literal written with a
+point or an exponent, `5.0`; but `+`, `-` and `*` work in whole
+numbers whenever both operands are whole, so `10 / 2 + 0` and `5.0 +
+0` are `Int`s, while `2.5 + 2.5` is the `Num` 5, and so is `-(10 /
+2)`. A string made a number has its own: `"5.0" + 0` is a `Num` and
+`"5e0" + 0` an `Int`. perl prints `5` for every one of them. The compiler
+calls all of these `Num` and tests them where they reach an `Int`;
+`int(...)` is the one spelling that is always an `Int`, short of the
+largest numbers.
+
+The names are not reserved words. A sub, a method or a hash's key may
+be called `Int` or `returns`. A class, a role or a package may not be
+called `Int`, `Num`, `Str`, `Bool`, `Any`, `Maybe`, `ArrayRef`,
+`HashRef` or `CodeRef`.
+
+### What is refused, and what is tested
+
+Every expression has a type the compiler works out: a literal's, an
+operator's or a builtin's result, a typed variable's, the `returns`
+of the sub called, the class of `Point->new(...)`. Everything else is
+`Any`: a variable with no type, an element of an array or a hash, a
+call of a sub with no `returns`, and for now every method call.
+
+Where a value reaches a typed place, one of three things holds. Its
+type is the place's, or one that may stand for it: nothing more is
+done. Its type is `Any`, or it is a `Num` reaching an `Int`: the
+program is compiled, and the value is tested when it gets there.
+Anything else is refused as the program compiles, with both types
+named.
+
+    my $from_outside = shift @ARGV;
+    my Str $name = "x";
+    my Int $a = $from_outside;   # tested as the program runs
+    my Int $b = $name;           # refused: a Str
+
+A test that fails is a fault, and stops the program:
+
+    fault: type: $a is Int, and was given a Str at t.pl line 3.
+
+So code with types and code without call each other freely, and the
+line between them is where the tests are.
+
+A typed variable is held on every write: `=`, the `OP=` operators
+(`$n .= "a"` on an `Int` is refused, `$n /= 2` tested), `++` and
+`--`, a list assignment (each typed variable on its left is tested,
+and one that gets no value is undef), and the builtins that change
+their argument: `chop`, `substr` with four arguments, `s///` and a
+`tr` that changes each store a string, so each is refused of an
+`Int`, a `Num` or a `Bool`. A parameter is tested inside the sub, as
+it is entered, whoever calls and however; the fault names the line
+of the call. A field is tested as the object is made.
+
+`\$n` of a typed variable is refused, a `my`, a parameter or a
+field: a reference would let it be written with nothing looking. A
+sub with no name that uses the variable is fine.
+
+One more write has no assignment in it. A store through a variable
+that is undef makes the array, the hash or the scalar it needs, and
+puts a reference to it in the variable: `my $list; push @$list, 1;`.
+A typed variable is tested there too, so `my Maybe[ArrayRef] $list;
+push @$list, 1;` is as it was and `my Maybe[Int] $m; $m->[0] = 1;`
+stops.
+
+### undef
+
+A typed variable that is not a `Maybe` or `Any` has a value from the
+start: `my Int $n;` is refused, and a field with a type has a default
+or a `:param`. A `Maybe[Int]` becomes an `Int` through `//`:
+
+    my Maybe[Int] $found = $index{$key};
+    my Int $n = $found // 0;
+    my Int $m = $found // die "no $key";
+
+Nothing else does it yet. Inside `if (defined $found) { ... }` the
+variable is still a `Maybe[Int]`. A line read is a `Maybe[Str]`,
+undef at the end of the input, and `length` of what may be undef is
+a `Maybe[Int]`.
+
+One place a typed variable can be undef all the same, and the
+language tests for it: a named sub or a method is compiled before
+anything runs, and may be called before a `my` of the file above it
+has. So a typed variable of the file, read in a named sub, is read as
+`Any` there, and tested where it goes into a typed place.
+
+### returns
+
+A sub with `returns` gives back one value, of the type, wherever it
+is called: where a list is wanted too. Each `return` has a value
+(`return;` is refused: `return undef;` in a `Maybe`), a list written
+out is refused, and a last statement that is an expression is the
+value, as in any sub. What the sub gives back is tested as it leaves,
+so `return helper($x);` is tested there when `helper` has no type of
+its own; and a call of the sub has its type.
+
+    sub first_word(Str $line) returns Maybe[Str] {
+        my ($w) = $line =~ /(\w+)/;
+        return $w;
+    }
+
+A call for nothing, `f();`, is asked nothing.
+
+### Arrays and hashes
+
+    my Int @counts = (3, 1, 2);
+    my Str %name_of = (1 => "one");
+    push @counts, 4;
+    $name_of{2} = "two";
+
+The type is of the elements: of an array's values, and of a hash's
+values, its keys being strings as ever. It may be any type a scalar
+has but a `Maybe` and another container's insides: `my Shape @shapes`
+holds objects of `Shape` and of the classes below it, `my ArrayRef
+@rows` holds references to arrays and says nothing of what is in
+them.
+
+A scalar is written only where the program names it. An array is
+not: hand a reference to it to a sub, and the sub can push anything.
+So a typed array or hash carries its type with it as the program
+runs, and every value stored in it is tested, whoever stores it and
+through whatever reference:
+
+    my Int @counts = (1, 2);
+    my $r = \@counts;
+    push @$r, "three";
+    # fault: type: an element of an Int array was given a Str
+
+The compiler refuses what it can see is wrong, a plain value written
+where it cannot go: `push @counts, "x"`, `$counts[0] = "x"`, `my Int
+@a = (1, "two")`. The rest is tested as it is stored: `my Int @n =
+split /,/, $line;` compiles, and stops, because `split` gives
+strings; `map { int($_) } split /,/, $line` gives whole numbers.
+
+**An element is of the type or undef.** Perl's containers have gaps:
+`$counts[9] = 1` leaves undefs before it, `$seen{$k}++` makes its
+element before it adds to it, and a key that is not there reads as
+undef. A typed container is the same, so undef may always be stored,
+and `my Maybe[Int] @a` says nothing `my Int @a` does not and is
+refused.
+
+So a read of an element is a `Maybe[T]`. Written straight at a typed
+place it is tested there, and the program stops if nothing was
+there:
+
+    my Int $first = $counts[0];          # tested: an Int, or a fault
+    my Int $last  = pop @counts;         # the same
+    my Int $ninth = $counts[9] // 0;     # an Int, by //
+
+Through anything else it is a `Maybe` like any other: `my Int $x =
+$ok ? $counts[5] : 0;` is refused, and written `$counts[5] // 0`.
+(`$counts[5] || 1` is an `Int` too: `||` hands its left side on only
+when it is true.)
+Arithmetic and tests are not typed places, so `$total += $counts[$i]`
+and `if ($counts[$i] > 3)` are as they were.
+
+A copy is a new container with no type: `my @plain = @counts;`,
+`[@counts]`. A typed container keeps its type when it is emptied.
+`keys`, `values`, a slice and every other list has no type; its
+values are tested where they are stored or bound, so `for my Int $n
+(@counts)` tests each. A typed slurpy parameter tests each argument
+as the sub is entered, and the fault names the line of the call.
+
+### References to typed arrays and hashes
+
+    sub total(ArrayRef[Int] $xs) returns Int {
+        my Int $t = 0;
+        $t += $_ for @$xs;
+        return $t;
+    }
+    my Int @counts = (3, 1, 2);
+    say total(\@counts);                 # 6
+    say total([4, 5, 6]);                # 15
+
+`ArrayRef[T]` is a reference to an array whose type is `T`, and
+`HashRef[T]` to a hash whose values' is. What stands in the brackets
+is what may stand before an array: any type a scalar has but a
+`Maybe` and another reference's insides, so `ArrayRef[Shape]` and
+`HashRef[Str]`, and not `ArrayRef[ArrayRef[Int]]`.
+`Maybe[ArrayRef[Int]]` is such a reference or undef. `ArrayRef[Any]`
+is `ArrayRef`.
+
+There are two ways to have one. `\@counts`, of an array declared `my
+Int @counts`, is an `ArrayRef[Int]`. And `[ ... ]` or `{ ... }`
+**written at a typed place** is a new array or hash made with that
+type, each element tested as it is stored:
+
+    my ArrayRef[Int] $r = [1, 2, 3];
+    my HashRef[Str] $name_of = { 1 => "one" };
+    say total([map { int($_) } split /,/, $line]);
+    sub evens() returns ArrayRef[Int] { return [2, 4, 6]; }
+
+The typed places are the right side of `=`, `//=` and `||=` of a
+typed variable, a parameter's or a field's default, what a sub with
+`returns` gives back, and an argument of a sub called by its name
+when each argument before it is plainly one value: a literal, a
+variable, an element of a named array or hash, `\@a`, or an
+operator's result. After a call, `total(uc($label), [1, 2])`, or an
+element through a reference, `total($names->[0], [1, 2])`, the
+compiler does not say which parameter the `[ ... ]` reaches, and it
+is made with no type. A `[ ... ]` anywhere else is an array with no
+type, as it always was.
+
+**The type is exact.** A reference to an array with no type is no
+`ArrayRef[Int]`, whatever is in the array: nothing holds the next
+`push` to it. So
+
+    my @plain = (1, 2);
+    say total(\@plain);
+    # fault: type: the parameter $xs of total is ArrayRef[Int], and
+    #        was given an ArrayRef whose array has no type
+    say total([@plain]);                 # 3: a copy, made with the type
+
+and the copy is how it is said: `[@plain]` at the typed place is a new
+`Int` array, each element tested on its way in. An `Int` array is no
+`ArrayRef[Num]` either, though every `Int` is a `Num`: a `2.5` could
+be stored through the reference, into an array that promised whole
+numbers. And an array of `Square`s is no `ArrayRef[Shape]`. A sub
+that wants both takes `ArrayRef[Num]` and is given `Num` arrays, or
+takes `ArrayRef` and promises nothing. The compiler refuses a
+reference whose type it knows is another (`my ArrayRef[Int] $r =
+\@strs;`), and a plain value in the brackets that cannot go (`[1,
+"two"]`); the rest is tested where the reference reaches the typed
+place.
+
+What is not a typed place, yet: a `[ ... ]` through `?:` or `//`, in
+a list assigned, or handed to a method or among the pairs of `new`.
+There it has no type, and the program stops at the typed parameter or
+field. Take it into a typed variable first:
+
+    my ArrayRef[Int] $items = [1, 2];
+    my $bag = Bag->new(items => $items);     # field ArrayRef[Int] $items :param
+
+A typed reference promises what its array holds, and every store
+through it is tested, as through any reference to a typed array. What
+is read through it has no type of its own: `$r->[0]` is tested where
+it goes into a typed place, like any value of no known type.
+
+### Methods
+
+    class Shape {
+        field Num $w :param :reader;
+        method area() returns Num { return $w * $w; }
+        method scale(Num $by) returns Num { return $w * $by; }
+    }
+    class Square :isa(Shape) {
+        method area() returns Int { return 4; }
+        method side() returns Num { return 2; }
+    }
+    my Shape $s = Square->new(w => 3);
+    my Num $area = $s->area;             # a Num: what Shape's area returns
+
+A call through a receiver with a class's type has the type its method
+declares. The receiver is a variable declared with a class's or a
+role's name, what `NAME->new(...)` gives, a call that `returns` one,
+an element of a typed array, or `$self`, which is of the class its
+method is written in. A typed scalar field's reader returns the
+field's type, so `$s->w` is a `Num`. Through a variable with no type a
+call is what it always was, any value, tested where it lands.
+
+The object may be of a class below the receiver's, and it is that
+class's method that runs. So **a class keeps every declaration above
+it**, its parent's and its roles': where one of them says what a
+method returns, the method the class ends with returns that type or
+one under it (`returns Int` for `returns Num`); where one gives a
+parameter a type, the class's method has a parameter of that type
+there, exactly. A method with no `returns` over one that has it is
+refused:
+
+    class Circle :isa(Shape) { method area() { return 3.14; } }
+    # class Circle: the method area, its own, has no returns, and
+    # class Shape's area returns Num ... write returns Num, or a
+    # type under it
+
+It is the method the class *ends with* that is held, whoever wrote
+it: a role's method goes over an inherited one, a reader can stand
+where a method was, and a role's requirement can be met by a parent's
+method; the refusal names where the method came from. Where the
+declaration above says nothing the class is free, and may add types;
+what it adds is its own to test, and a call through the class above
+knows nothing of it, so a `[ ... ]` given there to a parameter only
+the class below gave a type is made with none, and stops the program
+in the method.
+
+The compiler refuses, where the call is written, an argument that
+cannot fit, and a result put where it cannot go: `$s->scale("x")`,
+`my Bool $ok = $s->area;`. And a `[ ... ]` or `{ ... }` given to a
+method's typed parameter, or to a typed field among the pairs of
+`NAME->new(...)`, is at a typed place, and is made with its type:
+
+    class Bag {
+        field ArrayRef[Int] $items :param;
+        method add(ArrayRef[Int] $more) { push @$items, @$more; return scalar(@$items); }
+    }
+    my Bag $bag = Bag->new(items => [1, 2]);
+    $bag->add([3, 4]);
+
+(each argument or pair before it being plainly one value, as for a
+sub; and not through `__CLASS__->new` or a class method's `$class->new`,
+where the class is found as the program runs).
+
+**A method the receiver's type does not have is refused**: `$s->side`
+above, `side` being `Square`'s alone, though perl would run it for
+this object. The program that means it says so through a variable
+with no type, `my $any = $s; $any->side`. `$self` is never refused a
+method, so a class may call what its subclasses supply; nor is what
+`new` gives where it stands. No type says "the class I was called
+on": a method written `returns Shape { ...; return $self }` ends a
+chain to a subclass's methods, and is better written with no
+`returns`.
+
+A `Maybe[Shape]` receiver is called as a `Shape`, and stops the
+program if it is undef, as a call on undef always did.
+
+A role's requirement may say what it returns, on one line, and each
+class that does the role is held to it; a call through a variable
+typed with the role then has that type:
+
+    role Named {
+        method name returns Str;
+        method greet(Str $who) returns Str { return "hi $who from " . $self->name; }
+    }
+
+It cannot say what the method takes: perl has no signature on a
+requirement. A class method, `sub` in a class, has its type when it
+is called on the class's name, `Shape->unit`; on a class method's
+first parameter or on `__CLASS__` it is found as the program runs,
+and is any value.
+
+### A test narrows a type
+
+    sub shout(Maybe[Str] $s) returns Str {
+        return "" unless defined $s;
+        return uc($s);                   # a Str here: the guard left otherwise
+    }
+
+Where a test has shown what a typed variable holds, the variable has
+the narrower type: a `Maybe[T]` is a `T` inside `if (defined $v) { }`,
+in the `else` of `if (!defined $v)`, in the statement before `if
+defined $v`, in an arm of `defined($v) ? ... : ...`, on the right of
+`defined($v) && ...`, in the body of `while (defined $v)`, and in the
+rest of a block after a guard, a statement that leaves when the test
+fails: `return ... unless defined $v;`, `die ... if !defined $v;`,
+`defined($v) or return ...;`, `next unless defined $v;`, or `if
+(!defined $v) { ...; return ...; }`.
+
+The tests are `defined`; `isa` and `does`, which narrow to a class or
+a role under the variable's own type, so that a method the type had
+not can be called:
+
+    sub describe(Shape $s) returns Str {
+        if ($s isa Square) { return "side " . $s->side; }
+        return "area " . $s->area;
+    }
+
+and the variable alone, for a `Maybe` of an object or a reference,
+which is true whenever it is defined. Not for a `Maybe[Int]` or a
+`Maybe[Str]`: `if ($count)` is a test of the number, and one that
+takes `0` for missing; say `defined`. They combine through `!`, `&&`
+and `||` as they read.
+
+**A narrowing lasts until the variable is written.** In a block, the
+statements before the first one that assigns the variable anywhere in
+it are narrowed; that statement and everything after it are not. The
+one exception is the right side of a plain assignment to the variable
+itself, so the usual loop works:
+
+    my Maybe[Int] $m = 1;
+    my Int $t = 0;
+    while (defined $m) {
+        $t += $m;
+        $m = $m < 3 ? $m + 1 : undef;    # $m + 1 is read with $m an Int
+    }
+
+A test that itself assigns the variable narrows nothing, but for
+`defined($v = E)`, the queue's loop: `while (defined(my Maybe[Int] $x
+= shift @q))`.
+
+**Only a variable the function itself writes is narrowed.** If a
+named sub, a closure, a method or a signature's default assigns the
+variable, a call between the test and the read could change it, so no
+test narrows it, and the refusal says so:
+
+    my Maybe[Int] $m = 3;
+    sub clear() { $m = undef; }
+    if (defined $m) { clear(); my Int $n = $m; }
+    # $n is Int, and this is a Maybe[Int] ... no test narrows $m,
+    # which a sub, a method or a default writes
+
+For the same reason a field is not narrowed, nor an element of an
+array or a hash: take it into a `my` of the block and test that
+(`my $n = $next; return 0 unless defined $n;`). A
+narrowing does not reach into a sub written inside the region. A
+variable with no type is never narrowed, so a program with no
+annotation is as it was.
+
+`$v //= E;`, a statement of its own, narrows `$v` for the rest of the
+block when `E` is of the type: `$port //= 80;`. When `E` might be
+undef, a call of a sub with no `returns` or an element of a hash with
+no type, it does not; write `$v //= E // 0`.
+
+A typed loop over input is written as it reads. Perl tests the line
+for defined, so in the body it is a `Str`:
+
+    while (my Str $line = <STDIN>) {
+        chomp($line);
+        ...
+    }
+
+### What is to come
+
+A type inside a type; and a sub's own type, `CodeRef` with what it
+takes and gives.
+
 ## Memory
 
 A program doesn't manage memory. A string the program can no longer

@@ -1,0 +1,2 @@
+t/9550-types-of-ref-maybe-untyped.pl:5:21: $r is ArrayRef[Int], and this is a Maybe[ArrayRef[Int]]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives ArrayRef[Int] (D368)
+exit: 1

@@ -1,0 +1,61 @@
+(($m), $k) = (undef, "x"); => undef|[exit 0]|w.pl:6:11: a target of a list assignment is a variable, an element, undef, or, last, an array or a hash|[refused, exit 1]|
+($k, ($m)) = ("x", undef); => undef|[exit 0]|w.pl:6:15: a target of a list assignment is a variable, an element, undef, or, last, an array or a hash|[refused, exit 1]|
+my ($x, ($y, $m)) = (1, 2, undef); => erase failed: w.pl:6:17: in my (...), expected a variable, an array, a hash or undef, found '('|w.pl:6:17: in my (...), expected a variable, an array, a hash or undef, found '('|[refused, exit 1]|
+($c ? $m : $k) = undef; => erase failed: w.pl:6:24: the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets|w.pl:6:24: the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets|[refused, exit 1]|
+($k, $m)[1] = undef; => erase failed: w.pl:6:21: the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets|w.pl:6:21: the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets|[refused, exit 1]|
++$m = undef; => erase failed: w.pl:6:13: the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets|w.pl:6:13: the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets|[refused, exit 1]|
+++(+$m); => erase failed: w.pl:6:9: '++' is for a variable: ++$x|w.pl:6:9: '++' is for a variable: ++$x|[refused, exit 1]|
+chomp($k, $m); => erase failed: w.pl:6:15: chomp takes one scalar variable here, chomp($x): its value, an array, a hash, an element and $_ are not in the language (D130)|w.pl:6:15: chomp takes one scalar variable here, chomp($x): its value, an array, a hash, an element and $_ are not in the language (D130)|[refused, exit 1]|
+chop($k, $m); => erase failed: w.pl:6:14: chop takes one scalar variable here, chop($x): its value, an array, a hash, an element and $_ are not in the language (D130)|w.pl:6:14: chop takes one scalar variable here, chop($x): its value, an array, a hash, an element and $_ are not in the language (D130)|[refused, exit 1]|
+chomp(my $x = "a", $m); => erase failed: w.pl:6:15: chomp(...) takes one scalar variable, or the assignment of one, chomp(my $x = ...) (D219)|w.pl:6:15: chomp(...) takes one scalar variable, or the assignment of one, chomp(my $x = ...) (D219)|[refused, exit 1]|
+($k, @arr[0, 1], $m) = (1, 2, 3); => undef|[exit 0]|w.pl:6:14: a target of a list assignment is a variable, an element, undef, or, last, an array or a hash|[refused, exit 1]|
+(@arr, $m) = (1); => undef|[exit 0]|w.pl:6:10: an array among the targets takes every value that is left: it is the last target|[refused, exit 1]|
+($m, my $x) = (undef, 1); => undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+(my $x, $m) = (1); => undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+($k, $m) = ($k, $m) = (1); => undef|[exit 0]|w.pl:6:29: an assignment of a list is a statement: perl gives the count of its right side as its value (D78)|[refused, exit 1]|
+(undef, $m) = (1); => undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+substr($m, 0, 1) = "x"; $m = substr($m, 5, 1); => erase failed: w.pl:6:26: the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets|w.pl:6:26: the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets|[refused, exit 1]|
+substr($m, 0, 1, "x"); => def|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+chop $m; => def|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+chomp $m; => def|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+undef $m; => undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+undef($m); => undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+$m =~ s/a/b/; => def|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+$m =~ tr/a-c/A-C/; => def|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+(+$m) =~ s/a/b/; => erase failed: w.pl:6:18: what stands left of '=~' is no place, and this s/// changes what it is given: perl does not compile it, "Can't modify" (D354); /r gives the new string, s/.../.../r|w.pl:6:18: what stands left of '=~' is no place, and this s/// changes what it is given: perl does not compile it, "Can't modify" (D354); /r gives the new string, s/.../.../r|[refused, exit 1]|
+($m) =~ s/a/b/; => def|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+($m = $k // "q") =~ s/a/b/; => def|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+my $x = $m =~ s/a/b/r; => def|[exit 0]|def|[exit 0]|
+my $x = $m =~ tr/a/b/r; => def|[exit 0]|def|[exit 0]|
+($k = $m) =~ s/a/b/; => def|[exit 0]|def|[exit 0]|
+lc($m) =~ /a/ and ($m, $k) = ($k, $m); => erase failed: w.pl:6:23: 'and' after a statement joins it to what follows, to perl, which binds 'and' more loosely than '=': write it as an if|w.pl:6:23: 'and' after a statement joins it to what follows, to perl, which binds 'and' more loosely than '=': write it as an if|[refused, exit 1]|
+$m = <STDIN>; => undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+chomp($m = <STDIN>); => Use of uninitialized value $m in chomp at w.pl line 6.|undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+($m) = <STDIN>; => undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+read(STDIN, $m, 3); => erase failed: w.pl:6:9: 'read' is not in the language|w.pl:6:9: 'read' is not in the language|[refused, exit 1]|
+($m .= "x") x= 2; => erase failed: w.pl:6:21: the left side of 'x=' is a variable, an element, an array, a hash, or a list of them in brackets|w.pl:6:21: the left side of 'x=' is a variable, an element, an array, a hash, or a list of them in brackets|[refused, exit 1]|
+$m x= 2; => def|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+$m .= $k // "z"; => def|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+$m = $m . "x" unless $c; => def|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+push @arr, $m = undef; => undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+@arr = ($m = undef); => undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+$arr[$m = undef] = 1; => Use of uninitialized value $m in array element at w.pl line 6.|undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+my %h = (a => 1); delete $h{$m = undef}; => Use of uninitialized value $m in delete at w.pl line 6.|undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+say "x" x (($m = und()) // 1); => x|undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+my $r = [map { $m = undef } 1]; => undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+my $s = join ",", map { $_ } (1, $m = undef); => Use of uninitialized value in join or string at w.pl line 6.|undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+my $s = sprintf("%s", $m = undef); => Use of uninitialized value $m in sprintf at w.pl line 6.|undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+return $m = undef if !$c; => def|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+my $s = sub { return 1; }->($m = undef); => undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+print "", ($m = und()) // ""; => undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+my @l = (1) x ($m = und() // 1); => def|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+my ($x, $y) = @{[ $m = undef, 1 ]}; => undef|[exit 0]|w.pl:7:19: $n is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)|[refused, exit 1]|
+for $m (undef, "b") { say "x"; } => erase failed: w.pl:6:13: for $m (...) borrows a variable from outside the loop: for my $m (...)|w.pl:6:13: for $m (...) borrows a variable from outside the loop: for my $m (...)|[refused, exit 1]|
+for my $x ($m) { $x = undef; } => undef|[exit 0]|w.pl:6:29: $x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my|[refused, exit 1]|
+for ($m) { $_ = undef; } => undef|[exit 0]|w.pl:6:23: $_ is read-only: in perl, changing it changes the list's own element; take the value into a my|[refused, exit 1]|
+undef $_ for $m; => undef|[exit 0]|w.pl:6:9: $_ is read-only: in perl, changing it changes the list's own element; take the value into a my|[refused, exit 1]|
+my @r = map { $_ = undef; 1 } $m; => undef|[exit 0]|w.pl:6:26: $_ is read-only: in perl, changing it changes the list's own element; take the value into a my|[refused, exit 1]|
+my $r = \$m; $$r = undef; => undef|[exit 0]|w.pl:6:17: \$m, which is Maybe[Str]: a reference to a typed variable would let it be written unchecked (D370); a closure over it is fine, and so is a copy|[refused, exit 1]|
+my $s = "a @{[ $m = undef ]} b"; => erase failed: w.pl:6:20: @{[ in a string puts code in it, which is cut (D111): work the value out before the string, into a my, and put that in it|w.pl:6:20: @{[ in a string puts code in it, which is cut (D111): work the value out before the string, into a my, and put that in it|[refused, exit 1]|
+my $s = "a${\ ($m = undef)}b"; => erase failed: w.pl:6:19: ${\ in a string puts code in it, which is cut (D111): work the value out before the string, into a my, and put that in it|w.pl:6:19: ${\ in a string puts code in it, which is cut (D111): work the value out before the string, into a my, and put that in it|[refused, exit 1]|
+local $m = undef; => erase failed: w.pl:6:9: 'local' is not in the language|w.pl:6:9: 'local' is not in the language|[refused, exit 1]|

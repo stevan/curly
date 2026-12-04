@@ -1,0 +1,2 @@
+t/9674-types-call-ref-kept-parameter-maybe.pl:6:26: class C: the method m, its own, takes a Maybe[Str] there, and class A's m takes a Maybe[Int] as parameter 1: a parameter's type is the declaration's, exactly (D385)
+exit: 1

@@ -10164,3 +10164,446 @@ the time; `%e %f %g`'s libc is not the only one that matters now:
 tests print them to 15 digits, which glibc and macOS's library should
 agree on but which no one has run on the Mac; macOS's library sets no
 errno, so the D151 fault there rests on the subnormal test alone; 22d.
+
+### 25. Gradual types
+
+Referee: perl, through the erasure. Size: large, twice. 25a is built
+(2026-12-03, D365 to D373); its account is in `PLAN.md`. What follows
+is the proposal as it was put, answered and amended.
+
+#### 25: the proposal (agreed 2026-12-03, D365 to D372)
+
+**Answered** (Stevan, 2026-12-03, each question put to him in turn):
+(a) to all eight, as the review amended them. Q1 is D365, Q2 D366
+(`Bool` beside `Str`, one top), Q3 D367, Q4 D368, Q5 D369 (and
+narrowing by flow pencilled in: "I think we will need it"), Q6 D370,
+Q7 D371, Q8 D372 (25a first, then 25b, 25c, 25d). Building 25a waits
+for his word. The proposal as it was put:
+
+*Nothing here gives a Perl program a new meaning. A file with no
+annotation compiles as it does today; a file with one is not Perl
+until it is erased, and erased it is the Perl it was written over.
+One Perl form gains a refusal and a fault: `my CLASS $x`, which perl
+has and which was refused whole until now (T945). Eight questions,
+each with options and a recommendation. **Reviewed adversarially the
+same day, by two readers (`briefs/step25-review/`, T942 to T954): no
+WRONG at this step, four holes and eight gaps that would each be one
+at step 26. The text below is as the review amended it, and "What the
+review changed" at its end lists the amendments; two of them move a
+recommendation (Q4, Q5) and are yours to confirm.** The step's Size
+line was not compared with the workbench's `MODELS.md`, which this
+session could not read.*
+
+**What Chalk gives, and what it doesn't** (read at `perigrin/chalk`
+11fc88d, 2026-11-30). It gives the vocabulary: the spine `Int <: Num
+<: Str`, with Boolean, Undef and the references beside `Str` and not
+under it; `Maybe[T]` as the one union, written as rules and not as
+edges (`TypeLibrary.pm`, `is_subtype`, `join_types`, `meet_types`,
+about 150 lines); and a test that derives each edge from perl
+(`t/bootstrap/lattice-edges-hold-in-perl.t`). It gives nothing of
+this step's subject: Chalk has no annotation, checks no declared type
+and erases nothing, and its formal paper lists "design optional type
+annotation system for Perl" as future work. Its types are inferred
+over a graph to choose a machine representation, which is step 26's
+neighbour and not step 25's. A third of its lattice is what was cut
+here (dualvars, v-strings, globs, formats), and it has no type for a
+class's name, a container's elements or a sub's arguments.
+
+**Three rules the whole proposal hangs from.**
+
+1. **Erasure is deletion.** `curlyc --erase` writes the file with
+   each character of an annotation made a blank, but a newline, which
+   is kept (T944), so every line and column is where it was and a
+   message of perl's names the line the source has. A type has no
+   comment inside it. A class's name is erased as any type is.
+2. **A type refuses or faults, and does nothing else.** If the
+   compiler accepts `P`, it accepts `erase(P)`, and the two print the
+   same up to the point where `P` stops on a type. No conversion, no
+   dispatch, no default comes from a type. This is what keeps perl
+   the referee.
+3. **A program with no annotation is untouched.** Every test, example
+   and census probe there is today compiles to what it compiles to
+   now. The census does not move.
+
+**What perl does with each candidate syntax**, each run under 5.42.0
+on 2026-12-03:
+
+| Program (after `use v5.42;`, and `use experimental "class";` where it has a class) | perl |
+|---|---|
+| `my Int $x = 5; say $x;` | dies compiling: `No such class Int at x.pl line 2, near "my Int"` |
+| `class Point { field $n :param :reader; } my Point $p = Point->new(n => 3); say $p->n;` | `3`: `my CLASS $x` is Perl already when the class exists, and means what it means erased |
+| `sub f(Int $x) { $x } say f(1);` | dies compiling: `A signature parameter must start with '$', '@' or '%'` |
+| `class C { field Int $n :param; ... }` | dies compiling: `syntax error ... near "field Int "` |
+| `my (Int $a, Str $b) = (1, "x");` | dies compiling: `syntax error ... near "Int $a"` |
+| `for my Int $i (1..2) { say $i }` | dies compiling: `No such class Int` |
+| `my $x : Int = 5; say $x;` | dies compiling: `Invalid SCALAR attribute: Int` |
+| `sub f($x) : Int { $x }` | dies compiling: `Subroutine attributes must come before the signature` |
+| `sub f :returns(Int) ($x) { $x }` | dies compiling: `Invalid CODE attribute: returns(Int)` |
+| `sub f($x --> Int) { $x } say f(1);` | dies compiling: `Illegal operator following parameter in a subroutine signature` |
+| `sub f($a, $b = $a --> 3) { "$a $b" } say f(5);` | `4 1`: a default, `$a-- > 3` |
+| `class Point { sub max { 3 } } sub f($a, $b = $a --> Point->max) { "$a [$b]" } say f(5); say f(2);` | `4 [1]` then `1 []` |
+| `my $x = 10 / 2; my $y = 2 ** 3;` and each one's flags, by `B` | `5`, `8`; both are floats to perl (NV), not integers |
+| `my $f = (1 == 2);` as a string, as a number, and that number as a string | the empty string, `0`, `0` |
+
+So an annotated file given to perl unerased dies as it compiles, in
+every form but two, `my CLASS $x` and `for my CLASS $x` of a class or
+package that exists, and those mean the same. No form is a WRONG
+waiting. The review reran every row and ten forms more
+(`briefs/step25-review/erasure/f5-table/`): `returns` after a
+signature, after a name and on an anonymous sub, `Maybe[Int]`, and a
+class's name in a signature, a list and a `field` all die compiling.
+"Dies" is once a signal: stock perl 5.42.0 exits 139, printing
+nothing, on `my Point $p = 3;` above the declaration of a `Point`
+with a field (T945), so no check reads what perl says of an unerased
+file.
+
+**Q1. The syntax.**
+
+- (a) **The type before the variable**, which is perl's own place for
+  it (`my Dog $spot`) and Perl 6's: `my Int $n = 0;`, `my (Int $a, Str
+  $b) = ...`, `for my Int $i (...)`, `field Int $n :param;`, `sub
+  f(Int $x, Str $s = "a")`. **A return's type after the signature,
+  with a word**: `sub f(Int $x) returns Int { }`, `method m returns
+  Str { }`, and the same on an anonymous sub. Recommended. A type can
+  stand in a place where perl allows only a sigil or a brace, so the
+  parser needs no guess, and a class's name used this way is Perl
+  before it is erased.
+- (b) The type after, with a colon, as TypeScript: `my $n : Int`.
+  perl reads that as an attribute, and the language has attributes
+  in the same place (`:param`, `:reader`, `:isa`, `:export`): two
+  things in one spelling.
+- (c) Types in comments (`my $n = 0; #: Int`). Nothing to erase and
+  no change to the oracle, which is the simplest thing that could
+  work; but a comment that can refuse a program is a second language
+  in the margins, and `DESIGN.md` has said "erased" since D2.
+
+Turned down inside (a): Perl 6's `-->` in the signature for the
+return. It is Perl already: the table's two rows are programs perl
+runs today, and taking `-->` would mean refusing them or guessing.
+`returns` refuses nothing.
+
+**Q2. The names** (25a's; Q8 has what waits).
+
+`Int`, `Num`, `Str`, `Bool`; `Any`, every scalar value, and what a
+variable with no annotation is; `Maybe[T]`, a `T` or undef;
+`ArrayRef`, `HashRef`, `CodeRef`, with nothing said of what is in
+them; and the name of any class or role of the program. Subtyping is
+`Int <: Num <: Str`, a class under its parents and the roles it does,
+`T <: Maybe[T]`, and everything under `Any`. `Bool` is beside `Str`,
+not under it, as in Chalk.
+
+- A class, a role or a package may no longer be named `Int`, `Num`,
+  `Str`, `Bool`, `Any`, `Maybe`, `ArrayRef`, `HashRef` or `CodeRef`: a
+  new refusal of a Perl program, as D341's names are, and a row in
+  `SURFACE.md` and `DIFFERENCES.md` (rare; that rating is a guess). A
+  package is in it because `package Int { }` is accepted today and
+  makes `my Int $x` Perl unerased (T946). The names are not reserved
+  words: a sub, a method or a hash key called `Int`, `Maybe` or
+  `returns` is accepted today and stays so (rule 3).
+- A class's name is tested as `isa` tests it, not by a tag: an
+  instance of a class with a representation carries its
+  representation's tag (T954). Whether such an instance is also an
+  `ArrayRef` (perl's `reftype` says `ARRAY`, and `@$s` works) is not
+  decided here; recommended yes, since nothing is converted.
+- **`Bool`'s place is a judgement here, not a finding.** Chalk moved
+  it out from under `Str` because `false` is the empty string
+  directly and `0` by way of a number (the table's last row agrees).
+  That matters to Chalk, which converts. Under Q3's answer nothing is
+  converted, so `Bool <: Str` would be sound; it is kept apart because
+  `my Str $s = ($a == $b)` is more likely a mistake than a wish. Say
+  if you would rather have it under.
+- One top, not Chalk's two. Chalk keeps `Unknown` (not worked out)
+  apart from `Scalar` (worked out, and wide) because it infers. Here
+  nothing is inferred for a variable, so the two would be one thing
+  with two names until step 26.
+
+**Q3. What a type is while the program runs.**
+
+- (a) **The value's tag.** `Int` is the runtime's Int; `Num` an Int
+  or a Num; `Str` either or a string; a class's name an object of it
+  or of a subclass. Recommended: the check is one comparison, and it
+  is the only reading under which step 26 can keep an `Int` in an
+  `int64_t`.
+- (b) By value, as Chalk's paper has it: the string `"42"` is an
+  `Int` because it goes to a number and back unchanged. Each check is
+  then a parse, and knowing a variable is `Int` says nothing about
+  how it is held.
+- (c) A type that converts what it is given. Rejected outright: it
+  breaks rule 2, and D36 shows where (a whole Num of 10^15 made an
+  Int prints differently).
+
+What (a) costs, plainly: `my Int $n = 10 / 2;` compiles and faults
+as it runs (as amended, Q4), because `/` gives a Num whatever its
+value (perl's own flags say the same in the table), and is written
+`int(10 / 2)`. And a `5` that came from a division and reaches an
+`Int` through untyped code faults, though no Perl program could tell
+it from an integer.
+
+**Q4. Where typed meets untyped.** Every expression has a type the
+checker works out from the tree: a literal's, an operator's or
+builtin's result (a new column of `names.ts`), a typed variable's, a
+typed sub's return, `Class->new`'s; and `Any` for everything else (a
+variable with no annotation, an element, a call of an untyped sub, a
+method call). A value of type `S` reaching a place declared `T` (a
+`my`, an assignment, a parameter, a `returns`, a field):
+
+- (a) **`S <: T`: accepted. `S` is `Any`: accepted, and the tag is
+  tested as the program runs, a fault that names both types. A `Num`
+  reaching an `Int`: tested likewise. Anything else: refused, naming
+  both.** Recommended, as the review amended it. Untyped code calls
+  typed code and the other way with no ceremony, which is what
+  "gradual" promises; and where the compiler already knows the answer
+  is no, or only maybe, the program says what it meant (`// 0`, `+
+  0`). The `Num` into `Int` is the one narrowing with no spelling:
+  the first text said `int( )`, and `int` gives a Num past the Ints
+  (`int(1e20)` prints `1e+20`, T947), as `abs` does, so its only
+  sound row is `Num`. Making `int` fault there would change programs
+  with no annotation (rule 3).
+- (b) A test wherever the types overlap (`Maybe[Int]` into `Int`,
+  `Str` into `Num`). Fewer refusals, more faults; and step 26 exists
+  to turn faults into refusals. The amendment to (a) is one case of
+  this, taken because it has no other way out.
+- (c) No tests, as TypeScript: `Any` goes anywhere unlooked at.
+  Rejected: an `Int` would then be a hope, and step 26 could build
+  nothing on it.
+
+The operators stay as they are in this step: `$s + 1` with `$s` a
+`Str` compiles, and faults by D15 if the string is no number. Turning
+those into refusals is step 26's.
+
+**Q5. Undef.** `Int` does not hold undef; `Maybe[Int]` does.
+
+- (a) **A typed scalar that is not a `Maybe` has an initialiser**
+  (`my Int $n;` is refused), **and a `Maybe[T]` becomes a `T` through
+  `//`**: `$m // 0` is an `Int`, `$m // die "..."` is an `Int`.
+  Nothing follows an `if (defined $m)`. Recommended. **And, by the
+  review: a typed variable of the file, read in a named sub or a
+  method, is tested there as an `Any` is** (T942). Such a sub is
+  compiled before anything runs and can be called before the `my`
+  has, when perl hands it undef. Having an initialiser is not being
+  initialised, and both readers found it.
+- (b) Narrowing by flow, so that inside `if (defined $m) { }` it is
+  an `Int`. What every typed language grows, and machinery: the tree
+  has no flow form (D6). A later part, if programs ask.
+- (c) No `Maybe` in 25a: what can be undef stays untyped. Simplest;
+  it leaves out every "found or not" return.
+
+**Q6. A reference to a typed variable.** `\$n` hands untyped code a
+way to write to `$n` unchecked.
+
+- (a) **`\` of a typed scalar is refused**, a `my`, a parameter or
+  a field (T954: each can be written through today). Recommended for
+  25a. A closure over one is fine: its writes are in the source,
+  where the checker reads them.
+- (b) The variable's cell carries its type and tests each write
+  through a reference. Sound and general, and a cost on every cell.
+- (c) Allowed and unchecked. Rejected, as Q4 (c).
+
+**Q7. The file's name, and the referee** (`DESIGN.md`'s open item
+14).
+
+- (a) **It stays `.pl`.** Recommended, as a guess. One kind of file;
+  given to perl unerased it dies compiling and never means something
+  else (the table); and the checks already choose a referee by what
+  a test contains (a role, a `:repr`).
+- (b) A new extension for a file that carries annotations. Honest
+  about what is Perl; two kinds of file, and a rename the day a
+  program gains its first type.
+
+The referee is perl, through the erasure, and D7 needs care here
+because the compiler now writes the oracle's input. Three checks,
+together:
+
+1. `t/checks.py`, not the compiler, holds `erase(P)` to `P`: they
+   differ only in runs that are blank in the one and match the
+   grammar of a type, or `returns` and a type, in the other.
+2. perl runs `erase(P)`, and that is the `.expected` of a `same`
+   test.
+3. The compiler compiles `erase(P)` too, and its output is `P`'s
+   (rule 2).
+
+An erasure that ate part of a string would pass 1 only if the string
+looked like a type, and would then fail 3. Each check is to be broken
+on purpose before it is trusted. Two more, from the review:
+
+4. `--erase` of a file with no annotation is the file, byte for
+   byte, over every test, example, benchmark and probe there is.
+5. Where perl compiles `P` unerased (a file whose only types are
+   classes'), it prints of `P` what it prints of `erase(P)`.
+
+What the five do not hold, and the review said: a compiler that read
+every type and then ignored it would pass them all on every `same`
+test. Those tests prove the erasure; only the tables of refusals and
+faults prove a type. And what (a) costs: the name no longer says
+which files perl can take, so everything that hands a `.pl` to perl
+erases first (the oracle and `differences` in `t/checks.py`, the
+census, `tools/bench.py`, `tools/guts/build.py`, `claims.py`, the
+fuzzer, each module of a test's directory, and the referee of
+representations, which must erase before it translates). Each fails
+loudly if forgotten; it is still seven places, and the best argument
+for (b).
+
+**Q8. How the step is cut.**
+
+- **25a**: Q1 to Q7 as answered: scalars, parameters, returns,
+  fields; the names of Q2; `--erase`; the referee. A sub's call is
+  held to its signature's types. Recommended as the whole of the
+  first part.
+- **25b**: what is in a container: `my Int @a`, `my Str %h`,
+  `ArrayRef[Int]`, `HashRef[Str]`. It turns on one question that 25a
+  can leave alone: an array handed to untyped code can be given
+  anything, so either an array carries its element type and tests
+  each write (a word on every array, and D339 already calls that
+  step 26's), or each read into a typed place is tested and the
+  annotation promises nothing. Proposed after 25a, with numbers.
+- **25c**: a method call through a typed receiver; an override held
+  to what it overrides; a role's required method with types; a type
+  for a sub's arguments and return (`CodeRef` with insides).
+
+Cutting 25b and 25c altogether is allowed, as cutting always is; 25a
+alone is a language with types on its scalars and its signatures.
+
+**What 25a builds.** The parser reads a type in the places of Q1 and
+keeps its span; `names.ts` gains the type names and a result type for
+each operator and builtin; a new pass, `types.ts`, after the
+resolver, works out each expression's type and makes Q4's three
+judgements; the code generator emits one call at each tested place,
+and the runtime gains that one function; the driver gains `--erase`.
+Size, by my reading: large, and smaller than 17a.
+
+**The result types are the dangerous table.** A wrong row (say `+`
+on two `Int`s given as `Int` when the runtime can hand back a Num)
+costs nothing visible in this step and is a WRONG in the next, when
+tests are removed on its word. So 25a builds a knob with it, as the
+collector's stress knob: under `CURLY_TYPE_CHECK_ALL` every typed
+place is tested as the program runs, proven or not, and a failure
+where the checker said "proven" is the compiler's fault, not the
+program's. `t/knobs.sh` sets it for every test. The rows themselves
+are to be confirmed against the runtime and D35 before building, not
+taken from Chalk's table, which describes perl (`Int + Int` can be a
+float there, and here it is an `Int` or D23's overflow fault). Nor
+from a guess: the review ran the guesses and six were wrong (T947,
+T948, T953). `int`, `abs`, `**`, `/` and unary minus follow the
+value, and are `Num`; `length` of undef is undef here as in perl, so
+its row turns on its argument's type, an `Int` of what cannot be
+undef and a `Maybe[Int]` otherwise; `&&`, `||` and `//` give one of
+their operands, so each is a join (`false && 5` is the Bool); `open`
+gives the Int 1 or undef and never a Bool; `srand(0)` gives the
+string `0 but true`; unary `+` gives its operand as it was; a line
+read is undef at the end. So each row is read from the runtime's C,
+and held by a program that runs the operator over the edge values
+under the knob. That one row is confirmed
+(2026-12-03): `rt_add`, `rt_sub`, `rt_mul` and `rt_neg` return through
+`rt_int` or fault when both operands carry the Int tag, `rt_mod`
+returns an Int whatever it is given, and eleven edge programs print
+what perl prints up to `9223372036854775807 + 1`, which faults
+`integer overflow` where perl prints `9223372036854775808`. Two
+things the reading showed besides: a `Bool` is the Int 1 or 0 to
+arithmetic (D47), so `Bool + Bool` is an `Int`; and a whole Num
+below 2^53 added to an Int gives an Int (D35), so `Num + Int` is a
+`Num` only in Q3's sense, an Int or a Num.
+
+**How it moves the documents.** The census: not at all (rule 3), and
+`make test` holds that. `SURFACE.md`: "What the erasure removes"
+gains its first rows, and the refused class names of Q2 one row.
+`DIFFERENCES.md`: that same row, and rows for `my CLASS $x`, which
+perl has and the step takes in on terms perl does not set (T945):
+`my Dog $spot;` with no initialiser is refused, a value that is no
+`Dog` faults where perl carries on, and perl's list form, `my Dog
+($a, $b)`, is refused for Q1's. Every other decision of the step goes
+under "Decisions that say nothing here". `LANGUAGE.md`: a section on
+types. `DESIGN.md`: open items 13 (the syntax of a type) and 14 (the
+extension) close.
+
+**Tests.** `same` tests, annotated, refereed as Q7; a table of
+refusals and a table of type faults, each worked out by hand, with
+perl run on the erasure of each fault to show it would have carried
+on; the breakages; and every existing test run once more with the
+knob set.
+
+**What the review changed** (2026-12-03; `briefs/step25-review/
+FINDINGS.md`, T942 to T954). Above, in place: rule 1 and the newline;
+the table's heading and its "every form but one"; packages among
+Q2's refused names; Q4's `Num` into `Int`; Q5's read in a named sub;
+Q6's fields and parameters; Q7's two more checks and its cost; the
+rows that were guesses; `DIFFERENCES.md`'s rows. And these, which
+the first text did not have at all:
+
+- **A typed variable is written five ways and no other** (T949,
+  T950): `=`; `OP=`, checked as `$v = $v OP e`; `++` and `--`,
+  checked as `$v = $v + 1`; a list assignment; and a builtin whose
+  row in `names.ts` says what it writes to which argument (`chop`
+  and `substr` with four arguments a string, `open` a handle, and
+  since step 20 `s///` and a changing `tr` a string, T955),
+  checked as an assignment of that. So `chop` of a `Num`, `++` of a
+  `Bool`, `$n =~ s/5/7/` of an `Int` and `open` into anything typed
+  are refused.
+- **A list assignment tests each typed target as the program runs**,
+  a value that is not there being undef, unless the right side is a
+  written list of as many items, each one a subtype (T943). The same
+  for each binding of `for my T $v`.
+- **A `returns` sub returns one value, wherever it is called**
+  (T943, T951). Each `return` in it has an expression, checked
+  against the type as any place is, and a `return` that hands back
+  other than one value is a type's fault as it runs; a bare
+  `return;` is refused, and is written `return undef;` in a `returns
+  Maybe[T]`. A last statement that is an expression is a return of
+  it, as D18 has it; reaching the end any other way is a type's
+  fault.
+- **A parameter is tested inside the sub as it is entered, and a
+  `:param` field as the object is made, whoever calls** (T952). A
+  call's own check, by position, is a refusal the compiler may add
+  where it can see the sub and no argument is list-shaped; it is
+  never what the sub trusts.
+- **A row's result may turn on its arguments' types** (T948), which
+  one column of a table cannot say: a small function for each such
+  row.
+
+What the review means for the size: the checker is not "work out a
+type, compare at five places". It is every way the language writes a
+variable or leaves a sub, each with a row. Still large and not more
+than that, by my reading; but the list of places is now the
+proposal's spine, and the first text had half of it.
+
+Three refusals the review expects to hurt, none a hole: `my Bool $ok
+= 1;` `return 1` from a `returns Bool`; and `while (my Str $line =
+<STDIN>)`, which must be `Maybe[Str]` and is then no `Str` inside the
+loop without Q5 (b). The last is the strongest case yet for
+narrowing by flow, or for leaving what is read untyped in 25a.
+
+**After step 20** (2026-12-03). Step 20 (`tr`, `split`, `s///`,
+D351 to D364) landed on main while this was being agreed, with the
+numbers this proposal had taken: its decisions are now D365 to D372
+and its traps T941 to T954, renumbered before the merge. What step
+20 built that 25a must have rows for, each run under perl and the
+merged compiler (`briefs/step25-review/after-step20/`, T955):
+
+- **`s///` and a changing `tr` write their place, a string.** `my
+  $n = 512; $n =~ s/5/7/;` leaves the string `712`, and `my $q =
+  0.5; $q =~ tr/5/0/;` the string `0.0`, which is true where the
+  number is false. So they are writes of D368's fifth kind, a `Str`
+  into the place, and are refused of an `Int`, a `Num` or a `Bool`.
+  `s///` stores only when something was replaced (D352 of step 20),
+  which a checker cannot know, so it is refused whether or not it
+  would.
+- **`s///`'s value is the count, an Int, or the false Bool when
+  nothing matched** (perl says `is_bool` of it; `codegen.ts` writes
+  `rt_int(n)` or `rt_bool(0)`): neither `Int` nor `Bool`, so `Any`.
+  `my Int $c = ($s =~ s/,/;/g);` is tested as it runs, and faults on
+  a miss.
+- **`s///r` with no match gives the value it was handed, as it was**
+  (`codegen.ts`, `held`), an Int still an Int: its row is the join
+  of `Str` and its subject's type, one more row that turns on an
+  argument (T948).
+- **`tr`'s count is an `Int`, `tr///r` a `Str`, and `split` where
+  one value is wanted an `Int`.** A `split` where a list is wanted
+  gives strings, which is 25b's to use.
+- Nothing of the erasure moves: other delimiters for `tr` and `s`
+  are cut (D358 of step 20), and a changing `tr` or `s///` on `$_`
+  or a loop's variable is refused (D360), so no new alias is open.
+  `qr` (20d, outlined) will want a type of its own when it comes.
+
+**Left to step 26**, unchanged: removing the tests a type proves
+needless and holding a proven `Int` unboxed; D18's fault and D15's
+as refusals; narrowing D172's set of methods by the receiver's type;
+`:repr(INT)` and its kin (D339).

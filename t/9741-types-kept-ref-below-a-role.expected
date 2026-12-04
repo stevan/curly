@@ -1,0 +1,2 @@
+t/9741-types-kept-ref-below-a-role.pl:7:26: class C: the method m, its own, returns Str, and role R's m returns Int: what a class ends with returns the declared type or one under it (D385)
+exit: 1

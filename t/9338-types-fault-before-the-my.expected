@@ -1,0 +1,2 @@
+fault: type: peek returns Int, and gave back undef at t/9338-types-fault-before-the-my.pl line 7.
+exit: 1

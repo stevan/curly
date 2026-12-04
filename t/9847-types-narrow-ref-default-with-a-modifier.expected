@@ -1,0 +1,2 @@
+t/9847-types-narrow-ref-default-with-a-modifier.pl:7:11: $n is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int (D368)
+exit: 1

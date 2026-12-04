@@ -1,0 +1,9 @@
+=== or-die-with-bars.pl
+--- perl, on the erasure:
+5
+[exit 0]
+--- the compiler:
+or-die-with-bars.pl:3:5: this statement only has a value, and nothing is done with it: perl warns that it is useless
+[refused, exit 1]
+--- the compiler before the step:
+or-die-with-bars.pl:3:5: this statement only has a value, and nothing is done with it: perl warns that it is useless

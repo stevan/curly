@@ -1,0 +1,2 @@
+t/9863-types-narrow-ref-field-written.pl:9:37: $n is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int; no test narrows a field, which any method may write (D392): take it into a my of this block and test that (D368)
+exit: 1

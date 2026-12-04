@@ -1,0 +1,2 @@
+t/9530-types-of-ref-nested.pl:4:13: ArrayRef[ArrayRef[...]]: no type inside a type yet (D379); ArrayRef[ArrayRef] says each is a reference
+exit: 1
