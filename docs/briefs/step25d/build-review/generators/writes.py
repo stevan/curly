@@ -79,6 +79,7 @@ def named(w, uid):
 def block(rng, uid):
     """Statements with a read and, usually, a write, in some order and depth."""
     w = named(rng.choice(WS), uid); r = lambda: reads(rng, next(uid)); we = rng.choice(WE)
+    if rng.random() < 0.25: return r()   # no write at all: what a test alone says
     forms = [
         lambda: r(), lambda: f'{w} {r()}', lambda: f'{r()} {w}', lambda: f'{r()} {w} {r()}',
         lambda: f'if ($c) {{ {w} }} {r()}', lambda: f'{{ {w} }} {r()}', lambda: f'for my $j (1, 2) {{ {r()} {w} }}',
@@ -103,7 +104,7 @@ def one(rng, uid):
 
 def region(rng, T, uid):
     S = lambda: block(rng, uid)
-    X = lambda: (lambda x: x % rng.choice(WE) if '%s' in x else x)(rng.choice(RX))
+    X = lambda: (lambda x: x % rng.choice(WE) if '%s' in x else x)(RX[0] if rng.random() < 0.3 else rng.choice(RX))
     N = neg(T)
     forms = [
         lambda: f'if ({T}) {{ {S()} }}', lambda: f'if ({N}) {{ say "no"; }} else {{ {S()} }}', lambda: f'unless ({N}) {{ {S()} }}',
@@ -128,6 +129,16 @@ def region(rng, T, uid):
         lambda: f'if ({T}) {{ for my $j (1, 2) {{ {S()} }} {S()} }}', lambda: f'if ({T}) {{ while ($t++ < 2) {{ {S()} }} }}', lambda: f'$m //= 5; {S()}', lambda: f'$m //= $k // 1; {S()}',
         lambda: f'$m //= take(1); if ($c) {{ {S()} }} {S()}', lambda: f'if ({T}) {{ {S()} }} else {{ $m //= 1; {S()} }} {S()}', lambda: f'$m //= 2 if $c; {S()}', lambda: f'$m //= $k; {S()}',
         lambda: f'if ($c) {{ $m //= 2; }} {S()}', lambda: f'for my $j (1, 2) {{ {S()} $m //= 2; }}', lambda: f'my $y{next(uid)} = ($m //= 2); {S()}', lambda: f'$m //= 2 for (1); {S()}',
+        lambda: f'do {{ {S()} }} while ({T} && $t++ < 2);', lambda: f'do {{ {S()} }} until ({N} || $t++ > 1);', lambda: f'for (; {T}; ) {{ {S()} last; }}',
+        lambda: f'for (my $j = 0; {T} && $j < 2; $j++) {{ {S()} }}', lambda: f'if ($c) {{ say "c"; }} elsif ({N}) {{ return 0; }} {S()}',
+        lambda: f'if ({N}) {{ return 0; }} elsif ($c) {{ say "c"; }} {S()}', lambda: f'if ({N}) {{ return 0; }} elsif ($c) {{ return 1; }} {S()}',
+        lambda: f'return 0 unless {T}; do {{ {S()} }} while ($t++ < 2);', lambda: f'if ({T}) {{ say "t"; }} {S()}', lambda: f'while ({N}) {{ last if $i++ > 1; }} {S()}',
+        lambda: f'if ({N}) {{ say "n"; }} elsif ({T}) {{ {S()} }} else {{ {S()} }}', lambda: f'if ({T}) {{ }} else {{ return 0; }} {S()}',
+        lambda: f'my Int $x{(u := next(uid))} = {T} ? $m : 0; say "x ", $x{u};', lambda: f'my Int $x{(u := next(uid))} = {N} ? 0 : $m; say "x ", $x{u};',
+        lambda: f'my Int $x{(u := next(uid))} = {T} ? $m + (({rng.choice(WE)}) // 0) : 0; say "x ", $x{u};', lambda: f'my Int $x{(u := next(uid))} = ({T} ? $m : $k) // 0; say "x ", $x{u};',
+        lambda: f'my Int $x{(u := next(uid))} = 0; $x{u} = $m if {T}; say "x ", $x{u};', lambda: f'my Int $x{(u := next(uid))} = 0; $x{u} = $m unless {N}; say "x ", $x{u};',
+        lambda: f'my Int $x{(u := next(uid))} = 0; {T} and $x{u} = $m; say "x ", $x{u};', lambda: f'my Int $x{(u := next(uid))} = 0; $x{u} = $m while {T} && $t++ < 2; say "x ", $x{u};',
+        lambda: f'my Int $x{(u := next(uid))} = 0; if ({T} and ($x{u} = $m) > 9) {{ say "big"; }} say "x ", $x{u};', lambda: f'return {T} ? take($m) : 0;',
         lambda: f'$m //= ($m = und()) // 2; {S()}', lambda: f'$k //= 2; $m //= $k; {S()}', lambda: f'$k //= 2; $m //= $k; $k = undef; {S()}', lambda: f'$m ||= 2; {S()}', lambda: f'$m = $m // 2; {S()}',
     ]
     return rng.choice(forms)()
