@@ -270,6 +270,7 @@ r('kept-parameter-slurpy-before', 'A slurpy parameter before a typed place is ac
 r('kept-parameter-maybe', "A parameter's type is the declaration's, exactly: a Maybe of another type is another (D385).", CLASS + 'class A { method m(Maybe[Int] $x) { return 1; } }\nclass C :isa(A) { method m(Maybe[Str] $x) { return 1; } }', 'm(Maybe[Str]', TAKES('class C', 'm', 'its own', 'takes a Maybe[Str] there', "class A's m", 'a Maybe[Int]'))
 r('kept-parameter-reference', "And a reference to another container (D385, T968).", CLASS + 'class A { method m(ArrayRef[Int] $xs) { return 1; } }\nclass C :isa(A) { method m(ArrayRef[Num] $xs) { return 1; } }', 'm(ArrayRef[Num]', TAKES('class C', 'm', 'its own', 'takes an ArrayRef[Num] there', "class A's m", 'an ArrayRef[Int]'))
 r('kept-writer-parameter', "A typed field's writer takes the field's type, and so does a method over it (D385).", CLASS + 'class A { field Int $v :writer(set) = 0; }\nclass C :isa(A) { method set($x) { return $self; } }', 'set($x)', TAKES('class C', 'set', 'its own', 'gives it no type', "class A's set", 'an Int'))
+r('kept-untyped-reader', "A reader of a field with no type has no returns, and the mend is the field's type (D385).", CLASS + A_INT + 'class C :isa(A) { field $m :reader = 2; }', 'reader', KEEP('class C', 'reader', 'm', 'its own', 'has no returns', "class A's m", 'Int', 'give the field $m the type'))
 
 # --------------------------------------------------------------- FAULT
 GIVEN = 'type: {} is {}, and was given {}'

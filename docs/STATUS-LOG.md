@@ -926,3 +926,68 @@ a typed reference is an `Any`; a blank inside a type's brackets,
 reading, which fails loudly on such a file (25a's); the step's Size
 was not held to the workbench's `MODELS.md`, which the session could
 not read; `docs/guts/page.html` still does not draw the stamp.
+
+## Step 25a, mended (2026-12-04)
+
+Two things 25b-ii's review and its own record had left. A blank inside
+a type's brackets, `Maybe[ Int ]`, which the parser takes: the oracle's
+own reading of where an annotation stands did not, and its check of
+what an erasure blanked read a type word by word, so `t/checks.py
+erasure` failed on such a file. Both read it now, the parser unchanged;
+t/9223 holds it, and the check was seen red without the mend. And
+`step25a-mutations.py`, six of whose rows no longer matched the tree:
+matched again and run, two of them (a type before a slurpy parameter
+with no name) having had no test, now t/9455 and t/9456 with 25b-i's.
+
+## Step 25c: method calls, overrides, a requirement's return (2026-12-04)
+
+Proposed, reviewed adversarially (`briefs/step25c-review/`, T964 to
+T969), answered by Stevan, (a) to all seven as the review amended
+them, D383 to D389, and built the same day; D390 for what the
+decisions left. The review of the proposal moved no recommendation
+and rewrote the rule under them: an override is not only a method a
+class writes over one above it, a class coming by methods through
+roles, readers and its parents, so D385 is a rule of the class as
+composed.
+
+A call through a receiver with a class's or a role's type has the type
+its method declares, proven, because each class is held as it compiles
+to what its parent and its roles declare, a return the same or under
+it and a typed parameter exactly, and refused otherwise. A method the
+receiver's written type has not is refused, never of `$self` or of
+what `new` gives. Arguments, and the pairs of `NAME->new`, are held
+where they are written, and a `[ ... ]` there is made with the stamp:
+`Bag->new(items => [1, 2])` works, which 25b-ii had left. A role's
+requirement may say what it returns. Nothing in the runtime: the type
+pass, with the parser and `compose.ts` for the requirement, and one
+test in the generator under the knob.
+
+100 golden tests from `briefs/step25c-tests.py`: 12 annotated
+programs (t/9600 on), 48 refusals (t/9630 on), 8 faults (t/9680
+on), and D385's own table (t/9710 on), 16 rows of who declares a type
+against who gives the class its method, each a program that keeps to
+it, held to perl, and one that does not, refused. 4 unit tests. 48
+breakages, all caught: two were not at first, one redundant code that
+was taken out (a role's roles, which `compose.ts` names already), one
+wanting a test (a value that is a field's name). One of 25b-ii's fault
+tests is reworked, its fault being none now.
+
+The review of the build (`briefs/step25c/build-review/`): no hole.
+About 9,000 generated programs against D385, each that compiles called
+through sixteen kinds of receiver under the knob: none `internal:`,
+none differing from perl; every program of the tree with no annotation
+gives the same C or the same refusal as before. One gap, mended: a
+reader of a field with no type was told to "write returns T".
+
+The whole suite, 4,116 golden tests, under gcc, clang, and clang's
+sanitizers twice: 0 failed (clang and the sanitizers on the tree
+before the last mend, which is one refusal's words). The census did
+not move.
+
+Not done, and said: a sub's own type (D389); `$class->new` and
+`__CLASS__->new` hold no pair, so a `[ ... ]` there still faults at
+the field; a type added below a declaration that has none is no typed
+place to a call through the class above; no type says "the class I
+was called on"; a role's field is named of the class at `new` and of
+the role at its writer; the step's Size was not held to the
+workbench's `MODELS.md`, which the session could not read.

@@ -50,6 +50,7 @@ MUTATIONS = [
     ("a return must be the declared type exactly", TYPES, "else if (!sub(has.ret, says.ret)) refuse(", "else if (!same(has.ret, says.ret)) refuse("),
     ("a return may be wider than the declared type", TYPES, "else if (!sub(has.ret, says.ret)) refuse(", "else if (!sub(says.ret, has.ret)) refuse("),
     ("a method with no returns keeps to a declared one", TYPES, "            if (has.ret === undefined) refuse(`${what} ${has.gives", "            if (false) refuse(`${what} ${has.gives"),
+    ("a reader of a field with no type is told to write returns", TYPES, ": mine.method!.how === 'reader' ? `give the field $${mine.method!.field!.var.name} the type` : 'write returns'}", ": 'write returns'}"),
     ("parameters are not held", TYPES, "            if (typeof p === 'string') return;\n            const q =", "            return;\n            const q ="),
     ("a parameter may be of a type under the declared one", TYPES, "typeof q !== 'string' && same(q.type, p.type)) return;", "typeof q !== 'string' && sub(q.type, p.type)) return;"),
     ("a slurpy parameter before a typed place is not across it", TYPES, "has.params.slice(0, k).includes('slurpy') ? 'slurpy' : has.params[k];", "has.params[k];"),

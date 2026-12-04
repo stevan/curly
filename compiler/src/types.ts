@@ -422,7 +422,7 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         // Its own writing is where to mend it; anything else, the class.
         const at = mine.method!.origin === undefined && mine.method!.cls === info.name && info.decl.body.includes(mine) ? mine.named : info.decl.named;
         if (says.ret !== undefined) {
-            if (has.ret === undefined) refuse(`${what} ${has.gives !== undefined ? `gives ${has.gives}` : 'has no returns'}, and ${theirs} returns ${show(says.ret)}: what a class ends with keeps to every declaration it is under (D385); ${has.gives !== undefined ? `give ${info.role ?? info.name} a method of its own that returns` : 'write returns'} ${show(says.ret)}, or a type under it`, at);
+            if (has.ret === undefined) refuse(`${what} ${has.gives !== undefined ? `gives ${has.gives}` : 'has no returns'}, and ${theirs} returns ${show(says.ret)}: what a class ends with keeps to every declaration it is under (D385); ${has.gives !== undefined ? `give ${info.role ?? info.name} a method of its own that returns` : mine.method!.how === 'reader' ? `give the field $${mine.method!.field!.var.name} the type` : 'write returns'} ${show(says.ret)}, or a type under it`, at);
             else if (!sub(has.ret, says.ret)) refuse(`${what} returns ${show(has.ret)}, and ${theirs} returns ${show(says.ret)}: what a class ends with returns the declared type or one under it (D385)`, at);
         }
         says.params.forEach((p, k) => {

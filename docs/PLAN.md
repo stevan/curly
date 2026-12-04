@@ -2267,7 +2267,28 @@ all from `briefs/step25c-tests.py`. Four more unit tests; 48 breakages
 step changed but one of 25b-ii's, whose fault 25c takes away; the
 census did not move.
 
-BUILD_REVIEW_25C
+**The review of the build** (`briefs/step25c/build-review/`): no hole.
+Nothing ran to `internal:` under the knob, nothing that exited 0
+differed from perl, and no program with no annotation changed (all
+10,460 of the tree's through the compiler before and after: the same C
+or the same refusal). One gap, mended and tested: a class whose
+method is the reader of a field with no type was told to "write
+returns Int", which a reader has nowhere to write; it is told now to
+give the field the type. What the reader threw at D385: the review of
+the proposal's 58 programs again; 4,320 generated layouts, eleven ways
+of declaring a return against nine givers of the method, each that
+compiles called through sixteen kinds of receiver; 3,533 hierarchies
+drawn at random; every pair of 22 types as an override; 460 layouts
+of parameters with nine argument lists each, in which no `[ ... ]` was
+stamped with a type the method that ran did not want. Its generators
+were seen to go red on a copy with the rule taken out. Noted and
+left: two requirements of one name in one role are refused in words
+that say "required and defined" (T826's, older than the step); a
+role's field is named of the class at `new` and of the role at its
+writer; `$self->SUPER::m` of a parent's class method is refused as it
+was before the step, where perl runs it; and a comment that reads
+`returns Str;` makes the oracle's own reading call a file annotated,
+loudly, as `# my Int $x` already did.
 
 A sub's own type, `CodeRef` with its insides, is not built (D389).
 

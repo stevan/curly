@@ -4636,7 +4636,11 @@ It is the method the class *ends with* that is held, whoever wrote
 it: a role's method goes over an inherited one, a reader can stand
 where a method was, and a role's requirement can be met by a parent's
 method; the refusal names where the method came from. Where the
-declaration above says nothing the class is free, and may add types.
+declaration above says nothing the class is free, and may add types;
+what it adds is its own to test, and a call through the class above
+knows nothing of it, so a `[ ... ]` given there to a parameter only
+the class below gave a type is made with none, and stops the program
+in the method.
 
 The compiler refuses, where the call is written, an argument that
 cannot fit, and a result put where it cannot go: `$s->scale("x")`,
