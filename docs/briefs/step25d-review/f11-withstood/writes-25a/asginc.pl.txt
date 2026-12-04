@@ -1,0 +1,2 @@
+use v5.42;
+my Num $n = 3.5; my Int $k = 1; ($k = 2) += 0.5; say $k;

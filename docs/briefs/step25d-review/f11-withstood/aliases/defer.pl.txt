@@ -1,0 +1,2 @@
+use v5.42;
+use feature "defer"; my Maybe[Int] $m = 3; if (defined $m) { defer { say defined($m) ? "still" : "gone"; } $m = undef; }

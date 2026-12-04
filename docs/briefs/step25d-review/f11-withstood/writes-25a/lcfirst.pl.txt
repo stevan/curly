@@ -1,0 +1,2 @@
+use v5.42;
+my Str $n = "abc"; my $r = substr($n, 0, 1, "x"); say defined($n) ? "n=$n" : "undef";

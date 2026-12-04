@@ -1,0 +1,1099 @@
+=== ./f1-write-in-the-test/a-as-proposed.pl
+--- perl, on the erasure:
+undef in an Int
+[exit 0]
+--- the compiler:
+a-as-proposed.pl:2:75: $n is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int (D368)
+[refused, exit 1]
+=== ./f1-write-in-the-test/a-if-test.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f1-write-in-the-test/b-while-test.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f1-write-in-the-test/c-elsif-test.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f1-write-in-the-test/d-guard-test.pl
+--- perl, on the erasure:
+gone
+end
+[exit 0]
+--- the compiler:
+gone
+end
+[exit 0]
+=== ./f1-write-in-the-test/e-guard-else.pl
+--- perl, on the erasure:
+gone
+end
+[exit 0]
+--- the compiler:
+gone
+end
+[exit 0]
+=== ./f1-write-in-the-test/f-guard-elsif.pl
+--- perl, on the erasure:
+elsif
+gone
+end
+[exit 0]
+--- the compiler:
+elsif
+gone
+end
+[exit 0]
+=== ./f1-write-in-the-test/g-modifier.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f1-write-in-the-test/h-isa.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f10-table/row01.pl
+--- perl, on the erasure:
+3
+[exit 0]
+--- the compiler:
+row01.pl:2:51: $n is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int (D368)
+[refused, exit 1]
+=== ./f10-table/row02.pl
+--- perl, on the erasure:
+[x
+][0][exit 0]
+--- the compiler:
+row02.pl:2:21: $line is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)
+[refused, exit 1]
+=== ./f10-table/row03.pl
+--- perl, on the erasure:
+[x
+][0][exit 0]
+--- the compiler:
+[x
+][0][exit 0]
+=== ./f10-table/row04.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f10-table/row05.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f10-table/row06.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f10-table/row07.pl
+--- perl, on the erasure:
+4
+0
+[exit 0]
+--- the compiler:
+row07.pl:2:75: what first returns is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int (D368)
+[refused, exit 1]
+=== ./f10-table/row08.pl
+--- perl, on the erasure:
+7 0
+[exit 0]
+--- the compiler:
+row08.pl:2:33: $n is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int (D368)
+[refused, exit 1]
+=== ./f10-table/row08b.pl
+--- perl, on the erasure:
+0
+[exit 0]
+--- the compiler:
+row08b.pl:2:33: $k is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int (D368)
+[refused, exit 1]
+=== ./f10-table/row09.pl
+--- perl, on the erasure:
+5
+[exit 0]
+--- the compiler:
+row09.pl:2:39: $n is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int (D368)
+[refused, exit 1]
+=== ./f10-table/row10.pl
+--- perl, on the erasure:
+2
+[exit 0]
+--- the compiler:
+row10.pl:2:182: ->side: Shape has no method side, and this is a Shape by its type (D384); Square has one: a variable with no type calls whatever its object has
+[refused, exit 1]
+=== ./f10-table/row11.pl
+--- perl, on the erasure:
+6
+[exit 0]
+--- the compiler:
+row11.pl:2:72: $m is Maybe[Int], and this is a Maybe[Num] (D368)
+[refused, exit 1]
+=== ./f11-withstood/aliases/defer.pl.txt
+not in the language: defer.pl:2:5: 'use feature' is not in the language
+=== ./f11-withstood/aliases/destroy.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+destroy.pl:2:66: method DESTROY: perl gives the name a meaning of its own, and the method is not what a call of it reaches (D178, T409, T416, T423)
+[refused, exit 1]
+=== ./f11-withstood/aliases/each.pl.txt
+not in the language: each.pl:2:57: 'each' is not in the language (D101)
+=== ./f11-withstood/aliases/endb.pl.txt
+not in the language: endb.pl:2:41: 'END' is not in the language
+=== ./f11-withstood/aliases/evals.pl.txt
+not in the language: evals.pl:2:41: 'eval' is not in the language
+=== ./f11-withstood/aliases/finally.pl.txt
+not in the language: finally.pl:2:73: finally: perl 5.42 warns that it is experimental, and it is not in the language (D144)
+=== ./f11-withstood/aliases/formod.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+formod.pl:2:44: $_ is read-only: in perl, changing it changes the list's own element; take the value into a my
+[refused, exit 1]
+=== ./f11-withstood/aliases/forouter.pl.txt
+not in the language: forouter.pl:2:45: for $m (...) borrows a variable from outside the loop: for my $m (...)
+=== ./f11-withstood/aliases/forus.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+forus.pl:2:55: $_ is read-only: in perl, changing it changes the list's own element; take the value into a my
+[refused, exit 1]
+=== ./f11-withstood/aliases/forv.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+forv.pl:2:61: $x is its loop's variable, and read-only: in perl, changing it changes the list's own element; take the value into a my
+[refused, exit 1]
+=== ./f11-withstood/aliases/grepus.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+grepus.pl:2:56: $_ is read-only: in perl, changing it changes the list's own element; take the value into a my
+[refused, exit 1]
+=== ./f11-withstood/aliases/local.pl.txt
+not in the language: local.pl:2:41: 'local' is not in the language
+=== ./f11-withstood/aliases/mapus.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+mapus.pl:2:58: $_ is read-only: in perl, changing it changes the list's own element; take the value into a my
+[refused, exit 1]
+=== ./f11-withstood/aliases/read.pl.txt
+not in the language: read.pl:2:43: 'read' is not in the language
+=== ./f11-withstood/aliases/redo.pl.txt
+not in the language: redo.pl:2:123: 'redo' is not in the language
+=== ./f11-withstood/aliases/refm.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+refm.pl:2:49: \$m, which is Maybe[Int]: a reference to a typed variable would let it be written unchecked (D370); a closure over it is fine, and so is a copy
+[refused, exit 1]
+=== ./f11-withstood/aliases/sig.pl
+--- perl, on the erasure:
+still
+[exit 0]
+--- the compiler:
+still
+[exit 0]
+=== ./f11-withstood/aliases/state.pl.txt
+not in the language: state.pl:2:11: 'state' is not in the language
+=== ./f11-withstood/flow/args.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f11-withstood/flow/bangprec.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f11-withstood/flow/cond.pl
+--- perl, on the erasure:
+in
+gone
+[exit 0]
+--- the compiler:
+in
+gone
+[exit 0]
+=== ./f11-withstood/flow/definedasg2.pl
+--- perl, on the erasure:
+still
+[exit 0]
+--- the compiler:
+still
+[exit 0]
+=== ./f11-withstood/flow/definedor.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f11-withstood/flow/definedprec.pl
+--- perl, on the erasure:
+[exit 0]
+--- the compiler:
+[exit 0]
+=== ./f11-withstood/flow/lastblock.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+lastblock.pl:2:21: last with no label would leave only the bare block that begins on line 2, to perl: label the loop it is for, and say last NAME
+[refused, exit 1]
+=== ./f11-withstood/flow/loop-before.pl
+--- perl, on the erasure:
+still
+gone
+end
+[exit 0]
+--- the compiler:
+still
+gone
+end
+[exit 0]
+=== ./f11-withstood/flow/loop-ifin.pl
+--- perl, on the erasure:
+still
+gone
+[exit 0]
+--- the compiler:
+still
+gone
+[exit 0]
+=== ./f11-withstood/flow/mapnext.pl
+--- perl, on the erasure:
+[exit 0]
+--- the compiler:
+mapnext.pl:2:52: next out of the block of a map: a loop says it
+[refused, exit 1]
+=== ./f11-withstood/flow/mapret.pl.txt
+not in the language: mapret.pl:2:38: return in the block of a map, a grep or a sort: perl ends the sub from the first two and the comparison from the third
+=== ./f11-withstood/flow/notprec.pl
+--- perl, on the erasure:
+A
+[exit 0]
+--- the compiler:
+A
+[exit 0]
+=== ./f11-withstood/flow/ternchain.pl
+--- perl, on the erasure:
+m only
+[exit 0]
+--- the compiler:
+m only
+[exit 0]
+=== ./f11-withstood/flow/tryret2.pl
+--- perl, on the erasure:
+left
+[exit 0]
+--- the compiler:
+left
+[exit 0]
+=== ./f11-withstood/flow/untilbody.pl
+--- perl, on the erasure:
+still
+gone
+[exit 0]
+--- the compiler:
+still
+gone
+[exit 0]
+=== ./f11-withstood/flow/vivify.pl
+--- perl, on the erasure:
+still
+[exit 0]
+--- the compiler:
+still
+[exit 0]
+=== ./f11-withstood/flow/whilebody.pl
+--- perl, on the erasure:
+still
+gone
+[exit 0]
+--- the compiler:
+still
+gone
+[exit 0]
+=== ./f11-withstood/isa/callmaybe.pl
+--- perl, on the erasure:
+undef
+undef
+[exit 0]
+--- the compiler:
+undef
+undef
+[exit 0]
+=== ./f11-withstood/isa/doesundef.pl
+--- perl, on the erasure:
+n
+n
+[exit 0]
+--- the compiler:
+n
+n
+[exit 0]
+=== ./f11-withstood/isa/isaexpr.pl.txt
+not in the language: isaexpr.pl:2:101: after isa comes a class's name, found '$n': a class named by what a value holds is not in the language
+=== ./f11-withstood/isa/isarole.pl
+--- perl, on the erasure:
+n
+[exit 0]
+--- the compiler:
+isarole.pl:3:99: isa Named: Named is a role, which no object isa; the roles perl gives false whatever the object (T807, D333): does says it
+[refused, exit 1]
+=== ./f11-withstood/isa/write-in.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f11-withstood/q6/andw.pl
+--- perl, on the erasure:
+Value of <HANDLE> construct can be "0"; test with defined() at andw.pl line 2.
+[x
+]
+[exit 0]
+--- the compiler:
+andw.pl:2:29: a line assigned on the left of '&&': perl warns that the line can be "0", and wants it tested with defined (D222, T518); assign the line in a statement of its own, and test it with defined(...)
+[refused, exit 1]
+=== ./f11-withstood/q6/chompw.pl.txt
+not in the language: chompw.pl:2:8: chomp is a statement here, and has no value: perl gives how many characters it took (D130)
+=== ./f11-withstood/q6/clos.pl
+--- perl, on the erasure:
+[x
+]
+[0]
+[exit 0]
+--- the compiler:
+[x
+]
+[0]
+[exit 0]
+=== ./f11-withstood/q6/clos2.pl
+--- perl, on the erasure:
+[x
+]
+[0]
+[exit 0]
+--- the compiler:
+[x
+]
+[0]
+[exit 0]
+=== ./f11-withstood/q6/elsew.pl
+--- perl, on the erasure:
+[x
+]
+[exit 0]
+--- the compiler:
+[x
+]
+[exit 0]
+=== ./f11-withstood/q6/for3.pl
+--- perl, on the erasure:
+[x
+][0]
+[exit 0]
+--- the compiler:
+for3.pl:2:28: a line read in the test of a for (;;): perl tests it with defined there (D212, T501); write while (my $line = <STDIN>) { ... }
+[refused, exit 1]
+=== ./f11-withstood/q6/ifw.pl
+--- perl, on the erasure:
+Value of <HANDLE> construct can be "0"; test with defined() at ifw.pl line 2.
+[x
+]
+[exit 0]
+--- the compiler:
+ifw.pl:2:25: a line assigned in the test of an if with no else: perl warns that the line can be "0", and wants it tested with defined (D222, T518); assign the line in a statement of its own, and test it with defined(...)
+[refused, exit 1]
+=== ./f11-withstood/q6/listw.pl
+--- perl, on the erasure:
+[x
+]
+[exit 0]
+--- the compiler:
+listw.pl:2:30: an assignment of a list is a statement: perl gives the count of its right side as its value (D78)
+[refused, exit 1]
+=== ./f11-withstood/q6/modw.pl
+--- perl, on the erasure:
+[x
+][0]
+[exit 0]
+--- the compiler:
+modw.pl:2:50: a line read in the test of a while modifier: perl tests it with defined in some of these shapes and not others (D212, T501); write while (my $line = <STDIN>) { ... }
+[refused, exit 1]
+=== ./f11-withstood/q6/namedsub.pl.txt
+not in the language: namedsub.pl:2:41: a sub stands at the top level of the file: not in a block, a loop or another sub
+=== ./f11-withstood/q6/readlinef.pl.txt
+not in the language: readlinef.pl:2:30: expected a value, found 'readline'
+=== ./f11-withstood/q6/scope.pl
+--- perl, on the erasure:
+Global symbol "$line" requires explicit package name (did you forget to declare "my $line"?) at scope.pl line 2.
+Execution of scope.pl aborted due to compilation errors.
+[exit 255]
+--- the compiler:
+scope.pl:2:74: $line is not declared: my $line
+[refused, exit 1]
+=== ./f11-withstood/q6/shiftw.pl
+--- perl, on the erasure:
+[a]
+[exit 0]
+--- the compiler:
+[a]
+[exit 0]
+=== ./f11-withstood/q6/untilw.pl
+--- perl, on the erasure:
+
+[exit 0]
+--- the compiler:
+untilw.pl:2:39: a line read in the test of until: perl tests it with defined in some of these shapes and not others (D212, T501); write while (my $line = <STDIN>) { ... }
+[refused, exit 1]
+=== ./f11-withstood/q6/whilecont.pl.txt
+not in the language: whilecont.pl:2:60: 'continue' is not in the language
+=== ./f11-withstood/writes-25a/asgasg.pl.txt
+not in the language: asgasg.pl:2:25: the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
+=== ./f11-withstood/writes-25a/asginc.pl.txt
+not in the language: asginc.pl:2:42: the left side of '+=' is a variable, an element, an array, a hash, or a list of them in brackets
+=== ./f11-withstood/writes-25a/asgsub.pl
+--- perl, on the erasure:
+n=x
+[exit 0]
+--- the compiler:
+asgsub.pl:2:28: s/// of $n, which is Int: it stores a string there, whatever was there before (T955, D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/asgtr.pl
+--- perl, on the erasure:
+n=x
+[exit 0]
+--- the compiler:
+asgtr.pl:2:28: tr of $n, which is Int: it stores a string there, whatever was there before (T955, D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/chained.pl
+--- perl, on the erasure:
+n=str
+[exit 0]
+--- the compiler:
+chained.pl:2:27: $n is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/chained2.pl
+--- perl, on the erasure:
+n=str
+[exit 0]
+--- the compiler:
+chained2.pl:2:36: $n is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/chained3.pl
+--- perl, on the erasure:
+n=2.5
+[exit 0]
+--- the compiler:
+fault: type: $n is Int, and was given a Num at chained3.pl line 2.
+[exit 1]
+=== ./f11-withstood/writes-25a/chomp.pl
+--- perl, on the erasure:
+n=12
+[exit 0]
+--- the compiler:
+n=12
+[exit 0]
+=== ./f11-withstood/writes-25a/chop.pl
+--- perl, on the erasure:
+n=1
+2
+[exit 0]
+--- the compiler:
+chop.pl:2:17: $n is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/chopmy.pl.txt
+not in the language: chopmy.pl:2:6: chop takes one scalar variable here, chop($x): its value, an array, a hash, an element and $_ are not in the language (D130)
+=== ./f11-withstood/writes-25a/closure.pl
+--- perl, on the erasure:
+n=str
+[exit 0]
+--- the compiler:
+closure.pl:2:33: $n is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/fieldi.pl
+--- perl, on the erasure:
+n=str
+[exit 0]
+--- the compiler:
+fieldi.pl:2:67: $n is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/forbind.pl
+--- perl, on the erasure:
+1
+str
+[exit 0]
+--- the compiler:
+1
+fault: type: $i is Int, and was given a Str at forbind.pl line 2.
+[exit 1]
+=== ./f11-withstood/writes-25a/incpar.pl.txt
+not in the language: incpar.pl:2:20: expected ';', found '++'
+=== ./f11-withstood/writes-25a/interp.pl.txt
+not in the language: interp.pl:2:25: @{[ in a string puts code in it, which is cut (D111): work the value out before the string, into a my, and put that in it
+=== ./f11-withstood/writes-25a/lcfirst.pl.txt
+not in the language: lcfirst.pl:2:28: substr of 4 arguments is a statement of its own here, substr($s, ...);: perl gives it a value too, which is not in the language
+=== ./f11-withstood/writes-25a/listmy.pl
+--- perl, on the erasure:
+n=str
+[exit 0]
+--- the compiler:
+listmy.pl:2:37: $n is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/mapw.pl
+--- perl, on the erasure:
+n=str
+[exit 0]
+--- the compiler:
+mapw.pl:2:33: $n is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/matchlist.pl
+--- perl, on the erasure:
+undef
+[exit 0]
+--- the compiler:
+undef
+[exit 0]
+=== ./f11-withstood/writes-25a/mysub.pl
+--- perl, on the erasure:
+n=x
+[exit 0]
+--- the compiler:
+mysub.pl:2:20: s/// of $n, which is Int: it stores a string there, whatever was there before (T955, D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/opasg.pl.txt
+not in the language: opasg.pl:2:41: the left side of '/=' is a variable, an element, an array, a hash, or a list of them in brackets
+=== ./f11-withstood/writes-25a/parenlv.pl
+--- perl, on the erasure:
+n=str
+[exit 0]
+--- the compiler:
+parenlv.pl:2:24: $n is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/preinc.pl.txt
+not in the language: preinc.pl:2:21: the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
+=== ./f11-withstood/writes-25a/sigdef.pl
+--- perl, on the erasure:
+n=str
+[exit 0]
+--- the compiler:
+sigdef.pl:2:31: $n is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/sortw.pl
+--- perl, on the erasure:
+n=str
+[exit 0]
+--- the compiler:
+sortw.pl:2:34: $n is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/sprintf.pl
+--- perl, on the erasure:
+n=b
+[exit 0]
+--- the compiler:
+fault: type: $n is Int, and was given a Str at sprintf.pl line 2.
+[exit 1]
+=== ./f11-withstood/writes-25a/strrep.pl
+--- perl, on the erasure:
+n=33
+[exit 0]
+--- the compiler:
+strrep.pl:2:26: $n is Maybe[Int], and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/subste.pl
+--- perl, on the erasure:
+n=str
+[exit 0]
+--- the compiler:
+subste.pl:2:44: $n is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/ternlv.pl.txt
+not in the language: ternlv.pl:2:41: the left side of '=' is a variable, an element, an array, a hash, or a list of them in brackets
+=== ./f11-withstood/writes-25a/trr.pl
+--- perl, on the erasure:
+n=3x
+[exit 0]
+--- the compiler:
+trr.pl:2:32: tr of $n, which is Int: it stores a string there, whatever was there before (T955, D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/undef.pl
+--- perl, on the erasure:
+undef
+[exit 0]
+--- the compiler:
+undef.pl:2:16: $n is Int, and this is undef (D368)
+[refused, exit 1]
+=== ./f11-withstood/writes-25a/undefp.pl
+--- perl, on the erasure:
+undef
+[exit 0]
+--- the compiler:
+undefp.pl:2:16: $n is Int, and this is undef (D368)
+[refused, exit 1]
+=== ./f2-expression-regions/a-arm.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f2-expression-regions/b-and.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f2-expression-regions/c-or.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f2-expression-regions/d-compiles-today.pl
+--- perl, on the erasure:
+ok
+[exit 0]
+--- the compiler:
+ok
+[exit 0]
+=== ./f3-the-writing-statement/a-argument.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f3-the-writing-statement/b-two-writes.pl
+--- perl, on the erasure:
+2
+[exit 0]
+--- the compiler:
+2
+[exit 0]
+=== ./f3-the-writing-statement/c-map-twice.pl
+--- perl, on the erasure:
+still gone
+[exit 0]
+--- the compiler:
+still gone
+[exit 0]
+=== ./f3-the-writing-statement/d-row11.pl
+--- perl, on the erasure:
+6
+[exit 0]
+--- the compiler:
+d-row11.pl:2:72: $m is Maybe[Int], and this is a Maybe[Num] (D368)
+[refused, exit 1]
+=== ./f4-what-a-sub-is/a-default-of-a-sub.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f4-what-a-sub-is/b-default-of-a-closure.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f4-what-a-sub-is/c-method.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f4-what-a-sub-is/d-adjust.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f4-what-a-sub-is/e-field-initialiser.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f5-default-assign/a-any.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f5-default-assign/a-as-proposed.pl
+--- perl, on the erasure:
+undef in an Int
+[exit 0]
+--- the compiler:
+a-as-proposed.pl:2:67: $n is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int (D368)
+[refused, exit 1]
+=== ./f5-default-assign/b-element.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f5-default-assign/c-if-modifier.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f5-default-assign/d-for-modifier.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f6-guards/a-elsif-arm-leaves.pl
+--- perl, on the erasure:
+c
+gone
+end
+[exit 0]
+--- the compiler:
+c
+gone
+end
+[exit 0]
+=== ./f6-guards/b-return-with-a-modifier.pl
+--- perl, on the erasure:
+undef
+gone
+end
+[exit 0]
+--- the compiler:
+undef
+gone
+end
+[exit 0]
+=== ./f6-guards/c-return-in-an-inner-if.pl
+--- perl, on the erasure:
+gone
+end
+[exit 0]
+--- the compiler:
+gone
+end
+[exit 0]
+=== ./f6-guards/d-or-return.pl
+--- perl, on the erasure:
+left
+[exit 0]
+--- the compiler:
+left
+[exit 0]
+=== ./f6-guards/e-die-in-try.pl
+--- perl, on the erasure:
+gone
+end
+[exit 0]
+--- the compiler:
+gone
+end
+[exit 0]
+=== ./f6-guards/f-return-in-a-closure.pl
+--- perl, on the erasure:
+gone
+end
+[exit 0]
+--- the compiler:
+gone
+end
+[exit 0]
+=== ./f6-guards/g-guard-in-a-loop.pl
+--- perl, on the erasure:
+left
+[exit 0]
+--- the compiler:
+left
+[exit 0]
+=== ./f6-guards/h-exit.pl
+--- perl, on the erasure:
+still
+[exit 0]
+--- the compiler:
+still
+[exit 0]
+=== ./f7-loops/a-do-while.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f7-loops/b-do-until.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f7-loops/c-until.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f7-loops/d-for-step.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f7-loops/e-modifiers.pl
+--- perl, on the erasure:
+4
+3 2 1
+[exit 0]
+--- the compiler:
+4
+3 2 1
+[exit 0]
+=== ./f8-writes-and-shadows/a-undef.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f8-writes-and-shadows/b-undef-brackets.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f8-writes-and-shadows/c-chop-chomp.pl
+--- perl, on the erasure:
+still []
+[exit 0]
+--- the compiler:
+still []
+[exit 0]
+=== ./f8-writes-and-shadows/d-readline.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f8-writes-and-shadows/e-list-short.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f8-writes-and-shadows/f-swap.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f8-writes-and-shadows/g-in-a-my-list.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f8-writes-and-shadows/h-sort-block.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f8-writes-and-shadows/i-shadow-block.pl
+--- perl, on the erasure:
+inner gone
+still
+[exit 0]
+--- the compiler:
+inner gone
+still
+[exit 0]
+=== ./f8-writes-and-shadows/j-shadow-in-region.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f8-writes-and-shadows/k-shadow-from-itself.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f8-writes-and-shadows/l-catch.pl
+--- perl, on the erasure:
+c x
+
+still
+[exit 0]
+--- the compiler:
+c x
+
+still
+[exit 0]
+=== ./f8-writes-and-shadows/m-substr4.pl
+--- perl, on the erasure:
+xbc
+[exit 0]
+--- the compiler:
+xbc
+[exit 0]
+=== ./f8-writes-and-shadows/n-decrement.pl
+--- perl, on the erasure:
+1
+[exit 0]
+--- the compiler:
+1
+[exit 0]
+=== ./f9-questions/a-or-false-branch.pl
+--- perl, on the erasure:
+one undef
+[exit 0]
+--- the compiler:
+one undef
+[exit 0]
+=== ./f9-questions/b-unless-and.pl
+--- perl, on the erasure:
+still
+[exit 0]
+--- the compiler:
+still
+[exit 0]
+=== ./f9-questions/c-not-and.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f9-questions/d-defined-of-an-assignment.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f9-questions/e-defined-of-an-expression.pl
+--- perl, on the erasure:
+gone
+[exit 0]
+--- the compiler:
+gone
+[exit 0]
+=== ./f9-questions/f-truth.pl
+--- perl, on the erasure:
+true
+true
+true
+true
+[exit 0]
+--- the compiler:
+true
+true
+true
+true
+[exit 0]
+=== ./f9-questions/g-isa-maybe.pl
+--- perl, on the erasure:
+n
+not
+up
+[exit 0]
+--- the compiler:
+n
+not
+up
+[exit 0]
+=== ./f9-questions/h-does-and-role.pl
+--- perl, on the erasure:
+n
+isa K
+isa L
+[exit 0]
+--- the compiler:
+n
+isa K
+isa L
+[exit 0]
+=== ./f9-questions/i-isa-unrelated.pl
+--- perl, on the erasure:
+n
+[exit 0]
+--- the compiler:
+n
+[exit 0]
+=== ./f9-questions/j-compiles-today.pl
+--- perl, on the erasure:
+3
+d
+again
+[exit 0]
+--- the compiler:
+3
+d
+again
+[exit 0]

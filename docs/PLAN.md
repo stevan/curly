@@ -2575,17 +2575,24 @@ and `Class->new` are exact; a `:param`'s name is one in a chain, so
 *Nothing here gives a Perl program a new meaning, and a program with no
 annotation compiles as it did and prints what it printed. The runtime
 does not change. Seven questions, each with options and a
-recommendation. The Size line was not held to the workbench's
-`MODELS.md`, which the session could not read. Size, by my reading:
-medium, all of it in the type pass; the risk is not its size but that
-a narrowing is a claim about time, made by a pass that reads a tree.*
+recommendation. **Reviewed adversarially the same day
+(`briefs/step25d-review/`, T970 to T975): the first text had five
+holes, all of one kind, a rule that reasoned about what runs before
+what inside a test or an expression. The text below is as amended and
+reasons about none: "What the review changed" at its end has the
+account.** The Size line was not held to the workbench's `MODELS.md`,
+which the session could not read. Size, by my reading: medium, in the
+type pass, with one more use in the generator of 25c's test of an
+expression; the risk is not its size but that a narrowing is a claim
+about time, made by a pass that reads a tree.*
 
 **What it is for.** Each part of step 25 left a line that reads "until
 25d": a `Maybe[T]` read is no `T` inside its own `if (defined ...)`
-(D369); a typed loop over input cannot be written; a read of a typed
-container's element wants `//` (D376); a `Maybe[C]` receiver is a
-fault at undef and nothing sooner (D387); and a method the receiver's
-type has not goes through a variable with no type (D384).
+(D369); a typed loop over input cannot be written; a `Maybe[C]`
+receiver is a fault at undef and nothing sooner (D387); and a method
+the receiver's type has not goes through a variable with no type
+(D384). An element of a typed container stays as D376 has it: taken
+into a `my`, it is a variable, and narrowed as one.
 
 **The facts everything turns on.**
 
@@ -2606,6 +2613,12 @@ type has not goes through a variable with no type (D384).
    A read the checker calls a `T` because of a test is tested under
    `CURLY_TYPE_CHECK_ALL`, where its failing is `internal:`; step 26
    takes the test away.
+5. **No order inside an expression is reasoned about** (the review's
+   rule, T970 to T972). A test, an arm, a statement either has a write
+   of the variable somewhere in it or has none, and only what has none
+   is narrowed, with two exceptions that the tree shows whole: the
+   right side of a plain assignment to the variable, and `defined` of
+   an assignment to it.
 
 **What happens today**, each run under perl 5.42.0 on the erasure and
 under the compiler as it is:
@@ -2626,17 +2639,23 @@ under the compiler as it is:
 
 **Q1. What is narrowed.**
 
-- (a) **A scalar variable declared with a type, in the function that
-  declares it, when no sub writes it.** A `my`, a parameter, a loop's
-  variable; read in the sub it is declared in, or in the file's own
-  statements for a file's. "No sub writes it": no named sub and no
-  closure has a write of it in its body, which the tree says (fact 1);
-  a variable one does write is never narrowed, anywhere, and the
-  refusal that results says why. So no call can end a narrowing, and
-  the rule of where one ends (Q4) reads one function. Recommended.
-  A variable with no type is never narrowed: `if ($x isa Shape)` of a
-  `my $x` is as it was, and a program with no annotation compiles as
-  it did.
+- (a) **A scalar variable declared with a type, every write of which
+  is in the statements of the function that declares it.** A `my`, a
+  parameter, a loop's variable (which nothing writes: `for my
+  Maybe[Int] $v (@a) { next unless defined $v; ... }`); read in the
+  sub it is declared in, or in the file's own statements for a
+  file's. A write is every place 25a tests the variable after (D368)
+  and `undef $v`, with no list of its own to fall short. A write
+  inside a sub, a closure, a method, a signature's default, an
+  `ADJUST` or a field's initialiser written among those statements is
+  not in them (T973): a variable with one is never narrowed,
+  anywhere, and its refusal says so. The block of a `map`, a `grep`
+  or a `sort` runs where it stands and is part of its statement. So
+  no call can end a narrowing, and the rule of where one ends (Q4)
+  reads one function. A variable is its declaration, not its name: an
+  inner `my $m` is another. Recommended. A variable with no type is
+  never narrowed: `if ($x isa Shape)` of a `my $x` is as it was, and
+  a program with no annotation compiles as it did.
 - (b) Those, and one a sub writes, its narrowing ended by any call,
   of anything. More programs compile; "any call" is every method call,
   `say` of an object with nothing to run excepted, and the rule has to
@@ -2654,66 +2673,99 @@ closure made earlier.
 - (b) Narrowed until the next call of anything, or a write of it.
   The linked list reads better; the rule is Q1 (b)'s.
 
-**Q3. Which tests narrow, and to what.** In the true branch unless
-said:
+**Q3. Which tests narrow, and to what.** A test narrows a variable
+only if the whole test has no write of it (T970), `defined($v = E)`
+apart. Each test says what is so when it is true and what when it is
+false, read from the tree as the parser has it:
 
-- `defined $v`, `defined($v)`: a `Maybe[T]` is a `T`. In the false
-  branch of `!defined $v`, of `unless`, and in the `else`.
-- `$v isa C`, `$v does R`: a variable typed with a class or a role
-  (or a `Maybe` of one) is a `C`, or does `R`, when `C` is under its
-  type; for a role, it is then of both, and a call finds its method in
-  either. True branch only.
-- `$v` alone as the test, of a `Maybe[C]` or a `Maybe` of a reference:
-  true is defined. Not of a `Maybe[Int]` or a `Maybe[Str]`: the true
-  branch would be right, and the reader of `if ($count)` rarely means
-  "defined" (the table's eighth row). True branch only.
-- `A && B`, `A and B`: what `A` narrows holds in `B`, and both in the
-  branch. `A || B`, `A or B`: what `!A` narrows holds in `B`. `!A`,
-  `not A`: the branches change places.
+- `defined $v`, `defined($v)`: true, a `Maybe[T]` is a `T`.
+- `defined($v = E)`, `defined(my T $v = E)`: the same, the write
+  being done before the test is made; it is the queue's loop, `while
+  (defined(my Maybe[Int] $x = shift @q))`. No other write of `$v` in
+  the test.
+- `$v isa C`, `$v does R`: true, the variable is a `C`, or of `R`,
+  **when that is under the variable's own type**: a class below its
+  class, a class that does its role, a role that does its role. Of
+  anything else the test narrows nothing and is as it was; there is
+  no type that is two things at once.
+- `$v` alone, of a `Maybe` of a class, a role, `ArrayRef`, `HashRef`
+  or `CodeRef` (with their insides or without): true, it is defined,
+  those being true whenever they are defined. Not of a `Maybe` of
+  `Int`, `Num`, `Str` or `Bool` (the table's eighth row).
+- `!A`, `not A`: true and false change places.
+- `A && B`, `A and B`: true, what `A` and `B` each say when true, and
+  `B` is read with what `A` says when true; false, nothing.
+- `A || B`, `A or B`: false, what each says when false, and `B` is
+  read with what `A` says when false; true, nothing.
 
 - (a) **All of those.** Recommended.
 - (b) `defined` alone: the smallest step, and D384's respelling waits.
 
-**Q4. Where a narrowing holds, and where it ends.** The regions:
+**Q4. Where a narrowing holds, and where it ends.** The regions,
+each named, and nothing that is not here is one:
 
-- the block of an `if`, an `elsif`, an `unless`, and the `else` for
-  the test's negation; the body of a `while` or `until` whose test
-  narrows, each time round;
-- an arm of `?:`; the right side of `&&`, `||`, `and`, `or`;
-- **the rest of a block after a statement that leaves when the test
-  fails**: `return ... unless defined $v;`, `die ... unless defined
-  $v;`, `next`/`last` so, and `if (!defined $v) { ...; return ...; }`
-  whose block ends in one of those. It is how Perl is written (the
-  table's seventh row).
+- **A block**: of `if (T)` and `unless (T)`, for the test true or
+  false; of each `elsif`, for its own test true and every test before
+  it false; the `else`, for every test false. A test of the chain
+  that has a write of the variable narrows nothing and ends what the
+  tests before it gave the arms after it (T970). The block of `while
+  (T)`, and of `until (T)` for the test false, each time round.
+- **One statement**: `STATEMENT if T;`, `unless`, `while`, `until`.
+- **An expression**: an arm of `?:`; the right side of `&&`, `||`,
+  `and`, `or`.
+- **The rest of a block after a guard**, a statement that leaves when
+  the test fails, in exactly these shapes: `LEAVE unless T;`, `LEAVE
+  if T;` (for `T` false), `T or LEAVE;`, `T and LEAVE;` (for `T`
+  false), and `if (T) { ...; LEAVE; }` with no `elsif` and no `else`
+  (for `T` false), where `LEAVE` is a `return`, a `die`, a `next`, a
+  `last` or an `exit` with no modifier of its own, and in the last
+  shape the block's last statement (T974). The table's seventh row.
+- **Not**: the block of `do { } while` or `do { } until`, which runs
+  before its test; any part of a `for (;;)`.
 
-It ends, in the function's own source order, **at the first statement
-of the region that has a write of the variable anywhere in it**, a
-loop or a branch inside it counted whole: reads before that statement
-are narrowed, and nothing from it on. So the table's last row
-compiles: `$t += $m` and `$m < 3 ? $m + 1 : undef` are read with `$m`
-an `Int`, the write being the statement's own last act, and the next
-turn of the loop is the test again. A write is what 25a tests after
-(D368): an assignment, `OP=`, `++`, `s///`, `tr`, a list assignment.
-A narrowing does not go into a sub written in the region: a closure
-runs later.
+Where it ends, in a block or the rest of one: statements before the
+first that has a write of the variable anywhere in it, a loop or a
+branch inside it counted whole, are narrowed; that statement and
+everything after it are not. **One exception**: a statement that is
+exactly `$v = E;` or `$v OP= E;`, with no modifier, `E` having no
+write of `$v`, reads `E` narrowed, and ends the narrowing after it
+(T972). So the table's last row compiles: `$t += $m` and then `$m =
+$m < 3 ? $m + 1 : undef;`, and the next turn of the loop is the test
+again. A region that is one statement is narrowed by the same rule,
+and one that is an expression only if it has no write of the variable
+at all (T971). The target of a write has the variable's declared type
+wherever it stands, so `$m = undef` inside a narrowed region is the
+assignment it was. A narrowing does not go into a sub written in the
+region: a closure runs later.
 
 - (a) **As above.** Recommended.
-- (b) Blocks and arms only, no "rest of the block": `return unless
-  defined $v;` then needs `my Int $n = $v // die;`. One rule fewer,
-  and the commonest guard in Perl unserved.
+- (b) Blocks, statements and expressions only, no "rest of the
+  block": `return unless defined $v;` then needs `my Int $n = $v //
+  die;`. One rule fewer, and the commonest guard in Perl unserved.
 - (c) A region ends only where a write is reached, branch by branch:
   a real flow analysis, which D6 put off.
 
 **Q5. What a write does to the variable's type.** `$m //= 5;` and
 then `my Int $n = $m;` (the table's ninth row); `$m = 5;` likewise.
 
-- (a) **`$v //= E`, a statement of its own, narrows `$v` for the rest
-  of the block when `E` is no `Maybe`**, as a guard does. Nothing
-  else: `$m = 5;` leaves `$m` a `Maybe[Int]`. Recommended: `//=` is a
-  test and a default in one, and the idiom of an optional parameter.
-- (b) Every assignment narrows to what was assigned. The honest
+- (a) **`$v //= E;`, a statement with no modifier, narrows `$v` for
+  the rest of the block when `E`'s type is under `T`**, as a guard
+  does: a literal, a typed variable, a call that `returns` it.
+  Nothing else: `$m = 5;` leaves `$m` a `Maybe[Int]`. Not when `E` is
+  an `Any`, a call of a sub with no `returns` or an element of a hash
+  with no type, which may be undef and whose store 25a tests against
+  `Maybe[T]`, where undef passes (T975); such a default is written
+  `$v //= E // 0`, or taken out with `//` where it is read.
+  Recommended: `//=` is a test and a default in one, and the idiom of
+  an optional parameter.
+- (b) The same, and of any `E`, the store tested against `T`:
+  `$port //= $config{port};` then narrows. But `$m //= f();` of an
+  `f` that gives undef compiles and runs today, the variable left
+  undef as its type allows, and would fault: an annotated program
+  that works, stopped by a narrowing it did not ask for.
+- (c) Every assignment narrows to what was assigned. The honest
   general rule, and a second mechanism beside the tests.
-- (c) Neither.
+- (d) Neither.
 
 **Q6. A typed loop over input.** `while (my Str $line = <STDIN>)`:
 perl tests the assignment for defined (the table's second row), so in
@@ -2724,36 +2776,72 @@ store.
 - (a) **`while (my T $v = <H>)` is the loop it reads as**: the
   variable is a `T` in the body, tested there each time round, and
   the store that ends the loop is not tested, the variable going out
-  of scope with the loop and nothing able to read it. The same for
-  `while (defined(my T $v = <H>))`. Only of a `my` in the test of a
-  `while`, and only of a read of a line. Recommended: it is 25d's
-  first program (D369).
+  of scope with the loop and nothing able to read it: a closure made
+  in the body holds that turn's line, and none sees the undef that
+  ends the loop (the review ran each, perl and the compiler alike).
+  The same for `while (defined(my T $v = <H>))`. Only of a `my` in
+  the test of a `while`, and only of a read of a line, `<STDIN>`,
+  `<$fh>`: perl adds no `defined` for `shift`, and `while (my $x =
+  shift @q)` ends at a `"0"`. Recommended: it is 25d's first program
+  (D369).
 - (b) No special form: `while (defined(my Maybe[Str] $line = <STDIN>))`
-  and Q3 narrows it in the body. Nothing new; every such loop says
-  `Maybe` for a value the body never sees undef.
+  and Q3's `defined($v = E)` narrows it in the body. Nothing new;
+  every such loop says `Maybe` for a value the body never sees
+  undef.
 
-**Q7. How it is cut and held.** One part. Every read the checker
-narrowed is tested under `CURLY_TYPE_CHECK_ALL` against the narrowed
-type, its failing `internal:` (fact 4): a narrowing that outlives a
-write shows the first time a test runs through it. A generated table,
-as D385 had: each test of Q3 against each region of Q4 against each
-kind of write and where it stands, before the read, after it, in a
-nested loop, in a closure, in a named sub; each program refused, or
-run the same as perl under the knob. Each rule broken on purpose; the
-build reviewed by a reader told to use the knob.
+**Q7. How it is cut and held.** One part. **Every read the checker
+narrowed is tested where it stands** under `CURLY_TYPE_CHECK_ALL`,
+against the narrowed type, its failing `internal:` (fact 4): the
+generator's test of an expression, as 25c tests a typed call, so that
+a narrowing that outlives a write shows the first time a test runs
+through it, whether or not the value reaches a typed place. A
+generated table, as D385 had: each test of Q3 against each region of
+Q4 against each of D368's writes and where it stands, in the test, in
+an `elsif`'s test, before the read, after it, in the same statement,
+in a nested loop, in a `map`'s block, in a closure, in a named sub, a
+signature's default, an `ADJUST`; each program refused, or run the
+same as perl under the knob. **No annotated program that compiles
+today is refused**: a narrowed type is under the declared one, and a
+write's target keeps the declared one; held by compiling every
+annotated file of the tree before and after. Each rule broken on
+purpose; the build reviewed by a reader told to use the knob.
 
 **How it moves the documents.** The census: not at all. `SURFACE.md`:
 the Later row of 25d becomes In. `DIFFERENCES.md`: nothing a Perl
 programmer notices; the decisions join those that say nothing.
 `LANGUAGE.md`: "Types" gains narrowing, and loses each "until this is
-built" it has. Messages: the refusal of a `Maybe[T]` at a `T` says,
-where a test of the variable is in scope and did not narrow, why not
-(a sub writes it; it was written since).
+built" it has. Messages: the refusal of a `Maybe[T]` at a `T` is
+25a's, and of a variable that a sub writes it adds that no test
+narrows it, and why; it looks for no test.
 
 **Left alone**: an element, `if (defined $a[0])` (a container is
 written through any reference); a field, by Q2 (a); a variable with
 no type; narrowing by `ref($v) eq "ARRAY"` or by a comparison; a
+type that is two things, a class and a role it was tested for; a
 sub's own type (D389).
+
+**What the review changed** (`briefs/step25d-review/FINDINGS.md`). No
+recommendation moved; every rule under them was rewritten. The first
+text ended a narrowing "at the first statement of the region that has
+a write", and a test is not in its region: `if (defined $m &&
+!defined($m = undef))` (T970); an arm of `?:` has no statement at all
+(T971); and its reason for the table's last row, "the write being the
+statement's own last act", was no rule and false of `$m = keep($m =
+undef, $m);` (T972). Q1's "no sub has a write of it in its body"
+missed a signature's default, a method, an `ADJUST` and a field's
+initialiser (T973). Q4's guard, "a block that ends in one of those",
+took an `elsif`'s arm and a `return ... if $quiet;` (T974), and its
+loops did not say that `do { } while` runs first or that `until`
+narrows by the test false. Q5's "when `E` is no `Maybe`" let an `Any`
+through (T975). Its list of writes was shorter than 25a's, and is now
+25a's by reference. `does` gave "of both", a type the checker has
+not: cut. And thirteen places where two builders would have built
+differently are each said. All eleven rows of the table were rerun
+and stood. What the review could not break: fact 1, every write 25a
+finds and every alias (50 programs, nothing writes a typed scalar
+without naming it); Q6, a closure in the loop's body never seeing the
+undef that ends it; a narrowing made before a loop that writes ending
+at the loop; `isa`.
 
 Once types, classes and modules are in, **revisit D328**: an allocator
 of the runtime's own, which `docs/briefs/fanin/` measured and Stevan

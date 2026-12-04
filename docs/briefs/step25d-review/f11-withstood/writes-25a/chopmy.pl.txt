@@ -1,0 +1,2 @@
+use v5.42;
+chop(my Int $n = 12); say defined($n) ? "n=$n" : "undef";

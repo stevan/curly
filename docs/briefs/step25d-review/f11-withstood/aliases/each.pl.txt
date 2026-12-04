@@ -1,0 +1,2 @@
+use v5.42;
+my Maybe[Str] $m = "x"; my %h; if (defined $m) { ($m) = each %h; say defined($m) ? "still" : "gone"; }

@@ -1,0 +1,2 @@
+use v5.42;
+while (my Maybe[Str] $line = <STDIN>) { sub peek() { return defined($line) ? "[$line]" : "undef" } print "in: ", peek(), "\n"; } print "after: ", peek(), "\n";
