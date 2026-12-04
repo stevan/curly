@@ -50,7 +50,9 @@ MUTATIONS = [
     ('a package may be named for a type (T946)', PARSE, "            if (TYPE_NAMES.has(named.text)) refuse(", "            if (false) refuse("),
     ('a type may be over lines (T944)', PARSE, "if (open.pos.line !== name.pos.line || close.pos.line !== name.pos.line) refuse(", "if (false) refuse("),
     ("perl's list form is taken (T945)", PARSE, "        if (v.kind === '(') refuse(`${said} ${type.name} (...)", "        if (false) refuse(`${said} ${type.name} (...)"),
-    ('a type before a parameter with no name', PARSE, "if (type !== undefined && v.name === '') refuse(", "if (false) refuse("),
+    ('a type before a slurpy array with no name', PARSE, "                if (type !== undefined && v.name === '') refuse(`the type ${type.name} before a parameter with no name: a type is of a variable`, type.pos);\n                params.push(v.name === '' ? { slurpy: true, pos: v.pos }", "                params.push(v.name === '' ? { slurpy: true, pos: v.pos }"),
+    ('a type before a slurpy hash with no name', PARSE, "                if (type !== undefined && v.name === '') refuse(`the type ${type.name} before a parameter with no name: a type is of a variable`, type.pos);\n                params.push(v.name === '' ? { slurpy: true, hash: true, pos: v.pos }", "                params.push(v.name === '' ? { slurpy: true, hash: true, pos: v.pos }"),
+    ('a type before a parameter with no name', PARSE, "            if (type !== undefined && v.name === '') refuse(`the type ${type.name} before a parameter with no name: a type is of a variable`, type.pos);\n            let param: Param", "            let param: Param"),
     # ---- the type pass: the names
     ('Maybe[Maybe[T]] is taken', TYPES, "            if (inner) return refuse('Maybe[Maybe[...]]", "            if (false) return refuse('Maybe[Maybe[...]]"),
     ('Maybe[Any] is taken', TYPES, "            if (a.arg.name === 'Any') return refuse(", "            if (false) return refuse("),
@@ -70,7 +72,7 @@ MUTATIONS = [
     # ---- every way a variable is written
     ('a my with nothing assigned', TYPES, "            if (t !== undefined && !sub(atom('undef'), t.type)) {\n                refuse(`my ${show(t.type)}", "            if (false) {\n                refuse(`my ${show(t.type)}"),
     ('OP= is checked as = (T950)', TYPES, "            const made = op === undefined ? given : row(RESULTS.get(`infix ${op}`), [t.type, given]);", "            const made = given;"),
-    ('an assignment is not tested', TYPES, "            mark(e, target, testOf(t.type, what, judge(made, t.type, what, e.pos)));\n            return t.type;", "            judge(made, t.type, what, e.pos);\n            return t.type;"),
+    ('an assignment is not tested', TYPES, "            mark(e, target, testOf(t.type, what, op === undefined ? reaches(e.value, made, t.type, what, e.pos) : judge(made, t.type, what, e.pos)));\n            return t.type;", "            if (op === undefined) reaches(e.value, made, t.type, what, e.pos); else judge(made, t.type, what, e.pos);\n            return t.type;"),
     ('++ is not checked (T949)', TYPES, "            mark(e, e.target, testOf(t.type, what, judge(made, t.type, what, e.pos)));\n            return ANY;", "            return ANY;"),
     ('a list assignment is not tested (T943)', TYPES, "                mark(e, target, testOf(t.type, what, item === undefined ? false : judge(item, t.type, what, (items![k] ?? e).pos)));", "                if (item !== undefined) judge(item, t.type, what, (items![k] ?? e).pos);"),
     ('a list assignment is trusted (T943)', TYPES, "testOf(t.type, what, item === undefined ? false : judge(", "testOf(t.type, what, item === undefined ? true : judge("),
@@ -85,11 +87,11 @@ MUTATIONS = [
     # ---- returns (T943, T951)
     ('return; in a sub with returns (T951)', TYPES, "                if (ctx.returns !== undefined) refuse(`return; in ${said}", "                if (false) refuse(`return; in ${said}"),
     ('a list returned (T951)', TYPES, "        if (b.kind === 'list' || b.kind === 'array' || b.kind === 'slice' || (b.kind === 'deref' && !b.last)) {", "        if (false) {"),
-    ('a return is not held to the type', TYPES, "        judge(s, ctx.returns!, `what ${said} returns`, e.pos);", ""),
+    ('a return is not held to the type', TYPES, "        reaches(e, s, ctx.returns!, `what ${said} returns`, e.pos);", ""),
     ('a last expression is no return (T951)', TYPES, "        if (last?.kind === 'do' && last.novalue !== true) returned(last.expr, typeOfDone.get(last.expr)!, ctx, said);", ""),
     ('what a sub returns is not tested', TYPES, "        returns.set(s, testOf(ret, said, false));", ""),
     ("a call's type is not its sub's returns", TYPES, "            return called.returns === undefined ? ANY : resolveType(called.returns);", "            return ANY;"),
-    ("a call's arguments are not held where it is written (D373)", TYPES, "                if (t !== undefined) judge(args[k]!, t.type, `the parameter ${sigil(t.id)} of ${called.name}`, e.args[k]!.pos);", ""),
+    ("a call's arguments are not held where it is written (D373)", TYPES, "                if (t !== undefined) reaches(e.args[k]!, args[k]!, t.type, `the parameter ${sigil(t.id)} of ${called.name}`, e.args[k]!.pos);", ""),
     ('an argument after a list is held by its place (T952)', TYPES, "k < called.params.length && oneValue(e.args[k]!); k++) {", "k < called.params.length; k++) {"),
     # ---- the rows (T947, T948, T953): each says more than the runtime does
     ('int gives an Int (T947)', NAMES, "['int', 'Num'], ['abs', 'Num']", "['int', 'Int'], ['abs', 'Num']"),
@@ -114,7 +116,7 @@ MUTATIONS = [
     ('every test is called proven', GEN, "${cString(t.shown)}, ${cString(t.what)}, ${t.proven ? 1 : 0});`;", "${cString(t.shown)}, ${cString(t.what)}, 1);`;"),
     # ---- the runtime
     ('every tag is in every type', RT, "    if (v.tag < 32 && ((mask >> v.tag) & 1)) return 1;", "    return 1;"),
-    ('a class is never asked', RT, "    if (how == 0 || !a_scalar(v.tag)) return 0;", "    return 0;"),
+    ('a class is never asked', RT, "    if (how == 0 || (v.tag != RT_TAG_OBJ && !repr_instance(v))) return 0;", "    return 0;"),
     ('does is asked as isa', RT, "    rt_value is = how == 1 ? rt_isa(cx, v, cls) : rt_does(cx, v, cls);", "    rt_value is = rt_isa(cx, v, cls);"),
     ('a sub with returns may give two (T943)', RT, "    if (r.tag == RT_TAG_ABSENT || (r.tag == RT_TAG_ARRAY && rt_list_length(cx, r) != 1)) {", "    if (r.tag == RT_TAG_ABSENT || (r.tag == RT_TAG_ARRAY && rt_list_length(cx, r) == 0)) {"),
     ('a sub with returns may give none (T951)', RT, "    if (r.tag == RT_TAG_ABSENT || (r.tag == RT_TAG_ARRAY && rt_list_length(cx, r) != 1)) {", "    if (r.tag == RT_TAG_ARRAY && rt_list_length(cx, r) > 1) {"),

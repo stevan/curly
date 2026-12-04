@@ -166,7 +166,9 @@ def importer_flags(path):
 # before a variable after `my`, `field`, a bracket or a comma, and
 # `returns` and a type: it chooses the files to erase, and the `erasure`
 # check holds it and the parser to each other over every file there is.
-TYPE = r'[A-Z]\w*(?:::\w+)*(?:\[[A-Z][\w:\[\]]*\])?'
+# (Blanks may stand before and inside a type's brackets, on its one line: the
+# parser takes `Maybe[ ArrayRef[Int] ]`.)
+TYPE = r'[A-Z]\w*(?:::\w+)*(?:[ \t]*\[[ \t]*[A-Z][\w:\[\] \t]*\])?'
 TYPED = re.compile(r'\b(?:my|field)\s+' + TYPE + r'\s*[$@%]|[(,]\s*' + TYPE + r'\s*[$@%]|\breturns\s+' + TYPE + r'\s*\{')
 ERASED = {}
 
