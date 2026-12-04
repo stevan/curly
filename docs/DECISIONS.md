@@ -4965,10 +4965,15 @@ does not: WRONG, and so against the rule. Two mends are known. The
 loud one: remember the file of every write handle closed by a
 collection and fault on a later `open`, `-s` or `-z` of it, which
 faults every program that drops a handle and reads the file, where
-perl is right. The exact one: at a collection, find which handles
-among the garbage are reached from a cycle of garbage, and remember
-only those, which is new machinery in the collector. Put to Stevan,
-not chosen here. (6) `open` of `/dev/stdout` and a line read is 21b's
+perl is right. The exact one: at a collection that finds an open
+write handle among the garbage, count the references among the
+garbage as perl counts them and free whatever reaches none, as perl
+did at the drop; a handle left over is one a cycle holds, which perl
+still has open, and only its file is remembered and faulted. That is
+new machinery in the collector, run only when such a handle is
+there, and it rests on the runtime's edges being perl's references
+(a closure's captures among them), which nothing has yet held to
+perl. Put to Stevan, not chosen here. (6) `open` of `/dev/stdout` and a line read is 21b's
 hole of the same kind (the review's finding 4), mended for `-s` and
 `-z` only.
 
