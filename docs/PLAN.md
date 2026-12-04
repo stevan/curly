@@ -78,7 +78,7 @@ browser's Steps view.
 | 25a | Gradual types: scalars, parameters, returns and fields, checked and erased (D365 to D373) | built |
 | 25b | Gradual types: what is in a container (D374 to D382): 25b-i, named containers, and 25b-ii, references | built |
 | 25c | Gradual types: method calls, overrides, a requirement's return (D383 to D390) | built |
-| 25d | Gradual types: narrowing by flow | outlined |
+| 25d | Gradual types: narrowing by flow (D391 to D397) | begun |
 | 26 | Gradual types: put to work | outlined |
 | 27 | Roles, what step 17 doesn't take | outlined |
 | 28 | The metaobject protocol | outlined |
@@ -2570,7 +2570,12 @@ field is of its type by the time a reader can run; `SUPER::`, `->&m`
 and `Class->new` are exact; a `:param`'s name is one in a chain, so
 `new`'s pairs keyed in the class named are right; Q5 and Q7.
 
-#### 25d: narrowing by flow (proposed 2026-12-04; not agreed)
+#### 25d: narrowing by flow (agreed 2026-12-04, D391 to D397; being built)
+
+**Answered** (Stevan, 2026-12-04, each question put to him in turn):
+(a) to all six, as the review amended them, and "Build it now". Q1 is
+D391, Q2 D392, Q3 D393, Q4 D394, Q5 D395, Q6 D396, Q7 D397. The
+proposal as it was put:
 
 *Nothing here gives a Perl program a new meaning, and a program with no
 annotation compiles as it did and prints what it printed. The runtime

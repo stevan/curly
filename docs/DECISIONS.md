@@ -3991,6 +3991,101 @@ found twice); `$self` typed wherever it is read (a role's method that
 hands `$self` to a parameter typed with a class that does the role
 would stop compiling, and nobody wrote `$self`'s type).
 
+**D391. What is narrowed: a typed scalar variable every write of which
+is in the statements of the function that declares it (step 25d,
+Q1).** *(Stevan, 2026-12-04: "(a)", each question put to him in turn,
+as the review amended them.)* A `my`, a parameter, a loop's variable,
+read in the sub it is declared in, or in the file's own statements for
+a file's. A write is every place 25a tests the variable after (D368)
+and `undef $v`. A write inside a sub, a closure, a method, a
+signature's default, an `ADJUST` or a field's initialiser written
+among those statements is not in them (T973): a variable with one is
+never narrowed, and its refusal says so. The block of a `map`, a
+`grep` or a `sort` runs where it stands and is part of its statement.
+So no call can end a narrowing. A variable is its declaration, not
+its name. One with no type is never narrowed, and a program with no
+annotation compiles as it did. Rejected: a variable a sub writes,
+narrowed until any call (a rule that must know everything that calls
+back); fields too.
+
+**D392. A field is not narrowed (step 25d, Q2).** *(Stevan,
+2026-12-04: "(a)".)* Any method called between a test and a read may
+write it. `my $n = $next;` and the test is of `$n`. D387 stands, so
+`defined($next) ? $next->total : 0` compiles as it did, undef a fault.
+Rejected: narrowed until the next call of anything.
+
+**D393. The tests that narrow, and to what (step 25d, Q3).** *(Stevan,
+2026-12-04: "(a)".)* A test narrows a variable only if the whole test
+has no write of it (T970), `defined($v = E)` apart. `defined $v`: a
+`Maybe[T]` is a `T`. `defined($v = E)` and `defined(my T $v = E)`: the
+same, the write being done before the test is made. `$v isa C`, `$v
+does R`: the variable is of that, when it is under the variable's own
+type, a class below its class, a class that does its role, a role
+that does its role; of anything else the test narrows nothing, there
+being no type that is two things at once. `$v` alone, of a `Maybe` of
+a class, a role, `ArrayRef`, `HashRef` or `CodeRef`: it is defined;
+not of a `Maybe` of `Int`, `Num`, `Str` or `Bool`, which may be
+defined and false. `!A` changes true for false. `A && B`: true, what
+each says when true, `B` read with what `A` says; false, nothing.
+`A || B`: false, what each says when false, `B` read with what `A`
+says when false; true, nothing. Read from the tree as the parser has
+it. Rejected: `defined` alone.
+
+**D394. Where a narrowing holds, and where it ends (step 25d, Q4).**
+*(Stevan, 2026-12-04: "(a)".)* **No order inside an expression is
+reasoned about** (T970 to T972). The regions, and nothing else is
+one. A block: of `if`, `unless`, each `elsif` (its own test true and
+every test before it false) and the `else` (every test false), a test
+of the chain with a write of the variable narrowing nothing and
+ending what the tests before it gave the arms after it; of `while
+(T)`, and of `until (T)` for the test false. One statement:
+`STATEMENT if T;`, `unless`, `while`, `until`. An expression: an arm
+of `?:`, the right side of `&&`, `||`, `and`, `or`. The rest of a
+block after a guard, in exactly these shapes: `LEAVE unless T;`,
+`LEAVE if T;`, `T or LEAVE;`, `T and LEAVE;`, and `if (T) { ...;
+LEAVE; }` with no `elsif` and no `else`, `LEAVE` a `return`, `die`,
+`next`, `last` or `exit` with no modifier and, in the last shape, the
+block's last statement (T974). Not the block of `do { } while`, which
+runs first, nor any part of a `for (;;)`. In a block, statements
+before the first that has a write of the variable anywhere in it are
+narrowed, and that statement and all after it are not; but a
+statement that is exactly `$v = E;` or `$v OP= E;`, no modifier, `E`
+with no write of `$v`, reads `E` narrowed. An expression is narrowed
+only if it has no write of the variable at all. A write's target has
+the declared type wherever it stands. A narrowing does not go into a
+sub written in the region. Rejected: no "rest of the block" (the
+commonest guard in Perl unserved); a region ended only where a write
+is reached, branch by branch (the flow analysis D6 put off).
+
+**D395. `$v //= E;` narrows for the rest of the block when `E`'s type
+is under `T`, and no other write narrows (step 25d, Q5).** *(Stevan,
+2026-12-04: "(a)".)* A statement with no modifier; `E` a literal, a
+typed variable, a call that `returns` it. Not an `Any`, which may be
+undef and whose store is tested against `Maybe[T]`, where undef
+passes (T975): `$v //= E // 0`. Rejected: any `E`, the store tested
+against `T` (`$m //= f();` of an `f` that gives undef runs today and
+would fault); every assignment narrowing to what was assigned (a
+second mechanism); neither.
+
+**D396. `while (my T $v = <H>)` is the loop it reads as (step 25d,
+Q6).** *(Stevan, 2026-12-04: "(a)".)* The variable is a `T` in the
+body, tested there each time round, and the store that ends the loop
+is not tested, the variable going out of scope with the loop and
+nothing able to read it. The same of `while (defined(my T $v =
+<H>))`. Only of a `my` in the test of a `while`, and only of a read
+of a line: perl adds no `defined` for `shift`. Rejected: no special
+form, each such loop saying `Maybe` for a value its body never sees
+undef.
+
+**D397. 25d is one part, held by a test at every narrowed read (step
+25d, Q7).** *(Stevan, 2026-12-04: "Build it now".)* Under
+`CURLY_TYPE_CHECK_ALL` each read the checker narrowed is tested where
+it stands against the narrowed type, its failing `internal:`. A
+generated table: each test against each region against each of
+D368's writes and where it stands, each program refused or run the
+same as perl under the knob. No annotated program that compiles
+before the step is refused after it, held by compiling every one.
+
 **D245. A sub called for nothing: a `sort` it gives back is skipped,
 and a range, `(LIST) x N` or `reverse` it gives back is a fault.**
 *(The builder's recommendation, under Stevan's standing instruction of
