@@ -1,2 +1,0 @@
-t/9656-types-call-ref-requirement-in-class.pl:5:34: expected '{' after the signature, found ';'
-exit: 1

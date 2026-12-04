@@ -390,11 +390,11 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         const fn = names.classes[c]!.table.get(name);
         return fn === undefined ? undefined : names.subs[fn - 1];
     };
-    // Every role a class does, its roles' own among them, and its parents'.
+    // Every role a class or a role does itself, its roles' own among them.
     const rolesOf = (c: number): number[] => {
         const out = new Set<number>();
         const add = (r: number): void => { if (r === c || out.has(r)) return; out.add(r); names.classes[r]!.does.forEach(add); };
-        for (let k = c; k >= 0; k = names.classes[k]!.parent) names.classes[k]!.does.forEach(add);
+        names.classes[c]!.does.forEach(add);
         return [...out];
     };
     const requirementOf = (r: number, name: string): Sub | undefined => {
@@ -438,9 +438,10 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         });
     };
     names.classes.forEach((info, c) => {
-        const unders: number[] = [];
-        for (let p = info.parent; p >= 0; p = names.classes[p]!.parent) unders.push(p);
-        unders.push(...rolesOf(c));
+        // Its parent and the roles it does itself: what is above those the
+        // parent keeps to already, and a type is only ever added or made
+        // narrower on the way down.
+        const unders: number[] = [...(info.parent >= 0 ? [info.parent] : []), ...rolesOf(c)];
         for (const u of unders) {
             const declared = [...names.classes[u]!.table].map(([name, fn]) => [name, names.subs[fn - 1]!] as const);
             for (const [name, decl] of [...declared, ...(names.classes[u]!.decl.requires ?? []).map(q => [q.name, q] as const)]) {
@@ -477,11 +478,8 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
     };
     const placesOf = (sig: Sig, from = 0): (Place | undefined)[] => {
         const out: (Place | undefined)[] = [];
-        for (const p of sig.params.slice(from)) {
-            if (p === 'slurpy') break;
-            out.push(typeof p === 'string' ? undefined : p);
-        }
-        return sig.bare ? [] : out;
+        for (const p of sig.params.slice(from)) out.push(typeof p === 'string' ? undefined : p);
+        return out;
     };
     // A call of a method the checker knows: its arguments, and its type.
     const called = (e: Expr, args: readonly Expr[], ctx: Ctx, decl: Sub, from = 0): Type => {
@@ -778,9 +776,8 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         case 'methcall': {
             const self = e.invocant.kind === 'var' && ctx.self !== undefined && names.of.get(e.invocant) === ctx.self.id;
             const got = typeOf(e.invocant, ctx);
-            // A class method's call on its first parameter is found as the
-            // program runs (D383, T967).
-            if (names.classCalls.has(e)) { each(e.args); return ANY; }
+            // (A class method's call on its first parameter is found as the
+            // program runs, D383, T967: the parameter has no class's type.)
             // `->&m` and `SUPER::m` name one method exactly.
             if (e.lexical || e.super) {
                 const exact = names.subs[(names.targetsOf.get(e) ?? [])[0]! - 1];

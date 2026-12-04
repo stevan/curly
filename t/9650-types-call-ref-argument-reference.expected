@@ -1,0 +1,2 @@
+t/9650-types-call-ref-argument-reference.pl:8:11: the parameter $xs of Bag->add is ArrayRef[Int], and this is an ArrayRef[Str]: a reference's type is its array's, exactly (D377); a copy is made with this type where [ @$x ] is written straight at a place of it, my ArrayRef[Int] $copy = [ @$x ], each element tested as it is stored (D368)
+exit: 1

@@ -1,0 +1,2 @@
+t/9655-types-call-ref-requirement-signature.pl:5:39: expected '{' after the signature, found ';'
+exit: 1

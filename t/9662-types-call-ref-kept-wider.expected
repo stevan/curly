@@ -1,0 +1,2 @@
+t/9662-types-call-ref-kept-wider.pl:6:26: class C: the method m, its own, returns Num, and class A's m returns Int: what a class ends with returns the declared type or one under it (D385)
+exit: 1

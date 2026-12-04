@@ -1,2 +1,0 @@
-t/9646-types-call-ref-argument-writer.pl:7:11: the field $n of C is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
-exit: 1

@@ -8,9 +8,11 @@ role Named {
         return "hi $who from $n";
     }
 }
-role Counted {
-    method name returns Str;
+role Sized {
     method size returns Int;
+}
+role Counted :does(Sized) {
+    method name returns Str;
 }
 class Rock :does(Named) {
     method name() returns Str { return "rock"; }

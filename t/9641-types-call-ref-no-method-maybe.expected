@@ -1,2 +1,0 @@
-t/9641-types-call-ref-no-method-maybe.pl:17:9: ->side: Shape has no method side, and this is a Shape by its type (D384); Square has one: a variable with no type calls whatever its object has
-exit: 1

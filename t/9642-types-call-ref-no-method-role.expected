@@ -1,2 +1,0 @@
-t/9642-types-call-ref-no-method-role.pl:11:9: ->weight: the role Named neither gives nor requires a method weight, and this is a Named by its type (D384); Rock has one: a variable with no type calls whatever its object has
-exit: 1

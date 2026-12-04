@@ -1,2 +1,0 @@
-t/9653-types-call-ref-new-pair-item.pl:6:26: an element of this ArrayRef[Int] is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
-exit: 1

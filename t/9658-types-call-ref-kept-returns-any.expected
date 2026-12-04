@@ -1,2 +1,0 @@
-t/9658-types-call-ref-kept-returns-any.pl:6:26: class C: the method m, its own, has no returns, and class A's m returns Int: what a class ends with keeps to every declaration it is under (D385); write returns Int, or a type under it
-exit: 1

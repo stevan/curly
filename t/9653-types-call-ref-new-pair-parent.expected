@@ -1,0 +1,2 @@
+t/9653-types-call-ref-new-pair-parent.pl:7:29: the field $w of A is Num, and this is a Str: a string is made a number by + 0, and a whole one by int(...) (D368)
+exit: 1
