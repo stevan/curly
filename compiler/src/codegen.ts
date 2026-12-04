@@ -1592,9 +1592,18 @@ const genStmt = (s: Stmt, out: Out): string[] => {
         }
         const test = genWhole(s.test, lineAt(s.pos), out, failed);
         const id = out.names.loops.get(s);
+        // `while (my T $v = <H>)` (step 25d, D396): the line is held to the
+        // type as the body is entered, each time round; the store that
+        // ends the loop is not.
+        const t0 = behind(s.test);
+        const got = t0.kind === 'apply' && t0.args.length === 1 ? behind(t0.args[0]!) : t0;
+        const line = got.kind === 'assign' && got.target.kind === 'my' ? got.target : undefined;
+        const held = line === undefined ? undefined : out.names.types?.decls.get(line);
+        const hold = held === undefined ? [] : [`cx->line = ${lineAt(s.pos)};`, typeTest(out.names, out.fn, declValue(out.names, line!), held)];
+        if (held !== undefined) tested.add(line!);
         return [
             'for (;;) {',
-            ...indent([...test.vars, ...test.code, '{', ...indent(inLoop(out, id, [], s.body)), '}', `next_${id}: RT_UNUSED;`]),
+            ...indent([...test.vars, ...test.code, ...hold, '{', ...indent(inLoop(out, id, [], s.body)), '}', `next_${id}: RT_UNUSED;`]),
             '}',
             `last_${id}: RT_UNUSED;`,
         ];

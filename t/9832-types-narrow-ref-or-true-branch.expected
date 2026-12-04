@@ -1,0 +1,2 @@
+t/9832-types-narrow-ref-or-true-branch.pl:6:35: $n is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int (D368)
+exit: 1

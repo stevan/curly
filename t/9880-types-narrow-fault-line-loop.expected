@@ -1,0 +1,3 @@
+before
+fault: type: $n is Int, and was given a Str at t/9880-types-narrow-fault-line-loop.pl line 7.
+exit: 1

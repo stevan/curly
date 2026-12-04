@@ -1,0 +1,2 @@
+t/9831-types-narrow-ref-truth-of-a-string.pl:5:21: $t is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str (D368)
+exit: 1

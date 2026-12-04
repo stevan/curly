@@ -60,7 +60,7 @@ import { refuse } from './errors.ts';
 import type { Expr, My, Pos, Program, Stmt, Sub, TypeAnn } from './ast.ts';
 import type { Resolution } from './resolver.ts';
 import { NAMES, RESULTS, TYPE_NAMES, infixOp } from './names.ts';
-import { behind } from './shapes.ts';
+import { behind, readsLine } from './shapes.ts';
 
 // A type. `handle` and `sref` are what an `open` makes and what `\$x` is:
 // no annotation names them, and they are under `Any` alone. `undef` is
@@ -217,7 +217,7 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
     };
 
     // The three judgements (D368). True when nothing can go wrong.
-    const judge = (s: Type, t: Type, what: string, at: Pos): boolean => {
+    const judge = (s: Type, t: Type, what: string, at: Pos, more = ''): boolean => {
         if (sub(s, t)) return true;
         if (s.k === 'any') return false;
         const into = t.k === 'maybe' ? t.of : t;
@@ -233,7 +233,7 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
             : into.k === 'bool' ? ': the Bools are true and false, and what a comparison, ! or defined gives'
             : s.k === 'bool' ? ': a Bool is no Str and no Int here (D366); say which it is to be, ? 1 : 0'
             : '';
-        return refuse(`${what} is ${show(t)}, and this is ${s.k === 'undef' || s.k === 'none' || s.k === 'handle' ? show(s) : `${/^[AEIOU]/.test(show(s)) ? 'an' : 'a'} ${show(s)}`}${hint} (D368)`, at);
+        return refuse(`${what} is ${show(t)}, and this is ${s.k === 'undef' || s.k === 'none' || s.k === 'handle' ? show(s) : `${/^[AEIOU]/.test(show(s)) ? 'an' : 'a'} ${show(s)}`}${hint}${more} (D368)`, at);
     };
 
     // Each typed declaration, by its number.
@@ -278,7 +278,10 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
     // (T958).
     const reaches = (e: Expr, s: Type, t: Type, what: string, at: Pos): boolean => {
         if (direct(e) && s.k === 'maybe' && !sub(s, t)) { judge(s.of, t, what, at); return false; }
-        return judge(s, t, what, at);
+        // (A variable a sub writes is narrowed by no test, D391: say so.)
+        const v = behind(e);
+        const id = v.kind === 'var' ? names.of.get(v) : undefined;
+        return judge(s, t, what, at, id !== undefined && foreign.has(id) && s.k === 'maybe' ? `; no test narrows ${sigil(id)}, which a sub, a method or a default writes (D391): take it into a variable of this block's own` : '');
     };
     // A plain value written into a typed container where it cannot go
     // (D379): refused, for the programmer; the runtime tests every store.
@@ -303,7 +306,10 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
     const fnOf = new Map<Sub, number>(names.subs.map((s, k) => [s, k + 1]));
     // `self` (step 25c, D383): the `$self` of the method being read, and
     // what it is of, the class its method is written in or the role.
-    type Ctx = { fn: number; root?: number; returns?: Type; sub?: Sub; self?: { id: number; type: Type } };
+    // `narrow` (step 25d, D391 to D395): the typed variables a test has
+    // given a narrower type, where the statement being read stands.
+    type Narrow = ReadonlyMap<number, Type>;
+    type Ctx = { fn: number; root?: number; returns?: Type; sub?: Sub; self?: { id: number; type: Type }; narrow?: Narrow };
 
     // Whether a variable was declared in the named sub being read, or with
     // none round it in the file's own statements: where its `my` has run
@@ -487,7 +493,160 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         return sig.ret;
     };
 
-    const walkBody = (body: readonly Stmt[], ctx: Ctx): void => body.forEach(s => walkStmt(s, ctx));
+    // ---- step 25d (D391 to D397): narrowing.
+    //
+    // A test gives a typed variable a narrower type in a region of the
+    // tree. No order inside an expression is reasoned about (T970 to
+    // T972): a test, an arm or a statement has a write of the variable
+    // somewhere in it or has none, and only what has none is narrowed,
+    // but for the right side of a plain assignment to the variable and
+    // `defined` of an assignment to it.
+    const NOTHING: Narrow = new Map();
+    const merged = (a: Narrow | undefined, b: Narrow): Narrow => (b.size === 0 ? a ?? NOTHING : new Map([...(a ?? NOTHING), ...b]));
+    const without = (a: Narrow, id: number): Narrow => new Map([...a].filter(([k]) => k !== id));
+    // Every node under one, a sub's own left out when `at` says so.
+    const scan = (n: unknown, at: (node: { kind: string }) => boolean): void => {
+        if (Array.isArray(n)) { n.forEach(x => scan(x, at)); return; }
+        if (typeof n !== 'object' || n === null) return;
+        if (typeof (n as { kind?: unknown }).kind === 'string' && !at(n as { kind: string })) return;
+        for (const [k, v] of Object.entries(n)) if (k !== 'pos' && k !== 'named' && k !== 'end') scan(v, at);
+    };
+    // The scalar variables a node writes by itself: every place 25a tests
+    // a variable after (D368). `undef $v`, `chomp` and `substr` of four
+    // are assignments to the parser.
+    const writtenBy = (n: { kind: string }): number[] => {
+        const e = n as Expr;
+        const ids = (xs: readonly Expr[]): number[] => xs.flatMap(x => (x.kind === 'var' || x.kind === 'my' ? [names.of.get(x)!] : []));
+        if (e.kind === 'assign' || e.kind === 'step') return ids([e.target]);
+        if (e.kind === 'listassign') return ids(e.targets);
+        if ((e.kind === 'subst' && !e.copy) || (e.kind === 'trans' && e.table.mode === 'change')) return ids([behind(e.subject)]);
+        return [];
+    };
+    const isSub = (n: { kind: string }): boolean => n.kind === 'sub' || n.kind === 'anonsub' || n.kind === 'class';
+    // The writes of each variable under a node, in the function it stands
+    // in: the block of a `map`, a `grep` or a `sort` is part of it.
+    const writesIn = (n: unknown): Map<number, object[]> => {
+        const out = new Map<number, object[]>();
+        scan(n, node => {
+            if (isSub(node)) return false;
+            for (const id of writtenBy(node)) out.set(id, [...(out.get(id) ?? []), node]);
+            return true;
+        });
+        return out;
+    };
+    // D391: a variable some write of which is not in the statements of the
+    // function that declares it, a sub's, a method's, a signature's
+    // default's, an ADJUST's, a field's initialiser's (T973). It is never
+    // narrowed.
+    const foreign = new Set<number>();
+    {
+        const read = (n: unknown, fn: number): void => scan(n, node => {
+            if (node.kind === 'sub') { readSub(node as Sub); return false; }
+            if (node.kind === 'anonsub') { readSub((node as Expr & { kind: 'anonsub' }).sub); return false; }
+            if (node.kind === 'class') { read({ ...node, kind: undefined }, -1); return false; }
+            for (const id of writtenBy(node)) if (names.owner[id] !== fn && !names.fieldOf.has(id)) foreign.add(id);
+            return true;
+        });
+        const readSub = (s: Sub): void => { read(s.params, -1); read(s.body, fnOf.get(s) ?? -1); };
+        read(program.body, 0);
+    }
+    const narrowable = (id: number, ctx: Ctx): boolean => declared.has(id) && !foreign.has(id) && names.owner[id] === ctx.fn && !names.fieldOf.has(id);
+    // A region that is an expression: narrowed only of the variables it
+    // has no write of (T971).
+    const region = (ctx: Ctx, says: Narrow, e: Expr): Ctx => {
+        if (says.size === 0) return ctx;
+        const written = writesIn(e);
+        return { ...ctx, narrow: merged(ctx.narrow, new Map([...says].filter(([id]) => !written.has(id)))) };
+    };
+    // What a test says of each variable when it is true and when it is
+    // false (D393), read from the tree and from nothing else. A test with
+    // a write of a variable says nothing of it (T970), `defined($v = E)`
+    // apart, where the write is done before the test is made.
+    type Facts = { t: Narrow; f: Narrow };
+    const REFS: ReadonlySet<string> = new Set(['class', 'aref', 'href', 'code', 'refof']);
+    const factsOf = (test: Expr, ctx: Ctx): Facts => {
+        const assigned = new Set<object>();
+        const one = (id: number, to: (cur: Type) => Type | undefined, env: Narrow): Narrow => {
+            if (!narrowable(id, ctx)) return NOTHING;
+            const got = to(env.get(id) ?? declared.get(id)!);
+            return got === undefined ? NOTHING : new Map([[id, got]]);
+        };
+        const of = (in_: Expr, env: Narrow): Facts => {
+            const e = behind(in_);
+            if (e.kind === 'unary' && (e.op === '!' || e.op === 'not')) { const x = of(e.operand, env); return { t: x.f, f: x.t }; }
+            if (e.kind === 'apply' && e.name === 'defined' && e.args.length === 1) {
+                const x = behind(e.args[0]!);
+                const v = x.kind === 'assign' && x.op === '=' && (x.target.kind === 'var' || x.target.kind === 'my') ? x.target : x.kind === 'var' ? x : undefined;
+                if (v === undefined) return { t: NOTHING, f: NOTHING };
+                if (x.kind === 'assign') assigned.add(x);
+                return { t: one(names.of.get(v)!, cur => (cur.k === 'maybe' ? cur.of : undefined), env), f: NOTHING };
+            }
+            if (e.kind === 'isa' && e.left.kind === 'var') {
+                const cls = names.isaOf.get(e);
+                const to: Type | undefined = cls === undefined ? undefined : { k: 'class', cls, role: e.does === true };
+                return { t: to === undefined ? NOTHING : one(names.of.get(e.left)!, cur => { const base = cur.k === 'maybe' ? cur.of : cur; return base.k === 'class' && sub(to, base) ? to : undefined; }, env), f: NOTHING };
+            }
+            if (e.kind === 'var') return { t: one(names.of.get(e)!, cur => (cur.k === 'maybe' && REFS.has(cur.of.k) ? cur.of : undefined), env), f: NOTHING };
+            // (What the left side says of a variable the right side writes
+            // is said of a value that is gone by the time the whole is
+            // true: `defined $m && !defined($m = undef)`, T970.)
+            if (e.kind === 'binary' && (e.op === '&&' || e.op === 'and' || e.op === '||' || e.op === 'or')) {
+                const and = e.op === '&&' || e.op === 'and';
+                const written = writesIn(e.right);
+                const l = of(e.left, env);
+                const before: Narrow = new Map([...(and ? l.t : l.f)].filter(([id]) => !written.has(id)));
+                const r = of(e.right, merged(env, before));
+                return and ? { t: merged(before, r.t), f: NOTHING } : { t: NOTHING, f: merged(before, r.f) };
+            }
+            return { t: NOTHING, f: NOTHING };
+        };
+        const said = of(test, ctx.narrow ?? NOTHING);
+        if (said.t.size === 0 && said.f.size === 0) return said;
+        const written = writesIn(test);
+        const keep = (m: Narrow): Narrow => new Map([...m].filter(([id]) => { const w = written.get(id); return w === undefined || (w.length === 1 && assigned.has(w[0]!)); }));
+        return { t: keep(said.t), f: keep(said.f) };
+    };
+    // A statement that leaves the block it stands in (D394's guard).
+    const leaves = (s: Stmt | undefined): boolean => s !== undefined && (s.kind === 'return' || s.kind === 'exit' || (s.kind === 'jump' && (s.name === 'next' || s.name === 'last'))
+        || (s.kind === 'do' && behind(s.expr).kind === 'listop' && (behind(s.expr) as Expr & { kind: 'listop' }).op === 'die'));
+    // `while (my T $v = <H>)` and `while (defined(my T $v = <H>))` (D396).
+    const lineLoops = new Set<Expr>();
+    const lineLoop = (test: Expr): Expr | undefined => {
+        const b = behind(test);
+        const wrapped = b.kind === 'apply' && b.name === 'defined' && b.args.length === 1;
+        const a = wrapped ? behind(b.args[0]!) : b;
+        if (a.kind !== 'assign' || a.op !== '=' || a.target.kind !== 'my' || behind(a.value).kind !== 'readline') return undefined;
+        if (!wrapped && readsLine(test) !== 'assigned') return undefined;
+        const t = typedVar(a.target);
+        return t === undefined || t.type.k === 'maybe' ? undefined : a;
+    };
+    // What each `$v //= E` was given (D395).
+    const defaults = new Map<Expr, Type>();
+
+    // The statements of a block, in order (D394): a statement that has a
+    // write of a narrowed variable anywhere in it is read with the
+    // variable as it was declared, and so is everything after it; but a
+    // statement that is `$v = E;` or `$v OP= E;`, `E` with no write of
+    // `$v`, reads `E` narrowed (T972). What a guard or a `//=` says holds
+    // for the statements after it.
+    const walkBody = (body: readonly Stmt[], ctx: Ctx): void => {
+        let env = ctx.narrow ?? NOTHING;
+        for (const s of body) {
+            let here = env;
+            if (env.size > 0) {
+                const written = writesIn(s);
+                for (const id of [...env.keys()]) {
+                    const w = written.get(id);
+                    if (w === undefined) continue;
+                    env = without(env, id);
+                    const plain = s.kind === 'do' && s.expr.kind === 'assign' && s.expr.target.kind === 'var' && w.length === 1 && w[0] === s.expr;
+                    if (!plain) here = without(here, id);
+                }
+            }
+            const more = walkStmt(s, { ...ctx, narrow: here });
+            if (more !== undefined && more.size > 0) env = merged(env, more);
+        }
+    };
     const walkSub = (s: Sub, outer: Ctx): void => {
         const fn = fnOf.get(s);
         if (fn === undefined) throw new Error('a sub the resolver did not number');
@@ -523,17 +682,55 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
     // last.
     const typeOfDone = new Map<Expr, Type>();
 
-    const walkStmt = (s: Stmt, ctx: Ctx): void => {
+    // A statement, and what it says of the statements after it in its
+    // block (step 25d): a guard's test, a `//=`'s variable.
+    const walkStmt = (s: Stmt, ctx: Ctx): Narrow | undefined => {
         switch (s.kind) {
         case 'call': s.args.forEach(a => typeOf(a, ctx)); return;
         case 'exit': if (s.value !== undefined) typeOf(s.value, ctx); return;
-        case 'do': typeOfDone.set(s.expr, typeOf(s.expr, ctx)); return;
+        case 'do': {
+            typeOfDone.set(s.expr, typeOf(s.expr, ctx));
+            // `$v //= E;` (D395): `$v` is a `T` from here on when `E` is.
+            const a = s.expr;
+            if (a.kind !== 'assign' || a.op !== '//=' || a.target.kind !== 'var') return;
+            const id = names.of.get(a.target)!;
+            const type = declared.get(id);
+            const given = defaults.get(a);
+            if (!narrowable(id, ctx) || type?.k !== 'maybe' || given === undefined || !sub(given, type.of)) return;
+            return new Map([[id, type.of]]);
+        }
         case 'block': walkBody(s.body, ctx); return;
-        case 'if':
-            for (const arm of s.arms) { typeOf(arm.test, ctx); walkBody(arm.body, ctx); }
-            if (s.otherwise !== undefined) walkBody(s.otherwise, ctx);
+        case 'if': {
+            // Each arm is read with its own test true and every test
+            // before it false (D394). A test with a write of a variable
+            // says nothing of it, and ends what the tests before it said.
+            let carry = ctx.narrow ?? NOTHING;
+            let last: Facts = { t: NOTHING, f: NOTHING };
+            for (const arm of s.arms) {
+                const written = writesIn(arm.test);
+                carry = new Map([...carry].filter(([id]) => !written.has(id)));
+                const at = { ...ctx, narrow: carry };
+                const said = factsOf(arm.test, at);
+                last = arm.negate ? { t: said.f, f: said.t } : said;
+                typeOf(arm.test, at);
+                walkBody(arm.body, { ...ctx, narrow: merged(carry, last.t) });
+                carry = merged(carry, last.f);
+            }
+            if (s.otherwise !== undefined) walkBody(s.otherwise, { ...ctx, narrow: carry });
+            // A guard: one arm, no `else`, and its block's last statement
+            // leaves (T974). The rest of the block is where it did not.
+            return s.arms.length === 1 && s.otherwise === undefined && leaves(s.arms[0]!.body.at(-1)) ? last.f : undefined;
+        }
+        case 'while': {
+            // `do { } while` runs its block before its test (T975).
+            if (s.post) { typeOf(s.test, ctx); walkBody(s.body, ctx); return; }
+            const line = s.modifier ? undefined : lineLoop(s.test);
+            if (line !== undefined) lineLoops.add(line);
+            const said = factsOf(s.test, ctx);
+            typeOf(s.test, ctx);
+            walkBody(s.body, { ...ctx, narrow: merged(ctx.narrow, s.negate ? said.f : said.t) });
             return;
-        case 'while': typeOf(s.test, ctx); walkBody(s.body, ctx); return;
+        }
         case 'for':
             s.first.forEach(e => typeOf(e, ctx));
             if (s.test !== undefined) typeOf(s.test, ctx);
@@ -590,7 +787,13 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         case 'constant': return e.name === 'true' || e.name === 'false' ? atom('bool') : e.name === 'undef' ? atom('undef') : ANY;
         case 'var': {
             const t = typedVar(e);
-            return t !== undefined && inside(t.id, ctx) ? t.type : ANY;
+            if (t === undefined || !inside(t.id, ctx)) return ANY;
+            // A read a test narrowed (step 25d): proven, and held to the
+            // narrower type where it stands under the knob (D397).
+            const narrowed = ctx.narrow?.get(t.id);
+            if (narrowed === undefined) return t.type;
+            calls.set(e, testOf(narrowed, sigil(t.id), true));
+            return narrowed;
         }
         // A `my` that nothing is assigned to where it stands is undef.
         case 'my': {
@@ -607,6 +810,14 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
             if (t !== undefined && (e.op === '=' || e.op === '//=' || e.op === '||=')) expect(e.value, t.type);
             const given = typeOf(e.value, ctx);
             const op = e.op === '=' ? undefined : e.op.slice(0, -1);
+            // `while (my T $v = <H>)` (D396): the variable is tested in the
+            // loop's body, each time round, and the store that ends the
+            // loop is not, nothing being able to read it.
+            if (t !== undefined && lineLoops.has(e)) {
+                decls.set(target as My, testOf(t.type, sigil(t.id), false));
+                return t.type;
+            }
+            if (t !== undefined && e.op === '//=') defaults.set(e, given);
             if (t === undefined) {
                 // A typed container's element, or the whole of it, assigned
                 // a plain value (D379).
@@ -625,7 +836,8 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
                 return e.op === '=' ? given : ANY;
             }
             // `$v OP= e` is `$v = $v OP e` (T950).
-            const made = op === undefined ? given : row(RESULTS.get(`infix ${op}`), [t.type, given]);
+            // (`$v OP= e` reads `$v`, narrowed if a test narrowed it.)
+            const made = op === undefined ? given : row(RESULTS.get(`infix ${op}`), [(inside(t.id, ctx) ? ctx.narrow?.get(t.id) : undefined) ?? t.type, given]);
             const what = sigil(t.id);
             mark(e, target, testOf(t.type, what, op === undefined ? reaches(e.value, made, t.type, what, e.pos) : judge(made, t.type, what, e.pos)));
             return t.type;
@@ -645,14 +857,19 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         }
         case 'binary': {
             const left = typeOf(e.left, ctx);
-            const right = typeOf(e.right, ctx);
+            // The right side of `&&` is read with what the left says when
+            // true, of `||` when false (D393, D394), if it has no write of
+            // the variable.
+            const says = e.op === '&&' || e.op === 'and' ? factsOf(e.left, ctx).t : e.op === '||' || e.op === 'or' ? factsOf(e.left, ctx).f : NOTHING;
+            const right = typeOf(e.right, region(ctx, says, e.right));
             // `(LIST) x N` is a list where one is wanted.
             if (infixOp(e.op)?.list === true && (e.left.kind === 'list' || e.left.bracketed === true)) return ANY;
             return row(RESULTS.get(`infix ${e.op}`), [left, right]);
         }
         case 'ternary': {
+            const says = factsOf(e.test, ctx);
             typeOf(e.test, ctx);
-            return join(typeOf(e.then, ctx), typeOf(e.else, ctx));
+            return join(typeOf(e.then, region(ctx, says.t, e.then)), typeOf(e.else, region(ctx, says.f, e.else)));
         }
         case 'apply': {
             const args = each(e.args);
@@ -857,7 +1074,7 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
     };
     // A plain item of a written list, read again for its type alone: a
     // literal or a variable, which has no parts.
-    const typeOfPlain = (e: Expr, ctx: Ctx): Type => (e.kind === 'var' ? (() => { const t = typedVar(e); return t !== undefined && inside(t.id, ctx) ? t.type : ANY; })()
+    const typeOfPlain = (e: Expr, ctx: Ctx): Type => (e.kind === 'var' ? (() => { const t = typedVar(e); return t !== undefined && inside(t.id, ctx) ? ctx.narrow?.get(t.id) ?? t.type : ANY; })()
         : e.kind === 'int' ? atom('int') : e.kind === 'num' ? atom('num') : e.kind === 'str' || e.kind === 'interp' ? atom('str')
         : e.kind === 'constant' ? (e.name === 'undef' ? atom('undef') : e.name === 'true' || e.name === 'false' ? atom('bool') : ANY) : ANY);
     // `s///` and a changing `tr` store a string in their place (T955).

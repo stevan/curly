@@ -1,0 +1,2 @@
+t/9907-types-held-ref-if-after-own-right-side.pl:9:10: the parameter $x of take is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int (D368)
+exit: 1
