@@ -3954,8 +3954,8 @@ a wrong refusal or a wrong stamp.
 **D390. 25c as built: what D383 to D389 left to the build.** *(The
 builder's choices, under Stevan's "Build it now", 2026-12-04; his to
 overturn. Each is the simpler of what the decisions allowed.)* (1)
-**D385's rule is checked of a class against its parent and the roles
-it does itself**, their own roles among them, and of a role against
+**The rule of D385 is checked of a class against its parent and the
+roles it does itself**, their own roles among them, and of a role against
 the roles it does: a type is only ever added or made narrower on the
 way down, so what is further above the parent keeps to already. (2)
 **`$self` has its class's type as a receiver and nowhere else**: `$self`
