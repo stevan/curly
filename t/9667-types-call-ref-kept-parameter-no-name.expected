@@ -1,0 +1,2 @@
+t/9667-types-call-ref-kept-parameter-no-name.pl:6:26: class C: the method m, its own, has no name for it, and class A's m takes an Int as parameter 1: a parameter's type is the declaration's, exactly (D385)
+exit: 1

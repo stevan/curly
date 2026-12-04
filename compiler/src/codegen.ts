@@ -701,6 +701,10 @@ const tested = new WeakSet<object>();
 // (step 25a): an assignment's, a `++`'s, a list assignment's targets'.
 const genExpr = (e: Expr, b: Code, want: Want = 'scalar'): C => {
     const c = genExprOf(e, b, want);
+    // Step 25c (D383): a call the checker gave its method's declared type,
+    // held to it under the knob, where one value is wanted of it.
+    const call = b.names.types?.calls.get(e);
+    if (call !== undefined && want === 'scalar') b.lines.push(typeTest(b.names, b.fn, c.c, call));
     const after = b.names.types?.after.get(e);
     if (after === undefined) return c;
     for (const { node, test } of after) b.lines.push(typeTest(b.names, b.fn, variable(b, node), test));

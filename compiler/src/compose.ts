@@ -276,7 +276,9 @@ export const compose = (program: Program): Program => {
             const slot = slots.get(s.name);
             return slot !== undefined && !slot.required && slot.origins.size === 1 && slot.origins.has(from.name);
         };
-        return build(r, r.name, [], post, pre, keep, { role: true });
+        // (Its own requirements are kept beside it, for what each says it
+        // returns: step 25c, D388.)
+        return { ...build(r, r.name, [], post, pre, keep, { role: true }), requires: r.body.filter((b): b is Sub => b.kind === 'sub' && b.method!.how === 'required') };
     };
 
     const declared = new Set<string>();

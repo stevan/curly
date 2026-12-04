@@ -1,0 +1,2 @@
+t/9739-types-kept-ref-grandparent-own.pl:7:26: class C: the method m, its own, returns Str, and class A's m returns Int: what a class ends with returns the declared type or one under it (D385)
+exit: 1

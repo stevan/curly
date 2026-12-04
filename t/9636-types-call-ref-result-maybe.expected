@@ -1,0 +1,2 @@
+t/9636-types-call-ref-result-maybe.pl:17:13: $ok is Bool, and this is a Str: the Bools are true and false, and what a comparison, ! or defined gives (D368)
+exit: 1

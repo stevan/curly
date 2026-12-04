@@ -2674,10 +2674,23 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
                 const open = peek();
                 bare = open.kind === '{' || bareReturns();
                 const said = how === 'classsub' ? 'sub' : 'method';
+                // A role's required method (step 17b): its name and
+                // nothing else, perl's syntax error for a signature
+                // (T809). And what it returns (step 25c, D388), `method
+                // name returns Str;`, which erases to `method name ;`.
+                if (how === 'method' && isRole && bareReturns()) {
+                    const back = { i, erased: erased.length };
+                    const required = returnsOf();
+                    const end = peek();
+                    if (end.kind === ';') {
+                        next();
+                        if (end.pos.line !== word.pos.line) refuse(`method ${word.text} returns ${required!.name} on one line and its ; on another: a requirement is written on one line (D388)`, end.pos);
+                        return { kind: 'sub', name: word.text, params: [], body: [], pos: at.pos, named: word.pos, end: end.pos, method: { cls, how: 'required' }, returns: required! };
+                    }
+                    i = back.i;
+                    erased.length = back.erased;
+                }
                 if (open.kind === ';' && how === 'method' && isRole) {
-                    // A role's required method (step 17b): its name and
-                    // nothing else, perl's syntax error for a signature
-                    // (T809).
                     next();
                     return { kind: 'sub', name: word.text, params: [], body: [], pos: at.pos, named: word.pos, end: open.pos, method: { cls, how: 'required' } };
                 }

@@ -1,0 +1,2 @@
+t/9655-types-call-ref-requirement-lines.pl:7:5: method name returns Str on one line and its ; on another: a requirement is written on one line (D388)
+exit: 1

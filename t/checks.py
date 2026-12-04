@@ -169,7 +169,7 @@ def importer_flags(path):
 # (Blanks may stand before and inside a type's brackets, on its one line: the
 # parser takes `Maybe[ ArrayRef[Int] ]`.)
 TYPE = r'[A-Z]\w*(?:::\w+)*(?:[ \t]*\[[ \t]*[A-Z][\w:\[\] \t]*\])?'
-TYPED = re.compile(r'\b(?:my|field)\s+' + TYPE + r'\s*[$@%]|[(,]\s*' + TYPE + r'\s*[$@%]|\breturns\s+' + TYPE + r'\s*\{')
+TYPED = re.compile(r'\b(?:my|field)\s+' + TYPE + r'\s*[$@%]|[(,]\s*' + TYPE + r'\s*[$@%]|\breturns\s+' + TYPE + r'\s*[{;]')
 ERASED = {}
 
 def module_name(path, inc):

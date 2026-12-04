@@ -1,5 +1,5 @@
 # kind: fault
-# A method's parameter is tested in the method; a [ ... ] in its call is not written at a typed place the compiler knows (D377, D382; 25c).
+# A method's parameter is tested in the method; through a receiver with no type, a [ ... ] in its call is at no typed place the compiler knows (D382, D386).
 use v5.42;
 use experimental "class";
 class Bag {

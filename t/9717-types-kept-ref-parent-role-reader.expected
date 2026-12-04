@@ -1,0 +1,2 @@
+t/9717-types-kept-ref-parent-role-reader.pl:7:7: class C: the reader m, role R's, returns Str, and class A's m returns Int: what a class ends with returns the declared type or one under it (D385)
+exit: 1

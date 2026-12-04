@@ -1,0 +1,2 @@
+t/9663-types-call-ref-kept-reference.pl:6:26: class C: the method m, its own, returns ArrayRef[Int], and class A's m returns ArrayRef[Num]: what a class ends with returns the declared type or one under it (D385)
+exit: 1

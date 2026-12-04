@@ -1,0 +1,3 @@
+kind 1
+fault: type: $k is Int, and was given a Str at t/9681-types-call-fault-class-method-found-late.pl line 8.
+exit: 1

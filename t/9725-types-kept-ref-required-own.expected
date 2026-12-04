@@ -1,0 +1,2 @@
+t/9725-types-kept-ref-required-own.pl:6:27: class C: the method m, its own, returns Str, and role R's required m returns Int: what a class ends with returns the declared type or one under it (D385)
+exit: 1

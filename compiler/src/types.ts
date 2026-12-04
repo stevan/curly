@@ -98,6 +98,10 @@ export type Types = {
     // Step 25b-ii (D377): each `[ ... ]` and `{ ... }` written at a place
     // typed `ArrayRef[T]` or `HashRef[T]`, and the stamp it is made with.
     made: ReadonlyMap<Expr, Test>;
+    // Step 25c (D383): each call the checker gave its method's declared
+    // type, which D385 makes true of whichever method runs. Proven: made
+    // under CURLY_TYPE_CHECK_ALL alone, where one value is wanted of it.
+    calls: ReadonlyMap<Expr, Test>;
 };
 
 const ATOMS: ReadonlyMap<string, Atom> = new Map([['Int', 'int'], ['Num', 'num'], ['Str', 'str'], ['Bool', 'bool'], ['Any', 'any'], ['ArrayRef', 'aref'], ['HashRef', 'href'], ['CodeRef', 'code']]);
@@ -151,7 +155,8 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         for (let c = cls; c >= 0; c = names.classes[c]!.parent) if (c === role || names.classes[c]!.does.includes(role)) return true;
         return false;
     };
-    const same = (a: Type, b: Type): boolean => a.k === b.k && (a.k !== 'class' || (b.k === 'class' && a.cls === b.cls && a.role === b.role));
+    const same = (a: Type, b: Type): boolean => a.k === b.k && (a.k === 'class' ? b.k === 'class' && a.cls === b.cls && a.role === b.role
+        : a.k === 'maybe' ? b.k === 'maybe' && same(a.of, b.of) : a.k === 'refof' ? b.k === 'refof' && a.hash === b.hash && same(a.of, b.of) : true);
     const REPR: Readonly<Record<string, Atom>> = { ARRAY: 'aref', HASH: 'href', CODE: 'code' };
     // S <: T (D366): `Int <: Num <: Str`; a class under its parents and
     // the roles it does, and with a representation under what it is made
@@ -296,7 +301,9 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
     const plainItem = (x: Expr): boolean => x.kind === 'int' || x.kind === 'num' || x.kind === 'str' || x.kind === 'interp' || x.kind === 'var' || x.kind === 'constant';
 
     const fnOf = new Map<Sub, number>(names.subs.map((s, k) => [s, k + 1]));
-    type Ctx = { fn: number; root?: number; returns?: Type; sub?: Sub };
+    // `self` (step 25c, D383): the `$self` of the method being read, and
+    // what it is of, the class its method is written in or the role.
+    type Ctx = { fn: number; root?: number; returns?: Type; sub?: Sub; self?: { id: number; type: Type } };
 
     // Whether a variable was declared in the named sub being read, or with
     // none round it in the file's own statements: where its `my` has run
@@ -341,12 +348,157 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         }
     };
 
+    // ---- step 25c (D383 to D388): methods.
+    //
+    // What a method says of itself: what it returns and what it takes.
+    // A typed scalar field's reader is a method of no parameters returning
+    // the field's type, and its writer one that takes it; an array's or a
+    // hash's reader gives a list (T965). A requirement says what it
+    // returns and nothing else (D388).
+    type Place = { type: Type; soft: boolean; what: string };
+    type Sig = { ret?: Type; gives?: 'a list' | 'its object'; params: readonly (Place | 'free' | 'nameless' | 'slurpy')[]; bare: boolean };
+    const sigs = new Map<Sub, Sig>();
+    const methodSaid = (m: Sub): string => `${m.method!.origin ?? m.method!.cls}->${m.name}`;
+    const sigOf = (m: Sub): Sig => {
+        const known = sigs.get(m);
+        if (known !== undefined) return known;
+        const how = m.method?.how;
+        const field = m.method?.field;
+        const fieldType = field !== undefined && field.var.kind === 'my' ? typedVar(field.var) : undefined;
+        const fieldSaid = field === undefined ? '' : `the field $${field.var.name} of ${field.origin ?? m.method!.cls}`;
+        const soft = (op: string | undefined): boolean => op === '//=' || op === '||=';
+        let sig: Sig;
+        if (how === 'reader') sig = field!.var.kind === 'my' ? { ...(fieldType ? { ret: fieldType.type } : {}), params: [], bare: false } : { gives: 'a list', params: [], bare: false };
+        else if (how === 'writer') sig = { gives: 'its object', params: field!.var.kind !== 'my' ? ['slurpy'] : [fieldType ? { type: fieldType.type, soft: false, what: fieldSaid } : 'free'], bare: false };
+        else {
+            const ret = m.returns === undefined ? undefined : resolveType(m.returns);
+            sig = {
+                ...(ret !== undefined && ret.k !== 'any' ? { ret } : {}),
+                params: m.params.map(p => {
+                    if (p.slurpy) return 'slurpy';
+                    if (p.my === undefined) return 'nameless';
+                    const t = typedVar(p.my);
+                    return t === undefined ? 'free' : { type: t.type, soft: soft(p.op), what: `the parameter ${sigil(t.id)} of ${methodSaid(m)}` };
+                }),
+                bare: m.method?.bare === true,
+            };
+        }
+        sigs.set(m, sig);
+        return sig;
+    };
+    const methodOf = (c: number, name: string): Sub | undefined => {
+        const fn = names.classes[c]!.table.get(name);
+        return fn === undefined ? undefined : names.subs[fn - 1];
+    };
+    // Every role a class does, its roles' own among them, and its parents'.
+    const rolesOf = (c: number): number[] => {
+        const out = new Set<number>();
+        const add = (r: number): void => { if (r === c || out.has(r)) return; out.add(r); names.classes[r]!.does.forEach(add); };
+        for (let k = c; k >= 0; k = names.classes[k]!.parent) names.classes[k]!.does.forEach(add);
+        return [...out];
+    };
+    const requirementOf = (r: number, name: string): Sub | undefined => {
+        for (const k of [r, ...rolesOf(r)]) {
+            const found = names.classes[k]!.decl.requires?.find(q => q.name === name);
+            if (found !== undefined) return found;
+        }
+        return undefined;
+    };
+    const ownerSaid = (c: number): string => (names.classes[c]!.role !== undefined ? `role ${names.classes[c]!.role}` : `class ${names.classes[c]!.name}`);
+    const listed = (xs: readonly string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+    const an = (t: Type): string => `${/^[AEIOU]/.test(show(t)) ? 'an' : 'a'} ${show(t)}`;
+
+    // D385: for every class, and everything it is under, the method the
+    // class ends with, for each name that one declares a type for, keeps
+    // to that declaration, whoever wrote it (T964 to T966).
+    const keeps = (c: number, name: string, mine: Sub, decl: Sub): void => {
+        const info = names.classes[c]!;
+        const has = sigOf(mine);
+        const says = sigOf(decl);
+        const required = decl.method!.how === 'required';
+        const kind = (m: Sub): string => (m.method!.how === 'reader' ? 'reader' : m.method!.how === 'writer' ? 'writer' : 'method');
+        const whence = mine.method!.origin !== undefined ? `role ${mine.method!.origin}'s` : mine.method!.cls === info.name ? 'its own' : `class ${mine.method!.cls}'s`;
+        const what = `${ownerSaid(c)}: the ${kind(mine)} ${name}, ${whence},`;
+        // (Named by who wrote it, which a class it reached through says
+        // nothing of.)
+        const theirs = required ? `role ${decl.method!.cls}'s required ${name}` : `${decl.method!.origin !== undefined ? `role ${decl.method!.origin}` : `class ${decl.method!.cls}`}'s ${name}`;
+        // Its own writing is where to mend it; anything else, the class.
+        const at = mine.method!.origin === undefined && mine.method!.cls === info.name && info.decl.body.includes(mine) ? mine.named : info.decl.named;
+        if (says.ret !== undefined) {
+            if (has.ret === undefined) refuse(`${what} ${has.gives !== undefined ? `gives ${has.gives}` : 'has no returns'}, and ${theirs} returns ${show(says.ret)}: what a class ends with keeps to every declaration it is under (D385); ${has.gives !== undefined ? `give ${info.role ?? info.name} a method of its own that returns` : 'write returns'} ${show(says.ret)}, or a type under it`, at);
+            else if (!sub(has.ret, says.ret)) refuse(`${what} returns ${show(has.ret)}, and ${theirs} returns ${show(says.ret)}: what a class ends with returns the declared type or one under it (D385)`, at);
+        }
+        says.params.forEach((p, k) => {
+            if (typeof p === 'string') return;
+            const q = has.bare ? 'bare' : has.params.slice(0, k).includes('slurpy') ? 'slurpy' : has.params[k];
+            if (q !== undefined && typeof q !== 'string' && same(q.type, p.type)) return;
+            const got = q === undefined ? 'has no such parameter' : q === 'bare' ? 'has no signature' : q === 'slurpy' ? 'takes a slurpy parameter there' : q === 'nameless' ? 'has no name for it'
+                : q === 'free' ? 'gives it no type' : `takes ${an(q.type)} there`;
+            refuse(`${what} ${got}, and ${theirs} takes ${an(p.type)} as parameter ${k + 1}: a parameter's type is the declaration's, exactly (D385)`, at);
+        });
+    };
+    names.classes.forEach((info, c) => {
+        const unders: number[] = [];
+        for (let p = info.parent; p >= 0; p = names.classes[p]!.parent) unders.push(p);
+        unders.push(...rolesOf(c));
+        for (const u of unders) {
+            const declared = [...names.classes[u]!.table].map(([name, fn]) => [name, names.subs[fn - 1]!] as const);
+            for (const [name, decl] of [...declared, ...(names.classes[u]!.decl.requires ?? []).map(q => [q.name, q] as const)]) {
+                const mine = methodOf(c, name);
+                if (mine !== undefined && mine !== decl) keeps(c, name, mine, decl);
+            }
+        }
+    });
+
+    // `$self` (D383): of the class its method is written in, and in a
+    // role's method of the role, whatever class does it.
+    const selfOfMethod = (s: Sub, fn: number): { id: number; type: Type } | undefined => {
+        const id = names.selfOf[fn];
+        if (s.method === undefined || id === undefined) return undefined;
+        const role = names.roleOf.get(s.method.origin ?? s.method.cls);
+        const cls = names.classOf.get(s.method.cls);
+        return role !== undefined ? { id, type: { k: 'class', cls: role, role: true } } : cls !== undefined ? { id, type: { k: 'class', cls, role: false } } : undefined;
+    };
+    // The types nobody wrote (D384, T969): what `Class->new(...)` gives.
+    const unwritten = new WeakSet<Type>();
+    const calls = new Map<Expr, Test>();
+    // Arguments held where a call is written (D373.4, D386): each, while
+    // every one before it is one plain value, reaches a place the checker
+    // knows. A `[ ... ]` there is made with the place's stamp; a plain
+    // value that cannot fit is refused, but at a `//=` or `||=` place,
+    // which takes undef and false for its default's sake.
+    const held = (args: readonly Expr[], ctx: Ctx, places: readonly (Place | undefined)[]): void => {
+        const reach = (then: (k: number, p: Place) => void): void => {
+            for (let k = 0; k < args.length && k < places.length && oneValue(args[k]!); k++) if (places[k] !== undefined) then(k, places[k]!);
+        };
+        reach((k, p) => expect(args[k]!, p.type));
+        const types = args.map(a => typeOf(a, ctx));
+        reach((k, p) => { if (!p.soft) reaches(args[k]!, types[k]!, p.type, p.what, args[k]!.pos); });
+    };
+    const placesOf = (sig: Sig, from = 0): (Place | undefined)[] => {
+        const out: (Place | undefined)[] = [];
+        for (const p of sig.params.slice(from)) {
+            if (p === 'slurpy') break;
+            out.push(typeof p === 'string' ? undefined : p);
+        }
+        return sig.bare ? [] : out;
+    };
+    // A call of a method the checker knows: its arguments, and its type.
+    const called = (e: Expr, args: readonly Expr[], ctx: Ctx, decl: Sub, from = 0): Type => {
+        const sig = sigOf(decl);
+        held(args, ctx, placesOf(sig, from));
+        if (sig.ret === undefined) return ANY;
+        calls.set(e, testOf(sig.ret, `what ${methodSaid(decl)} returns`, true));
+        return sig.ret;
+    };
+
     const walkBody = (body: readonly Stmt[], ctx: Ctx): void => body.forEach(s => walkStmt(s, ctx));
     const walkSub = (s: Sub, outer: Ctx): void => {
         const fn = fnOf.get(s);
         if (fn === undefined) throw new Error('a sub the resolver did not number');
         const ret = s.returns === undefined ? undefined : resolveType(s.returns);
-        const ctx: Ctx = { fn, root: s.anon ? outer.root : fn, ...(ret ? { returns: ret } : {}), sub: s };
+        const self = s.anon ? outer.self : selfOfMethod(s, fn);
+        const ctx: Ctx = { fn, root: s.anon ? outer.root : fn, ...(ret ? { returns: ret } : {}), sub: s, ...(self ? { self } : {}) };
         const said = s.anon ? 'an anonymous sub' : s.method ? `${s.method.cls}->${s.name}` : s.name;
         for (const p of s.params) {
             const t = p.my === undefined ? undefined : typedVar(p.my);
@@ -623,12 +775,62 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
         }
         case 'anonsub': walkSub(e.sub, ctx); return atom('code');
         case 'callref': each(e.args); typeOf(e.head, ctx); return ANY;
-        case 'methcall': typeOf(e.invocant, ctx); each(e.args); return ANY;
-        case 'classcall': each(e.args); return ANY;
-        case 'new': {
+        case 'methcall': {
+            const self = e.invocant.kind === 'var' && ctx.self !== undefined && names.of.get(e.invocant) === ctx.self.id;
+            const got = typeOf(e.invocant, ctx);
+            // A class method's call on its first parameter is found as the
+            // program runs (D383, T967).
+            if (names.classCalls.has(e)) { each(e.args); return ANY; }
+            // `->&m` and `SUPER::m` name one method exactly.
+            if (e.lexical || e.super) {
+                const exact = names.subs[(names.targetsOf.get(e) ?? [])[0]! - 1];
+                if (exact !== undefined) return called(e, e.args, ctx, exact);
+                each(e.args);
+                return ANY;
+            }
+            // A `Maybe[C]` is called as a `C`, and undef is the fault it
+            // was (D387).
+            const whole = self ? ctx.self!.type : got;
+            const recv = whole.k === 'maybe' ? whole.of : whole;
+            if (recv.k !== 'class') { each(e.args); return ANY; }
+            const decl = methodOf(recv.cls, e.name) ?? (recv.role ? requirementOf(recv.cls, e.name) : undefined);
+            if (decl !== undefined) return called(e, e.args, ctx, decl);
+            // A method the receiver's type does not have (D384): refused
+            // when the type was written, and never of `$self` or of what
+            // `new` gives where it stands (T969).
+            if (!self && !unwritten.has(recv)) {
+                const have = names.classes.flatMap(c => (c.methods.has(e.name) ? [c.role ?? c.name] : []));
+                refuse(recv.role ? `->${e.name}: the role ${show(recv)} neither gives nor requires a method ${e.name}, and this is ${an(recv)} by its type (D384); ${listed(have)} ${have.length === 1 ? 'has' : 'have'} one: a variable with no type calls whatever its object has`
+                    : `->${e.name}: ${show(recv)} has no method ${e.name}, and this is ${an(recv)} by its type (D384); ${listed(have)} ${have.length === 1 ? 'has' : 'have'} one: a variable with no type calls whatever its object has`, e.pos);
+            }
             each(e.args);
+            return ANY;
+        }
+        case 'classcall': {
+            // `NAME->m(...)` names one sub exactly (D383); its first
+            // parameter is the class. `__CLASS__->m` is found as it runs.
+            const reach = names.classCalls.get(e);
+            const exact = e.cls !== undefined && reach !== undefined && reach.reach.length === 1 ? names.subs[reach.reach[0]!.fn - 1] : undefined;
+            if (exact !== undefined) return called(e, e.args, ctx, exact, 1);
+            each(e.args);
+            return ANY;
+        }
+        case 'new': {
             const cls = names.newOf.get(e);
-            return e.via === undefined && cls !== undefined ? { k: 'class', cls, role: false } : ANY;
+            if (e.via !== undefined || e.cls === undefined || cls === undefined) { each(e.args); return ANY; }
+            // The pairs of `NAME->new` (D386): a value is held to the field
+            // whose `:param` its key is, the key a string as written.
+            const fields = new Map<string, Place>();
+            for (let k = cls; k >= 0; k = names.classes[k]!.parent) {
+                for (const p of names.classes[k]!.params) {
+                    const t = p.field.var.kind === 'my' ? typedVar(p.field.var) : undefined;
+                    if (t !== undefined && !fields.has(p.name)) fields.set(p.name, { type: t.type, soft: p.field.op === '//=' || p.field.op === '||=', what: `the field ${sigil(t.id)} of ${names.classes[k]!.name}` });
+                }
+            }
+            held(e.args, ctx, e.args.map((a, k) => { const key = k % 2 === 1 ? behind(e.args[k - 1]!) : undefined; return key?.kind === 'str' ? fields.get(key.value) : undefined; }));
+            const made: Type = { k: 'class', cls, role: false };
+            unwritten.add(made);
+            return made;
         }
         case 'isa': typeOf(e.left, ctx); return atom('bool');
         case 'readline': if (e.handle !== undefined) typeOf(e.handle, ctx); return maybe(atom('str'));
@@ -682,5 +884,5 @@ export const typecheck = (program: Program, names: Resolution): Resolution => {
     const vivified = new Map<number, Test>([...declared].map(([id, type]) => [id, testOf(type, sigil(id), false)]));
     const stamps = new Map<number, Test>([...elements].map(([id, type]) => [id, testOf(type, container(id), false)]));
     const made = new Map<Expr, Test>([...expected].map(([e, type]) => [e, testOf(type.of, show(type), false)]));
-    return { ...names, types: { after, decls, returns, vivified, stamps, made } };
+    return { ...names, types: { after, decls, returns, vivified, stamps, made, calls } };
 };
