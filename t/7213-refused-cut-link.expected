@@ -1,0 +1,2 @@
+t/7213-refused-cut-link.pl:4:9: 'link' is not in the language (D399)
+exit: 1

@@ -148,9 +148,17 @@ r('open-name-assigns-handle', "perl dies: Can't use an undefined value as fileha
 r('open-name-through-reference', "perl dies: Can't use an undefined value as filehandle reference.", "my $fh;\nmy $r = \\$fh;\nsub pick() {\n    $r->$* = undef;\n    return 'in.txt';\n}\nopen($fh, '<', pick()) or die \"no\\n\";", 'pick())', OPENED.format('what references reach'))
 
 
+# What step 21c took in (D399): these rows' tests are gone, and their
+# numbers are not used again.
+TAKEN_IN = {'unlink', 'opendir', 'file-test'}
+
+
 def write(first):
     n = first
     for name, why, body, at, message, nth in T:
+        if name in TAKEN_IN:
+            n += 1
+            continue
         program = f'# kind: refused\n# {why}\nuse v5.42;\n{body}\n'
         path = f't/{n}-file-{name}'
         open(path + '.pl', 'w', encoding='utf-8').write(program)

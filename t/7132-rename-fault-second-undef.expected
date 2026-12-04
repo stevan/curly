@@ -1,0 +1,2 @@
+fault: undef where a string is wanted at t/7132-rename-fault-second-undef.pl line 7.
+exit: 1

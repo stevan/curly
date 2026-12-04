@@ -3,7 +3,7 @@
 // operator means comes from the table of names; the rules of the language
 // (which `use`, which integers) are the checker's.
 import { refuse } from './errors.ts';
-import { AND_ROW, COMMA_ROW, CUT_WORDS, HELD_PACKAGES, NAMED_UNARY_ROW, NAMES, NAME_MAX_LENGTH, OPERATORS, PERL_KEYWORDS, PERL_WORDS, PRAGMAS, PRECEDENCE, REPRESENTATIONS, TERNARY_ROW, TYPE_NAMES, infixOp, isLabel, isVersionString, prefixOp, stepOp } from './names.ts';
+import { AND_ROW, COMMA_ROW, CUT_WORDS, HELD_PACKAGES, NAMED_UNARY_ROW, NAMES, NAME_MAX_LENGTH, OPERATORS, PERL_KEYWORDS, PERL_WORDS, PRAGMAS, PRECEDENCE, REPRESENTATIONS, TERNARY_ROW, TYPE_NAMES, infixOp, isFileTest, isLabel, listFn, isVersionString, prefixOp, stepOp } from './names.ts';
 import type { Index, Key, Piece, Token } from './lexer.ts';
 import { compileRegex } from './regex.ts';
 import type { Regex } from './regex.ts';
@@ -186,6 +186,9 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
     // it stands (T135).
     for (let k = 0; k + 1 < tokens.length; k++) {
         const [minus, word] = [tokens[k]!, tokens[k + 1]!];
+        if (minus.kind === 'op' && minus.text === '-' && word.kind === 'word' && /^[lpSbctoORWXugkTBMAC]$/.test(word.text) && touching(k)) {
+            refuse(`-${word.text}: a file test that is not in the language (D399); the file tests are -e -f -d -s -z -r -w -x`, minus.pos);
+        }
         if (minus.kind === 'op' && minus.text === '-' && word.kind === 'word' && /^[A-Za-z]$/.test(word.text) && touching(k)) {
             refuse(`-${word.text}: a minus hard against one letter is a file test, to perl; put a blank after the minus, or brackets round what it negates`, minus.pos);
         }
@@ -337,6 +340,7 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
             // operator perl may read on for an argument (`length / 2` is a
             // pattern, `int + 1` warns).
             if ((ends || open.kind === ']') && name.topic) return { kind: 'apply', name: head.text, args: [topic(head)], pos: head.pos };
+            if (ends && head.text === 'sleep') refuse('sleep with no argument: perl sleeps for ever (D409); write sleep(N)', head.pos);
             if (ends) refuse(`${head.text} needs an argument`, head.pos);
             if (name.topic && (open.kind === '?' || open.kind === ':' || ((open.kind === 'op' || open.kind === 'word') && infixOp(open.text) && !prefixOp(open.text)))) {
                 refuse(`${head.text} before ${show(open)}: perl may read on for its argument; write ${head.text} $_ or ${head.text}($_)`, head.pos);
@@ -357,14 +361,16 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
             return { kind: 'apply', name: head.text, args: [arg], pos: head.pos };
         }
         if (name.kind !== 'function') return refuse(`${head.text} is a statement, and has no value`, head.pos);
+        if (name.test) return fileTest(head);
         // `close $fh;` (step 21b, D283): one scalar variable with no
         // brackets, before the statement's end, a modifier or `or`. perl's
         // `close $fh || die` is `close($fh || die)`.
-        if (head.text === 'close' && open.kind === 'var') {
+        // (And `closedir $dh;`, step 21c.)
+        if ((head.text === 'close' || head.text === 'closedir') && open.kind === 'var') {
             const v = next();
             const after = peek();
             if (!(ends(after) || isModifier(after) || (after.kind === 'op' && after.text === 'or'))) {
-                refuse(`${show(after)} after close $${open.name}: without brackets close takes one scalar variable, and then the statement ends, or a modifier or 'or' follows (D283); write close(...)`, after.pos);
+                refuse(`${show(after)} after ${head.text} $${open.name}: without brackets ${head.text} takes one scalar variable, and then the statement ends, or a modifier or 'or' follows (D283); write ${head.text}(...)`, after.pos);
             }
             return { kind: 'apply', name: head.text, args: [{ kind: 'var', name: open.name, pos: v.pos }], pos: head.pos };
         }
@@ -387,6 +393,10 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
             if (target.kind !== 'var' || target.bracketed) refuse(`${head.text} of ${args.length} arguments changes its first, which is a scalar variable here: $s`, target.pos);
             return { kind: 'apply', name: head.text, args, pos: head.pos };
         }
+        // perl's `unlink` and `mkdir` with nothing are of `$_`, and its
+        // `unlink` of a list removes each (step 21c, D403).
+        if (head.text === 'unlink' && args.length > 1) refuse("unlink of more than one name: perl removes each and gives how many went (D403); here unlink takes one file's name, so write a loop", args[1]!.pos);
+        if ((head.text === 'unlink' || head.text === 'mkdir' || head.text === 'rmdir') && args.length === 0) refuse(`${head.text}() with no name: to perl it is of $_ (D403); write ${head.text}($_)`, head.pos);
         if (args.length < name.min || args.length > max) {
             refuse(`${head.text} takes ${name.min} to ${max} arguments, and here are ${args.length}`, head.pos);
         }
@@ -399,7 +409,34 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
     // named for the mode, of the path and then of the target assigned its
     // handle: the path is worked out first, and the variable is given a
     // handle whether the file opens or not (T686).
+    // A file test, its word just read (step 21c, D400): a named unary
+    // operator whose brackets do not end its operand, to perl. `-s($f) +
+    // 1` is `-s(($f) + 1)`, which is what reading on gives; it is refused
+    // for what was meant. With nothing after it, of `$_` (D330).
+    const fileTest = (head: Token): Expr => {
+        const open = peek();
+        if (ends(open) || open.kind === ')' || open.kind === ']' || open.kind === ',' || open.kind === 'eof' || isModifier(open)) {
+            return { kind: 'apply', name: head.text, args: [topic(head)], pos: head.pos };
+        }
+        if (open.kind === '?' || open.kind === ':' || open.kind === '}' || ((open.kind === 'op' || open.kind === 'word') && infixOp(open.text) && !prefixOp(open.text))) {
+            refuse(`${head.text} before ${show(open)}: perl may read on for its operand; write ${head.text} $_`, head.pos);
+        }
+        if (open.kind === 'match' && open.text.startsWith('/')) refuse(`${head.text} /.../: perl warns that this is ambiguous; write ${head.text}(/.../)`, head.pos);
+        if (open.kind === 'word' && isFileTest(open.text)) {
+            refuse(`${head.text} ${open.text}: a file test of a file test is two tests of one file, to perl (D400); write ${open.text} $f && ${head.text} $f`, open.pos);
+        }
+        if (open.kind === 'word' && open.text === '_') refuse(`${head.text} _: the file perl asked of last, which is not in the language (D400); name the file`, open.pos);
+        const arg = expression(NAMED_UNARY_ROW);
+        // `-e("a", "b")` is perl's comma operator: of the last.
+        if (arg.kind === 'list') refuse(`${head.text} of a list: a file test takes one name; perl takes the last of them`, arg.pos);
+        if (open.kind === '(' && arg.bracketed !== true) {
+            refuse(`${head.text}(...) and more: a file test's brackets do not end its operand, to perl, which reads on (D400); put the brackets round the test, (${head.text} ...)`, head.pos);
+        }
+        return { kind: 'apply', name: head.text, args: [arg], pos: head.pos };
+    };
+
     const open_ = (head: Token): Expr => {
+        if (head.text === 'opendir') return opendir_(head);
         const shape = "open is written open(my $fh, MODE, PATH), or with a scalar variable for my $fh: three arguments, in brackets (D270)";
         if (peek().kind !== '(') return refuse(`open without brackets: ${shape}`, head.pos);
         next();
@@ -443,6 +480,41 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
         // the one the variable holds, before the name is worked out (step
         // 21b's independent review; T698, D287).
         return { kind: 'apply', name: `open ${mode.value}`, args: [{ kind: 'assign', op: '=', target, value: handle, pos: target.pos }, path], pos: head.pos };
+    };
+
+    // `opendir(TARGET, PATH)` (step 21c, D404): `open`'s shape less the
+    // mode, and built as it is.
+    const opendir_ = (head: Token): Expr => {
+        const shape = 'opendir is written opendir(my $dh, PATH), or with a scalar variable for my $dh: two arguments, in brackets (D404)';
+        if (peek().kind !== '(') return refuse(`opendir without brackets: ${shape}`, head.pos);
+        next();
+        const first = next();
+        let target: Expr & ({ kind: 'my' } | { kind: 'var' });
+        if (first.kind === 'word' && NAMES.get(first.text)?.kind === 'my') {
+            const v = next();
+            if (v.kind !== 'var') return refuse(`after 'my' in opendir, expected a scalar variable, found ${show(v)}: ${shape}`, v.pos);
+            target = { kind: 'my', name: own(v), pos: first.pos };
+        } else if (first.kind === 'var') {
+            target = { kind: 'var', name: first.name, pos: first.pos };
+        } else if (first.kind === 'word' && /^[A-Z_][A-Z0-9_]*$/.test(first.text)) {
+            return refuse(`opendir(${first.text}, ...): a bareword directory handle, which is not in the language (D404); ${shape}`, first.pos);
+        } else {
+            return refuse(`opendir's first argument is my $dh or a scalar variable, and here is ${show(first)}: take the handle into a my, and store it after (D404)`, first.pos);
+        }
+        if (peek().kind !== ',') return refuse(`${show(peek())} after opendir's first argument: it is my $dh or a scalar variable alone, not an element or anything worked out (D404); ${shape}`, peek().pos);
+        next();
+        const outer = inList;
+        inList = true;
+        const path = expression(COMMA_ROW);
+        inList = outer;
+        if (peek().kind === ',') return refuse(`opendir with more than two arguments: ${shape}`, peek().pos);
+        const after = peek();
+        if (after.kind === 'op' && (infixOp(after.text)?.row ?? 0) > COMMA_ROW) {
+            refuse(`'${after.text}' in opendir's arguments takes them all for its left side, to perl: put it after the closing bracket, opendir(...) ${after.text} ...`, after.pos);
+        }
+        closing();
+        const handle: Expr = { kind: 'apply', name: 'open handle', args: target.kind === 'my' ? [] : [{ kind: 'var', name: target.name, pos: target.pos }], pos: target.pos };
+        return { kind: 'apply', name: 'open dir', args: [{ kind: 'assign', op: '=', target, value: handle, pos: target.pos }, path], pos: head.pos };
     };
 
     // A sub's signature, or its block with none, next (D72): its
@@ -848,7 +920,7 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
         const bare = !open && name.shape === 'scalar';
         if (bare) {
             const t = peek();
-            const may = t.kind === 'array' || t.kind === 'hash' || t.kind === 'var' || t.kind === 'cast' || (t.kind === 'word' && (t.text === 'keys' || t.text === 'values' || t.text === 'reverse'));
+            const may = t.kind === 'array' || t.kind === 'hash' || t.kind === 'var' || t.kind === 'cast' || (t.kind === 'word' && (t.text === 'keys' || t.text === 'values' || t.text === 'reverse' || listFn(t.text) !== undefined));
             if (!may) refuse(`scalar without brackets takes an array or a hash, found ${show(t)}: scalar @a, or scalar(...)`, t.pos);
         }
         const shut = (): void => {
@@ -866,6 +938,14 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
             const of = listOp(word);
             shut();
             return { kind: 'listop', op: 'scalar reverse', args: of.kind === 'listop' ? of.args : [], pos: head.pos };
+        }
+        // `scalar localtime`, `scalar(gmtime($t))`, `scalar(readdir($dh))`
+        // (steps 21c and 22d): the one value, where a list is wanted too.
+        if (name.shape === 'scalar' && peek().kind === 'word' && listFn(peek().text) !== undefined) {
+            const of = apply(next());
+            shut();
+            if (of.kind !== 'apply') throw new Error('a builtin that is no apply');
+            return { ...of, one: true };
         }
         // `scalar(%h)`, `scalar(keys %h)` and `scalar(values %h)`: how
         // many keys the hash has (T219).
@@ -1747,6 +1827,10 @@ export const parse = (tokens: readonly Token[], file = '-', module?: string, loc
             // read (step 13a).
             if (t.kind === 'op' && t.text === '->') {
                 refuse("'->' after this: an arrow follows a scalar variable, an element, a call, [ ], { }, or brackets round one value", t.pos);
+            }
+            // `$x -e $y` is a file test to perl too, and does not run (T135).
+            if (t.kind === 'word' && isFileTest(t.text)) {
+                refuse(`${t.text} where an operator is wanted: a minus hard against its letter is a file test, to perl, wherever it stands (D400); put a blank after the minus`, t.pos);
             }
             const infix = t.kind === 'op' ? infixOp(t.text) : undefined;
             if (!infix || infix.row >= limit) return left;

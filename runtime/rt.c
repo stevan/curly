@@ -10,6 +10,8 @@
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+#include <dirent.h>
+#include <time.h>
 #include <unistd.h>
 #include "rt.h"
 
@@ -1979,6 +1981,8 @@ void rt_internal(rt_ctx *cx, const char *what) {
 #include "num.c"
 #include "io.c"
 #include "file.c"
+#include "dir.c"
+#include "date.c"
 #include "regex.c"
 #include "trans.c"
 #include "split.c"

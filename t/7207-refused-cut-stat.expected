@@ -1,0 +1,2 @@
+t/7207-refused-cut-stat.pl:4:9: 'stat' is not in the language (D399)
+exit: 1

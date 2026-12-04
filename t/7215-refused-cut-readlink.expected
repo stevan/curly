@@ -1,0 +1,2 @@
+t/7215-refused-cut-readlink.pl:4:9: 'readlink' is not in the language (D399)
+exit: 1

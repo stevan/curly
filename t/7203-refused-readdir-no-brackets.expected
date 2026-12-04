@@ -1,0 +1,2 @@
+t/7203-refused-readdir-no-brackets.pl:5:9: readdir needs brackets round its arguments: readdir(...)
+exit: 1

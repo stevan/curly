@@ -263,7 +263,9 @@ export type Ternary = { kind: 'ternary'; test: Expr; then: Expr; else: Expr; pos
 
 // A builtin that has a value, applied to its arguments: `length "abc"`,
 // `substr($s, 1)`. `pos` is the name's.
-export type Apply = { kind: 'apply'; name: string; args: readonly Expr[]; pos: Pos; bracketed?: true };
+// `one` (steps 21c and 22d): under `scalar`, so one value where a list
+// is wanted too (`scalar localtime`, D407).
+export type Apply = { kind: 'apply'; name: string; args: readonly Expr[]; pos: Pos; bracketed?: true; one?: true };
 
 // A call of one of the program's own subs, `name(args)` (D21, D72). `pos`
 // is the name's.

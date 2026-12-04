@@ -1,0 +1,2 @@
+t/7289-refused-floor-alone.pl:5:9: floor needs an argument
+exit: 1

@@ -1,0 +1,2 @@
+fault: not a numeric string at t/7275-gmtime-fault-string.pl line 5.
+exit: 1

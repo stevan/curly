@@ -1,0 +1,2 @@
+t/7197-refused-opendir-element.pl:5:11: '{' after opendir's first argument: it is my $dh or a scalar variable alone, not an element or anything worked out (D404); opendir is written opendir(my $dh, PATH), or with a scalar variable for my $dh: two arguments, in brackets (D404)
+exit: 1

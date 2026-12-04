@@ -1,0 +1,2 @@
+fault: not a numeric string at t/7282-ceil-fault-string.pl line 4.
+exit: 1

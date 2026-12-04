@@ -1,0 +1,2 @@
+t/7157-refused-filetest-underscore.pl:5:8: -f _: the file perl asked of last, which is not in the language (D400); name the file
+exit: 1

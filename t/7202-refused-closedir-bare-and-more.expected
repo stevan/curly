@@ -1,0 +1,2 @@
+t/7202-refused-closedir-bare-and-more.pl:5:21: '+' after closedir $d: without brackets closedir takes one scalar variable, and then the statement ends, or a modifier or 'or' follows (D283); write closedir(...)
+exit: 1

@@ -1,0 +1,2 @@
+t/7161-refused-filetest-as-operator.pl:6:12: -e where an operator is wanted: a minus hard against its letter is a file test, to perl, wherever it stands (D400); put a blank after the minus
+exit: 1

@@ -1,0 +1,2 @@
+t/7216-refused-cut-glob.pl:4:9: 'glob' is not in the language (D399)
+exit: 1

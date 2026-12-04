@@ -1,0 +1,2 @@
+t/7286-refused-times.pl:4:9: 'times' is not in the language (D411)
+exit: 1

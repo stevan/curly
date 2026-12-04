@@ -1,0 +1,3 @@
+there
+fault: a file test of a name that ends in a newline, of nothing that is there at t/7130-filetest-fault-newline.pl line 7.
+exit: 1

@@ -1,0 +1,2 @@
+t/7156-refused-filetest-stacked-three.pl:4:8: -r -w: a file test of a file test is two tests of one file, to perl (D400); write -w $f && -r $f
+exit: 1

@@ -1,0 +1,18 @@
+unlink: [1]
+unlink again: [0]
+unlink dir: [0]
+unlink empty name: [0]
+dir still: [1]
+rename: [1]
+rename gone: [0]
+rename over: [1]
+size: [3]
+rename dir: [1]
+rename into: [1]
+rename same: [1]
+rename onto dir: [0]
+dd
+c
+1
+statement
+2

@@ -1,0 +1,3 @@
+closed
+fault: readdir of a file handle with no directory open at t/7140-readdir-fault-closed.pl line 7.
+exit: 1

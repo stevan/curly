@@ -1,0 +1,2 @@
+t/7155-refused-filetest-stacked.pl:5:8: -f -e: a file test of a file test is two tests of one file, to perl (D400); write -e $f && -f $f
+exit: 1

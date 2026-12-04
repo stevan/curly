@@ -1,0 +1,2 @@
+t/7154-refused-filetest-comma.pl:4:7: -e of a list: a file test takes one name; perl takes the last of them
+exit: 1

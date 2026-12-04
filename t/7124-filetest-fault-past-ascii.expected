@@ -1,0 +1,2 @@
+fault: a character past ASCII in a file's name at t/7124-filetest-fault-past-ascii.pl line 6.
+exit: 1

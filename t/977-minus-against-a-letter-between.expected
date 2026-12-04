@@ -1,2 +1,2 @@
-t/977-minus-against-a-letter-between.pl:5:6: -f: a minus hard against one letter is a file test, to perl; put a blank after the minus, or brackets round what it negates
+t/977-minus-against-a-letter-between.pl:5:6: -f where an operator is wanted: a minus hard against its letter is a file test, to perl, wherever it stands (D400); put a blank after the minus
 exit: 1

@@ -1,0 +1,2 @@
+t/7189-refused-unlink-no-brackets.pl:4:1: unlink needs brackets round its arguments: unlink(...)
+exit: 1

@@ -1,0 +1,4 @@
+999999999999999
+1000000000000000
+fault: a whole float this size prints two ways in perl (add 0 to print the integer) at t/7273-floor-fault-prints-two-ways.pl line 6.
+exit: 1

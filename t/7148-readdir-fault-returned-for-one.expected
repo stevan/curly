@@ -1,0 +1,3 @@
+list
+fault: names returned a list where one value is wanted at t/7148-readdir-fault-returned-for-one.pl line 6.
+exit: 1

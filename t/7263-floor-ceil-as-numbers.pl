@@ -1,0 +1,25 @@
+# D410, D35: a whole result below 2^53 is an integer to what follows it: sums at the edge of 64 bits, %, x, a subscript, a range, sprintf.
+use v5.42;
+say floor(0.5) + 9223372036854775807;
+say ceil(0.5) + 9223372036854775806;
+say floor(2.5) * 4611686018427387903;
+say floor(7.9) % 3;
+say ceil(-7.9) % 3;
+say "ab" x ceil(2.1);
+my @a = (10, 20, 30);
+say $a[floor(1.9)];
+say $a[ceil(-1.5)];
+say join(",", floor(1.5) .. ceil(3.5));
+say sprintf("%d %s %.2f %5d|", floor(2.5), ceil(2.5), floor(-2.5), ceil(1e3 + 0.5));
+say floor(2.5) == 2 ? "eq" : "ne";
+say floor(1e17) == 1e17 ? "eq" : "ne";
+say floor(2.5) . ceil(2.5);
+say floor(1e17) + 1;
+say ceil(9007199254740991.0) + 1;
+say floor(2.5) ** 62;
+say floor(2.5) << 3;
+say floor(5.5) / 2;
+say floor(floor(5.5) / 2);
+say ceil(ceil(5.5) / 2);
+say floor(-0.5) + ceil(0.5);
+say abs(floor(-2.5)), int(ceil(2.5));

@@ -1,0 +1,2 @@
+t/7198-refused-opendir-three.pl:4:19: opendir with more than two arguments: opendir is written opendir(my $dh, PATH), or with a scalar variable for my $dh: two arguments, in brackets (D404)
+exit: 1

@@ -1,0 +1,2 @@
+fault: sleep of 2^31 seconds or more at t/7279-sleep-fault-huge.pl line 4.
+exit: 1
