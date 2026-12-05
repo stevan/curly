@@ -1,0 +1,21 @@
+mutant                                     untyped       typed        
+Predicate.test forgot to coerce to Bool    SILENT-SAME   SILENT-SAME  
+Function.curry builds the wrong class      FAULT/DIE     REFUSED      
+                                            untyped: fault: an object of Function has no method get at examples/grey-functional.pl line 169.
+                                            typed:   what Function->curry returns is Supplier, and this is a Function (D368)
+Predicate.not forgot the negation (logic)  SILENT-WRONG  SILENT-WRONG 
+client: a Predicate where a Function goes  FAULT/DIE     TYPE-FAULT   
+                                            untyped: fault: an object of Predicate has no method apply at examples/grey-functional.pl line 61.
+                                            typed:   fault: type: the parameter $g of BiFunction->and_then is Function, and was given an object of Predic
+client: a bare callback for a Consumer     FAULT/DIE     TYPE-FAULT   
+                                            untyped: fault: not an object at examples/grey-functional.pl line 94.
+                                            typed:   fault: type: the parameter $g of Consumer->and_then is Consumer, and was given a CodeRef at examples
+client: a bare sub for a Predicate         FAULT/DIE     TYPE-FAULT   
+                                            untyped: fault: not an object at examples/grey-functional.pl line 77.
+                                            typed:   fault: type: the parameter $p of Predicate->and is Predicate, and was given a CodeRef at examples/gr
+
+tally (untyped -> typed):
+  FAULT/DIE     -> REFUSED       x1
+  FAULT/DIE     -> TYPE-FAULT    x3
+  SILENT-SAME   -> SILENT-SAME   x1
+  SILENT-WRONG  -> SILENT-WRONG  x1

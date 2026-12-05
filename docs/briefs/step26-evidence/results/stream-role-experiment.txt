@@ -1,0 +1,4 @@
+grey-stream with a role for 'something that has next and has_next' (ports/grey-stream-role.patch on the delivered annotation)
+lines changed: 21 added, 21 removed; file lines 1330 -> 1330
+compiled and run from examples/grey-stream.pl; stdout vs perl's expected output: identical
+CURLY_TYPE_CHECK_ALL=1: identical, internal: failures 0

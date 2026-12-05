@@ -1,0 +1,6 @@
+CURLY_TYPE_CHECK_ALL=1 (every typed place tested, the proven ones too; a failure would be 'internal:'):
+  grey-util: stdout matches, internal: failures 0
+  grey-functional: stdout matches, internal: failures 0
+  grey-vector: stdout matches, internal: failures 0
+  grey-stream: stdout matches, internal: failures 0
+  grey-executor: stdout matches, internal: failures 0

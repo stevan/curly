@@ -1841,6 +1841,13 @@ into refusals. Starting points: Chalk's lattice and `Maybe[T]`
 (`BACKGROUND.md`), Opal's typed builtins, Allium's tower. D2 holds:
 erased, it's Perl.
 
+**Evidence for step 26's proposal** (2026-12-05, decides nothing): five of
+grey-static's class ports and six examples annotated, 37 bugs injected, and
+what step 26 starts from counted in the C they compile to, in
+[`briefs/step26-evidence/`](briefs/step26-evidence/README.md). Read it before
+proposing; it also holds a bug in `curlyc --erase` (output cut at 64 KiB into a
+pipe) that is not yet fixed.
+
 #### 25a: scalars, parameters, returns and fields (built 2026-12-03, D365 to D373)
 
 **As built**: as proposed and as its review amended it; the proposal,

@@ -1,0 +1,93 @@
+--- a/inventory.pl
++++ b/inventory.pl
+@@ -1,18 +1,15 @@
+-# A shop's inventory: products in a hash of hashes, orders checked and
+-# applied with die and try, restocking, and an invoice with taxes and a
+-# discount, printed with printf.
+ use v5.42;
+ 
+-my %stock = (
++my HashRef %stock = (
+     widget  => { price => 2.50,  qty => 100, taxable => 1 },
+     gadget  => { price => 12.99, qty => 15,  taxable => 1 },
+     gizmo   => { price => 7.25,  qty => 0,   taxable => 1 },
+     manual  => { price => 4.00,  qty => 40,  taxable => 0 },
+ );
+-my $tax_rate = 0.08;
++my Num $tax_rate = 0.08;
+ 
+-sub order (%items) {
+-    for my $name (sort keys %items) {
++sub order (Int %items) returns Str {
++    for my Str $name (sort keys %items) {
+         die "unknown product '$name'\n" unless exists $stock{$name};
+         die "bad quantity $items{$name} for $name\n" unless $items{$name} > 0;
+         die "only $stock{$name}{qty} $name left, $items{$name} wanted\n" if $stock{$name}{qty} < $items{$name};
+@@ -21,17 +18,17 @@
+     return invoice(%items);
+ }
+ 
+-sub invoice (%items) {
+-    my @lines;
+-    my ($subtotal, $tax) = (0, 0);
+-    for my $name (sort keys %items) {
+-        my $p = $stock{$name};
+-        my $amount = $p->{price} * $items{$name};
++sub invoice (Int %items) returns Str {
++    my Str @lines;
++    my (Num $subtotal, Num $tax) = (0, 0);
++    for my Str $name (sort keys %items) {
++        my HashRef $p = $stock{$name};
++        my Num $amount = $p->{price} * $items{$name};
+         $subtotal += $amount;
+         $tax += $amount * $tax_rate if $p->{taxable};
+         push @lines, sprintf("  %-8s %3d x %6.2f = %8.2f%s", $name, $items{$name}, $p->{price}, $amount, $p->{taxable} ? "" : " (no tax)");
+     }
+-    my $discount = $subtotal >= 100 ? 0.05 * $subtotal : 0;
++    my Num $discount = $subtotal >= 100 ? 0.05 * $subtotal : 0;
+     push @lines, sprintf("  %-28s %8.2f", "subtotal", $subtotal);
+     push @lines, sprintf("  %-28s %8.2f", "discount 5%", -$discount) if $discount;
+     push @lines, sprintf("  %-28s %8.2f", "tax", $tax);
+@@ -39,19 +36,19 @@
+     return join("\n", @lines) . "\n";
+ }
+ 
+-sub restock ($name, $qty) {
++sub restock (Str $name, Int $qty) returns Int {
+     $stock{$name}{qty} += $qty;
+     return $stock{$name}{qty};
+ }
+ 
+ sub report () {
+-    for my $name (sort { $stock{$a}{qty} <=> $stock{$b}{qty} || $a cmp $b } keys %stock) {
+-        my $q = $stock{$name}{qty};
++    for my Str $name (sort { $stock{$a}{qty} <=> $stock{$b}{qty} || $a cmp $b } keys %stock) {
++        my Int $q = $stock{$name}{qty};
+         printf "  %-8s %4d %s\n", $name, $q, $q == 0 ? "OUT" : $q < 20 ? "low" : "";
+     }
+ }
+ 
+-my @orders = (
++my HashRef @orders = (
+     { widget => 10, manual => 2 },
+     { gadget => 8, widget => 20 },
+     { gizmo => 1 },
+@@ -59,8 +56,8 @@
+     { sprocket => 3 },
+     { widget => -1 },
+ );
+-my $n = 0;
+-for my $o (@orders) {
++my Int $n = 0;
++for my HashRef $o (@orders) {
+     $n++;
+     try {
+         print "order $n:\n", order($o->%*);
+@@ -72,6 +69,6 @@
+ print "order 7:\n", order(gizmo => 5, manual => 38);
+ say "stock:";
+ report();
+-my $value = 0;
++my Num $value = 0;
+ $value += $stock{$_}{price} * $stock{$_}{qty} for sort keys %stock;
+ printf "stock is worth %.2f\n", $value;

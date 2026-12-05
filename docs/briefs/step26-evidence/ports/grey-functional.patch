@@ -1,0 +1,107 @@
+--- a/grey-functional.pl
++++ b/grey-functional.pl
+@@ -11,7 +11,7 @@
+ # bend: grey::static::error's Error class is not ported (Stevan: not
+ # wanted); the port's own has the one class method the classes call
+ class Error {
+-    sub throw ($class, %opts) { die "$opts{message}: $opts{hint}\n" }
++    sub throw (Str $class, Str %opts) { die "$opts{message}: $opts{hint}\n" }
+ }
+ 
+ class Supplier {
+@@ -39,9 +39,9 @@
+ 
+     method apply ($t) { return $f->($t); }
+ 
+-    method curry    ($t) { Supplier ->new( f => sub      { return $f->($t) } ) }
+-    method compose  ($g) { __CLASS__->new( f => sub ($t) { return $f->($g->apply($t)) } ) }
+-    method and_then ($g) { __CLASS__->new( f => sub ($t) { return $g->apply($f->($t)) } ) }
++    method curry    ($t) returns Supplier { Supplier ->new( f => sub      { return $f->($t) } ) }
++    method compose  (Function $g) returns Function { __CLASS__->new( f => sub ($t) { return $f->($g->apply($t)) } ) }
++    method and_then (Function $g) returns Function { __CLASS__->new( f => sub ($t) { return $g->apply($f->($t)) } ) }
+ }
+ 
+ class BiFunction {
+@@ -56,9 +56,9 @@
+ 
+     method apply ($t, $u) { return $f->($t, $u); }
+ 
+-    method curry    ($t) { Function ->new( f => sub ($u)     { return $f->($t, $u) } ) }
+-    method rcurry   ($u) { Function ->new( f => sub ($t)     { return $f->($t, $u) } ) }
+-    method and_then ($g) { __CLASS__->new( f => sub ($t, $u) { return $g->apply($f->($t, $u)) } ) }
++    method curry    ($t) returns Function { Function ->new( f => sub ($u)     { return $f->($t, $u) } ) }
++    method rcurry   ($u) returns Function { Function ->new( f => sub ($t)     { return $f->($t, $u) } ) }
++    method and_then (Function $g) returns BiFunction { __CLASS__->new( f => sub ($t, $u) { return $g->apply($f->($t, $u)) } ) }
+ }
+ 
+ class Predicate {
+@@ -71,11 +71,11 @@
+         ) unless ref($f) eq 'CODE';
+     }
+ 
+-    method test ($t) { return (!!$f->($t)); }
++    method test ($t) returns Bool { return (!!$f->($t)); }
+ 
+-    method not      { __CLASS__->new( f => sub ($t) { return !(!!$f->($t)) } ) }
+-    method and ($p) { __CLASS__->new( f => sub ($t) { return (!!$f->($t)) && (!!$p->test($t)) } ) }
+-    method or  ($p) { __CLASS__->new( f => sub ($t) { return (!!$f->($t)) || (!!$p->test($t)) } ) }
++    method not returns Predicate { __CLASS__->new( f => sub ($t) { return !(!!$f->($t)) } ) }
++    method and (Predicate $p) returns Predicate { __CLASS__->new( f => sub ($t) { return (!!$f->($t)) && (!!$p->test($t)) } ) }
++    method or  (Predicate $p) returns Predicate { __CLASS__->new( f => sub ($t) { return (!!$f->($t)) || (!!$p->test($t)) } ) }
+ }
+ 
+ class Consumer {
+@@ -90,7 +90,7 @@
+ 
+     method accept($t) { $f->($t); return }
+ 
+-    method and_then ($g) {
++    method and_then (Consumer $g) returns Consumer {
+         __CLASS__->new( f => sub ($t) { $f->($t); $g->accept($t); return } )
+     }
+ }
+@@ -107,12 +107,12 @@
+ 
+     method accept($t, $u) { $f->($t, $u); return }
+ 
+-    method and_then ($g) {
++    method and_then (BiConsumer $g) returns BiConsumer {
+         __CLASS__->new( f => sub ($t, $u) { $f->($t, $u); $g->accept($t, $u); return } )
+     }
+ }
+ 
+-my ($numeric_singleton, $alpha_singleton);
++my (Maybe[Comparator] $numeric_singleton, Maybe[Comparator] $alpha_singleton);
+ 
+ class Comparator {
+     field $f :param :reader;
+@@ -124,11 +124,11 @@
+         ) unless ref($f) eq 'CODE';
+     }
+ 
+-    method compare ($l, $r) { return $f->($l, $r) }
++    method compare ($l, $r) returns Num { return $f->($l, $r) }
+ 
+-    method reversed {
++    method reversed returns Comparator {
+         __CLASS__->new( f => sub ($l, $r) {
+-            my $result = $f->($l, $r);
++            my Num $result = $f->($l, $r);
+             return -1 if $result > 0;
+             return  1 if $result < 0;
+             return 0;
+@@ -137,12 +137,12 @@
+ 
+     # bend: state $singleton = $class->new(...) (state, D160): a variable of
+     # the file, above the class
+-    sub numeric ($class) {
++    sub numeric (Str $class) returns Comparator {
+         $numeric_singleton = $class->new( f => sub ($l, $r) { $l <=> $r } ) unless defined $numeric_singleton;
+         return $numeric_singleton;
+     }
+ 
+-    sub alpha ($class) {
++    sub alpha (Str $class) returns Comparator {
+         $alpha_singleton = $class->new( f => sub ($l, $r) { $l cmp $r } ) unless defined $alpha_singleton;
+         return $alpha_singleton;
+     }

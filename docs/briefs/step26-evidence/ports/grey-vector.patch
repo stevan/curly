@@ -1,0 +1,972 @@
+--- a/grey-vector.pl
++++ b/grey-vector.pl
+@@ -18,7 +18,7 @@
+ # bend: grey::static::error's Error class is not ported (Stevan: not
+ # wanted); the port's own has the one class method the classes call
+ class Error {
+-    sub throw ($class, %opts) { die "$opts{message}: $opts{hint}\n" }
++    sub throw (Str $class, Str %opts) { die "$opts{message}: $opts{hint}\n" }
+ }
+ 
+ class Tensor {
+@@ -40,9 +40,9 @@
+     # --------------------------------------------------------------------------
+ 
+     field $data  :param :reader;
+-    field $shape :param :reader;
++    field ArrayRef $shape :param :reader;
+ 
+-    field @strides :reader;
++    field Int @strides :reader;
+ 
+     ADJUST {
+         $data    = $data->get if $data isa Scalar;
+@@ -55,7 +55,7 @@
+         ) if scalar $data->@* != $self->size;
+     }
+ 
+-    method DUMP {
++    method DUMP returns HashRef {
+         return +{
+             data    => $data,
+             shape   => $shape,
+@@ -69,7 +69,7 @@
+ 
+     method to_list { return $data->@* }
+ 
+-    method index_data_array ($index) {
++    method index_data_array (Int $index) returns Num {
+         Error->throw(
+             message => "Tensor index out of bounds",
+             hint => "Index $index is outside valid range [0, " . ($self->size - 1) . "]"
+@@ -77,7 +77,7 @@
+         return $data->[ $index ];
+     }
+ 
+-    method slice_data_array (@indices) {
++    method slice_data_array (Int @indices) {
+         foreach (@indices) {
+             Error->throw(
+                 message => "Tensor index out of bounds",
+@@ -87,14 +87,14 @@
+         return $data->@[ @indices ]
+     }
+ 
+-    method map_data_array ($f) {
++    method map_data_array (CodeRef $f) returns ArrayRef[Num] {
+         # bend: the elements taken into a my first: $f may be any sub a reference
+         # can be to, and some change the array a map walks (D77, D163)
+-        my @items = $data->@*;
++        my Num @items = $data->@*;
+         [ map { $f->($_) } @items ]
+     }
+ 
+-    method zip_data_arrays ($f, $other) {
++    method zip_data_arrays (CodeRef $f, $other) returns ArrayRef[Num] {
+         $other = $other->get if $other isa Scalar;
+ 
+         return [
+@@ -106,10 +106,10 @@
+         ]
+     }
+ 
+-    method reduce_data_array ($f, $initial=undef) {
++    method reduce_data_array (CodeRef $f, Maybe[Num] $initial=undef) {
+         # bend: List::Util's reduce (step 18)
+-        my @list = (($initial // ()), $data->@*);
+-        my $acc = shift(@list);
++        my Num @list = (($initial // ()), $data->@*);
++        my Maybe[Num] $acc = shift(@list);
+         $acc = $f->($acc, $_) foreach @list;
+         return $acc;
+     }
+@@ -118,20 +118,20 @@
+     # Rank, Total size and index <-> coords conversions
+     # --------------------------------------------------------------------------
+ 
+-    method rank { scalar $shape->@* }
+-    method size { main::tensor_calculate_size($shape) }
++    method rank returns Int { scalar $shape->@* }
++    method size returns Int { main::tensor_calculate_size($shape) }
+ 
+-    method index  (@indicies) {
++    method index  (Int @indicies) returns Int {
+         die "The number of indicies must match the rank got(".(scalar @indicies).") expected(".$self->rank.")" if $self->rank != scalar @indicies; # bend: one line, as it was two (D150)
+         return main::tensor_indicies_to_flat(\@indicies, \@strides)
+     }
+ 
+-    method dim_index (@indicies) {
++    method dim_index (Int @indicies) {
+         die "The number of indicies must be less than the rank got(".(scalar @indicies).") expected(".$self->rank.")" if $self->rank < scalar @indicies; # bend: one line, as it was two (D150)
+ 
+-        my $dim   = $#indicies;
+-        my $start = main::tensor_indicies_to_flat(\@indicies, \@strides);
+-        my $end   = $start + $strides[ $dim ] - 1;
++        my Int $dim   = $#indicies;
++        my Int $start = main::tensor_indicies_to_flat(\@indicies, \@strides);
++        my Int $end   = $start + $strides[ $dim ] - 1;
+ 
+         return ($start .. $end)
+     }
+@@ -140,30 +140,30 @@
+     # Abstract Constructors & Methods
+     # --------------------------------------------------------------------------
+ 
+-    sub initialize ($class, $shape, $initial) {
++    sub initialize (Str $class, $shape, $initial) returns Tensor {
+         return $class->new( shape => [ ref $shape ? $shape->@* : $shape ], data => $initial )
+     }
+ 
+-    sub construct ($class, $shape, $f) {
+-        my $rank = scalar $shape->@*;
+-        my $size = main::tensor_calculate_size($shape);
++    sub construct (Str $class, ArrayRef $shape, CodeRef $f) returns Tensor {
++        my Int $rank = scalar $shape->@*;
++        my Int $size = main::tensor_calculate_size($shape);
+ 
+-        my @new = (0) x $size;
++        my Num @new = (0) x $size;
+         if ($rank == 1) {
+             $new[$_] = $f->( $_ ) foreach 0 .. $#new;
+         }
+         elsif ($rank == 2) {
+-            my ($rows, $cols) = $shape->@*;
+-            my $i = 0;
+-            for (my $x = 0; $x < $rows; $x++) {
+-                for (my $y = 0; $y < $cols; $y++) {
++            my (Int $rows, Int $cols) = $shape->@*;
++            my Int $i = 0;
++            for (my Int $x = 0; $x < $rows; $x++) {
++                for (my Int $y = 0; $y < $cols; $y++) {
+                     $new[$i++] = $f->( $x, $y )
+                 }
+             }
+         }
+         else {
+-            my @strides = reverse main::tensor_calculate_strides($shape);
+-            foreach my $i ( 0 .. ($size - 1) ) {
++            my Int @strides = reverse main::tensor_calculate_strides($shape);
++            foreach my Int $i ( 0 .. ($size - 1) ) {
+                 $new[$i] = $f->( map { int($i / $_) } @strides );
+             }
+         }
+@@ -175,29 +175,29 @@
+     # Static Constructors
+     # --------------------------------------------------------------------------
+ 
+-    sub ones  ($class, $shape) { $class->initialize($shape, 1) }
+-    sub zeros ($class, $shape) { $class->initialize($shape, 0) }
++    sub ones  (Str $class, $shape) returns Tensor { $class->initialize($shape, 1) }
++    sub zeros (Str $class, $shape) returns Tensor { $class->initialize($shape, 0) }
+ 
+-    sub sequence ($class, $shape, $start) {
+-        my $size = main::tensor_calculate_size($shape);
++    sub sequence (Str $class, $shape, Int $start) returns Tensor {
++        my Int $size = main::tensor_calculate_size($shape);
+         $class->initialize([ $shape->@* ], [ $start .. ($start + ($size - 1)) ]);
+     }
+ 
+-    sub random ($class, $shape, $min=0, $max=1) {
+-        my $size = main::tensor_calculate_size($shape);
+-        my $range = $max - $min;
++    sub random (Str $class, $shape, Num $min=0, Num $max=1) returns Tensor {
++        my Int $size = main::tensor_calculate_size($shape);
++        my Num $range = $max - $min;
+         $class->initialize([ ref $shape ? $shape->@* : $shape ], [ map { $min + rand($range) } 1 .. $size ]);
+     }
+ 
+-    sub randn ($class, $shape, $mean=0, $stddev=1) {
++    sub randn (Str $class, $shape, Num $mean=0, Num $stddev=1) returns Tensor {
+         # Box-Muller transform for normal distribution
+-        my $size = main::tensor_calculate_size($shape);
+-        my @values;
+-        for (my $i = 0; $i < $size; $i += 2) {
+-            my $u1 = rand();
+-            my $u2 = rand();
+-            my $r = sqrt(-2 * log($u1));
+-            my $theta = 2 * 3.14159265358979 * $u2;
++        my Int $size = main::tensor_calculate_size($shape);
++        my Num @values;
++        for (my Int $i = 0; $i < $size; $i += 2) {
++            my Num $u1 = rand();
++            my Num $u2 = rand();
++            my Num $r = sqrt(-2 * log($u1));
++            my Num $theta = 2 * 3.14159265358979 * $u2;
+             push @values, $mean + $stddev * $r * cos($theta);
+             push @values, $mean + $stddev * $r * sin($theta) if $i + 1 < $size;
+         }
+@@ -208,29 +208,29 @@
+     # Element Access
+     # --------------------------------------------------------------------------
+ 
+-    method at (@coords) { $self->index_data_array( $self->index(@coords) ) }
++    method at (Int @coords) returns Num { $self->index_data_array( $self->index(@coords) ) }
+ 
+-    method dim_at (@coords) { $self->slice_data_array( $self->dim_index(@coords) ) }
++    method dim_at (Int @coords) { $self->slice_data_array( $self->dim_index(@coords) ) }
+ 
+     # --------------------------------------------------------------------------
+     # Scalar Values
+     # --------------------------------------------------------------------------
+ 
+-    method sum  { $self->reduce_data_array(\&main::ops_add, 0) }
+-    method mean { $self->sum / $self->size }
++    method sum returns Num { $self->reduce_data_array(\&main::ops_add, 0) }
++    method mean returns Num { $self->sum / $self->size }
+ 
+-    method min_value { $self->reduce_data_array(\&main::ops_min) }
+-    method max_value { $self->reduce_data_array(\&main::ops_max) }
++    method min_value returns Maybe[Num] { $self->reduce_data_array(\&main::ops_min) }
++    method max_value returns Maybe[Num] { $self->reduce_data_array(\&main::ops_max) }
+ 
+     # --------------------------------------------------------------------------
+     # Operations
+     # --------------------------------------------------------------------------
+ 
+-    method unary_op ($f) {
++    method unary_op (CodeRef $f) returns Tensor {
+         __CLASS__->initialize($shape, $self->map_data_array($f))
+     }
+ 
+-    method binary_op ($f, $other) {
++    method binary_op (CodeRef $f, $other) returns Tensor {
+         __CLASS__->initialize($shape, $self->zip_data_arrays($f, $other))
+     }
+ 
+@@ -238,72 +238,72 @@
+     # In-Place Operations (FAST - no object creation)
+     # --------------------------------------------------------------------------
+ 
+-    method add_inplace ($other) {
++    method add_inplace ($other) returns Tensor {
+         # $self += $other (modifies $self in place)
+-        my $self_data = $data;
++        my ArrayRef $self_data = $data;
+         my $other_data = ref($other) ? $other->data : $other;
+ 
+         if (ref($other)) {
+-            for (my $i = 0; $i < $self_data->@*; $i++) {
++            for (my Int $i = 0; $i < $self_data->@*; $i++) {
+                 $self_data->[$i] += $other_data->[$i];
+             }
+         } else {
+             # Scalar addition
+-            for (my $i = 0; $i < $self_data->@*; $i++) {
++            for (my Int $i = 0; $i < $self_data->@*; $i++) {
+                 $self_data->[$i] += $other;
+             }
+         }
+         return $self;
+     }
+ 
+-    method sub_inplace ($other) {
++    method sub_inplace ($other) returns Tensor {
+         # $self -= $other (modifies $self in place)
+-        my $self_data = $data;
++        my ArrayRef $self_data = $data;
+         my $other_data = ref($other) ? $other->data : $other;
+ 
+         if (ref($other)) {
+-            for (my $i = 0; $i < $self_data->@*; $i++) {
++            for (my Int $i = 0; $i < $self_data->@*; $i++) {
+                 $self_data->[$i] -= $other_data->[$i];
+             }
+         } else {
+             # Scalar subtraction
+-            for (my $i = 0; $i < $self_data->@*; $i++) {
++            for (my Int $i = 0; $i < $self_data->@*; $i++) {
+                 $self_data->[$i] -= $other;
+             }
+         }
+         return $self;
+     }
+ 
+-    method mul_inplace ($other) {
++    method mul_inplace ($other) returns Tensor {
+         # $self *= $other (modifies $self in place)
+-        my $self_data = $data;
++        my ArrayRef $self_data = $data;
+         my $other_data = ref($other) ? $other->data : $other;
+ 
+         if (ref($other)) {
+-            for (my $i = 0; $i < $self_data->@*; $i++) {
++            for (my Int $i = 0; $i < $self_data->@*; $i++) {
+                 $self_data->[$i] *= $other_data->[$i];
+             }
+         } else {
+             # Scalar multiplication
+-            for (my $i = 0; $i < $self_data->@*; $i++) {
++            for (my Int $i = 0; $i < $self_data->@*; $i++) {
+                 $self_data->[$i] *= $other;
+             }
+         }
+         return $self;
+     }
+ 
+-    method div_inplace ($other) {
++    method div_inplace ($other) returns Tensor {
+         # $self /= $other (modifies $self in place)
+-        my $self_data = $data;
++        my ArrayRef $self_data = $data;
+         my $other_data = ref($other) ? $other->data : $other;
+ 
+         if (ref($other)) {
+-            for (my $i = 0; $i < $self_data->@*; $i++) {
++            for (my Int $i = 0; $i < $self_data->@*; $i++) {
+                 $self_data->[$i] /= $other_data->[$i];
+             }
+         } else {
+             # Scalar division
+-            for (my $i = 0; $i < $self_data->@*; $i++) {
++            for (my Int $i = 0; $i < $self_data->@*; $i++) {
+                 $self_data->[$i] /= $other;
+             }
+         }
+@@ -315,96 +315,96 @@
+     ## -------------------------------------------------------------------------
+ 
+     # unary
+-    method neg  { $self->unary_op(\&main::ops_neg) }
+-    method abs  { $self->unary_op(\&main::ops_abs) }
+-    method exp  { $self->unary_op(\&main::ops_exp) }
+-    method log  { $self->unary_op(\&main::ops_log) }
+-    method sqrt { $self->unary_op(\&main::ops_sqrt) }
++    method neg  returns Tensor { $self->unary_op(\&main::ops_neg) }
++    method abs  returns Tensor { $self->unary_op(\&main::ops_abs) }
++    method exp  returns Tensor { $self->unary_op(\&main::ops_exp) }
++    method log  returns Tensor { $self->unary_op(\&main::ops_log) }
++    method sqrt returns Tensor { $self->unary_op(\&main::ops_sqrt) }
+ 
+     # binary
+-    method add ($other) { $self->binary_op(\&main::ops_add, $other) }
+-    method sub ($other) { $self->binary_op(\&main::ops_sub, $other) }
+-    method mul ($other) { $self->binary_op(\&main::ops_mul, $other) }
+-    method div ($other) { $self->binary_op(\&main::ops_div, $other) }
+-    method mod ($other) { $self->binary_op(\&main::ops_mod, $other) }
+-    method pow ($other) { $self->binary_op(\&main::ops_pow, $other) }
++    method add ($other) returns Tensor { $self->binary_op(\&main::ops_add, $other) }
++    method sub ($other) returns Tensor { $self->binary_op(\&main::ops_sub, $other) }
++    method mul ($other) returns Tensor { $self->binary_op(\&main::ops_mul, $other) }
++    method div ($other) returns Tensor { $self->binary_op(\&main::ops_div, $other) }
++    method mod ($other) returns Tensor { $self->binary_op(\&main::ops_mod, $other) }
++    method pow ($other) returns Tensor { $self->binary_op(\&main::ops_pow, $other) }
+ 
+     ## -------------------------------------------------------------------------
+     ## Comparison Operations
+     ## -------------------------------------------------------------------------
+ 
+     # binary
+-    method eq  ($other) { $self->binary_op(\&main::ops_eq,  $other) }
+-    method ne  ($other) { $self->binary_op(\&main::ops_ne,  $other) }
+-    method lt  ($other) { $self->binary_op(\&main::ops_lt,  $other) }
+-    method le  ($other) { $self->binary_op(\&main::ops_le,  $other) }
+-    method gt  ($other) { $self->binary_op(\&main::ops_gt,  $other) }
+-    method ge  ($other) { $self->binary_op(\&main::ops_ge,  $other) }
+-    method cmp ($other) { $self->binary_op(\&main::ops_cmp, $other) }
++    method eq  ($other) returns Tensor { $self->binary_op(\&main::ops_eq,  $other) }
++    method ne  ($other) returns Tensor { $self->binary_op(\&main::ops_ne,  $other) }
++    method lt  ($other) returns Tensor { $self->binary_op(\&main::ops_lt,  $other) }
++    method le  ($other) returns Tensor { $self->binary_op(\&main::ops_le,  $other) }
++    method gt  ($other) returns Tensor { $self->binary_op(\&main::ops_gt,  $other) }
++    method ge  ($other) returns Tensor { $self->binary_op(\&main::ops_ge,  $other) }
++    method cmp ($other) returns Tensor { $self->binary_op(\&main::ops_cmp, $other) }
+ 
+     ## -------------------------------------------------------------------------
+     ## Logical Operations
+     ## -------------------------------------------------------------------------
+ 
+-    method not { $self->unary_op(\&main::ops_not) }
+-    method and ($other) { $self->binary_op(\&main::ops_and, $other) }
+-    method or  ($other) { $self->binary_op(\&main::ops_or, $other)  }
++    method not returns Tensor { $self->unary_op(\&main::ops_not) }
++    method and ($other) returns Tensor { $self->binary_op(\&main::ops_and, $other) }
++    method or  ($other) returns Tensor { $self->binary_op(\&main::ops_or, $other)  }
+ 
+     ## -------------------------------------------------------------------------
+     ## Numerical Operations
+     ## -------------------------------------------------------------------------
+ 
+     # unary
+-    method trunc { $self->unary_op(\&main::ops_trunc) }
+-    method fract { $self->unary_op(\&main::ops_fract) }
++    method trunc returns Tensor { $self->unary_op(\&main::ops_trunc) }
++    method fract returns Tensor { $self->unary_op(\&main::ops_fract) }
+ 
+-    method round_down { $self->unary_op(\&main::ops_round_down) }
+-    method round_up   { $self->unary_op(\&main::ops_round_up) }
++    method round_down returns Tensor { $self->unary_op(\&main::ops_round_down) }
++    method round_up   returns Tensor { $self->unary_op(\&main::ops_round_up) }
+ 
+-    method clamp ($min, $max) {
+-        $self->unary_op(sub ($n) { main::ops_clamp($min, $max, $n) })
++    method clamp (Num $min, Num $max) returns Tensor {
++        $self->unary_op(sub (Num $n) returns Num { main::ops_clamp($min, $max, $n) })
+     }
+ 
+     # binary
+-    method min ($other) { $self->binary_op(\&main::ops_min, $other) }
+-    method max ($other) { $self->binary_op(\&main::ops_max, $other) }
++    method min ($other) returns Tensor { $self->binary_op(\&main::ops_min, $other) }
++    method max ($other) returns Tensor { $self->binary_op(\&main::ops_max, $other) }
+ 
+     ## -------------------------------------------------------------------------
+     ## Activation Functions
+     ## -------------------------------------------------------------------------
+ 
+-    method sigmoid {
++    method sigmoid returns Tensor {
+         # sigmoid(x) = 1 / (1 + exp(-x))
+-        my $one = __CLASS__->ones($self->shape);
++        my Tensor $one = __CLASS__->ones($self->shape);
+         return $one->div($one->add($self->neg->exp));
+     }
+ 
+-    method relu {
++    method relu returns Tensor {
+         # ReLU(x) = max(0, x)
+         return $self->max(0);
+     }
+ 
+-    method tanh {
++    method tanh returns Tensor {
+         # tanh(x) = (exp(x) - exp(-x)) / (exp(x) + exp(-x))
+-        my $exp_pos = $self->exp;
+-        my $exp_neg = $self->neg->exp;
++        my Tensor $exp_pos = $self->exp;
++        my Tensor $exp_neg = $self->neg->exp;
+         return $exp_pos->sub($exp_neg)->div($exp_pos->add($exp_neg));
+     }
+ 
+-    method softmax {
++    method softmax returns Tensor {
+         # softmax(x) = exp(x) / sum(exp(x))
+         # Subtract max for numerical stability
+-        my $x_shifted = $self->sub($self->max_value);
+-        my $exp_x = $x_shifted->exp;
++        my Tensor $x_shifted = $self->sub($self->max_value);
++        my Tensor $exp_x = $x_shifted->exp;
+         return $exp_x->div($exp_x->sum);
+     }
+ 
+     ## -------------------------------------------------------------------------
+ 
+-    method to_string {
+-        my @to_draw = @strides;
+-        my $stride  = pop @to_draw;
+-        my $step    = pop @to_draw;
++    method to_string returns Str {
++        my Int @to_draw = @strides;
++        my Maybe[Int] $stride  = pop @to_draw;
++        my Maybe[Int] $step    = pop @to_draw;
+ 
+         unshift @to_draw => scalar $data->@*;
+ 
+@@ -417,12 +417,12 @@
+             say "step    : ${step}";
+         }
+ 
+-        my @out;
++        my Str @out;
+         if ($self->rank == 1) {
+             @out = '[ '.join(' ', map { sprintf('%3s', $_) } $data->@*).' ]';
+         }
+         else {
+-            for (my $i = 0; $i < scalar $data->@*; $i += $step ) {
++            for (my Int $i = 0; $i < scalar $data->@*; $i += $step ) {
+                 push @out => join '' =>
+                     (map {
+                         ($i == 0)
+@@ -451,16 +451,16 @@
+     # bend: use overload ('0+' => 'get', 'bool' => ...) left out: overloading
+     # is cut, and ->get says it
+ 
+-    sub initialize ($class, @args) {
++    sub initialize (Str $class, @args) returns Scalar {
+         my ($shape, $value) = @args == 1 ? ([1], $args[0]) : @args;
+         return $class->new(shape => $shape, data => $value);
+     }
+ 
+-    method rank { 0 }
++    method rank returns Int { 0 }
+ 
+-    method get { $self->data->[0] }
++    method get returns Num { $self->data->[0] }
+ 
+-    method to_string { sprintf '(%d)' => $self->get }
++    method to_string returns Str { sprintf '(%d)' => $self->get }
+ }
+ 
+ 
+@@ -469,8 +469,8 @@
+     # Vector specific methods
+     # --------------------------------------------------------------------------
+ 
+-    method index_of ($value) {
+-        my $i = 0;
++    method index_of (Num $value) returns Int {
++        my Int $i = 0;
+         while ($i < $self->size) {
+             return $i if $self->at( $i ) == $value;
+             $i++;
+@@ -483,7 +483,7 @@
+     # --------------------------------------------------------------------------
+ 
+     # bend: the parameters $a and $b renamed (D55)
+-    sub concat ($class, $v1, $v2) {
++    sub concat (Str $class, Vector $v1, Vector $v2) returns Vector {
+         return $class->initialize(($v1->size + $v2->size), [ $v1->to_list, $v2->to_list ])
+     }
+ 
+@@ -491,22 +491,22 @@
+     # Matrix multiplication
+     # --------------------------------------------------------------------------
+ 
+-    method matrix_multiply ($other) {
++    method matrix_multiply (Matrix $other) returns Tensor {
+         # OPTIMIZED: Direct array manipulation
+         # Vector (n) × Matrix (n×p) = Vector (p)
+-        my $n = $self->size;
+-        my $p = $other->cols;
++        my Int $n = $self->size;
++        my Int $p = $other->cols;
+ 
+-        my $vec_data = $self->data;
+-        my $mat_data = $other->data;
++        my ArrayRef $vec_data = $self->data;
++        my ArrayRef $mat_data = $other->data;
+ 
+-        my @result;
++        my Num @result;
+ 
+         # For each output element (column in matrix)
+-        for (my $j = 0; $j < $p; $j++) {
+-            my $sum = 0;
++        for (my Int $j = 0; $j < $p; $j++) {
++            my Num $sum = 0;
+             # Dot product of vector with column j of matrix
+-            for (my $i = 0; $i < $n; $i++) {
++            for (my Int $i = 0; $i < $n; $i++) {
+                 # Matrix is row-major: M[i,j] = mat_data[i * p + j]
+                 $sum += $vec_data->[$i] * $mat_data->[$i * $p + $j];
+             }
+@@ -520,17 +520,17 @@
+     # Reductions (scalar results)
+     # --------------------------------------------------------------------------
+ 
+-    method min_value { $self->reduce_data_array(\&main::ops_min) }
+-    method max_value { $self->reduce_data_array(\&main::ops_max) }
++    method min_value returns Maybe[Num] { $self->reduce_data_array(\&main::ops_min) }
++    method max_value returns Maybe[Num] { $self->reduce_data_array(\&main::ops_max) }
+ 
+-    method dot_product ($other) {
+-        my $i = 0;
+-        return $self->reduce_data_array(sub ($acc, $x) { $acc + ($x * $other->at($i++)) }, 0)
++    method dot_product (Vector $other) returns Num {
++        my Int $i = 0;
++        return $self->reduce_data_array(sub (Num $acc, Num $x) returns Num { $acc + ($x * $other->at($i++)) }, 0)
+     }
+ 
+     # --------------------------------------------------------------------------
+ 
+-    method to_string (@) { return '<' . join(' ', $self->to_list) . '>' }
++    method to_string (@) returns Str { return '<' . join(' ', $self->to_list) . '>' }
+ }
+ 
+ 
+@@ -539,11 +539,11 @@
+     # Accessors
+     # --------------------------------------------------------------------------
+ 
+-    method rows { $self->shape->[0] }
+-    method cols { $self->shape->[1] }
++    method rows returns Int { $self->shape->[0] }
++    method cols returns Int { $self->shape->[1] }
+ 
+-    method height { $self->rows - 1 }
+-    method width  { $self->cols - 1 }
++    method height returns Int { $self->rows - 1 }
++    method width  returns Int { $self->cols - 1 }
+ 
+     # --------------------------------------------------------------------------
+     # Static Constructors
+@@ -552,24 +552,24 @@
+     # Building from others _____________________________________________________
+ 
+     # bend: the parameters $a and $b renamed (D55)
+-    sub concat ($class, $m1, $m2) {
++    sub concat (Str $class, Matrix $m1, Matrix $m2) returns Matrix {
+         die "Rows must be equal to concat (".($m1->rows).") != (".($m1->rows).")" unless $m1->rows == $m2->rows; # bend: one line, as it was two (D150)
+-        my @shape = ($m1->rows, $m1->cols + $m2->cols);
++        my Int @shape = ($m1->rows, $m1->cols + $m2->cols);
+         return $class->construct(
+             \@shape,
+-            sub ($x, $y) {
++            sub (Int $x, Int $y) returns Num {
+                 ($y < $m1->cols) ? $m1->at($x, $y) : $m2->at($x, ($y - $m1->cols));
+             }
+         )
+     }
+ 
+     # bend: the parameters $a and $b renamed (D55)
+-    sub stack ($class, $m1, $m2) {
++    sub stack (Str $class, Matrix $m1, Matrix $m2) returns Matrix {
+         die "Cols must be equal to stack (".($m1->cols).") != (".($m1->cols).")" unless $m1->cols == $m2->cols; # bend: one line, as it was two (D150)
+-        my @shape = ($m1->rows + $m2->rows, $m1->cols);
++        my Int @shape = ($m1->rows + $m2->rows, $m1->cols);
+         return $class->construct(
+             \@shape,
+-            sub ($x, $y) {
++            sub (Int $x, Int $y) returns Num {
+                 ($x < $m1->rows) ? $m1->at($x, $y) : $m2->at(($x - $m1->rows), $y);
+             }
+         )
+@@ -577,23 +577,23 @@
+ 
+     # Misc. Matrix Types _______________________________________________________
+ 
+-    sub square ($class, $size, $initial=0) {
++    sub square (Str $class, Int $size, Num $initial=0) returns Matrix {
+         $class->initialize([ $size, $size ], $initial)
+     }
+ 
+     # bend: the list of the map in eye in brackets, a comma in its block (D113)
+-    sub eye ($class, $size) {
++    sub eye (Str $class, Int $size) returns Matrix {
+         return $class->initialize(
+             [ $size, $size ],
+             [ map { ((0) x ($_ - 1), 1, (0) x ($size - $_)) } 1 .. $size ]
+         )
+     }
+ 
+-    sub diagonal ($class, $vector) {
+-        my $size = $vector->size;
++    sub diagonal (Str $class, Vector $vector) returns Matrix {
++        my Int $size = $vector->size;
+ 
+-        my @new = (0) x ($size * $size);
+-        for (my $x = 0; $x < $size; $x++) {
++        my Num @new = (0) x ($size * $size);
++        for (my Int $x = 0; $x < $size; $x++) {
+             $new[$x * $size + $x] = $vector->at($x);
+         }
+ 
+@@ -604,12 +604,12 @@
+     # Index calculators
+     # --------------------------------------------------------------------------
+ 
+-    method row_indices ($x) {
++    method row_indices (Int $x) {
+         die "Coord out of bounds x(${x})" if $x > $self->height;
+         return $self->index( $x, 0 ) .. $self->index( $x, $self->width )
+     }
+ 
+-    method col_indices ($y) {
++    method col_indices (Int $y) {
+         die "Coord out of bounds x(${y})" if $y > $self->width;
+         return map { $self->index( $_, $y ) } 0 .. $self->height;
+     }
+@@ -618,8 +618,8 @@
+     # Accessing Elements & Groups of Elements
+     # --------------------------------------------------------------------------
+ 
+-    method row_at ($x) { $self->slice_data_array( $self->row_indices($x) ) }
+-    method col_at ($y) { $self->slice_data_array( $self->col_indices($y) ) }
++    method row_at (Int $x) { $self->slice_data_array( $self->row_indices($x) ) }
++    method col_at (Int $y) { $self->slice_data_array( $self->col_indices($y) ) }
+ 
+     # TODO:
+     # - some way of accessing the main diagonal
+@@ -631,11 +631,11 @@
+     # Accessing Row/Col as Vectors
+     # --------------------------------------------------------------------------
+ 
+-    method row_vector_at ($x) {
++    method row_vector_at (Int $x) returns Tensor {
+         return Vector->initialize($self->cols, [ $self->row_at($x) ]);
+     }
+ 
+-    method col_vector_at ($y) {
++    method col_vector_at (Int $y) returns Tensor {
+         return Vector->initialize($self->rows, [ $self->col_at($y) ]);
+     }
+ 
+@@ -650,12 +650,12 @@
+     # - shift( $by, $direction ) where $dir = N,S,E,W along with NE, NW, etc.
+ 
+     # rename to shift_cols
+-    method shift_horz ($by) {
++    method shift_horz (Int $by) returns Matrix {
+         $by = -$by;
+ 
+         return __CLASS__->construct(
+             [ $self->shape->@* ],
+-            sub ($x, $y) {
++            sub (Int $x, Int $y) {
+                 return ($self->slice_data_array( $x * $self->cols + ($y + $by) ))[0] # bend: a slice where one value is wanted (D18)
+                     if ($y + $by) >= 0 && $y < ($self->cols - $by);
+                 return 0;
+@@ -669,10 +669,10 @@
+     #      - could represent the entire shift with a 3x3
+ 
+     # FIXME: this is a poor name, fix it ...
+-    method copy_row ($from, $to) {
++    method copy_row (Int $from, Int $to) returns Matrix {
+         return __CLASS__->construct(
+             [ $self->shape->@* ],
+-            sub ($x, $y) {
++            sub (Int $x, Int $y) returns Num {
+                 return $self->at($from, $y) if $x == $to;
+                 return $self->at($x, $y);
+             }
+@@ -687,17 +687,17 @@
+     # Matrix Transpose
+     # --------------------------------------------------------------------------
+ 
+-    method transpose {
++    method transpose returns Matrix {
+         # OPTIMIZED: Direct array manipulation
+-        my $rows = $self->rows;
+-        my $cols = $self->cols;
++        my Int $rows = $self->rows;
++        my Int $cols = $self->cols;
+ 
+-        my $data = $self->data;
+-        my @result;
++        my ArrayRef $data = $self->data;
++        my Num @result;
+ 
+         # Transpose: result[j,i] = original[i,j]
+-        for (my $j = 0; $j < $cols; $j++) {
+-            for (my $i = 0; $i < $rows; $i++) {
++        for (my Int $j = 0; $j < $cols; $j++) {
++            for (my Int $i = 0; $i < $rows; $i++) {
+                 # Original[i,j] in row-major = data[i * cols + j]
+                 $result[$j * $rows + $i] = $data->[$i * $cols + $j];
+             }
+@@ -710,22 +710,22 @@
+     # Matrix Multiplication
+     # --------------------------------------------------------------------------
+ 
+-    method matrix_multiply ($other) {
++    method matrix_multiply ($other) returns Tensor {
+         # Matrix × Vector: Matrix (m×n) × Vector (n) = Vector (m)
+         # OPTIMIZED: Direct array manipulation
+         if ($other isa Vector) {
+-            my $rows = $self->rows;
+-            my $cols = $self->cols;
++            my Int $rows = $self->rows;
++            my Int $cols = $self->cols;
+ 
+-            my $mat_data = $self->data;
+-            my $vec_data = $other->data;
++            my ArrayRef $mat_data = $self->data;
++            my ArrayRef $vec_data = $other->data;
+ 
+-            my @result;
++            my Num @result;
+ 
+-            for (my $r = 0; $r < $rows; $r++) {
+-                my $sum = 0;
+-                my $row_start = $r * $cols;
+-                for (my $c = 0; $c < $cols; $c++) {
++            for (my Int $r = 0; $r < $rows; $r++) {
++                my Num $sum = 0;
++                my Int $row_start = $r * $cols;
++                for (my Int $c = 0; $c < $cols; $c++) {
+                     $sum += $mat_data->[$row_start + $c] * $vec_data->[$c];
+                 }
+                 push @result, $sum;
+@@ -736,20 +736,20 @@
+ 
+         # Matrix × Matrix: Matrix (m×n) × Matrix (n×p) = Matrix (m×p)
+         # OPTIMIZED: Direct array manipulation
+-        my $m = $self->rows;
+-        my $n = $self->cols;
+-        my $p = $other->cols;
+-
+-        my $a_data = $self->data;
+-        my $b_data = $other->data;
+-
+-        my @result;
+-
+-        for (my $i = 0; $i < $m; $i++) {
+-            for (my $j = 0; $j < $p; $j++) {
+-                my $sum = 0;
+-                my $a_row_start = $i * $n;
+-                for (my $k = 0; $k < $n; $k++) {
++        my Int $m = $self->rows;
++        my Int $n = $self->cols;
++        my Int $p = $other->cols;
++
++        my ArrayRef $a_data = $self->data;
++        my ArrayRef $b_data = $other->data;
++
++        my Num @result;
++
++        for (my Int $i = 0; $i < $m; $i++) {
++            for (my Int $j = 0; $j < $p; $j++) {
++                my Num $sum = 0;
++                my Int $a_row_start = $i * $n;
++                for (my Int $k = 0; $k < $n; $k++) {
+                     # A[i,k] * B[k,j]
+                     $sum += $a_data->[$a_row_start + $k] * $b_data->[$k * $p + $j];
+                 }
+@@ -764,11 +764,11 @@
+     # Specialized version of Tensor's binary_op to handle the edge case
+     # --------------------------------------------------------------------------
+ 
+-    method binary_op ($f, $other) {
++    method binary_op (CodeRef $f, $other) returns Tensor {
+         # FIXME: do this better, is it really a special case?
+         return __CLASS__->construct(
+             [ $self->shape->@* ],
+-            sub ($x, $y) { $f->( $self->at($x, $y), $other->at($y) ) }
++            sub (Int $x, Int $y) returns Num { $f->( $self->at($x, $y), $other->at($y) ) }
+         ) if $other isa Vector;
+ 
+         # Call parent's binary_op from Tensor class
+@@ -777,9 +777,9 @@
+ 
+     # --------------------------------------------------------------------------
+ 
+-    method to_string (@) {
+-        my @out;
+-        for (my $x = 0; $x < $self->rows; $x++) {
++    method to_string (@) returns Str {
++        my Str @out;
++        for (my Int $x = 0; $x < $self->rows; $x++) {
+             push @out =>
+                 join ' ' =>
+                     map { sprintf('%3s', $_) }
+@@ -790,33 +790,33 @@
+ }
+ 
+ # The lexical subs of Tensor.
+-sub tensor_calculate_size ($shape) {
++sub tensor_calculate_size ($shape) returns Int {
+     return $shape unless ref $shape;
+-    my $size = 1;               # bend: reduce { $a * $b } 1, @$shape (step 18)
++    my Int $size = 1;               # bend: reduce { $a * $b } 1, @$shape (step 18)
+     $size *= $_ foreach $shape->@*;
+     return $size;
+ }
+ 
+ sub tensor_calculate_strides ($shape) {
+     return $shape unless ref $shape;
+-    my @strides;
+-    my $stride = 1;
+-    for (my $i = $shape->@* - 1; $i >= 0; $i-- ) {
++    my Int @strides;
++    my Int $stride = 1;
++    for (my Int $i = $shape->@* - 1; $i >= 0; $i-- ) {
+         $strides[$i] = $stride;
+         $stride *= $shape->[$i];
+     }
+     return @strides;
+ }
+ 
+-sub tensor_allocate_data_array ($shape, $initial) {
++sub tensor_allocate_data_array ($shape, $initial) returns ArrayRef[Num] {
+     # we want to own this, always
+     return [ $initial->@* ] if ref $initial eq 'ARRAY';
+     return [ ($initial) x tensor_calculate_size($shape) ]
+ }
+ 
+-sub tensor_indicies_to_flat ($indicies, $strides) {
+-    my $flat = 0;               # bend: reduce { $a + $b * $strides->[ $dim++ ] } 0, @$indicies
+-    my $dim = 0;
++sub tensor_indicies_to_flat (ArrayRef[Int] $indicies, ArrayRef[Int] $strides) returns Int {
++    my Int $flat = 0;               # bend: reduce { $a + $b * $strides->[ $dim++ ] } 0, @$indicies
++    my Int $dim = 0;
+     $flat += $_ * $strides->[ $dim++ ] foreach $indicies->@*;
+     return $flat;
+ }
+@@ -828,60 +828,60 @@
+ ## -------------------------------------------------------------------------
+ 
+ # unary
+-sub ops_neg ($n)     { -$n }
+-sub ops_abs ($n)     { abs($n) }
+-sub ops_exp ($n)     { exp($n) }
+-sub ops_log ($n)     { log($n) }
+-sub ops_sqrt ($n)    { sqrt($n) }
++sub ops_neg (Num $n) returns Num     { -$n }
++sub ops_abs (Num $n) returns Num     { abs($n) }
++sub ops_exp (Num $n) returns Num     { exp($n) }
++sub ops_log (Num $n) returns Num     { log($n) }
++sub ops_sqrt (Num $n) returns Num    { sqrt($n) }
+ 
+ # binary
+-sub ops_add ($n, $m) { $n + $m }
+-sub ops_sub ($n, $m) { $n - $m }
+-sub ops_mul ($n, $m) { $n * $m }
+-sub ops_div ($n, $m) { $n / $m }
+-sub ops_mod ($n, $m) { $n % $m }
+-sub ops_pow ($n, $m) { $n ** $m }
++sub ops_add (Num $n, Num $m) returns Num { $n + $m }
++sub ops_sub (Num $n, Num $m) returns Num { $n - $m }
++sub ops_mul (Num $n, Num $m) returns Num { $n * $m }
++sub ops_div (Num $n, Num $m) returns Num { $n / $m }
++sub ops_mod (Num $n, Num $m) returns Int { $n % $m }
++sub ops_pow (Num $n, Num $m) returns Num { $n ** $m }
+ 
+ ## -------------------------------------------------------------------------
+ ## Comparison Operations
+ ## -------------------------------------------------------------------------
+ 
+ # binary
+-sub ops_eq  ($n, $m) { $n == $m ? 1 : 0 }
+-sub ops_ne  ($n, $m) { $n != $m ? 1 : 0 }
+-sub ops_lt  ($n, $m) { $n <  $m ? 1 : 0 }
+-sub ops_le  ($n, $m) { $n <= $m ? 1 : 0 }
+-sub ops_gt  ($n, $m) { $n >  $m ? 1 : 0 }
+-sub ops_ge  ($n, $m) { $n >= $m ? 1 : 0 }
++sub ops_eq  (Num $n, Num $m) returns Int { $n == $m ? 1 : 0 }
++sub ops_ne  (Num $n, Num $m) returns Int { $n != $m ? 1 : 0 }
++sub ops_lt  (Num $n, Num $m) returns Int { $n <  $m ? 1 : 0 }
++sub ops_le  (Num $n, Num $m) returns Int { $n <= $m ? 1 : 0 }
++sub ops_gt  (Num $n, Num $m) returns Int { $n >  $m ? 1 : 0 }
++sub ops_ge  (Num $n, Num $m) returns Int { $n >= $m ? 1 : 0 }
+ 
+ # binary
+-sub ops_cmp ($n, $m) { $n <=> $m }
++sub ops_cmp (Num $n, Num $m) returns Int { $n <=> $m }
+ 
+ ## -------------------------------------------------------------------------
+ ## Logical Operations
+ ## -------------------------------------------------------------------------
+ 
+-sub ops_not ($n) { !$n ? 1 : 0 }
+-sub ops_and ($n, $m) { $n && $m ? 1 : 0 }
+-sub ops_or  ($n, $m) { $n || $m ? 1 : 0 }
++sub ops_not (Num $n) returns Int { !$n ? 1 : 0 }
++sub ops_and (Num $n, Num $m) returns Int { $n && $m ? 1 : 0 }
++sub ops_or  (Num $n, Num $m) returns Int { $n || $m ? 1 : 0 }
+ 
+ ## -------------------------------------------------------------------------
+ ## Numerical Operations
+ ## -------------------------------------------------------------------------
+ 
+ # unary
+-sub ops_trunc ($n) { int($n) }
+-sub ops_fract ($n) { int($n) - $n }
++sub ops_trunc (Num $n) returns Int { int($n) }
++sub ops_fract (Num $n) returns Num { int($n) - $n }
+ 
+-sub ops_round_down ($n) { my $i = int($n); return $i > $n ? $i - 1 : $i } # bend: POSIX floor (22d)
+-sub ops_round_up   ($n) { my $i = int($n); return $i < $n ? $i + 1 : $i } # bend: POSIX ceil (22d)
++sub ops_round_down (Num $n) returns Int { my Int $i = int($n); return $i > $n ? $i - 1 : $i } # bend: POSIX floor (22d)
++sub ops_round_up   (Num $n) returns Int { my Int $i = int($n); return $i < $n ? $i + 1 : $i } # bend: POSIX ceil (22d)
+ 
+ # binary
+-sub ops_min ($n, $m) { $n < $m ? $n : $m }
+-sub ops_max ($n, $m) { $n > $m ? $n : $m }
++sub ops_min (Num $n, Num $m) returns Num { $n < $m ? $n : $m }
++sub ops_max (Num $n, Num $m) returns Num { $n > $m ? $n : $m }
+ 
+ # ternary
+-sub ops_clamp ($min, $max, $n) { ops_max($min, ops_min($n, $max)) }
++sub ops_clamp (Num $min, Num $max, Num $n) returns Num { ops_max($min, ops_min($n, $max)) }
+ 
+ # ---- Test::More, the part the tests use, in the language: each check
+ # prints what it saw, so that the program's output, which perl writes,
