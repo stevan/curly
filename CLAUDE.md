@@ -45,7 +45,7 @@ and its scaling, two networks; `make grey-bench`); D330, a dereference
 without braces and `$_` where perl reads it unwritten. **Not built**:
 the core modules (`List::Util` and the rest, D347), 18b (foreign functions, D329,
 after 18) and 18c (Curly modules used from Perl, D343), 20d (`qr`, `\Q$x\E` and named captures, D351),
-23 (the
+21d (a handle a cycle holds, proposed: T990's mend, D406), 23 (the
 prelude), a sub's own type (D389), and
 26 onward (types put to work, the metaobject protocol, concurrency,
 tooling).

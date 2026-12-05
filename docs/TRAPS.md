@@ -1586,6 +1586,20 @@ a pipe), and T990, which is not mended.
 | T991 | Any test that prints `readdir` of `.` | perl's list has `t` in it, the program's has not | 21c | The oracle runs perl where the test's source is at `t/NAME.pl`; the program's directory is empty (D282). A test filters `t` out and makes none (D406) |
 | T992 | `$_ = "f"` (5 bytes): `say -s . "x"; say -s // 2; say scalar(gmtime + 1);` | `5x`, `5`, and `Use of "gmtime" without parentheses is ambiguous`, `Thu Jan  1 00:00:01 1970` | 21c, 22d | What follows a word with no operand is read by a table of perl's own for each word: `$_` or now only where the expression ends, refused before an operator (D400, D407) |
 
+## Found proposing step 21d
+
+Run 2026-12-05 under perl 5.42.0; the programs are in
+`briefs/step21d/probes/`, each with `mk`, which opens its name for
+writing, prints `hello` to it and gives the handle back. The last
+column is the proposal's; nothing here is built.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T993 | In a sub, then `-s "f"` after it returns: `my @a = (mk("f")); push @a, \@a;`; `my $x = { fh => mk("f") }; my $y = { other => $x }; $x->{other} = $y;`; `my $leaf = { fh => mk("f") }; my $c = { leaf => $leaf }; $c->{self} = $c;`; `my $fh = mk("f"); my $f; $f = sub () { my $g = $f; return $fh; };`; `my $o = { }; $o->{cb} = sub () { return $o; }; $o->{fh} = $fh;`; an object whose field is itself; a child object that holds its parent | `size 0`, each: eleven shapes in all, and the build as it stands says `size 5` for every one | 21d | T990 is not one program. Whatever a cycle reaches, perl never frees: the handle stays open until the program ends |
+| T994 | Under `ulimit -n 256`: `for my $i (1 .. 400) { my $h = { }; $h->{self} = $h; if (opendir(my $dh, ".")) { $h->{dh} = $dh; $n++; } } say $n;`, and the same with `open(my $fh, "<", "/dev/null")` | `253`, both | 21d | A handle for reading and a directory's are held as one for writing is: perl runs out of them, and a collection that closes them opens 400 |
+| T995 | `w()` as T990, then `open(my $g, ">", "f") or die; print $g "AB"; close($g); die "stop\n";`, and the file read after | `stop`, exit 25, and the file is `hello`: what the first handle held back is written over the second's as perl exits | 21d | The second `open` is of a file perl still has open for writing: D276's fault, once the handle is known to be held |
+| T996 | Without a cycle, in a sub: `my $c = { }; $c->{self} = $c; my $top = { fh => mk("f"), c => $c };`; `my $h = { fh => mk("f") }; $h->{self} = $h; delete $h->{self};`; `my $o = { }; $o->{cb} = sub () { return $o; };` beside `my $fh = mk("f")`; `try { die { fh => mk("f") } } catch ($e) { }` | `size 5`, each | 21d | What points *at* a cycle is freed, a cycle broken is no cycle, a closure holds only what it mentions, and a `die`'s value goes with its `catch`: the mend must fault none of these |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only

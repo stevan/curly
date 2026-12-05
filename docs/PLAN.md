@@ -69,6 +69,7 @@ browser's Steps view.
 | 21a | stdin, `@ARGV`, `%ENV`, `exit` | built |
 | 21b | Files and handles | built |
 | 21c | File tests, `unlink`, `rename`, `mkdir`, `rmdir`, directories (D399 to D406) | built |
+| 21d | A handle a cycle holds stays open, as perl's does (D406, T990) | proposed |
 | 22a | Numeric functions | built |
 | 22b | Bit operators | built |
 | 22c | `rand`, `srand`, `time` and the virtual clock | built |
@@ -1707,7 +1708,159 @@ drives.
 
 ### 21. Files and the outside
 
-Built: 21a (stdin, `@ARGV`, `%ENV`, `exit`), 21b (files and handles) and 21c (file tests, `unlink`, `rename`, `mkdir`, `rmdir`, directories; D399 to D406). The proposals, reviews and "as built" accounts are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md). Left, each refused by name until a program asks (D399): the other file tests, `stat`, `chmod`, `chdir`, links, `glob`. **Open** (D406, T990): a write handle held only by a cycle, which a collection closes and perl never does.
+Built: 21a (stdin, `@ARGV`, `%ENV`, `exit`), 21b (files and handles) and 21c (file tests, `unlink`, `rename`, `mkdir`, `rmdir`, directories; D399 to D406). The proposals, reviews and "as built" accounts are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md). Left, each refused by name until a program asks (D399): the other file tests, `stat`, `chmod`, `chdir`, links, `glob`. **Open** (D406, T990): a write handle held only by a cycle, which a collection closes and perl never does; 21d below proposes the mend.
+
+#### 21d, the proposal: a handle a cycle holds
+
+2026-12-05, Fable 5.2, asked for by Stevan ("Propose the exact mend for
+T990 as its own step"). **Proposed, not built**: the questions at the
+end wait for him. Referee: perl. Size: small in the runtime (one
+function of some fifty lines beside the collector's reap), medium with
+its tests. What perl does is from perl 5.42 run on 2026-12-05
+(`TRAPS.md`, T993 to T996); the probes, a generator of random programs
+and a prototype's diff are in `briefs/step21d/`.
+
+**What is wrong today.** D276 and D402 rest on one sentence: perl
+"frees a handle the moment its last reference goes", so a collection
+that closes every handle nothing reaches puts the runtime where perl
+is. That is false of a handle a cycle holds. perl counts references,
+never frees a cycle, and so never closes the handle: what was printed
+to it waits in perl's buffer until the program ends. The collector
+frees the cycle and closes the file. Four things a program can then
+see (T990, T993 to T995), each WRONG as built:
+
+- `-s` and `-z` of the file: perl 0 and true, the program 5 and false.
+- `open` of it for reading, and a line: perl nothing, the program the
+  line.
+- `open` of it for writing again: perl's file ends with what the first
+  handle held back, written over the second's as perl exits; the
+  program's ends with the second's.
+- Four hundred handles each in a cycle of its own, with 256 the most
+  that may be open: perl opens 253 and the rest fail; the program
+  opens 400.
+
+Eleven shapes of cycle were run, and each is WRONG today: a hash or an
+array that holds itself; two that hold each other; a leaf held by a
+cycle it is no part of; a closure stored in a variable it mentions; a
+closure in a hash it mentions; a closure nested in such a one; an
+object whose field is itself; a child that holds its parent. Nineteen
+ways of dropping a handle with no cycle agree with perl today and are
+the other half of the test: an argument, a `shift`, a `delete`, a
+cycle broken before the drop, a closure dropped, an object dropped, a
+thing that points *at* a cycle, a `die`'s value after its `catch`.
+
+**The rule.** *A handle a cycle holds stays open until the program
+ends, as perl's does.* Nothing else changes: with the handle still
+open, D276 faults a second `open` of its file when one of the two
+writes, D402 faults `-s` and `-z` of it, the handle counts toward the
+256, and what was printed to it is written as the program ends,
+however it ends. No new fault and no new message.
+
+**How.** At a collection, after the mark and before the sweep, when
+`files_reap` finds an open handle that was not reached, and only
+then: perl's counting is played out over the blocks not reached.
+Every container is one kind of block (an array, a hash, a cell, a
+closure, an object, a handle), so it is one loop:
+
+1. Count, for each block not reached, the values in blocks not
+   reached that point at it.
+2. A block with a count of none is one perl freed at the drop: mark
+   it so, take one from the count of each block it points at, and go
+   on with any that reach none. The collector's own stack of marks
+   holds the work.
+3. A handle not marked so is held by a cycle, or by what a cycle
+   holds. Its record is cut loose from its block (which is swept with
+   the rest) and stays on the context's list, open, until
+   `files_release`.
+
+The count lives in the high bits of the block's `marked` word for the
+length of the one pass. A block that *was* reached takes no part: if
+anything live points at a thing, the thing is live. The cost is one
+walk of the garbage, paid only by a collection that finds such a
+handle, which a program that closes its files never has.
+
+**Why this is exact, and where it could fail.** Among blocks nothing
+live reaches, a block's count of references in perl is the number of
+unfreed blocks among them that point at it, since no live thing does.
+Freeing in any order from the blocks with none gives the same
+remainder: what a cycle reaches. So the rule is exact *if a block
+points at another exactly where perl holds a reference*. That is the
+whole risk, in two directions:
+
+- **perl holds a reference the runtime has no edge for**: still
+  WRONG, as today. None was found: 35 probes, and 400 random programs
+  (hashes, arrays and closures in random graphs, one or two handles,
+  some edges deleted, some nodes kept or set to undef; 609 runs, 225
+  held and 384 closed), the prototype against perl, with the stress
+  knob and without: no difference. Not in the random programs, and
+  for the build's generator to add: objects and fields, references to
+  scalars, typed containers, `my method`, roles, a `die`'s value in
+  flight, the blocks of `sort`, `map` and `grep`.
+- **the runtime has an edge perl has no reference for**: a handle is
+  kept that perl closed, and `-s` of its file faults where perl says
+  5. Loud, not WRONG; the same programs would show it, and none did.
+
+**What it does not do.** (1) D279's fault, a `die` with no newline
+after a line was read from a handle since collected ("whether perl
+still names it is not known"), stays: this step could now know, and
+making that exact is its own change (Q4). (2) The memory of a cycle is
+still freed, where perl leaks it; only the handle's record is kept.
+(3) `open` of `/dev/stdout` (21b's other hole, D406) is not this.
+
+**Tests.** The probes as golden tests: the 19 without a cycle
+`same`, the 11 cyclic ones `fault`, each also with the stress knob off.
+T994's 253 is `ulimit`'s arithmetic and stays a probe. A model,
+`t/models/held.py`: the random programs with objects and the rest
+added, and the counting done a third time in Python over the graph
+the model itself drew; perl is asked of every program, and the
+model's "held" must be perl's 0 and its "closed" perl's 5, or the
+model fails (D7: no expected output from the compiler). Breakages:
+the count skipped, a closure's captures not counted, a handle kept
+without the test, the knob.
+
+**How it moves the other files.** `DECISIONS.md`: D413 on, D276 and
+D402 amended ("the moment its last reference goes" is true of what no
+cycle holds), D406's (5) closed. `TRAPS.md`: T993 to T996, written
+with this proposal. `DIFFERENCES.md`: the bullet under "Where the
+outcome itself is not perl's" leaves; one row arrives, an accident
+met rarely (a guess): a file whose handle a cycle holds faults when
+read or measured, where perl gives stale answers. `DESIGN.md`: item
+15 of what is not agreed leaves. The census: no probe is expected to
+move.
+
+**The questions, each with its recommendation.**
+
+- **Q1. What becomes of a handle a cycle holds.** (a) It stays open
+  until the program ends, as perl's does. (b) It is closed, and its
+  file remembered, with a new fault for any later `open`, `-s` or `-z`
+  of that file. **(a)**: it is what perl does, D276 and D402 then
+  fault by the rules they have, and T994 and T995 come right with no
+  rule of their own. (b) needs a second list and a second set of
+  faults and leaves T994 WRONG.
+- **Q2. Which handles.** (a) Every handle: for writing, for reading,
+  a directory's. (b) Only one open for writing. **(a)**: one rule,
+  and T994 is of handles for reading.
+- **Q3. When the count is played out.** (a) Only at a collection that
+  finds an open handle not reached. (b) At every collection. **(a)**:
+  a program with no such handle pays nothing, and (b) buys nothing.
+- **Q4. D279's fault after a collected handle.** (a) Left as it is.
+  (b) Made exact with this step: a handle perl freed is not named in
+  the message, one a cycle holds is. **(a)**, for the size of the
+  step; (b) is small once this is built and is offered as what
+  follows.
+- **Q5. The loud mend instead** (D406's other one: every write handle
+  a collection closed is remembered and faulted). **No**: it faults
+  the program that writes a file in a sub and reads it after, which
+  perl runs right, and the exact one cost fifty lines.
+- **Q6. Is the evidence enough to build on**, or should the generator
+  with objects and the rest be written and run on the prototype
+  first? **Build**: the generator is the step's model either way, and
+  a difference it finds is a trap and a test before the step lands.
+
+**The review** of this proposal, by a reader who did not write it, is
+in `briefs/step21d/review/` (the rule for a step that changes what a
+collection does), and what it found is folded in below.
+
 
 ### 22. Numbers and time
 
