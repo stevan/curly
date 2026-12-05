@@ -1,6 +1,8 @@
-// A sketch of step 26's operators on two values the checker proved Int
-// (or Bool, whose payload is the Int 1 or 0, D47). always_inline: the
-// program's C is compiled at -O0, where gcc and clang inline nothing else.
+// The alternative step 22e replaced: step 26's first text had the
+// generator call these on two values the checker proved Int (or Bool,
+// whose payload is the Int 1 or 0, D47). measure.py's part 2 times them
+// against rtfast.h, which needs no proof. always_inline: the program's C
+// is compiled at -O0, where gcc and clang inline nothing else.
 // RT26_GUARD 0: trusted; 1: the tags looked at under CURLY_TYPE_CHECK_ALL
 // alone; 2: the tags looked at always.
 #include "rt.h"

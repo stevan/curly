@@ -42,12 +42,13 @@ and its scaling, two networks; `make grey-bench`); D330, a dereference
 without braces and `$_` where perl reads it unwritten. **Not built**:
 the core modules (`List::Util` and the rest, D347), 18b (foreign functions, D329,
 after 18) and 18c (Curly modules used from Perl, D343), 20d (`qr`, `\Q$x\E` and named captures, D351),
-21c (file tests, `unlink`, `rename`, directories), 22d, 23 (the
+21c (file tests, `unlink`, `rename`, directories), 22d, 22e (the
+numeric operators' Int branch in place), 23 (the
 prelude), a sub's own type (D389), and
 26 onward (types put to work, the metaobject protocol, concurrency,
 tooling).
 
-**Next**: not chosen. The regexes are built but for `qr`, which is outlined; foreign functions were recommended to follow them. (Step 26's first part, the operators on proven Ints, is proposed and waiting for Stevan.)
+**Next**: not chosen. The regexes are built but for `qr`, which is outlined; foreign functions were recommended to follow them. (Two proposals are waiting for Stevan: step 22e, the numeric operators' Int branch in place, and step 26's first part, the proven tests not made.)
 
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).
@@ -256,7 +257,8 @@ in `pmmc-labs/esoteric-language-workbench`.
 | `docs/briefs/step25b-ii-tests.py`, `step25b-ii-mutations.py`, `step25b-ii/` | Step 25b-ii: `ArrayRef[T]` and `HashRef[T]` (D377, D382). Nothing of the runtime's but `type.c`'s test of a reference's container's stamp; the type pass's part is `refof` and `expect` in `types.ts`. The three tables its golden tests are written from, t/9500 on; its breakages; `step25b-ii/build-review/`, the review of the build |
 | `docs/briefs/step25c-tests.py`, `step25c-mutations.py`, `step25c-review/`, `step25c/` | Step 25c: method calls, overrides, a requirement's return (D383 to D390). All of it in `types.ts` (`sigOf`, `keeps`, `held`, `called`) but `returns` on a requirement, the parser's and `compose.ts`'s. The tables its golden tests are written from, t/9600 on, D385's own among them (t/9710 on); its breakages; `step25c-review/`, the review of the proposal, and `step25c/build-review/`, of the build |
 | `docs/briefs/step25d-tests.py`, `step25d-mutations.py`, `step25d-review/`, `step25d/` | Step 25d: narrowing (D391 to D398). All of it in `types.ts` (`factsOf`, `walkBody`, `region`, `writesIn`, `foreign`) but the typed loop over input's one test in the generator. The tables its golden tests are written from, t/9800 on, D397's own among them (t/9900 on); its breakages; `step25d-review/`, the review of the proposal, and `step25d/build-review/`, of the build |
-| `docs/briefs/step26/` | Step 26's proposal's evidence: `measure.py`, the C of a typed `arith` and `calls` patched as the proposal would have it written, timed against the untyped programs and perl, and its guard made to fail; `rt26.h`, the helpers; `step25-cost.py`, the benchmarks before step 25 and after |
+| `docs/briefs/step22e/` | Step 22e's proposal's evidence: `rtfast.h`, the operators' Int branch in place; `equiv.c`, each held to the runtime's operator over every pair of 29 edge values, and made to fail; `measure.py`, every benchmark with and without it, and against `rt26.h`, the helpers on a type's proof that step 26's first text proposed |
+| `docs/briefs/step26/` | Step 26's proposal's evidence: `ports.py`, the `grey-*` benchmarks made again with the type review's annotated classes, timed untyped, typed and with the proven tests behind the knob, and (`--count`) what a typed program's tests and operations are; `step25-cost.py`, the benchmarks before step 25 and after; `arith.pl` and `calls.pl`, two benchmarks typed |
 | `exp/`, `tools/decisions/` | The workbench's: its experiments (`MODELS.md` cites them) and the decision-log browser |
 | `docs/briefs/fuzz/` | The differential fuzzer: `modgen.py` and `modrun.py`, programs of several files (step 18a), `gen.py`, `run.py`, `front.ts`, `reduce.py`, `breakages.py`, `refusals.py` (D246's and D247's refusal tests), and `README.md`, how to run it, what it found and its totals |
 | `tools/repr-referee/` | The referee of representations (D338): `translate.pl` writes a program's `:repr` classes as blessed packages for perl to run; `check.sh` its own tests |

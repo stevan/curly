@@ -73,13 +73,14 @@ browser's Steps view.
 | 22b | Bit operators | built |
 | 22c | `rand`, `srand`, `time` and the virtual clock | built |
 | 22d | `localtime`, `gmtime`, `sleep`, `times`, `use integer` | outlined |
+| 22e | Numbers: the operators' Int branch in place | proposed |
 | 23 | The prelude, in the language | outlined |
 | 24 | Examples: those that don't wait built, the actors wait for 29 | begun |
 | 25a | Gradual types: scalars, parameters, returns and fields, checked and erased (D365 to D373) | built |
 | 25b | Gradual types: what is in a container (D374 to D382): 25b-i, named containers, and 25b-ii, references | built |
 | 25c | Gradual types: method calls, overrides, a requirement's return (D383 to D390) | built |
 | 25d | Gradual types: narrowing by flow (D391 to D398) | built |
-| 26 | Gradual types: put to work, the operators on proven Ints | proposed |
+| 26 | Gradual types: put to work, the proven tests not made | proposed |
 | 27 | Roles, what step 17 doesn't take | outlined |
 | 28 | The metaobject protocol | outlined |
 | 29 | Concurrency | outlined |
@@ -1740,6 +1741,152 @@ would move the virtual clock), `times`, `use integer` (signed bit
 operators, another meaning for every arithmetic operator), `ceil` and
 `floor` from `builtin` (they wait with `trim` and `indexed`).
 
+#### 22e: the numeric operators' Int branch in place (proposed 2026-12-05)
+
+*Nothing here gives a Perl program a new meaning, and nothing here reads
+a type. Each operator below has a branch for two operands that are Ints
+or Bools. The generated C would take that branch in place and call the
+runtime's operator for every other pair, so the answer is the runtime's
+own for every pair. Three questions, each with options and a
+recommendation. **Not yet reviewed adversarially**: small as it is,
+every arithmetic operation of every program goes through it, so a
+review of the enumeration that holds it is asked for before the build.
+The Size line was not held to the workbench's `MODELS.md`, which this
+session cannot read. Size, by my reading: small. A dozen inline
+functions in `rt.h`, the generator writing their names, and the runtime's
+own test of them.*
+
+*Where it came from: step 26's first text, which did this on the
+checker's proof (step 26, "What the first text was"). Its helpers tested
+the tags always, so as not to trust the proof; and a helper that tests
+the tags needs no proof.*
+
+**What it is for.** In a program's C, every `+`, `<` or `if` is a call
+into the runtime. The runtime's operator asks what each operand is
+(`numeric`: an Int, a Num, a string of one of D40's shapes, a Bool),
+then D35's question, then D40's and D45's, and only then adds. For two
+Ints all of that ends in one branch. Measured (`briefs/step22e/measure.py`),
+each of `bench/`'s 23 programs as the compiler writes it, and the same C
+with the operators' Int branch in place, both at `-O0` against one
+runtime. By turns at the largest size, the least of 5 runs, and each
+pair's output held to each other:
+
+| | gcc | clang |
+|---|---|---|
+| geometric mean over the 23 | 0.82x | 0.90x |
+| `arith` | 0.37x | 0.52x |
+| `calls` | 0.42x | 0.68x |
+| `life` | 0.64x | 0.78x |
+| `bf` | 0.70x | 0.74x |
+| `objects` | 0.71x | 0.91x |
+| `trees` | 0.75x | 0.88x |
+| `grey-mlp` | 0.76x | 0.84x |
+| the slowest after | `append` 1.06x, `regex` 1.05x | `grey-flow` 1.07x, `nbody` 1.05x |
+| the C compiler's time over a program's file | 1.04x to 1.66x | 0.90x to 1.67x |
+
+The slowest under gcc are within this machine's noise. Under clang
+`grey-flow` was 1.04x in another run, and may be a real cost of a larger
+function for programs with little arithmetic. The compiler's time is the
+C compiler's alone: 0.02s to 0.03s for a small program, and for
+`grey-mlp`'s 0.69s to 1.03s under gcc. The rest of the driver's time
+does not move (`make bench` reports 0.2s in all for a small program and
+1.1s to 1.3s for a port).
+
+**The facts it turns on.**
+
+1. **For two Ints or Bools, each operator is one branch**, read from
+   `rt.c`. `numeric` gives each operand `is_int` and `plain`, and
+   neither `soft` nor `split`, so `two_answers` (D45) and `soft_pair`
+   (D40) cannot fault and the doubles are never reached. What is left:
+   - `+` and `-` give the exact answer or `integer overflow`;
+   - `*` gives the exact answer or `integer overflow`;
+   - `%` faults `modulus by zero`, gives 0 by -1, and otherwise C's
+     remainder moved to the right operand's sign;
+   - `++` on an Int adds 1, or `integer overflow`;
+   - a comparison compares the integers, a Bool as its 1 or 0 (D47);
+   - an `if`'s truth is the payload's being other than 0.
+   A fault's words are the runtime's.
+2. **The test is of the tags, as the program runs**, so a value's
+   history (D23) and its type, if it has one, play no part. The rule
+   that every runtime operator checks its operands' tags and faults by
+   name still holds: the branch is taken only when both tags say Int or
+   Bool, and the runtime's operator does the rest.
+3. **The program's C is compiled at `-O0`**, where gcc and clang inline
+   a function marked `always_inline` and nothing else. So each
+   operation stays one call in the C, as D31 has it, and becomes no call
+   in the binary.
+4. **The branch makes nothing**: no string, no block. The collector and
+   its knobs (D63) see no difference.
+5. **It is held by enumeration** (`briefs/step22e/equiv.c`). Each fast
+   operator is run against the runtime's own over 29 values: 22 Ints at
+   the edges (among them 0, ±1, ±7, 2^31, the square root of 2^63 either side,
+   2^53 and 2^53 + 1, 2^62, the ends and one in), both Bools, four Nums
+   and undef. That is every pair, each case in a child of its own, what
+   it printed or its fault's words and its exit compared: 9,309 cases,
+   none different, under gcc and under clang. Made to fail on purpose:
+   with the sign rule of `%` taken out 166 cases differ, and with the
+   overflow test of `*` taken out 197.
+
+**Q1. Which operators.**
+
+- (a) **As measured**: `+`, `-`, `*`, `%`, `+=` (the runtime's
+  `rt_add_to`, which reads an undef as 0, and falls back on one), `++`,
+  the six numeric comparisons, and an `if`'s, a `while`'s or a `?:`'s
+  test of a value (`rt_is_true`). Also `--` and `-=`, which are the
+  same shape and were not measured.
+- (b) As (a), and unary minus and `<=>`: as simple, and rarer.
+- (c) As (a), and the Num branch. Two Nums are not one branch: a whole
+  Num below 2^53 is integral and is added as an integer (D35). The
+  helper would be most of the runtime's operator, a second copy of
+  D35's rules to keep in step.
+
+**Recommended: (a)**, with (b)'s two if the enumeration takes them as
+easily. (c) is not one branch, and is not this.
+
+**Q2. Where the branch is written.**
+
+- (a) **New names in `rt.h`**, each an `always_inline` function: the
+  branch, and a call of the runtime's operator, which keeps its name and
+  its code. The generator writes the new names: for the operators,
+  `++`, `--` and `OP=`, by `names.ts`'s rows, which name the runtime's
+  functions; for a test's truth, in the generator itself, which writes
+  `rt_is_true` and `rt_is_false` in about ten places. The runtime's own
+  calls of its operators are as they are.
+- (b) The runtime's operators renamed, and their old names the inline
+  functions. The generator does not change, and the runtime's own calls
+  get the branch too.
+
+**Recommended: (a).** The enumeration holds each new name to the old one
+it falls back on, which (b) would rename out from under it. And what the
+runtime calls internally is not measured here.
+
+**Q3. The C compiler's time.**
+
+- (a) **Accept it**: a quarter to two thirds more of the C compiler's
+  time for a program of much arithmetic, a few hundredths of a second
+  for a small one, under a second for the ports.
+- (b) The branch in place only inside a loop. The generator would have
+  to know where it is, for less.
+
+**Recommended: (a).** The statement count, which is what a C compiler is
+slow over (D31's 36 seconds at `-O1`), does not change.
+
+**How the build would be held.**
+
+- `equiv.c` becomes one of the runtime's own tests (`runtime/tests/`),
+  under gcc and clang, with its two breakages as tests that must fail.
+- The golden suite under gcc and clang, and `make sanitize`. The
+  overflow tests are the compiler's builtins, and `%` answers -1 before
+  C's `%` sees it.
+- `make bench` before and after: the gain held, and any program slower
+  by more than its noise looked at.
+- Breakages (`briefs/step22e-mutations.py`), each made to go red: the
+  sign rule of `%`; the overflow test of `+`, `-` and `*`; a Bool read as
+  other than its 1 or 0; the fall-back calling another operator.
+- The census, `DIFFERENCES.md`, `SURFACE.md` and `LANGUAGE.md` do not
+  move. `docs/guts/` quotes the runtime's C and draws its execution;
+  what it says of an operator's call is checked by `make guts`.
+
 ### 23. The prelude, in the language
 
 Referee: perl. Size: medium.
@@ -2899,303 +3046,204 @@ without naming it); Q6, a closure in the loop's body never seeing the
 undef that ends it; a narrowing made before a loop that writes ending
 at the loop; `isa`.
 
-#### 26: types put to work, the proposal (2026-12-05)
+#### 26: types put to work, the proposal (2026-12-05, rewritten the same day)
 
 *Nothing here gives a Perl program a new meaning: every program prints
-what it printed, and faults where it faulted, with the same words. What
-changes is the C the generator writes for an operator whose operands the
-checker has proved `Int`, and for a test the checker has proved. Six
-questions, each with options and a recommendation. **Not yet reviewed
-adversarially**; the review comes before the build. The Size line was not
-held to the workbench's `MODELS.md`, which this session cannot read (the
-repository is out of its reach). Size, by my reading: medium. The type
-pass hands the generator two more sets; the generator gets a branch for
-each operator and for a test's condition; `rt.h` gets a dozen inline
-helpers. Its risk is not its size but that a type becomes a claim the
-generator acts on, which until now nothing has: see Q2.*
+what it printed and faults where it faulted, with the same words. What
+changes is that a test the checker has proved costs nothing as a program
+runs, unless `CURLY_TYPE_CHECK_ALL` asks for it. Three questions, each
+with options and a recommendation. **Not yet reviewed adversarially.**
+The Size line was not held to the workbench's `MODELS.md`, which this
+session cannot read. Size, by my reading: small. The generator writes
+each proven test behind the knob; the type pass says which `returns`
+tests are proven; nothing in the runtime changes.*
 
-*This proposal is the first part of the outline above, the checks removed
-where a value's type is known, and only for `Int`. Q6 says what becomes of
-the rest of it.*
+*This is the first part of the outline above, and the smallest. A first
+text, written the same morning, also had the generator do `+ - * %` and
+the comparisons in place on two operands the checker had proved `Int`.
+Measured on real code it was not a matter of types: the same operators
+done in place on whatever the tags say, with no proof, gain as much and
+help every program. That is now step 22e. "What the first text was" at
+the end has the account.*
 
-**What it is for.** Step 25 costs a program with no annotation nothing
-measurable in time, and makes typed code slower. Measured on the cloud
-machine (4 cores, gcc), 2026-12-04 and -05:
+**What it is for.** Types cost time and give none back.
 
-- **A program with no annotation**, the tree before step 25 (`a81667e0`)
-  against it as it is, each of `bench/`'s 23 programs at its largest size
-  (`briefs/step26/step25-cost.py`): a geometric mean of -0.6%, and a rerun
-  of the seven furthest from zero +0.7%, each program within -10% and +6%,
-  which is this machine's noise (some got faster). Memory did move:
-  `rt_array` went from 80 bytes to 96 (`holds`, `holds_how`, `holds_of`,
-  D374), and the peak of `array` rose 11% and of `trees` 9%, programs
-  made of small containers; the others are within a few percent.
-- **A typed program**, against the same program without its annotations,
-  both compiled as the tree is: `arith` +4% to +15% over several runs,
-  `calls` +17% to +21%, `objects` +18% to +23%, `array` nothing.
+- **A program with no annotation pays nothing measurable in time for
+  step 25**, and some memory. The tree before step 25 (`a81667e0`)
+  against it as it is, each of `bench/`'s 23 programs at its largest
+  size (`briefs/step26/step25-cost.py`): a geometric mean of -0.6%,
+  each program between -10% and +6%, which is this machine's noise.
+  `rt_array` went from 80 bytes to 96 (`holds`, `holds_how`,
+  `holds_of`, D374), and the peak memory of `array` rose 11% and of
+  `trees` 9%.
+- **Real typed code is slower than the same code untyped, by 0% to
+  18%.** The type review (`briefs/step26-evidence/`, on its branch
+  until it lands) annotated grey-static's ports. `grey-executor`'s
+  classes are `grey-flow`'s line for line, and `grey-vector`'s are
+  `grey-matrix`'s, so `bench/`'s six `grey-*` benchmarks can be made
+  again with the annotated classes and the same scenarios
+  (`briefs/step26/ports.py`). Each prints what the untyped one prints,
+  and what perl prints of its erasure. At the largest size, the least
+  of 9 runs, gcc:
 
-Where the time goes, from the C (`briefs/step26/measure.py`):
+| | flow | flow-depth | flow-fanin | mlp | stream | xor |
+|---|---|---|---|---|---|---|
+| typed, as the tree is | 1.06x | 1.11x | 1.07x | 1.08x | 0.97x | 1.18x |
+| typed, proven tests behind the knob (Q1) | 1.07x | 1.08x | 1.02x | 1.05x | 0.98x | 1.16x |
 
-1. **A proven test is still a call.** A test the checker proved is
-   generated as `rt_type_test(..., 1)`, which returns at once unless
-   `CURLY_TYPE_CHECK_ALL` is set; the program's C is compiled at `-O0`
-   and the runtime is another object, so nothing inlines it. That is all
-   of `arith`'s cost.
-2. **A `returns` test has no `proven` at all.** `rt_type_returned` runs at
-   every return, also of `fib`, whose every way out is an `Int` the
-   checker already knows.
-3. **A parameter is tested as the sub is entered** (T952): unproven,
-   since the sub cannot know who called it. Most of what remains of
-   `calls`, and not changed here.
-4. **And none of it is what the typed program spends its time on.** Each
-   `rt_add`, `rt_mul`, `rt_mod`, `rt_num_gt` asks what its operands are
-   (`numeric`: an Int, a Num, a string of one of D40's shapes, a Bool),
-   then D35's question, then D40's and D45's, and only then adds. In
-   `arith` that is about 125 ns an iteration of six such calls. A type
-   says the answer to the first three questions before the program runs.
+- **What a typed program spends it on**, counted by a copy of the
+  runtime with counters (`ports.py --count`), at the middle size. In
+  `grey-flow`, 1,625,381 proven tests, each a call that returns at
+  once; 973,359 tests that test (581,630 of a parameter as its sub is
+  entered, 391,691 of a typed `my` given an `Any`, 38 of a field); and
+  155,774 `returns` tests; against 576,000 numeric operations in all.
+  In `grey-xor`, 1,327,996, 1,155,013 (636,325 of a parameter) and
+  977,425. In `grey-stream`, 160,041 proven, 35 that test, and 544,032
+  `returns`.
+
+So most of what types cost is tests, and between a quarter and three
+fifths of those are proven and still made (23% in `grey-stream`, 38% in
+`grey-xor`, 59% in `grey-flow`). This step takes those away, and the
+`returns` tests that a type pass can prove. The parameter's test is most
+of what is left (Q3).
 
 **The facts it turns on.**
 
-1. **An `Int` is the runtime's Int** (D367: a type is the value's tag),
-   and a Bool's payload is the Int 1 or 0 (D47; `rt_bool`). The checker's
-   `arith` row already takes the two together: `+ - *` of two operands
-   that are each an `Int` or a `Bool` is an `Int`.
-2. **For two such operands the runtime's answer is one branch of its
-   operator**, read from `rt.c`: `numeric` gives each `is_int` and `plain`
-   and neither `soft` nor `split`, so `two_answers` (D45) and `soft_pair`
-   (D40) cannot fault and the doubles are never reached. What is left:
-   `+` and `-` the exact answer or `integer overflow` (`checked`); `*` the
-   exact answer or `integer overflow` (both `is_int`); `%` `modulus by
-   zero`, 0 by -1, else C's remainder moved to the right operand's sign;
-   unary minus `integer overflow` at -2^63; a comparison of the integers
-   (`compare_numbers`, both `integral`). An inline helper is that branch
-   written out, with the same words for each fault, and nothing else.
-3. **Every claim the checker makes is already held by the tests**: each
-   typed place it proved is tested under `CURLY_TYPE_CHECK_ALL`, which
-   `t/knobs.sh` sets for every golden test, and its failing is
-   `internal:` (D368). An operand the checker calls `Int` is a literal;
-   a builtin's result, each row read from the runtime and held by
-   running it (D368); a read or a call of something every way into
-   which is such a place: a typed variable (25a), a `returns Int` sub
-   (25a), a typed field (25a), a method's declared return (25c, D385),
-   a narrowed read (25d); or an operator of those.
-4. **A counted loop's variable is an `Int` that nothing writes.** The
-   generator counts `for my $i (A .. B)`, one item that is a range, in a
-   C integer and binds `rt_int(at_N)`; and a loop's variable is read-only
-   (`$i is its loop's variable, and read-only`, a refusal). The checker
-   reads it today as an `Any`.
-5. **The program's C is compiled at `-O0`** (the driver; gcc at `-O1`
-   took 36 seconds over ten thousand statements, the workbench's
-   finding). At `-O0` gcc and clang inline a function
-   marked `always_inline` and nothing else. So a helper is one call in
-   the C, one statement per operation as D31 has it, and no call in the
-   binary. (`objdump` of the measurement's binary: no call to a helper.)
-6. **No flow form** (D6): the type pass reads the tree as step 25 does,
-   and hands the generator sets of nodes, as it hands it `after` and
-   `calls` now.
+1. **A proven test is a call that does nothing**, unless the knob is
+   set: `rt_type_test(..., 1)` returns at once without
+   `CURLY_TYPE_CHECK_ALL` (`runtime/type.c`). The program's C is
+   compiled at `-O0` and the runtime is another object, so the call is
+   made. The review counted 694 such call sites in its five ports.
+2. **A `returns` test is never proven**: `rt_type_returned` has no flag.
+   It tests one value, and the value's type. The type pass already reads
+   every way out of a `returns` sub (D368, T951): each `return`'s
+   expression, and a last statement that is an expression. It refuses
+   one not under the returned type, and leaves an `Any` to the runtime.
+3. **The knob is what makes a claim of the checker's safe to keep**:
+   `t/knobs.sh` sets it for every golden test, and a proven test that
+   fails under it is `internal:` (D368). That stays as it is.
+4. **Nothing here acts on a claim.** A proven test that is not made
+   changes nothing a program does when the claim is true. When the
+   claim is false, the program does what it did before step 25: each
+   operator still tests its operands' tags and faults by name. The worst
+   a false claim does is a fault later and elsewhere, never a wrong
+   answer.
 
-**What it gains, measured.** `briefs/step26/measure.py` takes the C the
-compiler writes today for `briefs/step26/arith.pl` and `calls.pl`
-(`bench/`'s two with their variables, parameters and returns typed; perl,
-given the erasure, prints the same), patches it as this proposal would
-have the generator write it, and times it by turns against the untyped
-program and perl, at the largest size. Each patch must match the
-generated C exactly once, and every variant's output is held to perl's.
-`rt26.h` there is the helpers as the build would write them. CPU seconds,
-the least of 11 runs (gcc) and of 9 (clang), times the untyped program's:
+**Q1. The tests the checker proved.**
 
-| | `arith`, gcc | `arith`, clang | `calls`, gcc | `calls`, clang |
-|---|---|---|---|---|
-| untyped, as the tree is | 1.063s | 0.655s | 0.215s | 0.133s |
-| typed, as the tree is | 1.04x | 0.97x | 1.19x | 1.31x |
-| proven tests under the knob alone (Q3) | 0.94x | 0.94x | 1.09x | 1.11x |
-| and the operators inline, trusted | 0.26x | 0.52x | 0.45x | 0.82x |
-| and the tags tested under the knob alone | 0.33x | 0.52x | 0.45x | 0.83x |
-| and the tags tested always (Q2's (a)) | 0.30x | 0.58x | 0.45x | 0.92x |
-| the same, `$i` an `Any` (Q5's (b)) | 0.40x | 0.61x | | |
-| perl | 0.65x | 1.03x | 1.66x | 2.80x |
+- (a) **Each is written behind `if (__builtin_expect(cx->type_all,
+  0))`**, so that without the knob no call is made and with it every one
+  is. The runtime keeps its `proven` argument, for the `internal:`
+  words. A `for my Int $i (A .. B)` that the generator counts binds
+  `rt_int` of its counter, and the variable cannot be written (`$i is
+  its loop's variable, and read-only`), so its binding's test is
+  proven too.
+- (b) Not written at all. The knob then tests nothing the checker
+  proved, and its check of the checker goes.
 
-So, at the recommendations, typed `arith` would take 0.46x perl's time
-under gcc where it takes 1.60x now, and 0.56x under clang where it takes
-0.95x; typed `calls` 0.27x and 0.33x of perl's, where it takes 0.72x and
-0.47x. What the table says beside that:
+**Recommended: (a).** It is `types.ts`'s own promise ("Step 26 takes
+the proven ones away") without losing what makes the claims safe.
 
-- **The two compilers differ by more than the step does.** clang's
-  runtime makes the untyped programs 1.6x faster than gcc's (both at
-  `-O1`), so there is less left to take; and the inlined loop gains
-  less under clang besides, for a reason not found (both compilers
-  divide with `idiv` there; it is not that). Under
-  clang the gain is about 1.7x on `arith` and 1.1x on `calls`, not 3x
-  and 2x.
-- **`calls` is mostly calls**: a frame, an argument array, a parameter's
-  test, all of which stay. This step speeds the arithmetic between them.
-- **The helpers cost about twice what code written out by hand does**
-  at `-O0`: the same loop written into the function, the modulus by a
-  constant specialised, ran at 0.15x under gcc. That is the price of one
-  statement per operation (D31) and is not proposed away.
-- **A program with no annotation is touched only where both operands
-  are proven `Int` with no annotation behind them** (Q4): `$i % 2` in a
-  counted loop, `1 + 2`, `length($s) + 1`. Not measured; `make bench`
-  says, and the build reports it. Testing a comparison's truth inline
-  in such a program, which the type pass could also prove (every
-  comparison gives a Bool), measured -2.9% on `arith`, within the noise,
-  and is not proposed.
-- **The guard was made to fail on purpose**: `$x` started as the Num 1.5,
-  which the checker would have proved an `Int`. Tested always, the
-  program stops with `internal: type: the compiler proved an Int`
-  (exit 2). Trusted, the helper read the double's bits as an integer;
-  here that overflowed and faulted, and with other bits it prints a
-  wrong number in silence.
+**Q2. A `returns` test.**
 
-**Q1. What the generator does in place.**
+- (a) **Proven when the sub cannot reach its end** (its last statement
+  is a `return` or an expression) **and every way out is an expression
+  whose type is under the returned one**, and then written as Q1's
+  are. `rt_type_returned` gains `proven`, for `internal:`. A way out of
+  type `Any`, or a sub that can reach its end, is tested as now.
+- (b) As now: every `returns` test made.
 
-- (a) **The operators of facts 2, on two operands the checker proved
-  `Int` or `Bool`**: `+`, `-`, `*`, `%`, unary minus, `<`, `<=`, `>`,
-  `>=`, `==`, `!=` and `<=>`; and `++`, `--` and each `OP=` of those on a
-  variable declared `Int`, which D368 already checks as `$v = $v OP e`.
-  A comparison that is the whole condition of an `if`, `unless`,
-  `elsif`, `while`, `until`, a statement's modifier or a `?:` is a C
-  truth the condition tests as it is; anywhere else it is `rt_bool` of
-  one. Everything else, `/` and `**` among them (their results are
-  `Num`s, D35), goes to the runtime as now.
-- (b) As (a), and `Num` too. Two `Num`s are not one branch: a whole
-  `Num` below 2^53 is integral and is added as an integer (D35), so the
-  helper would be the runtime's operator less its string case, a second
-  copy of D35's rules to keep in step, for less. `grey-mlp`, whose time
-  is in floats (38% of its instructions in `numeric`, `integral`,
-  `whole_of` and `compare_numbers`, the status log of D325), is what (b)
-  would be for; it has no annotation to work on.
-- (c) As (a), and the bit operators (22b): their rules on a negative
-  Int are perl's unsigned ones, not one line each.
+**Recommended: (a).** It is the same rule as a typed place's (D368),
+read off what the type pass already reads. Not measured on its own:
+which tests it proves needs the rule built. The counts above bound it:
+`grey-stream` makes three `returns` tests for every proven test of a
+place.
 
-**Recommended: (a).** It is the operators of fact 2 and no others, so
-each helper is one branch of the runtime's own code, checkable against it
-by enumeration. (b) is a later proposal with its own numbers, if a typed
-float program ever wants it.
+**Q3. The rest of step 26's outline**, and the parts measured since.
 
-**Q2. What a helper does if an operand is not an `Int` after all.** That
-would be the checker's bug: fact 3 says the tests would catch it under the
-knob, but a user's program does not run under the knob.
+- (a) **This step is Q1 and Q2, and the rest is outlined as parts of
+  its own**, each proposed with its own measurement:
+  - **26b, a parameter tested at a call that proves it.** It is the
+    largest share of what types cost real code: 60% of `grey-flow`'s
+    and 55% of `grey-xor`'s tests that test. It needs a second way into
+    a typed sub, for a call whose arguments the checker has proved.
+    That is machinery, and for a method it meets D385's overrides.
+  - **26c, the refusals.** They are few, since `Str` holds numbers and
+    `Maybe` undef: D15's numeric faults cannot be refused from a type.
+    What a type does prove is a class's or a reference's type where a
+    number or a string is wanted, which faults today, and D18's fault
+    needs a sub's own type (D389). The review's F7 is the reason to
+    refuse nothing a perl caller's value could reach.
+  - **26d, an `Int` held in a C integer** (D367's promise). Step 22e
+    takes most of what it was for (written by hand, `arith`'s loop ran
+    at 0.05x of the untyped program, where 22e gives 0.37x). It needs
+    to know that no sub, closure or reference reads the variable while
+    it is held.
+  - **D328 revisited**, its numbers taken again. Step 25 made each block
+    16 bytes larger, and nothing here touches the collector.
+- (b) As (a), with 26c cut: a handful of refusals for a proposal's and
+  a review's cost.
 
-- (a) **Each helper tests both operands' tags, always, and stops with
-  `internal:`** (exit 2) on any but an Int or a Bool. A mistake of the
-  checker's is then never a wrong answer. Cost: none measurable under
-  gcc; about 10% of the inlined program under clang (0.58x against
-  0.52x on `arith`, 0.92x against 0.83x on `calls`).
-- (b) The tags tested under `CURLY_TYPE_CHECK_ALL` alone, as the proven
-  tests are: as fast as trusting, and every golden test still tests
-  every helper; a mistake the tests do not reach is a wrong number in a
-  user's program.
-- (c) Trusted.
-
-**Recommended: (a).** "Never WRONG" is the rule the whole design is held
-to, and (b) and (c) give it up for 10% under one compiler, on code that
-is already 1.7x to 3x faster. It also keeps `CLAUDE.md`'s rule that every
-runtime operator checks its operands' tags: a helper does, and says it is
-the compiler's fault rather than naming the operands, since it is. The
-words: `internal: type: the compiler proved an Int, and an operand of OP
-is a NAME`.
-
-**Q3. The tests the checker proved.**
-
-- (a) **Each is generated behind `if (__builtin_expect(cx->type_all,
-  0))`**, so that a program not under the knob makes no call, and the
-  knob still tests every one. And a `returns` test is proven when the
-  sub's last statement is a `return` or an expression, and every
-  `return`'s expression and that last one has a type under the returned
-  one (the type pass reads each of them already, D368, T951); proven, it
-  is generated the same way. The runtime does not change.
-- (b) Proven tests not generated at all: the knob then tests nothing
-  the checker proved, and its check of the checker goes.
-
-**Recommended: (a).** It is `types.ts`'s own promise ("Step 26 takes the
-proven ones away") without losing what makes the claims safe to act on.
-Measured alone it takes `arith` from 1.04x of the untyped time to 0.94x,
-and `calls` from 1.19x to 1.09x: on its own, a typed program no longer
-pays for its proofs.
-
-**Q4. Programs with no annotation.** Fact 3's sources of an `Int` include
-some no annotation is behind: a literal, `length`'s row, a counted loop's
-variable (Q5), an operator of those.
-
-- (a) **One rule: wherever both operands are proven, annotated or not.**
-  A program with no annotation gets other C where it has, say, `$i % 2`
-  in a counted loop, and prints what it printed. The build's review then
-  holds output over the tree, not the C (25d's review could hold all
-  4,139 programs to "the same C or the same refusal"; this one cannot).
-- (b) Only in a program with an annotation in it. Every unannotated
-  program's C stays as it is; but a rule that turns on something
-  elsewhere in the file, and a program that speeds up when an
-  unrelated `my Int` is added.
-
-**Recommended: (a)**, with Q2's (a): one rule, and a mistake in it is an
-`internal:` stop, not a wrong answer, wherever it falls.
-
-**Q5. A counted loop's variable.**
-
-- (a) **The checker reads it as an `Int`**, by the same test the
-  generator uses to count (one item, a range, `isRange`), shared between
-  them so that the two cannot disagree; any other `foreach`'s variable
-  stays as it is. Fact 4 is why it holds.
-- (b) Only `for my Int $i (...)`, as now: each binding tested, and the
-  annotation needed.
-
-**Recommended: (a).** It is the most common source of an `Int` in a
-program, it costs nothing to make true (it is true now), and without it
-typed `arith`'s own loop keeps a runtime add (0.40x against 0.30x under
-gcc). Under (a) a `for my Int $i (1 .. $n)` binding is a proven test.
-
-**Q6. The rest of step 26's outline.** The outline also has D18's fault
-and several of D15's made refusals; D367 promised that an `Int` can be
-kept in an `int64_t`; a parameter's test could be made at a call that
-proves it; and D328 is to be revisited once types are in.
-
-- (a) **This step is 26 as proposed here, and the rest is outlined as
-  its own parts**, each proposed with its own measurement: 26b, the
-  refusals (and they are few: `Str` holds numbers and `Maybe` undef, so
-  D15's numeric faults cannot be refused from a type; what a type does
-  prove is a class's or a reference's type where a number or a string
-  is wanted, which faults today; D18's fault needs a sub's own type,
-  D389); 26c, an `Int` held in a C integer, which needs to know that no
-  sub, closure or reference reads the variable while it is (hand-written,
-  `arith`'s loop ran at 0.05x of the untyped program, 0.07x of perl's);
-  26d, a second way into a typed sub for a call whose arguments are
-  proven. D328 is revisited after this step, its numbers taken again:
-  this step does not touch the collector, and step 25 made each block
-  16 bytes larger.
-- (b) As (a), and the refusals cut: a handful of refusals for a
-  proposal's and a review's cost.
-
-**Recommended: (a)**, with 26b to be weighed when it is proposed, and
-cut then if it is as small as it looks.
+**Recommended: (a)**, 26b first. Weigh 26c when it is proposed, and cut
+it then if it is as small as it looks. **The type review's own
+candidates** (its Part G: the messages, `--erase`'s lost output, a union,
+"returns nothing", a function type) are proposals of their own. None of
+them blocks this one: nothing here depends on what a type means beyond
+its tag (D367), and a union or a `Void` would leave Q1's and Q2's
+proofs as they are.
 
 **How the build would be held.**
 
-- Golden tests from a table (`briefs/step26-tests.py`): each operator of
-  Q1 over operands from each source of fact 3 and Q5, at each edge (the
-  Int's ends, an overflow either way, `%` by 0, by -1, of -2^63 by -1,
-  each sign of each operand, comparisons at the ends, a Bool beside an
-  Int), in each place (a value, a condition, an `OP=`). An edge perl
-  answers with a float is a `fault` test, worked out by hand; the rest
-  are `same` tests perl referees through the erasure. They are numbered
-  from t/10000, the first five-digit names: the build checks that the
-  harness and `t/checks.py` take them in order.
-- The runtime's own test: each helper against the runtime's operator
-  over the edge values of both tags, its answer or its fault's words
-  (each case in a child, a fault exiting).
-- Breakages (`briefs/step26-mutations.py`), each made to go red: a
-  helper's overflow check removed; `%`'s sign moved; the guard removed
-  with the checker made to call a `Num` an `Int`; the counted loop's
-  test widened to any `foreach`; a proven test generated without its
-  `if`.
-- `make sanitize`, and the suite under gcc and clang.
-- The two typed programs of the measurement join `bench/` as
-  `typed-arith` and `typed-calls`, with `tools/bench.py` giving perl the
-  erasure of a file with an annotation, so that `make bench` holds what
-  the step gained.
-- The census, `DIFFERENCES.md` and `SURFACE.md` do not move: nothing a
-  Perl programmer can see changes. `LANGUAGE.md` gains a sentence where
-  it says what a type costs.
+- **The type review's harness, rerun after the build**: its five ports'
+  `CURLY_TYPE_CHECK_ALL` clean; its 37 mutants no worse (none that was
+  refused or faulted runs to the end); its `proven-tests.txt` taken
+  again, with the proven column now written behind the knob and fewer
+  `returns` tests made.
+- **Golden tests from a table** (`briefs/step26-tests.py`): each way out
+  of a `returns` sub (a `return`, a last expression, an end that can be
+  reached, a way out of type `Any`, a narrowed read), proven or not, run
+  under the knob and without, the expected output from perl through
+  the erasure. Each proven test is held where it stands by the knob.
+  Numbered from t/10000, the first five-digit names; the build checks
+  that the harness and `t/checks.py` take them in order.
+- **Breakages** (`briefs/step26-mutations.py`), each made to go red: a
+  proven test written with no `if` and no call (the knob no longer sees
+  it); Q2's rule proving a sub with a way out of type `Any` (the knob
+  must stop it with `internal:`); a counted loop's binding proven in a
+  loop the generator does not count.
+- **`bench/` gains the typed `grey-*` benchmarks** once the review's
+  directory is on main. `tools/grey-bench.py` would take an annotated
+  example's classes, and `tools/bench.py` would give perl the erasure of
+  a file with an annotation. **`curlyc --erase` is fixed first** (the
+  review's Part F: into a pipe it can lose what is past 64 KiB), since
+  the erased `grey-*` files are 30 to 46 KiB already.
+- The census, `DIFFERENCES.md`, `SURFACE.md` and `LANGUAGE.md` do not
+  move: nothing a program does changes.
+
+**What the first text was.** It had five questions more:
+1. `+ - * %`, unary minus, the comparisons, `++`, `--` and `OP=` done in
+   place on two operands the checker had proved `Int`;
+2. the tags tested always in each such helper;
+3. the rule applied in programs with no annotation;
+4. a counted loop's untyped variable an `Int`;
+5. the outline's rest.
+
+Measured on the two benchmarks it had typed by hand, it was 3x
+(`arith`) and 2x (`calls`) under gcc. The type review then asked for the
+payoff to be measured on real code, and two things came of it:
+- the ports' arithmetic is a small share of their time, and their tests
+  a large one;
+- a helper that tests both tags always, which was the first text's
+  recommendation, does the same work as one that falls back to the
+  runtime's operator when a tag is not an Int, and that one needs no
+  proof.
+
+Done that way, with no type at all, untyped `arith` ran at 0.37x and
+untyped `calls` at 0.41x, against 0.31x and 0.45x for the typed programs
+on the proof (`briefs/step22e/measure.py`, part 2). Under clang the
+proof-free version was the faster of the two on both. So that part is
+step 22e. The first text's questions 2 to 4 existed only because the
+generator acted on a claim, and they went with it.
 
 Once types, classes and modules are in, **revisit D328**: an allocator
 of the runtime's own, which `docs/briefs/fanin/` measured and Stevan
