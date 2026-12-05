@@ -533,12 +533,15 @@ the same program under perl. None is on stdout but hash order.
   system's last error number when an `open` left one (D272); after a
   number underflowed, where perl's status is that error's, it is a
   fault (D151).
-- **A file written through a handle that only a cycle holds** (D406,
-  T990; not mended). perl never frees a cycle, so the handle is never
-  closed and what was printed waits in perl's buffer until the program
-  ends; here a collection closes it. A program that then reads the
-  file, or asks its size, sees the bytes where perl sees none. `close`
-  what you write.
+- **A file written through a handle that was never closed, and read
+  back** (D406; T990, T998 to T1000; not mended, step 21d proposed).
+  perl closes a handle when it frees it, and it frees later than one
+  would think: never, for a handle a cycle holds; at the end of the
+  block round the `if`, for `if (open(my $fh, '>', $f)) { ... }`.
+  Until then what was printed waits in perl's buffer. Here a
+  collection closes the handle, so a program that then reads the file,
+  or asks its size, sees the bytes where perl sees none. `close` what
+  you write.
 - **A hash keeps its keys in the order they were first stored**
   (D27). perl's order changes with every run, so any order agrees
   with it; a program that is to print the same under both sorts.

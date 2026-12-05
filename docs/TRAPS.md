@@ -1591,7 +1591,10 @@ a pipe), and T990, which is not mended.
 Run 2026-12-05 under perl 5.42.0; the programs are in
 `briefs/step21d/probes/`, each with `mk`, which opens its name for
 writing, prints `hello` to it and gives the handle back. The last
-column is the proposal's; nothing here is built.
+column is the proposal's; nothing here is built. T997 to T1000 are
+the review's (`briefs/step21d/review/`), run again by the proposer:
+they end the exact mend, and T998 to T1000 are WRONG in the tree as
+it is.
 
 | | Program | perl prints | Step | Way out |
 |---|---|---|---|---|
@@ -1599,6 +1602,10 @@ column is the proposal's; nothing here is built.
 | T994 | Under `ulimit -n 256`: `for my $i (1 .. 400) { my $h = { }; $h->{self} = $h; if (opendir(my $dh, ".")) { $h->{dh} = $dh; $n++; } } say $n;`, and the same with `open(my $fh, "<", "/dev/null")` | `253`, both | 21d | A handle for reading and a directory's are held as one for writing is: perl runs out of them, and a collection that closes them opens 400 |
 | T995 | `w()` as T990, then `open(my $g, ">", "f") or die; print $g "AB"; close($g); die "stop\n";`, and the file read after | `stop`, exit 25, and the file is `hello`: what the first handle held back is written over the second's as perl exits | 21d | The second `open` is of a file perl still has open for writing: D276's fault, once the handle is known to be held |
 | T996 | Without a cycle, in a sub: `my $c = { }; $c->{self} = $c; my $top = { fh => mk("f"), c => $c };`; `my $h = { fh => mk("f") }; $h->{self} = $h; delete $h->{self};`; `my $o = { }; $o->{cb} = sub () { return $o; };` beside `my $fh = mk("f")`; `try { die { fh => mk("f") } } catch ($e) { }` | `size 5`, each | 21d | What points *at* a cycle is freed, a cycle broken is no cycle, a closure holds only what it mentions, and a `die`'s value goes with its `catch`: the mend must fault none of these |
+| T997 | `sub tie_to($leaf) { my $c = { leaf => $leaf }; $c->{self} = $c; return 1; } my $leaf = { fh => mk("f") }; tie_to($leaf); for my $i (1 .. 4) { my $big = "x" x 1000000; } $leaf = undef; my $n = -s "f"; say "size $n";` | `size 0`. The exact mend's prototype: `size 5`; without the loop, the fault | 21d | Found by the review. A dead cycle that an earlier collection swept still holds what it pointed at, to perl: counting among what one collection finds unreached is not perl's count. The exact mend is not exact |
+| T998 | `if (open(my $fh, ">", "f")) { print $fh "hello"; } my $n = -s "f"; say "size $n";` at the file's level; the same inside a sub, the `-s` after the sub returns | `size 0`; `size 5`. The build as it stands: `size 5`, both | 21b, 21c, 21d | Found by the review. **No cycle.** A `my` in an `if`'s test lives until the block round the `if` ends, to perl; the runtime's slot is dead when the `if` is |
+| T999 | `sub ig($x) { return 1; } if (ig(mk("f"))) { my $n = -s "f"; say "size $n"; }` | `size 0`. The build: `size 5` | 21b, 21c, 21d | Found by the review. No cycle. What a test made is perl's until the statement ends, and an `if`'s statement ends after its block |
+| T1000 | `sub w() { try { die mk("f"); } catch ($e) { $e = undef; my $n = -s "f"; say "size $n"; } return 1; } w();` | `size 0`. The build: `size 5` | 21b, 21c, 21d | Found by the review. No cycle. perl holds a `die`'s value for the whole `catch`, whatever becomes of the variable |
 
 ## The checks themselves
 

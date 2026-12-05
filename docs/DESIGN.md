@@ -492,8 +492,11 @@ step, roughly in the order it will matter:
 14. **The extension of a file that carries type annotations**:
     decided, `.pl` (D371). What is still open of the types is a
     sub's own type (D389), and step 26.
-15. **A write handle held only by a cycle** (D406, T990): perl never
-    closes it, a collection does, and a program that reads the file
-    after sees what perl has not written. WRONG as built, in 21b's
-    `open` and 21c's `-s` and `-z`. Two mends are written out in D406,
-    a loud one and an exact one; neither is chosen.
+15. **A file whose handle perl still holds and the runtime has
+    closed** (D406; T990, T993 to T1000): a handle in a cycle, and,
+    with no cycle, a `my` opened in an `if`'s test, a value a test
+    made, a `die`'s value in its `catch`. A program that reads or
+    measures the file after sees what perl has not written. WRONG as
+    built, in 21b's `open` and 21c's `-s` and `-z`. Step 21d is
+    proposed (`PLAN.md`): its review ended the exact mend, and the
+    loud one, a file not read back without `close`, is put to Stevan.
