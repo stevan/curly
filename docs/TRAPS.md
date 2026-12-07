@@ -1622,6 +1622,17 @@ its branch.)
 | T1002 | `no warnings 'recursion'; sub walk($n, $acc) { ... 32 numeric operations ...; return $n >= 20000 ? $acc : walk($n + 1, ($acc + $c) % 1000); } say walk(0, 0);` (`briefs/step22e-review/stack/natural.pl`, bounded) | `24`. Today, under gcc and under clang: `fault: recursion too deep` (D68). With the operators' Int branch in place, under clang: SIGSEGV, exit 139, no message. Today, without it, under clang, a sub of 52 statements that recurses to the limit dies the same way (45 hold) | 22e, and D68 as built | Found by the review. At `-O0` a C frame grows with the operations in the function, and clang's by more: D68's count of 16 bytes a slot and 1 KB a call does not bound it. What `rt_enter` is told must cover the frame the C compiler makes, under both compilers, before anything makes the frame larger |
 | T1003 | `sub split_ab($s) returns Bool { return $s =~ /(a)(b)/ } my @r = split_ab("ab"); say scalar(@r), ": @r";`; `sub has_x($s) returns Bool { return $s =~ /x/ } my @flags = map { has_x($_) } ("x", "y", "x"); say scalar(@flags);` | `2: a b`; `2`. Today: `fault: type: split_ab returns Bool, one value, and gave back 2`; `fault: type: has_x returns Bool, and gave back nothing` | 26 | Found by the review. A `returns` test also holds the count where a list is wanted, and there a match's value is not its type in a scalar (`/g` gives strings). A test proven by the types of its ways out is proven where a scalar or nothing is wanted, and made as now where a list is |
 
+## Found by the review of step 8b
+
+Run 2026-12-07 under perl 5.42.0, gcc 13 and clang 18 on x86-64, each
+program under `ulimit -s 8176`; `briefs/step8b-review/`, with the
+programs. Nothing of step 8b is built.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T1004 | `sub f($n) { my $x = $n;` then 250 lines of `$x = $x % 1000 + K;` then `return $n >= 350 ? $x % 2 : 1 + f($n + 1); } say f(0);`, and the same to 450 | `351`; `451`. Built with gcc: the same, to 2,400 and on. Built with clang, today: `351`, and for 450 nothing, exit 139 | 8b | Under clang at `-O0` the sub's frame is about 20 KB, against 1,120 bytes counted: a bounded recursion of 450 runs off the stack, far inside the limit. And a measure of the stack against the count's 4 MB (the proposal's) faults the one to 350, which runs today: what stops a program about to run off the stack is to be measured against the stack that is there, or the stack made large enough that the count is reached first |
+| T1005 | `t/944`'s program, `sub depth($n) { return $n == 0 ? 0 : 1 + depth($n - 1); } say depth(3742); say depth(3743);`, built as `make sanitize` builds it, with the proposal's measure | `3742`, `3743` (perl has no limit; the test's expected output is `3742` and D68's fault) | 8b | ASan's red zones make even this sub's frame larger than its count, so the measure runs out before `depth(3742)` returns and the test fails. "The count reaches them first" is not true under every build the suite is run with |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only

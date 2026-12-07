@@ -154,7 +154,17 @@ Built. Subs: named subs with signatures, calls, `return`, context, and the limit
 to the limit today and dies by a signal, with nothing said, would fault
 `recursion too deep` instead. Every other program does what it does
 today, at the same depth. Three questions, each with options and a
-recommendation. **Not yet reviewed adversarially.** The Size line was not
+recommendation. **Reviewed adversarially on 2026-12-07
+(`briefs/step8b-review/FINDINGS.md`, T1004, T1005), and not yet amended:
+the text below is as it was given to the review.** The review found
+that Q1's (a) as written faults programs that run today under clang (a
+sub of 250 statements may then recurse about 200 deep, where it runs
+to about 400 today and to thousands under gcc), that `make sanitize`
+goes red on `t/944`, and that what a program does would turn on the C
+compiler for ordinary programs. It tried two other courses, the measure
+against the stack that is there and the body on a stack of the
+runtime's own, and both keep those programs running; Q1 wants weighing
+again with them. The Size line was not
 held to the workbench's `MODELS.md`, which this session cannot read.
 Size, by my reading: small. A field in the context, four lines in
 `rt_enter` and `rt_run`, and their tests. The risk is in where the stack
