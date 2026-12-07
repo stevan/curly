@@ -1,0 +1,2 @@
+t/7188-refused-unlink-nothing.pl:5:5: unlink() with no name: to perl it is of $_ (D403); write unlink($_)
+exit: 1

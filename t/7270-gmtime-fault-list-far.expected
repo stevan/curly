@@ -1,0 +1,2 @@
+fault: gmtime of a time outside the years 0 to 9999 at t/7270-gmtime-fault-list-far.pl line 4.
+exit: 1

@@ -15,7 +15,7 @@ export type Name =
     // or without, and without them it takes everything that binds tighter
     // than the row of perlop's table that is theirs.
     // `topic` (D330): with no argument it is of `$_`, as perl's is.
-    | { kind: 'unary'; rt: string; bare?: string; effect?: true; volatile?: true; topic?: true }
+    | { kind: 'unary'; rt: string; bare?: string; effect?: true; volatile?: true; topic?: true; list?: string }
     // Step 22 (D207): `bare` is the runtime function for the operator with
     // no argument, which `rand` and `srand` may be written with where an
     // expression ends; `effect`: it may stand alone as a statement, perl
@@ -74,7 +74,11 @@ export type Name =
     // string.
     // `opens`: an `open` (step 21b), which may close what nothing holds
     // first, and so has the code say which of its slots are in use (T700).
-    | { kind: 'function'; min: number; rt: readonly string[]; changes?: number; opens?: true }
+    // `list` (steps 21c and 22d, of a `unary` too): the runtime function
+    // that adds its values to a list, where a list is wanted of it
+    // (`readdir`, `gmtime`, `localtime`). `test`: a file test (step 21c,
+    // D400), a minus and a letter, which the lexer makes one word of.
+    | { kind: 'function'; min: number; rt: readonly string[]; changes?: number; opens?: true; list?: string; test?: true }
     // Step 15 (D143, D145, 15b): `try BLOCK catch ($e) BLOCK`; `...`, a
     // statement alone that dies; and `STDERR`, the one file handle, after
     // `say` or `print`, whose `err` is the runtime function then.
@@ -147,6 +151,15 @@ export const NAMES: ReadonlyMap<string, Name> = new Map<string, Name>([
     ['rand', { kind: 'unary', rt: 'rt_rand', bare: 'rt_rand0', effect: true, volatile: true }],
     ['srand', { kind: 'unary', rt: 'rt_srand', bare: 'rt_srand0', effect: true, volatile: true }],
     ['time', { kind: 'term', rt: 'rt_time' }],
+    // Step 22d (D407 to D410). A date is its string where one value is
+    // wanted and its nine numbers where a list is; with no argument, of
+    // `time`. `sleep` may be a statement alone. `floor` and `ceil` are
+    // what `use v5.42` brings in from `builtin`.
+    ['gmtime', { kind: 'unary', rt: 'rt_gmtime', bare: 'rt_gmtime0', list: 'rt_list_add_gmtime', volatile: true }],
+    ['localtime', { kind: 'unary', rt: 'rt_localtime', bare: 'rt_localtime0', list: 'rt_list_add_localtime', volatile: true }],
+    ['sleep', { kind: 'unary', rt: 'rt_sleep', effect: true, volatile: true }],
+    ['floor', { kind: 'unary', rt: 'rt_floor' }],
+    ['ceil', { kind: 'unary', rt: 'rt_ceil' }],
     ['true', { kind: 'constant', c: 'rt_bool(1)' }],
     ['false', { kind: 'constant', c: 'rt_bool(0)' }],
     ['undef', { kind: 'constant', c: 'rt_undef()', bare: true }],
@@ -216,6 +229,27 @@ export const NAMES: ReadonlyMap<string, Name> = new Map<string, Name>([
     ['open handle', { kind: 'function', min: 0, rt: ['rt_handle_new', 'rt_handle'] }],
     ['close', { kind: 'function', min: 1, rt: ['rt_close'] }],
     ['eof handle', { kind: 'function', min: 1, rt: ['rt_eof_fh'] }],
+    // Step 21c (D399 to D405). A file test is one word, a minus and its
+    // letter; the two that ask a file's size may close what nothing holds
+    // first (D402), as an `open` may. `opendir(TARGET, PATH)` is built as
+    // `open dir`, of the target assigned its handle and then of the path,
+    // as `open` is.
+    ['-e', { kind: 'function', min: 1, rt: ['rt_ft_e'], test: true }],
+    ['-f', { kind: 'function', min: 1, rt: ['rt_ft_f'], test: true }],
+    ['-d', { kind: 'function', min: 1, rt: ['rt_ft_d'], test: true }],
+    ['-s', { kind: 'function', min: 1, rt: ['rt_ft_s'], test: true, opens: true }],
+    ['-z', { kind: 'function', min: 1, rt: ['rt_ft_z'], test: true, opens: true }],
+    ['-r', { kind: 'function', min: 1, rt: ['rt_ft_r'], test: true }],
+    ['-w', { kind: 'function', min: 1, rt: ['rt_ft_w'], test: true }],
+    ['-x', { kind: 'function', min: 1, rt: ['rt_ft_x'], test: true }],
+    ['unlink', { kind: 'function', min: 1, rt: ['rt_unlink'] }],
+    ['rename', { kind: 'function', min: 2, rt: ['rt_rename'] }],
+    ['mkdir', { kind: 'function', min: 1, rt: ['rt_mkdir', 'rt_mkdir_mode'] }],
+    ['rmdir', { kind: 'function', min: 1, rt: ['rt_rmdir'] }],
+    ['opendir', { kind: 'open' }],
+    ['open dir', { kind: 'function', min: 2, rt: ['rt_opendir'], opens: true }],
+    ['readdir', { kind: 'function', min: 1, rt: ['rt_readdir'], list: 'rt_list_add_names' }],
+    ['closedir', { kind: 'function', min: 1, rt: ['rt_closedir'] }],
     ['print handle', { kind: 'function', min: 1, rt: ['rt_handle_out'] }],
     ['$!', { kind: 'errno', rt: 'rt_errstr' }],
     ['exit', { kind: 'exit', rt: 'rt_exit' }],
@@ -270,6 +304,7 @@ export const RESULTS: ReadonlyMap<string, string> = new Map([
     ['ord', 'Int'], ['defined', 'Bool'], ['ref', 'Str'],
     ['int', 'Num'], ['abs', 'Num'], ['sqrt', 'Num'], ['sin', 'Num'], ['cos', 'Num'], ['exp', 'Num'], ['log', 'Num'], ['atan2', 'Num'], ['rand', 'Num'],
     ['hex', 'Int'], ['oct', 'Int'], ['time', 'Int'], ['index', 'Int'], ['rindex', 'Int'],
+    ['floor', 'Num'], ['ceil', 'Num'], ['sleep', 'Int'],
     ['substr', 'Str'], ['substr changed', 'Str'], ['chomp', 'same'], ['chop', 'Str'],
     ['blessed', 'MaybeStr'], ['reftype', 'MaybeStr'], ['refaddr', 'MaybeInt'],
     ['open handle', 'Handle'], ['die', 'None'],
@@ -287,6 +322,17 @@ export const isVolatile = (word: string): boolean => {
     const name = NAMES.get(word);
     return name?.kind === 'term' || (name?.kind === 'unary' && name.volatile === true);
 };
+// What adds a builtin's values to a list, where a list is wanted of it
+// (steps 21c and 22d): `readdir`, `gmtime`, `localtime`.
+export const listFn = (word: string): string | undefined => {
+    const name = NAMES.get(word);
+    return name?.kind === 'unary' || name?.kind === 'function' ? name.list : undefined;
+};
+// A file test (step 21c, D400).
+export const isFileTest = (word: string): boolean => {
+    const name = NAMES.get(word);
+    return name?.kind === 'function' && name.test === true;
+};
 export const isEffect = (word: string): boolean => {
     const name = NAMES.get(word);
     return name?.kind === 'unary' && name.effect === true;
@@ -298,6 +344,10 @@ export const isEffect = (word: string): boolean => {
 export const CUT_WORDS: ReadonlyMap<string, string> = new Map([
     ['bless', 'D19'], ['our', 'D19'], ['local', 'D17'], ['each', 'D101'],
     ['wantarray', 'D18'], ['eval', 'D20'],
+    // Steps 21c and 22d: what of files and of time is not in the language.
+    ['stat', 'D399'], ['lstat', 'D399'], ['chmod', 'D399'], ['chown', 'D399'], ['utime', 'D399'], ['chdir', 'D399'],
+    ['link', 'D399'], ['symlink', 'D399'], ['readlink', 'D399'], ['glob', 'D399'],
+    ['rewinddir', 'D399'], ['telldir', 'D399'], ['seekdir', 'D399'], ['times', 'D411'],
 ]);
 
 // Every word perl 5.42 gives a meaning to: its own keyword table, whole

@@ -1,0 +1,2 @@
+t/7192-refused-rmdir-no-brackets.pl:4:1: rmdir needs brackets round its arguments: rmdir(...)
+exit: 1

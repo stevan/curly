@@ -1495,8 +1495,6 @@ Run 2026-12-03 under perl 5.42.0; the row is in `briefs/claims20.py`.
 |---|---|---|---|---|
 | T940 | `my $n = $s =~ tr/a// / 2;` with `$s` `"aaaa"`; `say $e =~ s/a/4/er / 2;` | `2`; `2`: after a `tr`, and after an `s///` whose `/e` code ends at its delimiter, a slash is a division. 20a's lexer did not count a `tr` as a value, and refused the first as a pattern that never ends | 20a, 20c | A slash after either is a division (D364; found building 20c, never WRONG: a refusal with false words) |
 
-## The checks themselves
-
 ## Found proposing step 25
 
 Run under perl 5.42.0 on 2026-12-03.
@@ -1560,6 +1558,56 @@ Run under perl 5.42.0 on 2026-12-03.
 | T974 | `if ($c) { say "c"; } elsif (!defined $m) { return "left"; }` and then a read; `if (!defined $m) { say "undef"; return "left" if $quiet; }` and then a read | `c`, `gone`; `undef`, `gone` | 25d | A guard is one of a few shapes exactly: the `if` has no `elsif` and no `else`, and its block's last statement leaves with no modifier |
 | T975 | `sub f() { return undef; } my $m; $m //= f(); say defined($m) ? "still" : "gone";`; `$m //= 5 if $c;` with `$c` false; `do { say defined($m) ? "still" : "gone"; $m = undef; } while (defined $m);` | `gone`, each | 25d | `$v //= E` narrows only when `E`'s type is under `T`, an `Any` being perhaps undef, and only as a statement with no modifier; and a `do { } while` runs its block before its test |
 
+## Found proposing, reviewing and building steps 21c and 22d
+
+Run 2026-12-04 under perl 5.42.0, as root on Linux with glibc; each
+line of perl's is pasted from the run. T986 to T990 are the review's
+(`briefs/step21c-22d-review/`, with its probes). Each is a golden test
+of t/7100 to t/7294 but T986, which no test can see (a test's stdout is
+a pipe), and T990, which is not mended.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T976 | Files `a` (5 bytes) and `1` (2 bytes); `my $n = "a"; say -s($n) + 1; say -f -e $n;` | `Argument "a" isn't numeric in addition (+)`, then `2`: the size of the file `1`; then `1`: two tests of the one file | 21c | A file test's brackets do not end its operand: refused when anything that would join it follows. A stacked test is refused (D400) |
+| T977 | `$! = 77; mkdir("d"); say $!+0; say -d "d"; say $!+0; rename("d","e"); opendir(my $h,"e"); my @n = readdir($h); closedir($h); rmdir("e"); say $!+0; unlink("nope"); say $!+0;` | `77`, `1`, `77`, `77`, `2` | 21c | A call that works leaves errno as it was, a `readdir` to the end among them; only a failure sets it (D405) |
+| T978 | An empty file `e`: `my $v = -s "e"; say "[$v]"; say "[", -z "e", "]"; say defined(-s "nope") ? "d" : "undef";` | `[0]`, `[1]`, `undef` | 21c | `-s` of an empty file is the integer 0, not the empty string the other tests say no with: written wrong from memory in the proposal's first text (D401) |
+| T979 | `mkdir("d"); say unlink("d"); say $!+0, " $!"; say -d "d" ? "still" : "gone";` | `0`, `21 Is a directory`, `still`, and as root | 21c | perl asks before it unlinks and says EISDIR itself; the system's `unlink` says EPERM on a Mac. The runtime asks first (D403) |
+| T980 | `open(my $o, ">", "a"); print $o "hello"; say -s "a"; say -z "a" ? "empty" : "not"; close($o); say -s "a";` | `0`, `empty`, `5` | 21c | What is printed is in perl's buffer, of perl's size. `-s` and `-z` of a file the program has open for writing are a fault (D402) |
+| T981 | `say scalar gmtime(-1.9); say scalar gmtime(-0.5); say scalar gmtime(1.9);` | `Wed Dec 31 23:59:58 1969`, `Wed Dec 31 23:59:59 1969`, `Thu Jan  1 00:00:01 1970` | 22d | A date's argument is cut down, not toward zero as `int` cuts (D407) |
+| T982 | A directory `z` holding `0` and `1`: `opendir(my $d, "z"); my $n = 0; while (my $f = readdir($d)) { $n++ } say $n;` | `4` | 21c | A `readdir` assigned in a `while`'s test is tested with `defined`, as a readline is: the loop does not end at the file called `0` (D404, D212) |
+| T983 | `z` holding `0`: `my $f; while ($f = scalar(readdir($d))) { } say defined($f) ? "stopped at $f" : "the end";` | `stopped at 0` | 21c | But not under `scalar`, which perl tests for truth: the parser's mark of a builtin under `scalar` is read by the loop's rule too |
+| T984 | `open(my $f, ">", "a"); opendir($f, ".");`; `opendir(my $d, "."); open($d, ">", "a");`; `open(my $f, "<", "/dev/null"); my $n = readdir($f);` | `Cannot open $f as a dirhandle: it is already open as a filehandle`, exit 25; `Cannot open $d as a filehandle: it is already open as a dirhandle`, exit 255; `readdir() attempted on handle $f opened with open()` and undef | 21c | perl's handle has room for a file and a directory and dies of the second. One handle is one or the other: faults (D404) |
+| T985 | `say scalar gmtime(1e30);`, of `9223372036854775807`, of `1e17`, of `-1e17`; of `-62167219201`; of `253402300800` | `gmtime(1000000000000000019884624838656) too large`, `gmtime(...) failed` and undef, for the first four; `Fri Dec 31 23:59:59 -1`; `Sat Jan  1 00:00:00 10000` | 22d | perl's dates run past any year a program prints, to a string of no fixed width, and then to undef with two warnings. The years 0 to 9999, a fault outside (D407) |
+| T986 | Run as `prog > out`: `print "x" x 5000, "\n"; my $n = -s "out"; say "size ", $n; say "empty" if -z "out";` | The file ends `size 0`, `empty` | 21c | Stdout sent to a file is a file open for writing too, and perl's buffer is 8192 where C's is 4096: `-s` and `-z` of the file stdout is are a fault (D402). No golden test sees it |
+| T987 | `my $name = "nope\n"; if (-e $name) { say "yes" } else { say "no" }` | `Unsuccessful stat on filename containing newline`, then `no` | 21c | The line read and not chomped: perl warns, so a fault (D401, D277). Only when the test fails, and only of a newline that is last |
+| T988 | `my @t = localtime(0); say "hour $t[2]"; die "stop\n";` under `TZ=EST5EDT,M3.2.0,M11.1.0`, and under `TZ=UTC` | `hour 19`, `stop`, exit 2; `hour 0`, `stop`, exit 255 | 22d | glibc looks for a file named for the rule before it reads it as one, and leaves ENOENT in errno, which is perl's exit. The runtime's first `localtime` keeps what the library left (D408) |
+| T989 | `say floor(1e15); say floor(1000000000000000); say floor(999999999999999.5); say ceil(-0.5);` | `1e+15`, `1e+15`, `999999999999999`, `0` | 22d | perl's `floor` gives a float always, an integer's too, where `abs` and `int` give an integer. An Int only below 10^15 (D410); the proposal had 2^53 |
+| T990 | `sub w { open(my $fh, ">", "cyc.txt") or die; my $h = { fh => $fh }; $h->{self} = $h; print {$fh} "hello"; return; } w(); my $n = -s "cyc.txt"; say "size $n"; open(my $in, "<", "cyc.txt"); my $l = <$in>; say defined($l) ? "read [$l]" : "read nothing";` | `size 0`, `read nothing` | 21b, 21c | **Not mended: the compiled program says `size 5` and `read [hello]`.** perl never frees a cycle, so its handle is never closed; a collection closes it. D276 and D402 rest on "perl closed it when it was dropped", which is false of a cycle (D406) |
+| T991 | Any test that prints `readdir` of `.` | perl's list has `t` in it, the program's has not | 21c | The oracle runs perl where the test's source is at `t/NAME.pl`; the program's directory is empty (D282). A test filters `t` out and makes none (D406) |
+| T992 | `$_ = "f"` (5 bytes): `say -s . "x"; say -s // 2; say scalar(gmtime + 1);` | `5x`, `5`, and `Use of "gmtime" without parentheses is ambiguous`, `Thu Jan  1 00:00:01 1970` | 21c, 22d | What follows a word with no operand is read by a table of perl's own for each word: `$_` or now only where the expression ends, refused before an operator (D400, D407) |
+
+## Found proposing step 21d
+
+Run 2026-12-05 under perl 5.42.0; the programs are in
+`briefs/step21d/probes/`, each with `mk`, which opens its name for
+writing, prints `hello` to it and gives the handle back. The last
+column is the proposal's; nothing here is built. T997 to T1000 are
+the review's (`briefs/step21d/review/`), run again by the proposer:
+they end the exact mend, and T998 to T1000 are WRONG in the tree as
+it is.
+
+| | Program | perl prints | Step | Way out |
+|---|---|---|---|---|
+| T993 | In a sub, then `-s "f"` after it returns: `my @a = (mk("f")); push @a, \@a;`; `my $x = { fh => mk("f") }; my $y = { other => $x }; $x->{other} = $y;`; `my $leaf = { fh => mk("f") }; my $c = { leaf => $leaf }; $c->{self} = $c;`; `my $fh = mk("f"); my $f; $f = sub () { my $g = $f; return $fh; };`; `my $o = { }; $o->{cb} = sub () { return $o; }; $o->{fh} = $fh;`; an object whose field is itself; a child object that holds its parent | `size 0`, each: eleven shapes in all, and the build as it stands says `size 5` for every one | 21d | T990 is not one program. Whatever a cycle reaches, perl never frees: the handle stays open until the program ends |
+| T994 | Under `ulimit -n 256`: `for my $i (1 .. 400) { my $h = { }; $h->{self} = $h; if (opendir(my $dh, ".")) { $h->{dh} = $dh; $n++; } } say $n;`, and the same with `open(my $fh, "<", "/dev/null")` | `253`, both | 21d | A handle for reading and a directory's are held as one for writing is: perl runs out of them, and a collection that closes them opens 400 |
+| T995 | `w()` as T990, then `open(my $g, ">", "f") or die; print $g "AB"; close($g); die "stop\n";`, and the file read after | `stop`, exit 25, and the file is `hello`: what the first handle held back is written over the second's as perl exits | 21d | The second `open` is of a file perl still has open for writing: D276's fault, once the handle is known to be held |
+| T996 | Without a cycle, in a sub: `my $c = { }; $c->{self} = $c; my $top = { fh => mk("f"), c => $c };`; `my $h = { fh => mk("f") }; $h->{self} = $h; delete $h->{self};`; `my $o = { }; $o->{cb} = sub () { return $o; };` beside `my $fh = mk("f")`; `try { die { fh => mk("f") } } catch ($e) { }` | `size 5`, each | 21d | What points *at* a cycle is freed, a cycle broken is no cycle, a closure holds only what it mentions, and a `die`'s value goes with its `catch`: the mend must fault none of these |
+| T997 | `sub tie_to($leaf) { my $c = { leaf => $leaf }; $c->{self} = $c; return 1; } my $leaf = { fh => mk("f") }; tie_to($leaf); for my $i (1 .. 4) { my $big = "x" x 1000000; } $leaf = undef; my $n = -s "f"; say "size $n";` | `size 0`. The exact mend's prototype: `size 5`; without the loop, the fault | 21d | Found by the review. A dead cycle that an earlier collection swept still holds what it pointed at, to perl: counting among what one collection finds unreached is not perl's count. The exact mend is not exact |
+| T998 | `if (open(my $fh, ">", "f")) { print $fh "hello"; } my $n = -s "f"; say "size $n";` at the file's level; the same inside a sub, the `-s` after the sub returns | `size 0`; `size 5`. The build as it stands: `size 5`, both | 21b, 21c, 21d | Found by the review. **No cycle.** A `my` in an `if`'s test lives until the block round the `if` ends, to perl; the runtime's slot is dead when the `if` is |
+| T999 | `sub ig($x) { return 1; } if (ig(mk("f"))) { my $n = -s "f"; say "size $n"; }` | `size 0`. The build: `size 5` | 21b, 21c, 21d | Found by the review. No cycle. What a test made is perl's until the statement ends, and an `if`'s statement ends after its block |
+| T1000 | `sub w() { try { die mk("f"); } catch ($e) { $e = undef; my $n = -s "f"; say "size $n"; } return 1; } w();` | `size 0`. The build: `size 5` | 21b, 21c, 21d | Found by the review. No cycle. perl holds a `die`'s value for the whole `catch`, whatever becomes of the variable |
+
+## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only
   compares stdout, whenever nothing was printed first. Hence `perl -c`

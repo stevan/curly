@@ -21,6 +21,7 @@ typedef struct rt_file {
     struct rt_file *next;
     rt_array *block;        // the handle's
     FILE *f;                // NULL when it is not open
+    DIR *d;                 // its directory (step 21c, D404), NULL when none is open
     int mode;
     int ended;              // the end was met: no read looks again (T681)
     uint64_t lines;         // perl's `$.`: `close` sets it to 0, an `open` again does not (T685)
@@ -53,6 +54,9 @@ static rt_file *file_of(rt_ctx *cx, rt_value handle) {
 // A file closed: what was written to it written. Whether that worked is
 // the caller's to ask.
 static int file_shut(rt_file *f) {
+    // (A handle's directory, step 21c: nothing was written to it.)
+    if (f->d != NULL) closedir(f->d);
+    f->d = NULL;
     if (f->f == NULL) return 0;
     int failed = ferror(f->f);
     if (fclose(f->f) != 0) failed = 1;
@@ -101,7 +105,7 @@ static uint64_t file_lines(rt_ctx *cx) {
 
 uint64_t rt_file_count(rt_ctx *cx) {
     uint64_t n = 0;
-    for (rt_file *f = cx->files; f; f = f->next) n += f->f != NULL;
+    for (rt_file *f = cx->files; f; f = f->next) n += (f->f != NULL) + (f->d != NULL);
     return n;
 }
 
@@ -142,25 +146,37 @@ static int open_twice(rt_ctx *cx, const char *path, int mode) {
     return 0;
 }
 
-static rt_value file_open(rt_ctx *cx, rt_value path, rt_value handle, int mode, int flags) {
-    rt_file *f = file_of(cx, handle);
-    // The name, as bytes (D275): perl's bytes for a character past ASCII
-    // are by the string's past, and a NUL ends the name to the system.
+// A file's name for the system, as bytes (D275): perl's bytes for a
+// character past ASCII are by the string's past, and a NUL ends the name
+// to the system. Kept in the context's buffer for a line, `at` bytes in,
+// so that a fault leaves nothing to free; what it gives is the bytes it
+// took, the NUL among them.
+static size_t file_name_at(rt_ctx *cx, rt_value path, size_t at) {
     scratch number;
     const rt_str *s = to_str(cx, path, &number);
     if (s->len != s->chars) rt_fault(cx, "a character past ASCII in a file's name");
     if (memchr(s->bytes, 0, s->len) != NULL) rt_fault(cx, "a NUL in a file's name");
-    // (Kept in the context's buffer for a line, so that a fault leaves
-    // nothing to free.)
-    if (s->len + 1 > cx->read_room) {
-        char *grown = realloc(cx->read_buf, s->len + 1);
+    if (at + s->len + 1 > cx->read_room) {
+        char *grown = realloc(cx->read_buf, at + s->len + 1);
         if (grown == NULL) rt_fault(cx, "out of memory");
         cx->read_buf = grown;
-        cx->read_room = s->len + 1;
+        cx->read_room = at + s->len + 1;
     }
-    char *name = cx->read_buf;
-    memcpy(name, s->bytes, s->len);
-    name[s->len] = '\0';
+    memcpy(cx->read_buf + at, s->bytes, s->len);
+    cx->read_buf[at + s->len] = '\0';
+    return s->len + 1;
+}
+
+static char *file_name(rt_ctx *cx, rt_value path) {
+    file_name_at(cx, path, 0);
+    return cx->read_buf;
+}
+
+static rt_value file_open(rt_ctx *cx, rt_value path, rt_value handle, int mode, int flags) {
+    rt_file *f = file_of(cx, handle);
+    // One handle is a file's or a directory's (step 21c, D404): perl dies.
+    if (f->d != NULL) rt_fault(cx, "open of a file handle whose directory is open");
+    char *name = file_name(cx, path);
     // perl closes what the handle had open first (T685), and the count of
     // lines goes on.
     if (file_shut(f)) rt_fault(cx, "write to a file failed");

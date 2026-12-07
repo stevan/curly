@@ -1,0 +1,2 @@
+fault: close of a file handle that is not open at t/7146-dir-fault-close.pl line 5.
+exit: 1

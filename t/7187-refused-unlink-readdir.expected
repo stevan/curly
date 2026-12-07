@@ -1,0 +1,2 @@
+t/7187-refused-unlink-readdir.pl:5:12: unlink of a list: perl removes each of its values and gives how many went (D403); here unlink takes one file's name, so write a loop
+exit: 1

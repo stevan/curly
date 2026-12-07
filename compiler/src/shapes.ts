@@ -1,7 +1,7 @@
 // What an expression is by how it is written, where more than one pass
 // has to agree on it (D18): whether a `return`'s value is list-shaped, and
 // which subs give a list back.
-import { infixOp, prefixOp } from './names.ts';
+import { infixOp, listFn, prefixOp } from './names.ts';
 import type { CallRef, ClassCall, Expr, Invoke, MethCall, New, Stmt, Sub } from './ast.ts';
 
 // An expression behind any unary plus, which hands on where it stands.
@@ -26,10 +26,16 @@ const isRepeat = (e: Expr): boolean => e.kind === 'binary' && infixOp(e.op)?.lis
 // argument or an index it is refused, and as a sub's last statement it is
 // generated as a value. (A slice of a list with no values is none,
 // whatever its indexes: T164.)
+// A builtin that gives a list where one is wanted, and is not under
+// `scalar` (steps 21c and 22d): `readdir`, `gmtime`, `localtime`.
+export const lists = (e: Expr): boolean => e.kind === 'apply' && e.one !== true && listFn(e.name) !== undefined;
+
 export const listy = (in_: Expr): boolean => {
     const e = behind(in_);
     return e.kind === 'array' || (e.kind === 'deref' && !e.last) || e.kind === 'list' || isRange(e) || isRepeat(e) || e.kind === 'readline'
         || e.kind === 'slice'
+        // A date's nine numbers, a directory's names (steps 21c and 22d).
+        || lists(e)
         || (e.kind === 'arrayop' && e.op === 'splice')
         || (e.kind === 'listop' && e.op === 'reverse')
         || (e.kind === 'hashop' && (e.op === 'keys' || e.op === 'values' || e.keys !== undefined))
@@ -81,6 +87,8 @@ export const shaped = (in_: Expr, gives: Gives): boolean => {
     case 'sort': return true;
     // Every line that is left, to a list (step 21a, T508).
     case 'readline': return true;
+    // And every name, and a date's numbers (steps 21c and 22d).
+    case 'apply': return lists(e);
     // A match of two groups or more, or under /g (step 19; D235).
     case 'match': return e.negate !== true && (e.regex.global || e.regex.groups >= 2);
     case 'ternary': return shaped(e.then, gives) || shaped(e.else, gives);
@@ -177,8 +185,11 @@ export const listSubs = (subs: readonly Sub[], calls: ReadonlyMap<Invoke, number
 // A loop's test that perl tests with `defined` (step 21a; T501, D212): a
 // readline, or `=` of one, behind any brackets and unary plus.
 export const readsLine = (in_: Expr): 'bare' | 'assigned' | undefined => {
+    // (And a `readdir`, step 21c, which perl tests so in the same shapes:
+    // a file may be called `0`. Not one under `scalar`, T983.)
+    const reads = (x: Expr): boolean => x.kind === 'readline' || (x.kind === 'apply' && x.name === 'readdir' && x.one !== true);
     const e = behind(in_);
-    if (e.kind === 'readline') return 'bare';
-    if (e.kind === 'assign' && e.op === '=' && behind(e.value).kind === 'readline') return 'assigned';
+    if (reads(e)) return 'bare';
+    if (e.kind === 'assign' && e.op === '=' && reads(behind(e.value))) return 'assigned';
     return undefined;
 };

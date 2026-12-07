@@ -1,0 +1,2 @@
+t/7287-refused-times-brackets.pl:4:23: 'times' is not in the language (D411)
+exit: 1

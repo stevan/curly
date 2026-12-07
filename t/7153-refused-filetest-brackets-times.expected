@@ -1,0 +1,2 @@
+t/7153-refused-filetest-brackets-times.pl:5:10: -s(...) and more: a file test's brackets do not end its operand, to perl, which reads on (D400); put the brackets round the test, (-s ...)
+exit: 1

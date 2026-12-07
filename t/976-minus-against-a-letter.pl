@@ -1,4 +1,3 @@
-# kind: refused
 # perl prints u: -e is the file test, of a file called 2 (T135).
 use v5.42;
 sub e($p) { return $p + 10; }

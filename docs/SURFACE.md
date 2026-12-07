@@ -46,7 +46,7 @@ comparison: *in*, *out*, or *n/a*.
 | `use lib`, `FindBin` | Cut | | | D344.1: `curlyc -I DIR`, as `perl -I`; perl reads `use lib` against the directory the program runs in |
 | A name of a file this file does not use itself: `Other::f(...)`, `Other->new`, `:isa(Other)`, `:does(Other)`, `isa Other`; `main::f(...)` in a module | Cut | 18a | | D344.3: perl takes it when some other file loaded it first, and dies when none did (T850, T859) |
 | A C library's functions, declared and called (FFI::Platypus in the erasure) | Later | 18b | | D329: perl with FFI::Platypus installed is the oracle; to be proposed after 18 |
-| `no strict`, `no warnings`, `use integer`, `use bytes` | Cut | | | D16 |
+| `no strict`, `no warnings`, `use integer`, `use bytes` | Cut | | | D16, D412 |
 | `use open ':std', ':encoding(UTF-8)';` | In | 3 | | D39: needed to print a character past ASCII, which faults without it (plain `perl` prints `é` as one byte). That one spelling, at the top |
 | `use open qw(:std :encoding(UTF-8))`, `':utf8'`, any other layers | Cut | | | D39: one spelling. `qw` itself is step 16 |
 | `use constant`, `List::Util`, `Scalar::Util`, `POSIX`, other core modules | Later | 18d, 23 | | D16, D344.5: refused until proposed |
@@ -216,7 +216,12 @@ Precedence and associativity are `perlop`'s. Chalk's
 | `&$f()`, `&{$f}()`, `->&*`, `&name` | Cut | | D21, D165 |
 | `$f(...)` | Cut | | Not perl's (a file handle to perl, which dies) |
 | A string as a name (symbolic reference) | Cut | | strict refs: perl dies too |
-| File tests, `-e` and the rest | Later | 21c | |
+| The file tests `-e -f -d -s -z -r -w -x NAME` | In | 21c | D400 to D402, D405: one word, a named unary operator; 1, false, or undef and errno; `-s` the size, an Int, 0 for an empty file (T978); `-r -w -x` perl's own reading of mode, owner and groups; with nothing after and the expression ending, of `$_` |
+| `-s(NAME) + 1` and anything else after a file test's brackets that would join its operand; `-s("a", "b")`; `-f -e NAME`, a stacked test; `-e _`; a file test with no operand before an operator | Cut | | D400, T976, T992: perl reads on past the brackets, tests one file twice, or reads on by a table of its own. `(-s NAME) + 1`, `-e NAME && -f NAME`, `-s $_` |
+| `-s` and `-z` of a file the program has open for writing, or of the file stdout goes to | Fault | 21c | D402, T980, T986: perl holds back what is written. After a collection has closed what nothing holds |
+| A file test that fails, of a name ending in a newline | Fault | 21c | D401, T987: perl warns |
+| A file test of a handle | Fault | 21c | D401, D112: perl asks the handle's file |
+| The other file tests: `-l -p -S -b -c -t -o -O -R -W -X -u -g -k -T -B -M -A -C` | Later | | D399: refused by name until a program asks |
 | `==` and `!=` between two references | In | 13a | D112: identity (T241) |
 | A reference where a number is wanted: arithmetic, `< <= > >= <=>`, `==` beside a non-reference, `++`, an index, a count | Fault | 13a | D112: perl takes the address (T241, T42) |
 | A reference as a string: `.`, `say`, a string, a key, `eq`, `length`, `join`, `sort` with no block | Fault | 13a | D112 |
@@ -320,10 +325,14 @@ Opal's notation, `docs/BUILTINS.md`.
 | `sort NAME LIST`, `sort NAME(...)`, `sort $f LIST`, a word or a scalar first after `sort` or in its brackets; `sort (...)` with a blank | Cut | | T29, T189, T190, T671, D21: perl takes the first for a sub to compare by |
 | `sort(LIST)`, `sort({ } LIST)`, the bracket hard against the word | In | 16 census | D262 (amends D89) |
 | `@a = sort { } @a` with an undef in `@a` | Fault | 10 | T187, D87: perl sorts in place and drops what was never stored |
-| `ceil`, `floor`, `trim`, `indexed` (imported by `use v5.42`), `fc` | Later | 16, 22 |
+| `floor`, `ceil` (imported by `use v5.42`) | In | 22d | D410, T989: named unary operators, an argument always; a whole result below 10^15 an Int, a negative zero and anything from 10^15 the Num (which faults when printed, as any whole Num of that size) |
+| `trim`, `indexed` (imported by `use v5.42`), `fc` | Later | 23 |
 | `abs`, `int`, `sqrt`, `sin`, `cos`, `atan2`, `exp`, `log`, `hex`, `oct` | In | 22 | D201 to D203, D207. Named unary operators but `atan2`, in brackets. `int` and `abs` an Int where perl gives an integer (T470, T471); the rest a Num; `sqrt` below zero, `log` of zero or below, a negative zero to `atan2` faults (T481, T484); `hex` and `oct` take what perl takes in silence (T473) |
 | `rand`, `srand`, `time` | In | 22c | D205 to D207. perl's drand48, ported (T480); `srand`'s argument an Int of 0 or more, a whole Num below 10^15, or digits (T479); `time` the clock, or `CURLY_TIME` (the virtual clock of every test) |
-| `localtime`, `gmtime`, `sleep`, `times`, `use integer` | Later | 22d | D200 |
+| `gmtime`, `localtime`: `gmtime(N)`, `gmtime N`, `gmtime` | In | 22d | D407, D408, T981, T988: nine Ints where a list is wanted, the string where one value is; a Num cut down; with no argument, of `time`, where the expression ends (before an operator: Cut, T992); `localtime` the C library's, in `TZ`'s zone |
+| `gmtime` or `localtime` of a time outside the years 0 to 9999 | Fault | 22d | D407, T985: perl goes on to years of many digits, then undef and a warning |
+| `sleep(N)`, `sleep N` | In | 22d | D409: an Int; under the virtual clock it moves the clock and waits for nothing. Below zero or from 2^31: Fault (perl warns, or sleeps another time). `sleep` alone: Cut (forever) |
+| `times` | Cut | | D411: the machine's numbers |
 | `split`, `m//`, `s///`, `tr///`, `y///`, `qr//` | In | 19, 20a to 20d | D351: `m//` at 19, `tr` and `y` at 20a, `split` at 20b, `s///` at 20c, `qr` at 20d (Later) |
 | `die`, `warn` | In | 15 | D142, D148: list operators; `warn` is `true`. One reference alone is thrown as itself; uncaught, among several values, or in a `warn`, D112's fault |
 | `open(my $fh, MODE, PATH)`, three arguments, `'<'`, `'>'` or `'>>'`; `open(...) or die LIST;` | In | 21b | D270, D271, D274, D290, D275, D285, D287, T685, T686, T688, T694, T698, T699: 1 or undef; the name one value by how it is written, worked out after the handle is made, and refused when it can change the variable; the variable holds a handle either way, and one it held is opened again; only plain files, a name with no NUL and no character past ASCII |
@@ -336,7 +345,11 @@ Opal's notation, `docs/BUILTINS.md`.
 | A `die` or `warn` with no newline while a file's handle that has given a line is open | Fault | 21b | D279, T682: perl names the handle while it lives |
 | An uncaught `die`'s exit status | In | 21b | D272, T680, T681: perl's errno when it is not 0 (25 after an `open` that worked, 2 after one of a file that is not there, 0 after a read met the end), else 255 |
 | `binmode`, `seek`, `tell`, `fileno`, `truncate`, `read`, `getc`, `select`, `$/`, `$.`, `$,`, `$\\` | Cut | | D270 |
-| `opendir` and the directory calls, `unlink`, `rename`, `mkdir`, `stat` | Later | 21c |
+| `unlink(NAME)`, `rename(OLD, NEW)`, `mkdir(NAME)`, `mkdir(NAME, MODE)`, `rmdir(NAME)` | In | 21c | D403, D405, T977, T979: brackets always; 1 or 0, an Int, and errno by a failure only; a directory is never unlinked; the mode an Int from 0 to 07777 (else a fault: perl reads `"0755"` as 755 decimal) |
+| `unlink` of a list, an array or nothing; `mkdir()`, `rmdir()` | Cut | | D403: perl removes each and gives how many, or reads `$_`. A loop |
+| `opendir(my $dh, NAME)`, `readdir($dh)`, `closedir($dh)` | In | 21c | D404, T982, T983: `open`'s shape less the mode; 1 or undef; `readdir` the next name or undef, every name left where a list is wanted, in the system's order with `.` and `..`; assigned in a `while`'s test, tested with `defined` (D212) |
+| A handle used as a file's and a directory's at once; `readdir` or `closedir` of a handle with no directory open | Fault | 21c | D404, T984: perl dies of the first and warns of the rest |
+| `stat`, `lstat`, `chmod`, `chown`, `utime`, `chdir`, `link`, `symlink`, `readlink`, `glob`, `rewinddir`, `telldir`, `seekdir` | Later | | D399: refused by name until a program asks |
 | `@ARGV` | In | 21a | D215, T503: an array, filled as the program starts, each argument its bytes; `my @ARGV`: Cut (T505) |
 | `%ENV` | In | 21a | D216, T503, T504: a hash, filled as the program starts, read-only (a change faults); `my %ENV`: Cut (T505) |
 | `$0` | Cut | | T510: the path perl was given |

@@ -1,4 +1,3 @@
-# kind: refused
 # perl hands g an undef, in silence (T135).
 use v5.42;
 sub e($p) { return $p + 10; }

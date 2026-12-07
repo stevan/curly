@@ -1,0 +1,2 @@
+t/7158-refused-filetest-topic-ternary.pl:5:9: -e before '?': perl may read on for its operand; write -e $_
+exit: 1

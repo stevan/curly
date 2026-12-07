@@ -1,0 +1,2 @@
+t/7196-refused-opendir-bareword.pl:4:9: opendir(DIR, ...): a bareword directory handle, which is not in the language (D404); opendir is written opendir(my $dh, PATH), or with a scalar variable for my $dh: two arguments, in brackets (D404)
+exit: 1

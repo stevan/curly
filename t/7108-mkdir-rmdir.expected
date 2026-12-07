@@ -1,0 +1,21 @@
+mkdir: [1]
+again: [0]
+deep: [0]
+inside: [1]
+mode: [1]
+mode 0: [1]
+slash: [1]
+over file: [0]
+under file: [0]
+is dir: [1]
+rmdir full: [0]
+rmdir file: [0]
+rmdir gone: [0]
+rmdir inner: [1]
+rmdir: [1]
+rmdir z: [1]
+f,m,s
+stays
+went
+1
+deep

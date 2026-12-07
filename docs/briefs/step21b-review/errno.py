@@ -10,6 +10,12 @@ exits with): 77 for all, but a test that reads its
 stdin to the end (0), opens a file, or underflows.
 
     python3 docs/briefs/step21b-review/errno.py        # from the root
+
+(Rerun for steps 21c and 22d, 2026-12-04: of the tests perl runs as they
+are, the only ones it names are the two with a type annotation, which
+perl does not compile unerased. It also names every test with a role, a
+representation, a module or an annotation, since those steps: they need
+the oracle's referees, which this record of 21b never had.)
 """
 import glob, os, re, subprocess, sys, tempfile
 sys.path.insert(0, 't')
@@ -47,11 +53,14 @@ def main():
             if kind not in ('same', 'warns', 'dies'):
                 continue
             text = open(path, encoding='utf-8').read()
+            # (A directory for each, since step 21c: a test makes files.)
+            where = os.path.join(tmp, os.path.basename(path) + '.dir')
+            os.mkdir(where)
             copy = os.path.join(tmp, os.path.basename(path))
             open(copy, 'w', encoding='utf-8').write(marked(text))
             env = {**checks.program_environment(hdr), 'PERL_HASH_SEED': '1'}
             r = subprocess.run([PERL, copy, *checks.words(hdr.get('args', ''))], env=env, input=checks.printf_b(hdr.get('stdin', '')),
-                               capture_output=True, cwd=tmp, timeout=120)
+                               capture_output=True, cwd=where, timeout=120)
             m = re.search(rb'\nERRNO=(\d+)\n', r.stderr)
             got = m.group(1).decode() if m else f'exit {r.returncode}'
             if got == 'exit 77' and kind == 'dies':
@@ -61,6 +70,9 @@ def main():
             # open, a number that underflowed (34, ERANGE: D151 faults an
             # uncaught die after one), and `exit`, which says nothing here.
             known = '<STDIN>' in text or 'open(' in text or got == '34' or (got.startswith('exit') and 'exit' in text)
+            # And since steps 21c and 22d (D405, D408): a file test or a
+            # call on a file that failed, and the first `localtime`.
+            known = known or re.search(r'\b(unlink|rename|mkdir|rmdir|opendir)\(|(?<![\w$])-[efdszrwx]\b|\blocaltime\b', text) is not None
             if got != '77' and not known:
                 odd.append((path, got))
     print('errno as the program ends:', ', '.join(f'{n} tests {k}' for k, n in sorted(counts.items())))

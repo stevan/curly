@@ -1,0 +1,2 @@
+fault: not a file handle at t/7143-readdir-fault-string.pl line 5.
+exit: 1

@@ -1,0 +1,2 @@
+t/7195-refused-opendir-no-brackets.pl:4:1: opendir without brackets: opendir is written opendir(my $dh, PATH), or with a scalar variable for my $dh: two arguments, in brackets (D404)
+exit: 1

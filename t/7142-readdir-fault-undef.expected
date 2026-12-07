@@ -1,0 +1,2 @@
+fault: undef where a file handle is wanted at t/7142-readdir-fault-undef.pl line 5.
+exit: 1

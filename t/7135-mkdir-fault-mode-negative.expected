@@ -1,0 +1,2 @@
+fault: mkdir's mode is not a whole number from 0 to 07777 at t/7135-mkdir-fault-mode-negative.pl line 4.
+exit: 1

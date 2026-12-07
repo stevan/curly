@@ -1,0 +1,2 @@
+t/7218-refused-cut-telldir.pl:4:9: 'telldir' is not in the language (D399)
+exit: 1

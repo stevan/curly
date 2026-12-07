@@ -170,6 +170,10 @@ def write():
     first = 4660
     n = first
     for name, why, body, at, message, nth in R:
+        # (What step 22d took in, D407 and D409: their tests are gone.)
+        if name in ('localtime', 'sleep'):
+            n += 1
+            continue
         program = f'# kind: refused\n# {why}\nuse v5.42;\n{body}\n'
         path = f't/{n}-{name}'
         open(path + '.pl', 'w', encoding='utf-8').write(program)

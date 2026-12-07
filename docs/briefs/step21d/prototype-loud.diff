@@ -1,0 +1,48 @@
+--- ../../runtime/file.c	2026-12-05 07:43:14.333332380 +0000
++++ runtime/file.c	2026-12-05 08:04:06.263093487 +0000
+@@ -92,6 +92,17 @@
+             cx->last_read = f->lines != 0 ? 3 : 0;
+             cx->last_file = NULL;
+         }
++        // PROTOTYPE (the loud mend): a file whose handle for writing was
++        // dropped and not closed is remembered: perl may still have it open.
++        if (f->f != NULL && f->mode == FILE_WRITE) {
++            fclose(f->f);
++            f->f = NULL;
++            f->mode = 99;
++            f->block = NULL;
++            f->next = cx->files;
++            cx->files = f;
++            continue;
++        }
+         file_shut(f);
+         free(f);
+     }
+@@ -99,7 +110,7 @@
+ 
+ static uint64_t file_lines(rt_ctx *cx) {
+     if (cx->last_read == 3) return 1;
+-    for (rt_file *f = cx->files; f; f = f->next) if (f->block == cx->last_file) return f->lines;
++    for (rt_file *f = cx->files; f; f = f->next) if (f->block != NULL && f->block == cx->last_file) return f->lines;
+     return 0;
+ }
+ 
+@@ -140,6 +151,7 @@
+     struct stat st;
+     if (stat(path, &st) != 0) return 0;
+     for (rt_file *g = cx->files; g; g = g->next) {
++        if (g->mode == 99 && g->dev == st.st_dev && g->ino == st.st_ino) return 1;
+         if (g->f == NULL || g->dev != st.st_dev || g->ino != st.st_ino) continue;
+         if (g->mode == FILE_WRITE || mode == FILE_WRITE) return 1;
+     }
+--- ../../runtime/dir.c	2026-12-04 17:57:18.075545798 +0000
++++ runtime/dir.c	2026-12-05 08:03:56.219330628 +0000
+@@ -17,7 +17,7 @@
+ 
+ static int file_written(rt_ctx *cx, const struct stat *st) {
+     for (rt_file *g = cx->files; g; g = g->next) {
+-        if (g->f != NULL && g->mode == FILE_WRITE && g->dev == st->st_dev && g->ino == st->st_ino) return 1;
++        if (((g->f != NULL && g->mode == FILE_WRITE) || g->mode == 99) && g->dev == st->st_dev && g->ino == st->st_ino) return 1;
+     }
+     return 0;
+ }

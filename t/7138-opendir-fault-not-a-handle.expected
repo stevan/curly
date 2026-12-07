@@ -1,0 +1,2 @@
+fault: open's variable holds what is not a file handle at t/7138-opendir-fault-not-a-handle.pl line 5.
+exit: 1

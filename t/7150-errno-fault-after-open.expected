@@ -1,0 +1,2 @@
+fault: $! where no open has just failed at t/7150-errno-fault-after-open.pl line 6.
+exit: 1

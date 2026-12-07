@@ -1,0 +1,2 @@
+t/7214-refused-cut-symlink.pl:4:9: 'symlink' is not in the language (D399)
+exit: 1

@@ -1,0 +1,3 @@
+open
+fault: opendir of a file handle whose file is open at t/7136-opendir-fault-file-open.pl line 6.
+exit: 1

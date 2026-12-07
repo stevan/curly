@@ -1,0 +1,2 @@
+t/7212-refused-cut-chdir.pl:4:9: 'chdir' is not in the language (D399)
+exit: 1

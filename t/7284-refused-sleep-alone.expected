@@ -1,0 +1,2 @@
+t/7284-refused-sleep-alone.pl:4:1: sleep with no argument: perl sleeps for ever (D409); write sleep(N)
+exit: 1

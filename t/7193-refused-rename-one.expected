@@ -1,0 +1,2 @@
+t/7193-refused-rename-one.pl:4:1: rename takes 2 to 2 arguments, and here are 1
+exit: 1

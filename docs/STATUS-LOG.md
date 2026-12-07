@@ -1051,3 +1051,54 @@ narrowing by the truth of a number or a string, in its true branch,
 which would be sound and which D393 leaves out for what `if ($count)`
 is taken to mean; a sub's own type (D389); the step's Size was not
 held to the workbench's `MODELS.md`, which the session could not read.
+
+## Steps 21c and 22d: files' names and directories; dates (2026-12-04)
+
+Asked for by Stevan, "Lets finish off step 21 and 22", and built under
+his standing instruction of 2026-11-27: D399 to D412 are the builder's
+recommendations, each his to overturn.
+
+21c (D399 to D406): the file tests `-e -f -d -s -z -r -w -x`, `unlink`,
+`rename`, `mkdir`, `rmdir`, `opendir`, `readdir`, `closedir`. 22d (D407
+to D412): `gmtime`, `localtime`, `sleep`, `floor`, `ceil`; `times` and
+`use integer` cut. `runtime/dir.c` and `runtime/date.c`; in the
+compiler, rows of `names.ts`, one word of the lexer for a file test,
+and a builtin that gives a list where one is wanted (`lists`, in
+`shapes.ts`).
+
+The review of the two proposals (`briefs/step21c-22d-review/`), by a
+reader who did not write them, with perl: six WRONG. Five are mended
+(T978, T986 to T989): `-s` of an empty file is 0; `-s` of the file
+stdout goes to; a failing test of a name ending in a newline; the
+first `localtime`'s errno; `floor` and `ceil` an Int only below 10^15.
+**One is not** (T990, D406): a write handle held only by a cycle is
+closed by a collection and never by perl, so a program that then reads
+the file, or asks its size, differs. It is 21b's hole, found here, and
+this step gives it two more doors. Two mends are written out and put
+to Stevan.
+
+Tests: t/7100 to t/7224 and t/7250 to t/7294, 170, each `same`, `dies`
+and `warns` test's output from perl. The breakages
+(`briefs/step21c-22d-mutations.py`): 64, of which the first run caught
+57; five tests were added for six of the rest, and one (`unlink` of a
+directory) cannot be told on Linux, whose own answer is perl's. Two of
+the added tests turn the collector's stress knob off: with a
+collection at every allocation, the collections the step asks for
+never close anything.
+
+The whole suite, 4,423 golden tests: 0 failed under gcc, under clang,
+and under clang's sanitizers twice.
+
+The census: 1,734 SAME (from 1,727), 200 LOUD, 190 REFUSED, 4
+UNJUDGED, no WRONG. The probes that gained are `sleep`'s and
+`localtime`'s.
+
+Not done, and said: T990; `-r -w -x` under more than one user is held
+to perl by hand (`setpriv`), not by a test, the tests running as one
+user; nothing here ran on a Mac, whose C library's `localtime` and
+errno numbers are its own (perl there uses the same library); `stat`,
+`chdir`, `glob`, the other file tests, refused by name (D399);
+`errno.py` (D272) was rerun and holds for every test perl runs as it
+is, but can no longer run the tests that need a referee; the step's
+Size was not held to the workbench's `MODELS.md`, which the session
+could not read.

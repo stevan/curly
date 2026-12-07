@@ -1,0 +1,2 @@
+t/7172-refused-filetest-cut-upper-o.pl:4:5: -O: a file test that is not in the language (D399); the file tests are -e -f -d -s -z -r -w -x
+exit: 1

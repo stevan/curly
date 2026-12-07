@@ -1,0 +1,2 @@
+t/7159-refused-filetest-topic-and.pl:5:19: -e before '&&': perl may read on for its operand; write -e $_
+exit: 1
