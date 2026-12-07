@@ -1,0 +1,24 @@
+mutant                                     untyped       typed        
+Result.success uses truthiness not defined SILENT-WRONG  TYPE-FAULT   
+                                            typed:   fault: type: Result->success returns Bool, and gave back undef at examples/grey-util.pl line 38.
+Result.failure hands back the raw error    SILENT-SAME   TYPE-FAULT   
+                                            typed:   fault: type: Result->failure returns Bool, and gave back a Str at examples/grey-util.pl line 37.
+Option.map hands back a bare value         FAULT/DIE     TYPE-FAULT   
+                                            untyped: fault: not an object at examples/grey-util.pl line 101.
+                                            typed:   fault: type: Option->map returns Option, and gave back an Int at examples/grey-util.pl line 24.
+client: a value where a callback goes      FAULT/DIE     REFUSED      
+                                            untyped: fault: not a reference to a sub at examples/grey-util.pl line 43.
+                                            typed:   the parameter $f of Result->map is CodeRef, and this is an Int (D368)
+client: a word where a number goes         FAULT/DIE     REFUSED      
+                                            untyped: fault: not a numeric string at examples/grey-util.pl line 83.
+                                            typed:   the parameter $x of divide is Num, and this is a Str: a string is made a number by + 0, and a whole 
+client: bare value for an Option           FAULT/DIE     FAULT/DIE    
+                                            untyped: fault: a reference where a string is wanted at examples/grey-util.pl line 101.
+                                            typed:   fault: a reference where a string is wanted at examples/grey-util.pl line 101.
+
+tally (untyped -> typed):
+  FAULT/DIE     -> FAULT/DIE     x1
+  FAULT/DIE     -> REFUSED       x2
+  FAULT/DIE     -> TYPE-FAULT    x1
+  SILENT-SAME   -> TYPE-FAULT    x1
+  SILENT-WRONG  -> TYPE-FAULT    x1

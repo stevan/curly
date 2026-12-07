@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """What types cost real code, and what step 26's proposal gives back: the
 six grey-* benchmarks of bench/ made again with the classes the type
-review annotated (briefs/step26-evidence/, on the branch
-claude/serene-hopper-c0d4cz until it lands), held to the untyped ones and
+review annotated (briefs/step26-evidence/), held to the untyped ones and
 to perl, and timed.
 
-    python3 docs/briefs/step26/ports.py EVIDENCE_DIR [REPS] [--count]
+    python3 docs/briefs/step26/ports.py [EVIDENCE_DIR] [REPS] [--count]
 
-EVIDENCE_DIR is that review's directory (step26-evidence/, from a
-checkout of its branch); its setup.sh rebuilds the annotated ports from
+EVIDENCE_DIR is that review's directory, docs/briefs/step26-evidence/ by
+default; its setup.sh rebuilds the annotated ports from
 examples/ and its patches. grey-executor's classes are grey-flow's and
 grey-vector's are grey-matrix's, line for line (asserted), so each
 benchmark's class block is replaced by the annotated one, the scenario
@@ -179,10 +178,12 @@ def counting_runtime():
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
-    if not args:
-        raise SystemExit(__doc__)
-    evidence = os.path.abspath(args[0])
-    reps = int(args[1]) if len(args) > 1 else 7
+    evidence = os.path.abspath(args.pop(0) if args and os.path.isdir(args[0]) else 'docs/briefs/step26-evidence')
+    if not os.path.isfile(os.path.join(evidence, 'setup.sh')):
+        raise SystemExit(f'{evidence} has no setup.sh: it is not the type review\'s directory\n\n' + __doc__)
+    if args and not args[0].isdigit():
+        raise SystemExit(f'{args[0]}: neither the review\'s directory nor a count of runs\n\n' + __doc__)
+    reps = int(args[0]) if args else 7
     shutil.rmtree(WORK, ignore_errors=True)
     os.makedirs(WORK)
     ports = f'{WORK}/work'

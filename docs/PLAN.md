@@ -2481,6 +2481,13 @@ into refusals. Starting points: Chalk's lattice and `Maybe[T]`
 (`BACKGROUND.md`), Opal's typed builtins, Allium's tower. D2 holds:
 erased, it's Perl.
 
+**Evidence for step 26's proposal** (2026-12-05, decides nothing): five of
+grey-static's class ports and six examples annotated, 37 bugs injected, and
+what step 26 starts from counted in the C they compile to, in
+[`briefs/step26-evidence/`](briefs/step26-evidence/README.md). Read it before
+proposing; it also holds a bug in `curlyc --erase` (output cut at 64 KiB into a
+pipe) that is not yet fixed.
+
 #### 25a: scalars, parameters, returns and fields (built 2026-12-03, D365 to D373)
 
 **As built**: as proposed and as its review amended it; the proposal,
@@ -3574,8 +3581,8 @@ the end has the account.*
   `holds_of`, D374), and the peak memory of `array` rose 11% and of
   `trees` 9%.
 - **Real typed code is slower than the same code untyped, by 0% to
-  18%.** The type review (`briefs/step26-evidence/`, on its branch
-  until it lands) annotated grey-static's ports. `grey-executor`'s
+  18%.** The type review (`briefs/step26-evidence/`) annotated
+  grey-static's ports. `grey-executor`'s
   classes are `grey-flow`'s line for line, and `grey-vector`'s are
   `grey-matrix`'s, so `bench/`'s six `grey-*` benchmarks can be made
   again with the annotated classes and the same scenarios
@@ -3735,8 +3742,8 @@ proofs as they are.
   RT_LIST` (T1001's programs must then run on, and go red); a last call
   statement read as a way out; a counted loop's binding proven in a loop
   the generator does not count, or of a type `Int` is not under.
-- **`bench/` gains the typed `grey-*` benchmarks** once the review's
-  directory is on main. `tools/grey-bench.py` would take an annotated
+- **`bench/` gains the typed `grey-*` benchmarks**, from the review's
+  directory (`briefs/step26-evidence/`). `tools/grey-bench.py` would take an annotated
   example's classes, and `tools/bench.py` would give perl the erasure of
   a file with an annotation. **`curlyc --erase` is fixed first** (the
   review's Part F: into a pipe it can lose what is past 64 KiB), since
