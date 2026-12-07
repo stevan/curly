@@ -36,6 +36,11 @@ HERE = 'docs/briefs/step22e'
 TYPED = 'docs/briefs/step26'
 WORK = 'build/m22e'
 CC = os.environ.get('CURLY_CC', 'cc')
+# The operators the measurements of the proposal's first text were taken
+# with; rtfast.h also has twins of rt_sub_from, rt_dec, rt_neg,
+# rt_num_cmp and rt_is_false, which equiv.c holds and these timings leave
+# out. A rename by text: a C string with one of these names in it would be
+# renamed too (the review's finding 6); no benchmark has one.
 FAST = ['rt_add', 'rt_add_to', 'rt_sub', 'rt_mul', 'rt_mod', 'rt_inc', 'rt_num_lt', 'rt_num_gt', 'rt_num_le', 'rt_num_ge',
         'rt_num_eq', 'rt_num_ne', 'rt_is_true']
 

@@ -50,6 +50,25 @@ RTF rt_value rt_mod_f(rt_ctx *cx, rt_value a, rt_value b) {
     }
     return rt_mod(cx, a, b);
 }
+RTF rt_value rt_sub_from_f(rt_ctx *cx, rt_value a, rt_value b) {
+    int64_t r;
+    if (__builtin_expect(RTF_INT(a) && RTF_INT(b), 1)) { if (__builtin_sub_overflow(a.as.i, b.as.i, &r)) rt_fault(cx, "integer overflow"); return rt_int(r); }
+    return rt_sub_from(cx, a, b);
+}
+RTF rt_value rt_neg_f(rt_ctx *cx, rt_value a) {
+    int64_t r;
+    if (__builtin_expect(RTF_INT(a), 1)) { if (__builtin_sub_overflow((int64_t)0, a.as.i, &r)) rt_fault(cx, "integer overflow"); return rt_int(r); }
+    return rt_neg(cx, a);
+}
+RTF rt_value rt_dec_f(rt_ctx *cx, rt_value a) {
+    int64_t r;
+    if (__builtin_expect(a.tag == RT_TAG_INT, 1)) { if (__builtin_sub_overflow(a.as.i, (int64_t)1, &r)) rt_fault(cx, "integer overflow"); return rt_int(r); }
+    return rt_dec(cx, a);
+}
+RTF rt_value rt_num_cmp_f(rt_ctx *cx, rt_value a, rt_value b) {
+    if (__builtin_expect(RTF_INT(a) && RTF_INT(b), 1)) return rt_int((a.as.i > b.as.i) - (a.as.i < b.as.i));
+    return rt_num_cmp(cx, a, b);
+}
 RTF rt_value rt_inc_f(rt_ctx *cx, rt_value a) {
     int64_t r;
     if (__builtin_expect(a.tag == RT_TAG_INT, 1)) { if (__builtin_add_overflow(a.as.i, (int64_t)1, &r)) rt_fault(cx, "integer overflow"); return rt_int(r); }
@@ -67,4 +86,8 @@ RTF_CMP(rt_num_ne_f, !=, rt_num_ne)
 RTF int rt_is_true_f(rt_ctx *cx, rt_value v) {
     if (__builtin_expect(v.tag == RT_TAG_BOOL || v.tag == RT_TAG_INT, 1)) return v.as.i != 0;
     return rt_is_true(cx, v);
+}
+RTF int rt_is_false_f(rt_ctx *cx, rt_value v) {
+    if (__builtin_expect(v.tag == RT_TAG_BOOL || v.tag == RT_TAG_INT, 1)) return v.as.i == 0;
+    return rt_is_false(cx, v);
 }

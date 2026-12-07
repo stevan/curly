@@ -22,7 +22,7 @@ of REPS (7):
 
   untyped   bench/grey-NAME.pl as the compiler writes it
   typed     the annotated benchmark as the compiler writes it
-  Q3        typed, each proven test behind CURLY_TYPE_CHECK_ALL; the
+  Q1        typed, each proven test behind CURLY_TYPE_CHECK_ALL; the
             returns tests as they are, since which are proven needs the
             proposal's rule built
 
@@ -190,29 +190,29 @@ def main():
     assert r.returncode == 0, r.stderr[:500]
     typed = typed_benchmarks(ports)
 
-    print(f'{"program":18}{"size":>8}{"untyped":>10}{"typed":>8}{"Q3":>8}   ({CC}, {reps} runs each, the least)')
+    print(f'{"program":18}{"size":>8}{"untyped":>10}{"typed":>8}{"Q1":>8}   ({CC}, {reps} runs each, the least)')
     for name, path in typed.items():
         small, big = sizes(name)[0], sizes(name)[-1]
         builds = {}
         builds['untyped'] = generate(f'bench/grey-{name}.pl', f'{WORK}/untyped-{name}')
         builds['typed'] = generate(path, f'{WORK}/typed-{name}')
         text = quiet(builds['typed'])
-        open(f'{WORK}/q3-{name}.c', 'w').write(text)
-        r = subprocess.run([CC, '-O0', '-w', '-Iruntime', '-o', f'{WORK}/q3-{name}', f'{WORK}/q3-{name}.c', f'{WORK}/rt.o', '-lm'], capture_output=True, text=True)
+        open(f'{WORK}/q1-{name}.c', 'w').write(text)
+        r = subprocess.run([CC, '-O0', '-w', '-Iruntime', '-o', f'{WORK}/q1-{name}', f'{WORK}/q1-{name}.c', f'{WORK}/rt.o', '-lm'], capture_output=True, text=True)
         assert r.returncode == 0, r.stderr[:300]
         erased = f'{WORK}/erased-{name}.pl'
         with open(erased, 'w') as out:
             assert subprocess.run(['node', 'bin/curlyc.ts', '--erase', path], stdout=out).returncode == 0
-        outs = {v: run([f'{WORK}/{v}-{name}', small]) for v in ('untyped', 'typed', 'q3')}
+        outs = {v: run([f'{WORK}/{v}-{name}', small]) for v in ('untyped', 'typed', 'q1')}
         outs['perl'] = run([PERL, erased, small])
         assert len(set(outs.values())) == 1, f'grey-{name}: {[(k, v[0], v[1][:60]) for k, v in outs.items()]}'
         best = {}
         for _ in range(reps):
-            for v in ('untyped', 'typed', 'q3'):
+            for v in ('untyped', 'typed', 'q1'):
                 t, _ = once([f'{WORK}/{v}-{name}', big])
                 best[v] = min(best.get(v, float('inf')), t)
         b = best['untyped']
-        print(f'grey-{name:13}{big:>8}{b:9.3f}s{best["typed"] / b:7.2f}x{best["q3"] / b:7.2f}x', flush=True)
+        print(f'grey-{name:13}{big:>8}{b:9.3f}s{best["typed"] / b:7.2f}x{best["q1"] / b:7.2f}x', flush=True)
 
     if '--count' in sys.argv:
         copy = counting_runtime()

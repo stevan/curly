@@ -51,7 +51,7 @@ prelude), a sub's own type (D389), and
 26 onward (types put to work, the metaobject protocol, concurrency,
 tooling).
 
-**Next**: not chosen. The regexes are built but for `qr`, which is outlined; foreign functions were recommended to follow them. (Two proposals are waiting for Stevan: step 22e, the numeric operators' Int branch in place, and step 26's first part, the proven tests not made.)
+**Next**: not chosen. The regexes are built but for `qr`, which is outlined; foreign functions were recommended to follow them. (Two proposals are waiting for Stevan, each reviewed and amended: step 22e, the numeric operators' Int branch in place, and step 26's first part, the proven tests not made. 22e's review found D68's count of the C stack unsound under clang today, T1002: its recommendation is that mend first, as a proposal of its own.)
 
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).

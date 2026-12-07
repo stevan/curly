@@ -23,8 +23,8 @@
 #endif
 #include "rtfast.h"
 
-enum { ADD, ADD_TO, SUB, MUL, MOD, LT, GT, LE, GE, EQ, NE, INC, TRUE_, OPS };
-static const char *op_name[OPS] = {"+", "+= (add_to)", "-", "*", "%", "<", ">", "<=", ">=", "==", "!=", "++", "truth"};
+enum { ADD, ADD_TO, SUB, SUB_FROM, MUL, MOD, LT, GT, LE, GE, EQ, NE, CMP, INC, DEC, NEG, TRUE_, FALSE_, OPS };
+static const char *op_name[OPS] = {"+", "+= (add_to)", "-", "-= (sub_from)", "*", "%", "<", ">", "<=", ">=", "==", "!=", "<=>", "++", "--", "unary -", "truth", "falsity"};
 
 static rt_value values[64];
 static int nvalues;
@@ -43,6 +43,7 @@ static void body(rt_ctx *cx) {
     case ADD: show(f ? rt_add_f(cx, a, b) : rt_add(cx, a, b)); break;
     case ADD_TO: show(f ? rt_add_to_f(cx, a, b) : rt_add_to(cx, a, b)); break;
     case SUB: show(f ? rt_sub_f(cx, a, b) : rt_sub(cx, a, b)); break;
+    case SUB_FROM: show(f ? rt_sub_from_f(cx, a, b) : rt_sub_from(cx, a, b)); break;
     case MUL: show(f ? rt_mul_f(cx, a, b) : rt_mul(cx, a, b)); break;
     case MOD: show(f ? rt_mod_f(cx, a, b) : rt_mod(cx, a, b)); break;
     case LT: show(f ? rt_num_lt_f(cx, a, b) : rt_num_lt(cx, a, b)); break;
@@ -51,8 +52,12 @@ static void body(rt_ctx *cx) {
     case GE: show(f ? rt_num_ge_f(cx, a, b) : rt_num_ge(cx, a, b)); break;
     case EQ: show(f ? rt_num_eq_f(cx, a, b) : rt_num_eq(cx, a, b)); break;
     case NE: show(f ? rt_num_ne_f(cx, a, b) : rt_num_ne(cx, a, b)); break;
+    case CMP: show(f ? rt_num_cmp_f(cx, a, b) : rt_num_cmp(cx, a, b)); break;
     case INC: show(f ? rt_inc_f(cx, a) : rt_inc(cx, a)); break;
+    case DEC: show(f ? rt_dec_f(cx, a) : rt_dec(cx, a)); break;
+    case NEG: show(f ? rt_neg_f(cx, a) : rt_neg(cx, a)); break;
     case TRUE_: printf("%d\n", f ? rt_is_true_f(cx, a) : rt_is_true(cx, a)); break;
+    case FALSE_: printf("%d\n", f ? rt_is_false_f(cx, a) : rt_is_false(cx, a)); break;
     }
     fflush(stdout);
 }
@@ -94,7 +99,7 @@ int main(void) {
     long cases = 0, differ = 0;
     char slow[512], fast[512];
     for (int op = 0; op < OPS; op++) {
-        int unary = op == INC || op == TRUE_;
+        int unary = op == INC || op == DEC || op == NEG || op == TRUE_ || op == FALSE_;
         for (int i = 0; i < nvalues; i++) {
             for (int j = 0; j < (unary ? 1 : nvalues); j++) {
                 int s1, s2;

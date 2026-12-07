@@ -1607,6 +1607,19 @@ it is.
 | T999 | `sub ig($x) { return 1; } if (ig(mk("f"))) { my $n = -s "f"; say "size $n"; }` | `size 0`. The build: `size 5` | 21b, 21c, 21d | Found by the review. No cycle. What a test made is perl's until the statement ends, and an `if`'s statement ends after its block |
 | T1000 | `sub w() { try { die mk("f"); } catch ($e) { $e = undef; my $n = -s "f"; say "size $n"; } return 1; } w();` | `size 0`. The build: `size 5` | 21b, 21c, 21d | Found by the review. No cycle. perl holds a `die`'s value for the whole `catch`, whatever becomes of the variable |
 
+## Found by the reviews of steps 22e and 26
+
+Run 2026-12-07 under perl 5.42.0. The programs are in
+`briefs/step22e-review/` and `briefs/step26-review/`, each rerun by the
+proposer. Neither is a WRONG. Under the text as it was, T1001 runs on
+where it faulted today, as perl does; T1002 dies by a signal where it
+faulted, which is none of D13's three ways to stop.
+
+| | The program | perl 5.42, of the erasure | Step | What it constrains |
+|---|---|---|---|---|
+| T1001 | `sub split_ab($s) returns Bool { return $s =~ /(a)(b)/ } my @r = split_ab("ab"); say scalar(@r), ": @r";`; `sub has_x($s) returns Bool { return $s =~ /x/ } my @flags = map { has_x($_) } ("x", "y", "x"); say scalar(@flags);` | `2: a b`; `2`. Today: `fault: type: split_ab returns Bool, one value, and gave back 2`; `fault: type: has_x returns Bool, and gave back nothing` | 26 | Found by the review. A `returns` test also holds the count where a list is wanted, and there a match's value is not its type in a scalar (`/g` gives strings). A test proven by the types of its ways out is proven where a scalar or nothing is wanted, and made as now where a list is |
+| T1002 | `no warnings 'recursion'; sub walk($n, $acc) { ... 32 numeric operations ...; return $n >= 20000 ? $acc : walk($n + 1, ($acc + $c) % 1000); } say walk(0, 0);` (`briefs/step22e-review/stack/natural.pl`, bounded) | `24`. Today, under gcc and under clang: `fault: recursion too deep` (D68). With the operators' Int branch in place, under clang: SIGSEGV, exit 139, no message. Today, without it, under clang, a sub of 52 statements that recurses to the limit dies the same way (45 hold) | 22e, and D68 as built | Found by the review. At `-O0` a C frame grows with the operations in the function, and clang's by more: D68's count of 16 bytes a slot and 1 KB a call does not bound it. What `rt_enter` is told must cover the frame the C compiler makes, under both compilers, before anything makes the frame larger |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only
