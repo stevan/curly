@@ -1717,7 +1717,8 @@ own step. It was proposed (the text is kept below, under "the first
 proposal"), prototyped, and given to a reader who did not write it.
 **The review broke it, and found that T990 is the smaller part of the
 problem.** This section is what is now put to Stevan; nothing is
-built. Referee: perl. Size: small.
+built. **Answered 2026-12-07: (a) to all, D413.** The build waits
+for the merge with step 22e's and step 26's proposals. Referee: perl. Size: small.
 
 **What the review found** (`briefs/step21d/review/`, 187 probes, 30
 WRONG; the four below were run again by the proposer, perl's output

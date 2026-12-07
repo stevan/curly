@@ -4977,6 +4977,27 @@ perl. Put to Stevan, not chosen here. (6) `open` of `/dev/stdout` and a line rea
 hole of the same kind (the review's finding 4), mended for `-s` and
 `-z` only.
 
+**D413. A file whose handle for writing was dropped without `close`
+is not opened again, or measured, by the program that dropped it (step
+21d).** *(Stevan, 2026-12-07: "(a) to all", to the questions of the
+proposal as it stood after its review. Agreed, not yet built.)* Q1:
+the loud mend, not the exact one and not nothing. The exact one was
+proposed first, prototyped, and ended by its review
+(`briefs/step21d/review/`): counting among what one collection finds
+unreached is not perl's count (T997), and three families are WRONG
+with no cycle at all, where perl keeps a value alive that no variable
+of the runtime's holds (T998 to T1000: a `my` in an `if`'s test, what
+a test made, a `die`'s value in its `catch`). The loud one asks
+nothing about when perl frees a handle. Q2: a handle for reading is
+not barred. Q3: the file is barred until the program ends (T995). Q4:
+the messages as proposed. Q5: no way back for a handle that never
+left its `my`, for now. D276's and D402's "after a collection has
+closed every handle nothing holds" goes with the build; D406's (5) is
+closed by it. Left, and to be said in `DIFFERENCES.md`: T994. Rejected:
+the exact mend, grown (a count at every collection with a lasting
+mark, and the generator's slots kept as long as perl's), still open to
+a family not yet found; leaving the WRONGs recorded.
+
 ## The merge of step 21 into main
 
 **D290. At the merge of step 21 (2026-11-28), D274 is D260's.** *(The

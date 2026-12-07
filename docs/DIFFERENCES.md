@@ -534,7 +534,8 @@ the same program under perl. None is on stdout but hash order.
   number underflowed, where perl's status is that error's, it is a
   fault (D151).
 - **A file written through a handle that was never closed, and read
-  back** (D406; T990, T998 to T1000; not mended, step 21d proposed).
+  back** (D406; T990, T998 to T1000; not mended yet: step 21d, D413,
+  agreed and not built, will fault it).
   perl closes a handle when it frees it, and it frees later than one
   would think: never, for a handle a cycle holds; at the end of the
   block round the `if`, for `if (open(my $fh, '>', $f)) { ... }`.
