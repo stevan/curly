@@ -1,0 +1,225 @@
+=== f1-match/two.pl
+--- perl on the erasure
+2: a b
+[exit 0]
+--- today
+fault: type: split_ab returns Bool, one value, and gave back 2 at /home/user/curly/docs/briefs/step26-review/f1-match/two.pl line 4.
+[exit 1]
+--- today, CURLY_TYPE_CHECK_ALL=1
+fault: type: split_ab returns Bool, one value, and gave back 2 at /home/user/curly/docs/briefs/step26-review/f1-match/two.pl line 4.
+[exit 1]
+--- prototype (R26_Q1=1 R26_Q2=1): Q2 split_ab: proven 
+2: a b
+[exit 0]
+--- prototype, CURLY_TYPE_CHECK_ALL=1
+fault: type: split_ab returns Bool, one value, and gave back 2 at /home/user/curly/docs/briefs/step26-review/f1-match/two.pl line 4.
+[exit 1]
+
+=== f1-match/predicate.pl
+--- perl on the erasure
+2
+[exit 0]
+--- today
+fault: type: has_x returns Bool, and gave back nothing at /home/user/curly/docs/briefs/step26-review/f1-match/predicate.pl line 4.
+[exit 1]
+--- today, CURLY_TYPE_CHECK_ALL=1
+fault: type: has_x returns Bool, and gave back nothing at /home/user/curly/docs/briefs/step26-review/f1-match/predicate.pl line 4.
+[exit 1]
+--- prototype (R26_Q1=1 R26_Q2=1): Q2 has_x: proven 
+2
+[exit 0]
+--- prototype, CURLY_TYPE_CHECK_ALL=1
+fault: type: has_x returns Bool, and gave back nothing at /home/user/curly/docs/briefs/step26-review/f1-match/predicate.pl line 4.
+[exit 1]
+
+=== f1-match/global.pl
+--- perl on the erasure
+a a a
+[exit 0]
+--- today
+fault: type: any_a returns Bool, one value, and gave back 3 at /home/user/curly/docs/briefs/step26-review/f1-match/global.pl line 4.
+[exit 1]
+--- today, CURLY_TYPE_CHECK_ALL=1
+fault: type: any_a returns Bool, one value, and gave back 3 at /home/user/curly/docs/briefs/step26-review/f1-match/global.pl line 4.
+[exit 1]
+--- prototype (R26_Q1=1 R26_Q2=1): Q2 any_a: proven 
+a a a
+[exit 0]
+--- prototype, CURLY_TYPE_CHECK_ALL=1
+fault: type: any_a returns Bool, one value, and gave back 3 at /home/user/curly/docs/briefs/step26-review/f1-match/global.pl line 4.
+[exit 1]
+
+=== f1-match/moved.pl
+--- perl on the erasure
+Odd number of elements in hash assignment at /home/user/curly/build/r26/run/moved.erased.pl line 4.
+1,k
+[exit 0]
+--- today
+fault: type: has_x returns Bool, and gave back nothing at /home/user/curly/docs/briefs/step26-review/f1-match/moved.pl line 3.
+[exit 1]
+--- today, CURLY_TYPE_CHECK_ALL=1
+fault: type: has_x returns Bool, and gave back nothing at /home/user/curly/docs/briefs/step26-review/f1-match/moved.pl line 3.
+[exit 1]
+--- prototype (R26_Q1=1 R26_Q2=1): Q2 has_x: proven 
+fault: an odd number of values for a hash at /home/user/curly/docs/briefs/step26-review/f1-match/moved.pl line 4.
+[exit 1]
+--- prototype, CURLY_TYPE_CHECK_ALL=1
+fault: type: has_x returns Bool, and gave back nothing at /home/user/curly/docs/briefs/step26-review/f1-match/moved.pl line 3.
+[exit 1]
+
+=== f1-match/stdin.pl
+--- perl on the erasure
+2
+[exit 0]
+--- today
+fault: type: next_line returns Maybe[Str], one value, and gave back 2 at /home/user/curly/docs/briefs/step26-review/f1-match/stdin.pl line 4.
+[exit 1]
+--- today, CURLY_TYPE_CHECK_ALL=1
+fault: type: next_line returns Maybe[Str], one value, and gave back 2 at /home/user/curly/docs/briefs/step26-review/f1-match/stdin.pl line 4.
+[exit 1]
+--- prototype (R26_Q1=1 R26_Q2=1): Q2 next_line: proven 
+2
+[exit 0]
+--- prototype, CURLY_TYPE_CHECK_ALL=1
+fault: type: next_line returns Maybe[Str], one value, and gave back 2 at /home/user/curly/docs/briefs/step26-review/f1-match/stdin.pl line 4.
+[exit 1]
+
+=== f2-last-call/say-last.pl
+--- perl on the erasure
+hi
+got 1
+[exit 0]
+--- today
+hi
+fault: type: f returns Int, and gave back a Bool at /home/user/curly/docs/briefs/step26-review/f2-last-call/say-last.pl line 5.
+[exit 1]
+--- today, CURLY_TYPE_CHECK_ALL=1
+hi
+fault: type: f returns Int, and gave back a Bool at /home/user/curly/docs/briefs/step26-review/f2-last-call/say-last.pl line 5.
+[exit 1]
+--- prototype (R26_Q1=1 R26_Q2=1): Q2 f: tested 
+hi
+fault: type: f returns Int, and gave back a Bool at /home/user/curly/docs/briefs/step26-review/f2-last-call/say-last.pl line 5.
+[exit 1]
+--- prototype, CURLY_TYPE_CHECK_ALL=1
+hi
+fault: type: f returns Int, and gave back a Bool at /home/user/curly/docs/briefs/step26-review/f2-last-call/say-last.pl line 5.
+[exit 1]
+
+=== f2-last-call/say-last.pl
+--- perl on the erasure
+hi
+got 1
+[exit 0]
+--- today
+hi
+fault: type: f returns Int, and gave back a Bool at /home/user/curly/docs/briefs/step26-review/f2-last-call/say-last.pl line 5.
+[exit 1]
+--- today, CURLY_TYPE_CHECK_ALL=1
+hi
+fault: type: f returns Int, and gave back a Bool at /home/user/curly/docs/briefs/step26-review/f2-last-call/say-last.pl line 5.
+[exit 1]
+--- prototype (R26_Q1=1 R26_Q2=1 R26_LOOSE=1): Q2 f: proven 
+hi
+got 1
+[exit 0]
+--- prototype, CURLY_TYPE_CHECK_ALL=1
+hi
+fault: type: f returns Int, and gave back a Bool at /home/user/curly/docs/briefs/step26-review/f2-last-call/say-last.pl line 5.
+[exit 1]
+
+=== f3-loop/bool.pl
+--- perl on the erasure
+1
+2
+[exit 0]
+--- today
+fault: type: $i is Bool, and was given an Int at /home/user/curly/docs/briefs/step26-review/f3-loop/bool.pl line 4.
+[exit 1]
+--- today, CURLY_TYPE_CHECK_ALL=1
+fault: type: $i is Bool, and was given an Int at /home/user/curly/docs/briefs/step26-review/f3-loop/bool.pl line 4.
+[exit 1]
+--- prototype (R26_Q1=1 R26_Q2=1): 
+fault: type: $i is Bool, and was given an Int at /home/user/curly/docs/briefs/step26-review/f3-loop/bool.pl line 4.
+[exit 1]
+--- prototype, CURLY_TYPE_CHECK_ALL=1
+fault: type: $i is Bool, and was given an Int at /home/user/curly/docs/briefs/step26-review/f3-loop/bool.pl line 4.
+[exit 1]
+
+=== f3-loop/int.pl
+--- perl on the erasure
+2
+4
+6
+[exit 0]
+--- today
+2
+4
+6
+[exit 0]
+--- today, CURLY_TYPE_CHECK_ALL=1
+2
+4
+6
+[exit 0]
+--- prototype (R26_Q1=1 R26_Q2=1): 
+2
+4
+6
+[exit 0]
+--- prototype, CURLY_TYPE_CHECK_ALL=1
+2
+4
+6
+[exit 0]
+
+=== the five ports, Q1 and Q2 prototyped
+grey-util: returns sites proven 13, tested 1; exit 0, same; knob exit 0, same
+grey-functional: returns sites proven 4, tested 12; exit 0, same; knob exit 0, same
+grey-vector: returns sites proven 85, tested 38; exit 0, same; knob exit 0, same
+grey-stream: returns sites proven 27, tested 39; exit 0, same; knob exit 0, same
+grey-executor: returns sites proven 46, tested 20; exit 0, same; knob exit 0, same
+
+=== python3 docs/briefs/step26/ports.py EVIDENCE 3 --count (build/r26/ports-count.txt, whole)
+program               size   untyped   typed      Q3   (cc, 3 runs each, the least)
+grey-flow-depth         32    0.196s   0.91x   1.29x
+grey-flow-fanin        128    0.491s   1.25x   0.90x
+grey-flow            40000    0.909s   0.87x   1.05x
+grey-mlp               400    1.739s   1.12x   1.06x
+grey-stream         160000    0.751s   0.78x   1.08x
+grey-xor              1200    0.678s   1.28x   0.96x
+grey-flow-depth at 16, typed:
+  operations: 178553 of two Ints or Bools, 17 other
+  type tests: 560172 proven, 327052 tested (a parameter 203481, a field 122, a variable 123449, else 0), 42373 returns
+grey-flow-fanin at 64, typed:
+  operations: 245865 of two Ints or Bools, 129 other
+  type tests: 791417 proven, 402677 tested (a parameter 205331, a field 530, a variable 196816, else 0), 113436 returns
+grey-flow at 20000, typed:
+  operations: 519998 of two Ints or Bools, 56001 other
+  type tests: 1625381 proven, 973359 tested (a parameter 581630, a field 38, a variable 391691, else 0), 155774 returns
+grey-mlp at 200, typed:
+  operations: 17479790 of two Ints or Bools, 8716985 other
+  type tests: 4937618 proven, 630725 tested (a parameter 446343, a field 11804, a variable 172578, else 0), 582067 returns
+grey-stream at 80000, typed:
+  operations: 944014 of two Ints or Bools, 224013 other
+  type tests: 160041 proven, 35 tested (a parameter 5, a field 29, a variable 1, else 0), 544032 returns
+grey-xor at 600, typed:
+  operations: 1933465 of two Ints or Bools, 372410 other
+  type tests: 1327996 proven, 1155013 tested (a parameter 636325, a field 74436, a variable 444252, else 0), 977425 returns
+
+real	1m53.721s
+user	1m32.847s
+sys	0m2.522s
+
+=== python3 docs/briefs/step26/ports.py EVIDENCE 9 (build/r26/ports-9.txt, whole; other runs shared the machine)
+program               size   untyped   typed      Q3   (cc, 9 runs each, the least)
+grey-flow-depth         32    0.209s   0.95x   1.08x
+grey-flow-fanin        128    0.461s   0.93x   0.96x
+grey-flow            40000    0.771s   1.22x   1.15x
+grey-mlp               400    1.366s   1.16x   1.13x
+grey-stream         160000    0.452s   1.03x   1.11x
+grey-xor              1200    0.447s   1.38x   1.13x
+
+real	3m24.982s
+user	2m52.307s
+sys	0m2.647s
