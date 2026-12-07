@@ -1134,3 +1134,8 @@ is a fault test; nine tests that dropped a handle by the way close
 it. Breakages: 13, all caught, one after a test was added. The
 runtime's own test shows what no program can: the file is written at
 the collection.
+
+The whole suite, 4,457 golden tests: 0 failed under gcc, under clang,
+and under clang's sanitizers twice; the unit tests, 199, under gcc and
+clang; `make checks`. The census did not move (1,734 SAME, no WRONG).
+Not run on a Mac.
