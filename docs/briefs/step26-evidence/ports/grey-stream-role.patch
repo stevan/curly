@@ -1,0 +1,186 @@
+--- a/examples/grey-stream.pl
++++ b/examples/grey-stream.pl
+@@ -118,7 +118,7 @@
+ 
+ # ---- Stream/Source.pm
+ 
+-class Stream::Source {
++role Stream::Pull { method next; method has_next returns Bool; } class Stream::Source :does(Stream::Pull) {
+     method     next { ... }
+     method has_next returns Bool { ... }
+ }
+@@ -127,7 +127,7 @@
+ 
+ class Stream::Operation {}
+ 
+-class Stream::Operation::Node :isa(Stream::Operation) {
++class Stream::Operation::Node :isa(Stream::Operation) :does(Stream::Pull) {
+     method     next { ... }
+     method has_next returns Bool { ... }
+ }
+@@ -156,7 +156,7 @@
+ # ---- Stream/Source/FromArray/OfStreams.pm
+ 
+ class Stream::Source::FromArray::OfStreams :isa(Stream::Source) {
+-    field ArrayRef $sources :param;
++    field ArrayRef[Stream::Pull] $sources :param;
+ 
+     field Int $index = 0;
+ 
+@@ -249,7 +249,7 @@
+ # ---- Stream/Operation/Buffered.pm
+ 
+ class Stream::Operation::Buffered :isa(Stream::Operation::Node) {
+-    field $source :param;
++    field Stream::Pull $source :param;
+ 
+     field @buffer    :reader;
+     field Bool $buffering :reader = false;
+@@ -284,7 +284,7 @@
+ # ---- Stream/Operation/Collect.pm
+ 
+ class Stream::Operation::Collect :isa(Stream::Operation::Terminal) {
+-    field $source      :param;
++    field Stream::Pull $source      :param;
+     field Stream::Collectors::Accumulator $accumulator :param;
+ 
+     method apply {
+@@ -299,7 +299,7 @@
+ # ---- Stream/Operation/Every.pm
+ 
+ class Stream::Operation::Every :isa(Stream::Operation::Node) {
+-    field $source :param :reader;
++    field Stream::Pull $source :param :reader;
+     field Int $stride :param :reader;
+     field Consumer $event  :param :reader;
+ 
+@@ -320,10 +320,10 @@
+ # ---- Stream/Operation/FlatMap.pm
+ 
+ class Stream::Operation::FlatMap :isa(Stream::Operation::Node) {
+-    field $source :param :reader;
++    field Stream::Pull $source :param :reader;
+     field Function $mapper :param :reader;
+ 
+-    field $current;
++    field Maybe[Stream::Pull] $current;
+     field $next;
+ 
+     method next { $next }
+@@ -361,7 +361,7 @@
+ # ---- Stream/Operation/Flatten.pm
+ 
+ class Stream::Operation::Flatten :isa(Stream::Operation::Node) {
+-    field $source  :param;
++    field Stream::Pull $source  :param;
+     field Function $flatten :param;
+ 
+     field $next;
+@@ -382,7 +382,7 @@
+ # ---- Stream/Operation/ForEach.pm
+ 
+ class Stream::Operation::ForEach :isa(Stream::Operation::Terminal) {
+-    field $source   :param;
++    field Stream::Pull $source   :param;
+     field Consumer $consumer :param;
+ 
+     method apply {
+@@ -397,7 +397,7 @@
+ # ---- Stream/Operation/Gather.pm
+ 
+ class Stream::Operation::Gather :isa(Stream::Operation::Node) {
+-    field $source :param;
++    field Stream::Pull $source :param;
+     field Supplier $init   :param;
+     field BiFunction $reduce :param;
+     field Maybe[Function] $finish :param = undef;
+@@ -435,7 +435,7 @@
+ # ---- Stream/Operation/Grep.pm
+ 
+ class Stream::Operation::Grep :isa(Stream::Operation::Node) {
+-    field $source    :param;
++    field Stream::Pull $source    :param;
+     field Predicate $predicate :param;
+ 
+     field $next;
+@@ -456,7 +456,7 @@
+ # ---- Stream/Operation/Map.pm
+ 
+ class Stream::Operation::Map :isa(Stream::Operation::Node) {
+-    field $source :param;
++    field Stream::Pull $source :param;
+     field Function $mapper :param;
+ 
+     method next     { $mapper->apply( $source->next ) }
+@@ -467,7 +467,7 @@
+ 
+ class Stream::Operation::Match :isa(Stream::Operation::Terminal) {
+     field Stream::Match $matcher  :param :reader;
+-    field $source   :param :reader;
++    field Stream::Pull $source   :param :reader;
+ 
+     method apply {
+         my Maybe[Stream::Match] $current = $matcher;
+@@ -493,7 +493,7 @@
+ # ---- Stream/Operation/Peek.pm
+ 
+ class Stream::Operation::Peek :isa(Stream::Operation::Node) {
+-    field $source   :param;
++    field Stream::Pull $source   :param;
+     field Consumer $consumer :param;
+ 
+     method next {
+@@ -508,7 +508,7 @@
+ # ---- Stream/Operation/Recurse.pm
+ 
+ class Stream::Operation::Recurse :isa(Stream::Operation::Node) {
+-    field $source      :param :reader;
++    field Stream::Pull $source      :param :reader;
+     field Predicate $can_recurse :param :reader;
+     field Function $recurse     :param :reader;
+ 
+@@ -545,7 +545,7 @@
+ # ---- Stream/Operation/Reduce.pm
+ 
+ class Stream::Operation::Reduce :isa(Stream::Operation::Terminal) {
+-    field $source  :param;
++    field Stream::Pull $source  :param;
+     field $initial :param;
+     field BiFunction $reducer :param;
+ 
+@@ -561,7 +561,7 @@
+ # ---- Stream/Operation/Take.pm
+ 
+ class Stream::Operation::Take :isa(Stream::Operation::Node) {
+-    field $source :param;
++    field Stream::Pull $source :param;
+     field Int $amount :param;
+ 
+     field Int $taken = 0;
+@@ -581,7 +581,7 @@
+ # ---- Stream/Operation/TakeUntil.pm
+ 
+ class Stream::Operation::TakeUntil :isa(Stream::Operation::Node) {
+-    field $source    :param;
++    field Stream::Pull $source    :param;
+     field Predicate $predicate :param;
+ 
+     field Bool $done = false;
+@@ -600,7 +600,7 @@
+ # ---- Stream/Operation/When.pm
+ 
+ class Stream::Operation::When :isa(Stream::Operation::Node) {
+-    field $source    :param;
++    field Stream::Pull $source    :param;
+     field Consumer $consumer  :param;
+     field Predicate $predicate :param;
+ 
+@@ -730,7 +730,7 @@
+ class Stream {
+     # bend: flat_map_as, which names its class by a value, is left out (D173),
+     # as are throttle, debounce and timeout, which want the concurrency classes
+-    field $source :param :reader;
++    field Stream::Pull $source :param :reader;
+     field Maybe[Stream] $prev   :param :reader = undef;
+ 
+     field Maybe[Consumer] $on_open;

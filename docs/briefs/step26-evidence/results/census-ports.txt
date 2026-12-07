@@ -1,0 +1,30 @@
+$S26_WORK/util_functional/examples/grey-util.pl: library lines 1-114; test section annotations: 0
+  annotation sites in library: 29  (precise 27, weak/vacuous 2)
+  methods+subs: 21, with returns: 14   fields: 3, typed fields: 0
+  declared types: Option:4, Result:4, Str:3, CodeRef:2, Num:2
+  line count same as orig: True (115 vs 115)
+  erase(annotated) == orig (whitespace-insensitive): True
+$S26_WORK/util_functional/examples/grey-functional.pl: library lines 1-150; test section annotations: 0
+  annotation sites in library: 30  (precise 30, weak/vacuous 0)
+  methods+subs: 22, with returns: 16   fields: 7, typed fields: 0
+  declared types: Str:4, Function:3, Predicate:2, Maybe[..]:2, Consumer:1, BiConsumer:1, Num:1
+  line count same as orig: True (354 vs 354)
+  erase(annotated) == orig (whitespace-insensitive): True
+$S26_WORK/vector/examples/grey-vector.pl: library lines 1-885; test section annotations: 0
+  annotation sites in library: 346  (precise 325, weak/vacuous 21)
+  methods+subs: 128, with returns: 117   fields: 3, typed fields: 2
+  declared types: Int:90, Num:75, Str:18, ArrayRef:13, CodeRef:7, Tensor:5, Matrix:5, Maybe[..]:4, Vector:4, ArrayRef[..]:2
+  line count same as orig: True (2395 vs 2395)
+  erase(annotated) == orig (whitespace-insensitive): True
+$S26_WORK/stream/examples/grey-stream.pl: library lines 1-1026; test section annotations: 0
+  annotation sites in library: 145  (precise 138, weak/vacuous 7)
+  methods+subs: 110, with returns: 66   fields: 86, typed fields: 49
+  declared types: Str:14, Maybe[..]:12, Int:9, Function:7, Predicate:7, CodeRef:6, Consumer:5, Bool:4, Stream::Match:3, Stream:3, Supplier:2, Stream::Collectors::Accumulator:2, BiFunction:2, BiConsumer:1
+  line count same as orig: True (1331 vs 1331)
+  erase(annotated) == orig (whitespace-insensitive): False
+$S26_WORK/executor/examples/grey-executor.pl: library lines 1-1481; test section annotations: 0
+  annotation sites in library: 210  (precise 183, weak/vacuous 27)
+  methods+subs: 138, with returns: 60   fields: 78, typed fields: 61
+  declared types: Maybe[..]:33, Int:32, CodeRef:17, Num:11, ArrayRef:9, Flow::Subscription:8, Promise:5, Function:4, Predicate:3, Executor:3, ArrayRef[..]:3, Flow::Publisher:3, Consumer:2, Flow::Subscriber::MergeSource:2
+  line count same as orig: True (3138 vs 3138)
+  erase(annotated) == orig (whitespace-insensitive): True

@@ -45,6 +45,7 @@ browser's Steps view.
 | 6 | Loops | built |
 | 7 | The collector | built |
 | 8 | Subs | built |
+| 8b | The limit on recursion, measured as well as counted (D68, T1002) | proposed |
 | 9 | Arrays and lists | built |
 | 10 | List operators, `$_`, list returns | built |
 | 11a | Interpolation | built |
@@ -74,13 +75,14 @@ browser's Steps view.
 | 22b | Bit operators | built |
 | 22c | `rand`, `srand`, `time` and the virtual clock | built |
 | 22d | `gmtime`, `localtime`, `sleep`, `floor`, `ceil`; `times` and `use integer` cut (D407 to D412) | built |
+| 22e | Numbers: the operators' Int branch in place | proposed |
 | 23 | The prelude, in the language | outlined |
 | 24 | Examples: those that don't wait built, the actors wait for 29 | begun |
 | 25a | Gradual types: scalars, parameters, returns and fields, checked and erased (D365 to D373) | built |
 | 25b | Gradual types: what is in a container (D374 to D382): 25b-i, named containers, and 25b-ii, references | built |
 | 25c | Gradual types: method calls, overrides, a requirement's return (D383 to D390) | built |
 | 25d | Gradual types: narrowing by flow (D391 to D398) | built |
-| 26 | Gradual types: put to work | outlined |
+| 26 | Gradual types: put to work, the proven tests not made | proposed |
 | 27 | Roles, what step 17 doesn't take | outlined |
 | 28 | The metaobject protocol | outlined |
 | 29 | Concurrency | outlined |
@@ -145,6 +147,172 @@ Built. The collector: a mark over every slot of every frame and a sweep of the h
 ### 8. Subs
 
 Built. Subs: named subs with signatures, calls, `return`, context, and the limit on depth. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
+
+#### 8b: the limit on recursion, measured as well as counted (D68's mend; proposed 2026-12-07)
+
+*Nothing here gives a Perl program a new meaning. A program that recurses
+to the limit today and dies by a signal, with nothing said, would fault
+`recursion too deep` instead. Every other program does what it does
+today, at the same depth. Three questions, each with options and a
+recommendation. **Not yet reviewed adversarially.** The Size line was not
+held to the workbench's `MODELS.md`, which this session cannot read.
+Size, by my reading: small. A field in the context, four lines in
+`rt_enter` and `rt_run`, and their tests. The risk is in where the stack
+is measured from, not in the size.*
+
+**What it is for.** D68 promises that past a limit, recursion is a fault.
+The runtime keeps that promise by a count: each open frame counts 16
+bytes a slot and 1,024 besides, and the next call past 4 MB faults. The
+count is sound only while every C frame takes no more than it is counted
+for, which leaves the other half of the 8 MB stack for whatever the
+deepest frame calls. Step 22e's review found it is not so under clang
+(T1002). The C compiler at `-O0` gives each temporary stack room of its
+own, so a function's frame grows with its length. A sub long enough
+that recurses to the limit runs off the stack before the count runs
+out, and dies by SIGSEGV, exit 139, nothing said: none of D13's three
+ways to stop. The Mac's compiler is clang.
+
+- **How far the count is off** (`briefs/step8b/frames.py`). Every
+  program of the tree that compiles, 2,252, was built under gcc and
+  clang at `-O0`, and each generated function's frame read from its
+  prologue against what `rt_enter` was told:
+  - under clang, **533 of 7,572 subs, in 44 programs, take more than
+    they are counted for**, the worst 6,144 bytes beyond its slots
+    against the 1,024 allowed (`examples/grey-matrix.pl`, a method of
+    918 lines of C). A recursion of it to the limit would want about
+    21 MB of an 8 MB stack;
+  - under gcc, 13 subs in 4 programs, the worst 1,456 beyond. That
+    stays within the stack, but the count no longer bounds it;
+  - the file's own function (`curly_main`) takes up to 411 KB under
+    clang (`t/301`, 24,005 lines of C). It is open once, at the
+    bottom, and that is within the half left over.
+- **The programs** (`briefs/step8b/stack.sh`, the review's programs
+  under an 8,176 KB stack): today, under clang, a sub of 52 statements
+  that recurses to the limit dies by SIGSEGV, as do 250 and 2,000, where
+  gcc faults. With step 22e's operators in place, clang dies from 15
+  statements, and gcc from 250. 10 of the 24 runs die by the signal.
+
+**The facts it turns on.**
+
+1. **The runtime calls no generated code** (D83). So at any moment the
+   C stack is the program's frames end to end, from `rt_run` down,
+   and below the deepest one only what it calls in the runtime.
+2. **The count is not of the stack** (D68, on purpose). It is of frames'
+   bytes, kept in the context, so that it means the same wherever frames
+   come to live when step 29 decides whether a call stays a C call.
+3. **The stack can be read where it is.** `__builtin_frame_address(0)`
+   in `rt_enter` is the address of `rt_enter`'s own frame, just below
+   the frame of the function that called it, under gcc and clang, with
+   or without ASan (whose locals are elsewhere, but whose frames are
+   not): under clang with ASan and UBSan, the 52-statement sub faults
+   `recursion too deep` with the prototype, where today ASan reports
+   `stack-overflow`. On x86-64 and arm64, the machines the language is
+   built for, the stack grows down; this was run on x86-64 only.
+4. **The check is made after the C frame is made**: a generated function
+   has its frame before its first statement calls `rt_enter`. So a
+   frame is measured as it already stands, and what the check must
+   leave below it is the deepest frame's calls into the runtime (a
+   fault's message, a collection), which D68's half of the stack
+   already leaves.
+5. **Every test that knows the number knows the count's**: `t/944`
+   (3,742 calls, and the next faults) and `runtime/tests/deep.c` (4,096
+   frames of no slots, on frames that are not on the stack). A frame
+   no larger than its count reaches the count first, so neither moves
+   unless the measure runs out first.
+
+**Q1. How the limit is made sound.**
+
+- (a) **The stack measured beside the count.** `rt_run` notes where the
+  stack begins (`stack_top`, a field at the end of the context, so
+  that nothing before it moves), and `rt_enter` faults
+  `recursion too deep` when the count or the measured stack passes the
+  same 4 MB, whichever comes first. A program whose frames fit their
+  count faults where it does today, at the same depth under both
+  compilers. One whose frames do not faults where the stack says, with
+  the same words and line. Prototyped (`briefs/step8b/prototype.patch`):
+  - the golden suite, 4,359 tests, none failed under gcc or under clang;
+  - the 24 runs of `stack.sh`, 24 faults and no signal; `t/944` at its
+    numbers; and under ASan, as fact 3 says;
+  - the cost, counted by valgrind on `calls`, `trees` and `closures`:
+    0.66% to 1.09% more instructions, under both compilers. CPU time on
+    this machine moved by more than that, either way.
+- (b) **The stack measured instead of the count.** One number, and
+  `rt_enter`, `rt_leave` and the unwinding keep no tally. But the depth
+  at which a program faults would then differ by compiler for every
+  program, `t/944` and `deep.c` would have to stop knowing the number,
+  and D68's reason for counting frames (fact 2) is gone.
+- (c) **The count made to cover the frame.** The generator tells
+  `rt_enter` more for a longer function, at a bound per line of C
+  measured for each compiler. Under clang that is up to 18.7 bytes a
+  line in `frames.py`'s table. That keeps D68 whole, but its bound is a
+  measurement of today's compilers, which a new version can make wrong
+  without a word. And clang's bound would cut the depth of every long
+  sub by its share, the ones that fit today with them.
+- (d) **A larger stack**: the program's body run on a stack the runtime
+  makes. D68 turned it down for step 29 to choose. And a larger stack
+  only moves the line: the count would still not bound a frame.
+
+**Recommended: (a).** It is the smallest mend that makes the promise
+true under any compiler, and it changes nothing for a program whose
+frames fit. It keeps the count, and with it the depth that does not
+move between compilers and the tests that know it. The measure can only
+fault where the count would have let the stack run out first.
+
+**Q2. What D68 says after.**
+
+- (a) **D68 amended, its text kept**: "the count is of frames' bytes" with
+  "and the stack is measured besides, from where `rt_run` began, against
+  the same limit: the count is not a bound on what a C compiler makes of
+  a frame (T1002)". And among what step 29 must say: a stack of its
+  own for a task gives that task its own top. `DESIGN.md`'s two
+  paragraphs follow it. `LANGUAGE.md`'s "about 3,700 calls deep for a
+  small sub and fewer for a large one" stays true.
+- (b) A new decision beside D68, D68 left as written. Two places to
+  read for one limit.
+
+**Recommended: (a).**
+
+**Q3. A single frame larger than what is left.** The check is made
+after a frame is made (fact 4). So one generated function whose frame
+alone is larger than the half of the stack left over would still run
+off it before the check. Under clang that is a function of about
+240,000 lines of C, six times the largest in the tree (`t/305`'s file
+function, 40,254 lines).
+
+- (a) **Said, and nothing built**: the models keep a program to about
+  three thousand statements, and the largest frame in the tree is 411 KB.
+- (b) The generator refuses a function past a size it can count. That
+  is a bound per line of C again (Q1's (c)), for no program the tree
+  has.
+
+**Recommended: (a).**
+
+**How the build would be held.**
+
+- **Golden tests** (fault tests, the expected output worked out by
+  hand): T1002's bounded program (perl prints `24`; here `recursion too
+  deep`), and subs of 52 and 250 statements that recurse to the limit
+  (`stack.sh`'s), run under `make golden` and `make golden-clang`.
+  Today, under clang, the 52 and the 250 die by the signal.
+- **The runtime's own test** (`runtime/tests/`): a C function with a
+  large frame (an array on its stack, used so it is kept) that recurses
+  through `rt_enter` with few slots counted, until the fault. Under both
+  compilers, it must say `recursion too deep` with the line, and never
+  die by a signal. And it must go red with the measure taken out (a
+  signal, exit 139).
+- **`deep.c` and `t/944` as they are**: the count still reaches them
+  first. `make sanitize`, and the suite under gcc and clang.
+- **Breakages**: the measure taken out (the new tests die); the measure
+  against a limit of 64 bytes (every program faults at once, which
+  `stack.sh`'s prototype run showed); `stack_top` taken somewhere other
+  than `rt_run` (the depth moves, and `t/944` sees it).
+- The census, `SURFACE.md` and `DIFFERENCES.md` do not move.
+  `DIFFERENCES.md`'s row, "about 3,800 calls for a small sub today",
+  stays true.
+
+**What it unblocks.** Step 22e's Q4 recommends this first. With it,
+what an inline copy adds to a frame is measured like any other part of
+it, and 22e needs no count of its own.
 
 ### 9. Arrays and lists
 
@@ -1714,6 +1882,229 @@ Built: 21a (stdin, `@ARGV`, `%ENV`, `exit`), 21b (files and handles), 21d (a dro
 
 Built: 22a to 22c (numeric functions, bit operators, `rand`/`srand`, the virtual clock) and 22d (`gmtime`, `localtime`, `sleep`, `floor`, `ceil`; D407 to D410). `times` and `use integer` are cut (D411, D412). The proposals, reviews and "as built" accounts are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md).
 
+#### 22e: the numeric operators' Int branch in place (proposed 2026-12-05; amended after its review, 2026-12-07)
+
+*Nothing here gives a Perl program a new meaning, and nothing here reads
+a type. Each operator below has a branch for two operands that are Ints
+or Bools. The generated C would take that branch in place and call the
+runtime's operator for every other pair, so the answer is the runtime's
+own for every pair. Four questions, each with options and a
+recommendation. **Reviewed adversarially on 2026-12-07
+(`briefs/step22e-review/`, T1002)**: no program printed what perl does
+not, and the golden suite passed through it under both compilers. But a
+sub that recurses to D68's limit would die by a signal where it faults
+today, since each inline copy makes the C frame larger (Q4). And the
+same is true today under clang, without 22e, for a long enough sub. The
+text below is as amended; "What the review changed" at its end has the
+account.
+The Size line was not held to the workbench's `MODELS.md`, which this
+session cannot read. Size, by my reading: small. A dozen inline
+functions in `rt.h`, the generator writing their names, and the runtime's
+own test of them.*
+
+*Where it came from: step 26's first text, which did this on the
+checker's proof (step 26, "What the first text was"). Its helpers tested
+the tags always, so as not to trust the proof; and a helper that tests
+the tags needs no proof.*
+
+**What it is for.** In a program's C, every `+`, `<` or `if` is a call
+into the runtime. The runtime's operator asks what each operand is
+(`numeric`: an Int, a Num, a string of one of D40's shapes, a Bool),
+then D35's question, then D40's and D45's, and only then adds. For two
+Ints all of that ends in one branch. Measured (`briefs/step22e/measure.py`),
+each of `bench/`'s 23 programs as the compiler writes it, and the same C
+with the operators' Int branch in place, both at `-O0` against one
+runtime. By turns at the largest size, the least of 5 runs, and each
+pair's output held to each other:
+
+| | gcc | clang |
+|---|---|---|
+| geometric mean over the 23 | 0.82x | 0.90x |
+| `arith` | 0.37x | 0.52x |
+| `calls` | 0.42x | 0.68x |
+| `life` | 0.64x | 0.78x |
+| `bf` | 0.70x | 0.74x |
+| `objects` | 0.71x | 0.91x |
+| `trees` | 0.75x | 0.88x |
+| `grey-mlp` | 0.76x | 0.84x |
+| the slowest after | `append` 1.06x, `regex` 1.05x | `grey-flow` 1.07x, `nbody` 1.05x |
+| the C compiler's time over a program's file | 1.04x to 1.66x | 0.90x to 1.67x |
+
+The slowest under gcc are within this machine's noise. Under clang
+`grey-flow` was 1.04x in another run, and may be a real cost of a larger
+function for programs with little arithmetic. The compiler's time is the
+C compiler's alone: 0.02s to 0.03s for a small program, and for
+`grey-mlp`'s 0.69s to 1.03s under gcc. The rest of the driver's time
+does not move (`make bench` reports 0.2s in all for a small program and
+1.1s to 1.3s for a port).
+
+**The facts it turns on.**
+
+1. **For two Ints or Bools, each operator is one branch**, read from
+   `rt.c`. `numeric` gives each operand `is_int` and `plain`, and
+   neither `soft` nor `split`, so `two_answers` (D45) and `soft_pair`
+   (D40) cannot fault and the doubles are never reached. What is left:
+   - `+` and `-` give the exact answer or `integer overflow`;
+   - `*` gives the exact answer or `integer overflow`;
+   - `%` faults `modulus by zero`, gives 0 by -1, and otherwise C's
+     remainder moved to the right operand's sign;
+   - `++` on an Int adds 1, or `integer overflow`;
+   - a comparison compares the integers, a Bool as its 1 or 0 (D47);
+   - an `if`'s truth is the payload's being other than 0.
+   A fault's words are the runtime's.
+2. **The test is of the tags, as the program runs**, so a value's
+   history (D23) and its type, if it has one, play no part. The rule
+   that every runtime operator checks its operands' tags and faults by
+   name still holds: the branch is taken only when both tags say Int or
+   Bool, and the runtime's operator does the rest.
+3. **The program's C is compiled at `-O0`**, where gcc and clang inline
+   a function marked `always_inline` and nothing else. So each
+   operation stays one call in the C, as D31 has it, and becomes no call
+   in the binary. **But at `-O0` each inlined copy keeps stack slots of
+   its own** (T1002): a function's C frame grows with the operations in
+   it, by about 84 bytes an operation under clang with 22e against 24
+   today, and about 8 under gcc against 0 today (the review's
+   `stack/`).
+4. **The branch makes nothing**: no string, no block. The collector and
+   its knobs (D63) see no difference.
+5. **It is held by enumeration** (`briefs/step22e/equiv.c`). Each fast
+   operator, the 18 of Q1's (a) and (b), is run against the runtime's
+   own over 29 values: 22 Ints at
+   the edges (among them 0, ±1, ±7, 2^31, the square root of 2^63 either side,
+   2^53 and 2^53 + 1, 2^62, the ends and one in), both Bools, four Nums
+   and undef. That is every pair, each case in a child of its own, what
+   it printed or its fault's words and its exit compared: 11,078 cases,
+   none different, under gcc and under clang. Made to fail on purpose:
+   with the sign rule of `%` taken out 166 cases differ, and with the
+   overflow test of `*` taken out 197. (9,309 cases, as the review ran
+   it, before the five operators the review found missing were added.)
+
+**Q1. Which operators.**
+
+- (a) **As measured**: `+`, `-`, `*`, `%`, `+=` (the runtime's
+  `rt_add_to`, which reads an undef as 0, and falls back on one), `++`,
+  the six numeric comparisons, and a test of a value that is true
+  (`rt_is_true`: an `if`'s, a `?:`'s, `&&`'s, `and`'s). Also, not
+  measured but the same shape: `--` and `-=` (`rt_dec`, `rt_sub_from`),
+  and a test of a value that is false (`rt_is_false`: a `while`'s, an
+  `unless`'s, a C-style `for`'s, `||`'s, `or`'s and `||=`'s).
+- (b) As (a), and unary minus and `<=>`: as simple, and rarer.
+- Each of these is in `equiv.c`, (a)'s and (b)'s alike, and was there
+  before it was in the text. An operator given a twin later goes into
+  `equiv.c` first, with a breakage of its own.
+- (c) As (a), and the Num branch. Two Nums are not one branch: a whole
+  Num below 2^53 is integral and is added as an integer (D35). The
+  helper would be most of the runtime's operator, a second copy of
+  D35's rules to keep in step.
+
+**Recommended: (a)**, with (b)'s two if the enumeration takes them as
+easily. (c) is not one branch, and is not this.
+
+**Q2. Where the branch is written.**
+
+- (a) **New names in `rt.h`**, each an `always_inline` function: the
+  branch, and a call of the runtime's operator, which keeps its name and
+  its code. The generator writes the new names, always as it writes
+  the call and never by a pass over the C text (`measure.py`'s rename
+  by text would rewrite a C string too: the review's finding 6). For
+  the operators, `++`, `--` and `OP=`, it takes them from `names.ts`'s
+  rows, which name the runtime's functions. For a test's truth, from
+  six rows of `names.ts` (`&&`, `||`, `and`, `or`, `&&=`, `||=`) and
+  from ten lines of `codegen.ts` that write `rt_is_true` and
+  `rt_is_false` themselves. The runtime's own calls of its operators are
+  as they are.
+- (b) The runtime's operators renamed, and their old names the inline
+  functions. The generator does not change, and the runtime's own calls
+  get the branch too.
+
+**Recommended: (a).** The enumeration holds each new name to the old one
+it falls back on, which (b) would rename out from under it. And what the
+runtime calls internally is not measured here.
+
+**Q3. The C compiler's time.**
+
+- (a) **Accept it**: a quarter to two thirds more of the C compiler's
+  time for a program of much arithmetic, a few hundredths of a second
+  for a small one, under a second for the ports.
+- (b) The branch in place only inside a loop. The generator would have
+  to know where it is, for less.
+
+**Recommended: (a).** The statement count, which is what a C compiler is
+slow over (D31's 36 seconds at `-O1`), does not change.
+
+**Q4. The C stack** (T1002). D68's limit counts each open frame as 16
+bytes a slot and 1 KB a call, and is sound only while every C frame fits
+that. The review found two things. Today, without 22e, under clang, a
+sub of 52 statements that recurses to the limit dies by SIGSEGV where
+gcc faults; 45 hold. With 22e, clang dies from about 15 statements and
+gcc between 200 and 250.
+
+- (a) **D68's mend first, proposed on its own, and 22e built on it.** The
+  bug is in the tree today, on the compiler the Mac uses, and 22e only
+  makes it nearer. The mend makes what `rt_enter` is told cover the C
+  frame the compiler makes, whatever is inlined. Whether it does that
+  by counting each function's operations against a bound measured for
+  each compiler, or by asking the stack itself (which D68 chose not to
+  do, for step 29's sake), is that proposal's question. 22e's build then
+  measures its own frames against the mend's count.
+- (b) 22e counts its own copies: the generator tells `rt_enter` the
+  inline operations in the function, at a bound measured for 22e's
+  helpers under each compiler, and leaves today's clang bug to D68.
+- (c) Copies that keep no slots. Not found: at `-O0` an inlined
+  function's locals are given slots, and a macro's temporaries would be
+  too. Nor would it mend today's bug.
+
+**Recommended: (a).** A count that is not sound today should not be
+built on, and one mend of it serves both.
+
+**How the build would be held.**
+
+- `equiv.c` becomes one of the runtime's own tests (`runtime/tests/`),
+  under gcc and clang, with its two breakages as tests that must fail.
+- **The stack**: the review's `stack/natural.pl`, and `stack/gen.py`'s
+  subs of 15, 52, 200 and 250 statements, each recursing to the limit,
+  must fault `recursion too deep` under both compilers. T1002's bounded
+  program is the golden test, perl printing `24` for it, with its
+  expected output worked out by hand as D68's fault. And a frame's size
+  is measured against what `rt_enter` was told, for each benchmark's
+  subs, under both compilers.
+- The golden suite under gcc and clang, and `make sanitize`. The
+  overflow tests are the compiler's builtins, and `%` answers -1 before
+  C's `%` sees it.
+- `make bench` before and after: the gain held, and any program slower
+  by more than its noise looked at.
+- Breakages (`briefs/step22e-mutations.py`), each made to go red: the
+  sign rule of `%`; the overflow test of `+`, `-`, `*`, `--` and unary
+  minus; a Bool read as other than its 1 or 0; `rt_is_false`'s twin
+  answering as `rt_is_true`'s; the fall-back calling another operator;
+  the frame's count left as it was (the stack's tests must die).
+- The census, `DIFFERENCES.md`, `SURFACE.md` and `LANGUAGE.md` do not
+  move. `docs/guts/` quotes the runtime's C and draws its execution;
+  what it says of an operator's call is checked by `make guts`.
+
+**What the review changed** (`briefs/step22e-review/`, 2026-12-07). The
+reader ran the golden suite through 22e as `measure.py` makes it: 4,423
+tests under gcc and under clang, after making the suite fail on purpose.
+None failed, and the 403 tests of `%`, `++`, `--`, `*`, `<=>` and an
+overflow passed under clang with UBSan and ASan too. Fact 1 held against
+`rt.c`, and no knob moved.
+- **One change from today** (T1002). At `-O0` an inlined copy keeps
+  slots of its own, so the C frame grows past what D68 counts, and a sub
+  that recurses to the limit dies by a signal instead of faulting. Today,
+  without 22e, clang does the same for a long enough sub. Fact 3 now
+  says so, and Q4 asks what to do; the stack's programs join the tests.
+- **One false claim.** A `while`'s test was said to be `rt_is_true`; it
+  is `rt_is_false`, which nothing measured or enumerated. Q1 now names
+  it apart.
+- **Two wordings read two ways.** Q1 took `--` and `-=` while `equiv.c`
+  held neither, nor (b)'s two. All five are now in `equiv.c` (11,078
+  cases, none different), and Q1 says an operator goes there first.
+  "About ten places" left out six rows of `names.ts`; Q2 now names
+  both.
+- **The evidence's tool.** `measure.py` renames by text, inside a C
+  string too. No number moves, since no benchmark has such a string.
+  Q2 now says the build writes the names in the generator.
+
 ### 23. The prelude, in the language
 
 Referee: perl. Size: medium.
@@ -1807,13 +2198,20 @@ by design (`BENDS.md`, "grey-static's concurrency").
 
 Referee: perl, through the erasure. Size: large, twice.
 
-25a is built; 25b to 25d and step 26 are to be proposed. Annotations on variables, parameters, fields and
+25a to 25d are built; step 26 is proposed, below, as its first part. Annotations on variables, parameters, fields and
 returns, checked over the tree and erased (`curlyc --erase` prints the
 Perl); then types put to work, removing the runtime's checks where a
 value's type is known, and turning D18's fault and several of D15's
 into refusals. Starting points: Chalk's lattice and `Maybe[T]`
 (`BACKGROUND.md`), Opal's typed builtins, Allium's tower. D2 holds:
 erased, it's Perl.
+
+**Evidence for step 26's proposal** (2026-12-05, decides nothing): five of
+grey-static's class ports and six examples annotated, 37 bugs injected, and
+what step 26 starts from counted in the C they compile to, in
+[`briefs/step26-evidence/`](briefs/step26-evidence/README.md). Read it before
+proposing; it also holds a bug in `curlyc --erase` (output cut at 64 KiB into a
+pipe) that is not yet fixed.
 
 #### 25a: scalars, parameters, returns and fields (built 2026-12-03, D365 to D373)
 
@@ -2872,6 +3270,264 @@ finds and every alias (50 programs, nothing writes a typed scalar
 without naming it); Q6, a closure in the loop's body never seeing the
 undef that ends it; a narrowing made before a loop that writes ending
 at the loop; `isa`.
+
+#### 26: types put to work, the proposal (2026-12-05, rewritten the same day; amended after its review, 2026-12-07)
+
+*Nothing here gives a Perl program a new meaning: every program prints
+what it printed and faults where it faulted, with the same words. What
+changes is that a test the checker has proved costs nothing as a program
+runs, unless `CURLY_TYPE_CHECK_ALL` asks for it. Three questions, each
+with options and a recommendation. **Reviewed adversarially on
+2026-12-07 (`briefs/step26-review/`, T1003)**: no program printed what
+perl does not. One way out of a sub, a match or a readline where a list
+is wanted, would have run on where it faults today, and two wordings
+read two ways. The text below is as amended; "What the review changed"
+at its end has the account. The Size line was not held to the workbench's `MODELS.md`, which this
+session cannot read. Size, by my reading: small. The generator writes
+each proven test behind the knob; the type pass says which `returns`
+tests are proven; nothing in the runtime changes.*
+
+*This is the first part of the outline above, and the smallest. A first
+text, written the same morning, also had the generator do `+ - * %` and
+the comparisons in place on two operands the checker had proved `Int`.
+Measured on real code it was not a matter of types: the same operators
+done in place on whatever the tags say, with no proof, gain as much and
+help every program. That is now step 22e. "What the first text was" at
+the end has the account.*
+
+**What it is for.** Types cost time and give none back.
+
+- **A program with no annotation pays nothing measurable in time for
+  step 25**, and some memory. The tree before step 25 (`a81667e0`)
+  against it as it is, each of `bench/`'s 23 programs at its largest
+  size (`briefs/step26/step25-cost.py`): a geometric mean of -0.6%,
+  each program between -10% and +6%, which is this machine's noise.
+  `rt_array` went from 80 bytes to 96 (`holds`, `holds_how`,
+  `holds_of`, D374), and the peak memory of `array` rose 11% and of
+  `trees` 9%.
+- **Real typed code is slower than the same code untyped, by 0% to
+  18%.** The type review (`briefs/step26-evidence/`) annotated
+  grey-static's ports. `grey-executor`'s
+  classes are `grey-flow`'s line for line, and `grey-vector`'s are
+  `grey-matrix`'s, so `bench/`'s six `grey-*` benchmarks can be made
+  again with the annotated classes and the same scenarios
+  (`briefs/step26/ports.py`). Each prints what the untyped one prints,
+  and what perl prints of its erasure. At the largest size, the least
+  of 9 runs, gcc:
+
+| | flow | flow-depth | flow-fanin | mlp | stream | xor |
+|---|---|---|---|---|---|---|
+| typed, as the tree is | 1.06x | 1.11x | 1.07x | 1.08x | 0.97x | 1.18x |
+| typed, proven tests behind the knob (Q1) | 1.07x | 1.08x | 1.02x | 1.05x | 0.98x | 1.16x |
+
+- **What a typed program spends it on**, counted by a copy of the
+  runtime with counters (`ports.py --count`), at the middle size. In
+  `grey-flow`, 1,625,381 proven tests, each a call that returns at
+  once; 973,359 tests that test (581,630 of a parameter as its sub is
+  entered, 391,691 of a typed `my` given an `Any`, 38 of a field); and
+  155,774 `returns` tests; against 576,000 numeric operations in all.
+  In `grey-xor`, 1,327,996, 1,155,013 (636,325 of a parameter) and
+  977,425. In `grey-stream`, 160,041 proven, 35 that test, and 544,032
+  `returns`.
+
+So most of what types cost is tests, and between a quarter and three
+fifths of those are proven and still made (23% in `grey-stream`, 38% in
+`grey-xor`, 59% in `grey-flow`). This step takes those away, and the
+`returns` tests that a type pass can prove where a scalar is wanted.
+What is left is mostly the parameter's test in `grey-flow` and
+`grey-xor` (Q3), and in `grey-stream` its `returns` tests where a list
+is wanted, if it has any.
+
+**The facts it turns on.**
+
+1. **A proven test is a call that does nothing**, unless the knob is
+   set: `rt_type_test(..., 1)` returns at once without
+   `CURLY_TYPE_CHECK_ALL` (`runtime/type.c`). The program's C is
+   compiled at `-O0` and the runtime is another object, so the call is
+   made. The type review counted 694 such call sites in its five ports.
+2. **A `returns` test is never proven**: `rt_type_returned` has no flag.
+   It tests two things. Where a list is wanted, it tests that one value
+   came back, not none and not two (T943, T951). And it tests that
+   value's type. Where a list is wanted, an expression's values are not
+   its type where a scalar is: a match gives its captures or nothing,
+   and `/g` gives strings (T1003). The type pass already reads
+   every way out of a `returns` sub (D368, T951): each `return`'s
+   expression, and a last statement that is an expression. It refuses
+   one not under the returned type, and leaves an `Any` to the runtime.
+3. **The knob is what makes a claim of the checker's safe to keep**:
+   `t/knobs.sh` sets it for every golden test, and a proven test that
+   fails under it is `internal:` (D368). That stays as it is.
+4. **Nothing here acts on a claim.** A proven test that is not made
+   changes nothing a program does when the claim is true. When the
+   claim is false, the program does what it did before step 25: each
+   operator still tests its operands' tags and faults by name. The worst
+   a false claim does is a fault later and elsewhere, never a wrong
+   answer.
+
+**Q1. The tests the checker proved.**
+
+- (a) **Each is written behind `if (__builtin_expect(cx->type_all,
+  0))`**, so that without the knob no call is made and with it every one
+  is. The runtime keeps its `proven` argument, for the `internal:`
+  words. A `for my T $i (A .. B)` that the generator counts binds
+  `rt_int` of its counter, and the variable cannot be written (`$i is
+  its loop's variable, and read-only`), so its binding's test is
+  proven too, **when `Int` is under `T`**. `for my Bool $i (1 .. 2)`
+  stays tested, and faults as it does today.
+- (b) Not written at all. The knob then tests nothing the checker
+  proved, and its check of the checker goes.
+
+**Recommended: (a).** It is `types.ts`'s own promise ("Step 26 takes
+the proven ones away") without losing what makes the claims safe.
+
+**Q2. A `returns` test.**
+
+- (a) **Proven when every way out of the sub is one the type pass reads,
+  and of a type under the returned one.** The ways out it reads are a
+  `return` with a value, and a last statement that is an expression
+  statement (in the tree, a `do` that is not `novalue`). A sub whose last
+  statement is anything else is not proven. That covers one that can
+  reach its end, and one whose last statement is a call statement such
+  as `say "hi"`, which perl takes as an expression and the type pass
+  never reads. So is a sub with a way out of type `Any`. **A proven test
+  is skipped only where a scalar or nothing is wanted**: it is written
+  `if (__builtin_expect(cx->type_all || want == RT_LIST, 0))`, so where
+  a list is wanted it is made as now, count and type (fact 2, T1003).
+  `rt_type_returned` gains `proven`. Where a scalar is wanted and the
+  knob is set, a proven test that fails is `internal:`. Where a list is
+  wanted, a failure is today's fault, with today's words, since nothing
+  was proven there.
+- (b) As now: every `returns` test made.
+- (c) As (a), and where a list is wanted the count tested but not the
+  type. That is less to make, but it is a second rule. And the type
+  there is not what the type pass read (`/g`).
+
+**Recommended: (a).** It is the same rule as a typed place's (D368),
+read off what the type pass already reads, and only where what it read
+is what runs. Not measured on its own: which tests it proves needs the
+rule built. The review's prototype of the first wording proved 175 of
+the 285 `returns` sites in the type review's five ports, all of which
+printed their expected output. The counts above bound it: `grey-stream`
+makes three `returns` tests for every proven test of a place.
+
+**Q3. The rest of step 26's outline**, and the parts measured since.
+
+- (a) **This step is Q1 and Q2, and the rest is outlined as parts of
+  its own**, each proposed with its own measurement:
+  - **26b, a parameter tested at a call that proves it.** It is the
+    largest share of what types cost real code: 60% of `grey-flow`'s
+    and 55% of `grey-xor`'s tests that test. It needs a second way into
+    a typed sub, for a call whose arguments the checker has proved.
+    That is machinery, and for a method it meets D385's overrides.
+  - **26c, the refusals.** They are few, since `Str` holds numbers and
+    `Maybe` undef: D15's numeric faults cannot be refused from a type.
+    What a type does prove is a class's or a reference's type where a
+    number or a string is wanted, which faults today, and D18's fault
+    needs a sub's own type (D389). The type review's F7 is the reason to
+    refuse nothing a perl caller's value could reach.
+  - **26d, an `Int` held in a C integer** (D367's promise). Step 22e
+    takes most of what it was for (written by hand, `arith`'s loop ran
+    at 0.05x of the untyped program, where 22e gives 0.37x). It needs
+    to know that no sub, closure or reference reads the variable while
+    it is held.
+  - **D328 revisited**, its numbers taken again. Step 25 made each block
+    16 bytes larger, and nothing here touches the collector.
+- (b) As (a), with 26c cut: a handful of refusals for a proposal's and
+  a review's cost.
+
+**Recommended: (a)**, 26b first. Weigh 26c when it is proposed, and cut
+it then if it is as small as it looks. **The type review's own
+candidates** (its Part G: the messages, `--erase`'s lost output, a union,
+"returns nothing", a function type) are proposals of their own. None of
+them blocks this one: nothing here depends on what a type means beyond
+its tag (D367), and a union or a `Void` would leave Q1's and Q2's
+proofs as they are.
+
+**How the build would be held.**
+
+- **The type review's harness, rerun after the build**: its five ports'
+  `CURLY_TYPE_CHECK_ALL` clean; its 37 mutants no worse (none that was
+  refused or faulted runs to the end); its `proven-tests.txt` taken
+  again, with the proven column now written behind the knob and fewer
+  `returns` tests made.
+- **Golden tests from a table** (`briefs/step26-tests.py`): each way out
+  of a `returns` sub (a `return`, a last expression, a last call
+  statement, an end that can be reached, a way out of type `Any`, a
+  narrowed read, a match, a `/g` match and a readline), proven or not,
+  each called where a scalar, a list and nothing is wanted, and run
+  under the knob and without. The expected output comes from perl
+  through the erasure. The review's programs are among them
+  (`briefs/step26-review/f1-match/`, `f2-last-call/`, `f3-loop/`). Each proven test is held where it stands by the knob.
+  Numbered from t/10000, the first five-digit names; the build checks
+  that the harness and `t/checks.py` take them in order.
+- **Breakages** (`briefs/step26-mutations.py`), each made to go red: a
+  proven test written with no `if` and no call (the knob no longer sees
+  it); Q2's rule proving a sub with a way out of type `Any` (the knob
+  must stop it with `internal:`); Q2's guard without its `want ==
+  RT_LIST` (T1003's programs must then run on, and go red); a last call
+  statement read as a way out; a counted loop's binding proven in a loop
+  the generator does not count, or of a type `Int` is not under.
+- **`bench/` gains the typed `grey-*` benchmarks**, from the review's
+  directory (`briefs/step26-evidence/`). `tools/grey-bench.py` would take an annotated
+  example's classes, and `tools/bench.py` would give perl the erasure of
+  a file with an annotation. **`curlyc --erase` is fixed first** (the
+  review's Part F: into a pipe it can lose what is past 64 KiB), since
+  the erased `grey-*` files are 30 to 46 KiB already.
+- The census, `DIFFERENCES.md`, `SURFACE.md` and `LANGUAGE.md` do not
+  move: nothing a program does changes.
+
+**What the first text was.** It had five questions more:
+1. `+ - * %`, unary minus, the comparisons, `++`, `--` and `OP=` done in
+   place on two operands the checker had proved `Int`;
+2. the tags tested always in each such helper;
+3. the rule applied in programs with no annotation;
+4. a counted loop's untyped variable an `Int`;
+5. the outline's rest.
+
+Measured on the two benchmarks it had typed by hand, it was 3x
+(`arith`) and 2x (`calls`) under gcc. The type review then asked for the
+payoff to be measured on real code, and two things came of it:
+- the ports' arithmetic is a small share of their time, and their tests
+  a large one;
+- a helper that tests both tags always, which was the first text's
+  recommendation, does the same work as one that falls back to the
+  runtime's operator when a tag is not an Int, and that one needs no
+  proof.
+
+Done that way, with no type at all, untyped `arith` ran at 0.37x and
+untyped `calls` at 0.41x, against 0.31x and 0.45x for the typed programs
+on the proof (`briefs/step22e/measure.py`, part 2). Under clang the
+proof-free version was the faster of the two on both. So that part is
+step 22e. The first text's questions 2 to 4 existed only because the
+generator acted on a claim, and they went with it.
+
+**What the review changed** (`briefs/step26-review/`, 2026-12-07). The
+reader built Q1 and Q2 as first worded into a copy of the compiler, and
+ran it against perl on the erasure.
+- **No program printed what perl does not.** Q1 changes nothing a
+  program does, since a proven test already returns at once without the
+  knob. Nothing writes a counted loop's variable, and sixty builtins and
+  operators as a way out held their types.
+- **One change from today, in Q2** (T1003). A `returns` test also holds
+  the count where a list is wanted. There, a match gives its captures or
+  nothing, and `/g` gives strings. So `sub has_x($s) returns Bool {
+  return $s =~ /x/ }` in a `map` faults today (`gave back nothing`), and
+  would have run on, printing what perl prints. In another program the
+  fault would have moved to the next line. Fact 2 now says what the test
+  holds, and Q2 skips a proven test only where a scalar or nothing is
+  wanted.
+- **Two wordings read two ways.** "Its last statement is a `return` or
+  an expression" took in `say "hi"`, which is a call statement in the
+  tree and no way out the type pass reads. Q2 now names the kinds. A
+  counted loop's binding was proven whatever its type; Q1 now asks that
+  `Int` be under it.
+- **One claim was false.** "The parameter's test is most of what is
+  left" is not so of `grey-stream`, whose tests that remain are
+  `returns` tests. The text now says so.
+- Every count in the text reproduced exactly. The timings moved by tens
+  of percent between runs, and the text's table does not show Q1 gaining
+  more than that noise. That is why its case rests on the counts, not on
+  the timings.
 
 Once types, classes and modules are in, **revisit D328**: an allocator
 of the runtime's own, which `docs/briefs/fanin/` measured and Stevan

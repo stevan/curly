@@ -1608,6 +1608,20 @@ it is.
 | T1000 | `sub w() { try { die mk("f"); } catch ($e) { $e = undef; my $n = -s "f"; say "size $n"; } return 1; } w();` | `size 0`. The build: `size 5` | 21b, 21c, 21d | Found by the review. No cycle. perl holds a `die`'s value for the whole `catch`, whatever becomes of the variable |
 | T1001 | `sub logit($i) { open(my $fh, ">>", "log.txt") or die "no\n"; print $fh "$i\n"; return; } for my $i (1 .. 3) { logit($i); } say "done";`, and the file after; the same with `held(1)` first, which opens the log, prints and puts the handle in a hash that holds itself | `done`, and the file is `1`, `2`, `3`; with `held`: `2`, `3`, `1` | 21d | Found building it. What the loud mend costs: perl runs the first right, and the two cannot be told apart as they run. Stevan kept the fault for both (D413): the second `open` of the log faults, and `close($fh)` is the way |
 
+## Found by the reviews of steps 22e and 26
+
+Run 2026-12-07 under perl 5.42.0. The programs are in
+`briefs/step22e-review/` and `briefs/step26-review/`, each rerun by the
+proposer. Neither is a WRONG. Under the text as it was, T1002 dies by a
+signal where it faulted, which is none of D13's three ways to stop; T1003
+runs on where it faulted today, as perl does. (T1001 is step 21d's, on
+its branch.)
+
+| | The program | perl 5.42, of the erasure | Step | What it constrains |
+|---|---|---|---|---|
+| T1002 | `no warnings 'recursion'; sub walk($n, $acc) { ... 32 numeric operations ...; return $n >= 20000 ? $acc : walk($n + 1, ($acc + $c) % 1000); } say walk(0, 0);` (`briefs/step22e-review/stack/natural.pl`, bounded) | `24`. Today, under gcc and under clang: `fault: recursion too deep` (D68). With the operators' Int branch in place, under clang: SIGSEGV, exit 139, no message. Today, without it, under clang, a sub of 52 statements that recurses to the limit dies the same way (45 hold) | 22e, and D68 as built | Found by the review. At `-O0` a C frame grows with the operations in the function, and clang's by more: D68's count of 16 bytes a slot and 1 KB a call does not bound it. What `rt_enter` is told must cover the frame the C compiler makes, under both compilers, before anything makes the frame larger |
+| T1003 | `sub split_ab($s) returns Bool { return $s =~ /(a)(b)/ } my @r = split_ab("ab"); say scalar(@r), ": @r";`; `sub has_x($s) returns Bool { return $s =~ /x/ } my @flags = map { has_x($_) } ("x", "y", "x"); say scalar(@flags);` | `2: a b`; `2`. Today: `fault: type: split_ab returns Bool, one value, and gave back 2`; `fault: type: has_x returns Bool, and gave back nothing` | 26 | Found by the review. A `returns` test also holds the count where a list is wanted, and there a match's value is not its type in a scalar (`/g` gives strings). A test proven by the types of its ways out is proven where a scalar or nothing is wanted, and made as now where a list is |
+
 ## The checks themselves
 
 - A `fault` test that perl can't compile passes a check that only

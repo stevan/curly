@@ -1,0 +1,24 @@
+$S26_WORK/procedural/gcd.pl: library lines 1-50; test section annotations: 0
+  annotation sites in library: 20  (precise 20, weak/vacuous 0)
+  methods+subs: 4, with returns: 2   fields: 0, typed fields: 0
+  declared types: Int:16, Str:1, Num:1
+$S26_WORK/procedural/binsearch.pl: library lines 1-51; test section annotations: 0
+  annotation sites in library: 24  (precise 24, weak/vacuous 0)
+  methods+subs: 2, with returns: 1   fields: 0, typed fields: 0
+  declared types: Int:18, Str:3, ArrayRef[..]:2
+$S26_WORK/procedural/stats.pl: library lines 1-74; test section annotations: 0
+  annotation sites in library: 35  (precise 35, weak/vacuous 0)
+  methods+subs: 8, with returns: 6   fields: 0, typed fields: 0
+  declared types: Num:21, Int:5, ArrayRef[..]:2, Str:1
+$S26_WORK/procedural/wordfreq.pl: library lines 1-53; test section annotations: 0
+  annotation sites in library: 16  (precise 15, weak/vacuous 1)
+  methods+subs: 1, with returns: 1   fields: 0, typed fields: 0
+  declared types: Str:11, Int:3, ArrayRef:1
+$S26_WORK/procedural/pqueue.pl: library lines 1-72; test section annotations: 0
+  annotation sites in library: 27  (precise 17, weak/vacuous 10)
+  methods+subs: 1, with returns: 1   fields: 0, typed fields: 0
+  declared types: Int:13, HashRef:5, CodeRef:3, Num:2, Maybe[..]:2, ArrayRef:1
+$S26_WORK/procedural/inventory.pl: library lines 1-74; test section annotations: 0
+  annotation sites in library: 23  (precise 19, weak/vacuous 4)
+  methods+subs: 4, with returns: 3   fields: 0, typed fields: 0
+  declared types: Num:6, Int:5, Str:5, HashRef:4

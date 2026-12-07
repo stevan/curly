@@ -1,0 +1,1000 @@
+--- a/grey-executor.pl
++++ b/grey-executor.pl
+@@ -28,7 +28,7 @@
+ }
+ 
+ class Supplier {
+-    field $f :param :reader;
++    field CodeRef $f :param :reader;
+ 
+     ADJUST {
+         Error->throw(
+@@ -41,7 +41,7 @@
+ }
+ 
+ class Function {
+-    field $f :param :reader;
++    field CodeRef $f :param :reader;
+ 
+     ADJUST {
+         Error->throw(
+@@ -52,13 +52,13 @@
+ 
+     method apply ($t) { return $f->($t); }
+ 
+-    method curry    ($t) { Supplier ->new( f => sub      { return $f->($t) } ) }
+-    method compose  ($g) { __CLASS__->new( f => sub ($t) { return $f->($g->apply($t)) } ) }
+-    method and_then ($g) { __CLASS__->new( f => sub ($t) { return $g->apply($f->($t)) } ) }
++    method curry    ($t) returns Supplier { Supplier ->new( f => sub      { return $f->($t) } ) }
++    method compose  (Function $g) returns Function { __CLASS__->new( f => sub ($t) { return $f->($g->apply($t)) } ) }
++    method and_then (Function $g) returns Function { __CLASS__->new( f => sub ($t) { return $g->apply($f->($t)) } ) }
+ }
+ 
+ class BiFunction {
+-    field $f :param :reader;
++    field CodeRef $f :param :reader;
+ 
+     ADJUST {
+         Error->throw(
+@@ -69,13 +69,13 @@
+ 
+     method apply ($t, $u) { return $f->($t, $u); }
+ 
+-    method curry    ($t) { Function ->new( f => sub ($u)     { return $f->($t, $u) } ) }
+-    method rcurry   ($u) { Function ->new( f => sub ($t)     { return $f->($t, $u) } ) }
+-    method and_then ($g) { __CLASS__->new( f => sub ($t, $u) { return $g->apply($f->($t, $u)) } ) }
++    method curry    ($t) returns Function { Function ->new( f => sub ($u)     { return $f->($t, $u) } ) }
++    method rcurry   ($u) returns Function { Function ->new( f => sub ($t)     { return $f->($t, $u) } ) }
++    method and_then (Function $g) returns BiFunction { __CLASS__->new( f => sub ($t, $u) { return $g->apply($f->($t, $u)) } ) }
+ }
+ 
+ class Predicate {
+-    field $f :param :reader;
++    field CodeRef $f :param :reader;
+ 
+     ADJUST {
+         Error->throw(
+@@ -84,15 +84,15 @@
+         ) unless ref($f) eq 'CODE';
+     }
+ 
+-    method test ($t) { return (!!$f->($t)); }
++    method test ($t) returns Bool { return (!!$f->($t)); }
+ 
+-    method not      { __CLASS__->new( f => sub ($t) { return !(!!$f->($t)) } ) }
+-    method and ($p) { __CLASS__->new( f => sub ($t) { return (!!$f->($t)) && (!!$p->test($t)) } ) }
+-    method or  ($p) { __CLASS__->new( f => sub ($t) { return (!!$f->($t)) || (!!$p->test($t)) } ) }
++    method not      returns Predicate { __CLASS__->new( f => sub ($t) returns Bool { return !(!!$f->($t)) } ) }
++    method and (Predicate $p) returns Predicate { __CLASS__->new( f => sub ($t) returns Bool { return (!!$f->($t)) && (!!$p->test($t)) } ) }
++    method or  (Predicate $p) returns Predicate { __CLASS__->new( f => sub ($t) returns Bool { return (!!$f->($t)) || (!!$p->test($t)) } ) }
+ }
+ 
+ class Consumer {
+-    field $f :param :reader;
++    field CodeRef $f :param :reader;
+ 
+     ADJUST {
+         Error->throw(
+@@ -103,13 +103,13 @@
+ 
+     method accept($t) { $f->($t); return }
+ 
+-    method and_then ($g) {
++    method and_then (Consumer $g) returns Consumer {
+         __CLASS__->new( f => sub ($t) { $f->($t); $g->accept($t); return } )
+     }
+ }
+ 
+ class BiConsumer {
+-    field $f :param :reader;
++    field CodeRef $f :param :reader;
+ 
+     ADJUST {
+         Error->throw(
+@@ -120,15 +120,15 @@
+ 
+     method accept($t, $u) { $f->($t, $u); return }
+ 
+-    method and_then ($g) {
++    method and_then (BiConsumer $g) returns BiConsumer {
+         __CLASS__->new( f => sub ($t, $u) { $f->($t, $u); $g->accept($t, $u); return } )
+     }
+ }
+ 
+-my ($numeric_singleton, $alpha_singleton);
++my (Maybe[Comparator] $numeric_singleton, Maybe[Comparator] $alpha_singleton);
+ 
+ class Comparator {
+-    field $f :param :reader;
++    field CodeRef $f :param :reader;
+ 
+     ADJUST {
+         Error->throw(
+@@ -137,11 +137,11 @@
+         ) unless ref($f) eq 'CODE';
+     }
+ 
+-    method compare ($l, $r) { return $f->($l, $r) }
++    method compare ($l, $r) returns Num { return $f->($l, $r) }
+ 
+-    method reversed {
+-        __CLASS__->new( f => sub ($l, $r) {
+-            my $result = $f->($l, $r);
++    method reversed returns Comparator {
++        __CLASS__->new( f => sub ($l, $r) returns Int {
++            my Num $result = $f->($l, $r);
+             return -1 if $result > 0;
+             return  1 if $result < 0;
+             return 0;
+@@ -150,21 +150,21 @@
+ 
+     # bend: state $singleton = $class->new(...) (state, D160): a variable of
+     # the file, above the class
+-    sub numeric ($class) {
+-        $numeric_singleton = $class->new( f => sub ($l, $r) { $l <=> $r } ) unless defined $numeric_singleton;
++    sub numeric ($class) returns Comparator {
++        $numeric_singleton = $class->new( f => sub ($l, $r) returns Int { $l <=> $r } ) unless defined $numeric_singleton;
+         return $numeric_singleton;
+     }
+ 
+-    sub alpha ($class) {
+-        $alpha_singleton = $class->new( f => sub ($l, $r) { $l cmp $r } ) unless defined $alpha_singleton;
++    sub alpha ($class) returns Comparator {
++        $alpha_singleton = $class->new( f => sub ($l, $r) returns Int { $l cmp $r } ) unless defined $alpha_singleton;
+         return $alpha_singleton;
+     }
+ }
+ 
+ class Executor {
+-    field $next :param :reader = undef;
++    field Maybe[Executor] $next :param :reader = undef;
+ 
+-    field @callbacks;
++    field CodeRef @callbacks;
+ 
+     ADJUST {
+         # Validate $next if provided via constructor
+@@ -172,16 +172,16 @@
+         $self->set_next($next);
+     }
+ 
+-    method set_next ($n) {
++    method set_next (Maybe[Executor] $n) returns Maybe[Executor] {
+         return $next = undef unless defined $n;
+ 
+         # Check if setting this would create a cycle
+-        my $current = $n;
+-        my %seen;
+-        my $self_addr = refaddr($self);
++        my Maybe[Executor] $current = $n;
++        my Int %seen;
++        my Maybe[Int] $self_addr = refaddr($self);
+ 
+         while ($current) {
+-            my $addr = refaddr($current);
++            my Maybe[Int] $addr = refaddr($current);
+             if ($addr == $self_addr) {
+                 die "Circular executor chain detected: setting next would create a cycle\n";
+             }
+@@ -192,18 +192,18 @@
+         $next = $n;
+     }
+ 
+-    method remaining { scalar @callbacks }
+-    method is_done   { (scalar @callbacks == 0) ? 1 : 0 }
++    method remaining returns Int { scalar @callbacks }
++    method is_done   returns Int { (scalar @callbacks == 0) ? 1 : 0 }
+ 
+-    method next_tick ($f) {
++    method next_tick (CodeRef $f) {
+         push @callbacks => $f
+     }
+ 
+     method tick {
+         return $next unless @callbacks;
+-        my @to_run = @callbacks;
++        my CodeRef @to_run = @callbacks;
+         @callbacks = ();
+-        while (my $f = shift @to_run) {
++        while (my Maybe[CodeRef] $f = shift @to_run) {
+             try {
+                 $f->();
+             }
+@@ -216,8 +216,8 @@
+         return $next;
+     }
+ 
+-    method find_next_undone {
+-        my $current = $self;
++    method find_next_undone returns Maybe[Executor] {
++        my Maybe[Executor] $current = $self;
+ 
+         while ($current) {
+             return $current if $current->remaining > 0;
+@@ -227,7 +227,7 @@
+     }
+ 
+     method run {
+-        my $t = $self;
++        my Maybe[Executor] $t = $self;
+ 
+         while (blessed $t && $t isa Executor) {
+             $t = $t->tick;
+@@ -243,8 +243,8 @@
+     }
+ 
+     method collect_all {
+-        my @all;
+-        my $current = $self;
++        my Executor @all;
++        my Maybe[Executor] $current = $self;
+ 
+         while ($current) {
+             push @all => $current;
+@@ -255,11 +255,11 @@
+     }
+ 
+     method diag {
+-        my @all = $self->collect_all;
++        my Executor @all = $self->collect_all;
+         # TODO: do something here ...
+     }
+ 
+-    method to_string {
++    method to_string returns Str {
+         sprintf 'Executor[%d]' => refaddr $self;
+     }
+ }
+@@ -268,13 +268,13 @@
+ # Based on Yakt::System::Timers
+ class ScheduledExecutor :isa(Executor) {
+ 
+-    field $time;
+-    field $next_timer_id = 1;
+-    field @timers;  # Array of [end_time, id, callback, cancelled]
++    field Maybe[Num] $time;
++    field Int $next_timer_id = 1;
++    field ArrayRef @timers;  # Array of [end_time, id, callback, cancelled]
+     # change: a count of the timers in @timers that are
+     # not cancelled, so that _get_next_timer need not grep them all each time
+-    field $active = 0;
+-    field %by_id;  # change: id to timer, for cancel_scheduled
++    field Int $active = 0;
++    field ArrayRef %by_id;  # change: id to timer, for cancel_scheduled
+ 
+     ADJUST {
+         # Initialize time to current monotonic clock
+@@ -285,37 +285,37 @@
+     # bend: the monotonic clock of Time::HiRes, and its sleep, are a clock
+     # of the executor's own, which waiting moves on (22d; a simulation, so
+     # that perl and the language see the same times)
+-    field $clock = 1;
+-    method now {
++    field Num $clock = 1;
++    method now returns Maybe[Num] {
+         $time = $clock;
+         return $time;
+     }
+ 
+     # Sleep for duration in seconds
+-    method wait ($duration) {
++    method wait (Num $duration) {
+         $clock += $duration if $duration > 0;
+     }
+ 
+     # Check if there are active timers
+-    method has_active_timers {
++    method has_active_timers returns Bool {
+         return !! @timers;
+     }
+ 
+     # Calculate end time for a timer given delay in milliseconds
+-    method _calculate_end_time ($delay_ms) {
+-        my $now      = $self->now;
+-        my $end_time = $now + ($delay_ms / 1000.0);  # Convert ms to seconds
++    method _calculate_end_time (Num $delay_ms) returns Num {
++        my Maybe[Num] $now      = $self->now;
++        my Num $end_time = $now + ($delay_ms / 1000.0);  # Convert ms to seconds
+         # Round to millisecond precision
+         $end_time = int($end_time * 1000) * 0.001;
+         return $end_time;
+     }
+ 
+     # Schedule callback with delay in milliseconds
+-    method schedule_delayed ($callback, $delay_ms) {
+-        my $timer_id = $next_timer_id++;
+-        my $end_time = $self->_calculate_end_time($delay_ms < 1 ? 1 : $delay_ms);
++    method schedule_delayed (CodeRef $callback, Num $delay_ms) returns Int {
++        my Int $timer_id = $next_timer_id++;
++        my Num $end_time = $self->_calculate_end_time($delay_ms < 1 ? 1 : $delay_ms);
+ 
+-        my $timer = [$end_time, $timer_id, $callback, 0];  # [end_time, id, callback, cancelled]
++        my ArrayRef $timer = [$end_time, $timer_id, $callback, 0];  # [end_time, id, callback, cancelled]
+         $active++;
+         $by_id{$timer_id} = $timer;
+ 
+@@ -335,9 +335,9 @@
+             # Need to sort - insert in correct position
+             # change: after the last timer due no later, as the stable sort
+             # put it, found by halving rather than by sorting them all
+-            my ($lo, $hi) = (0, scalar @timers);
++            my (Int $lo, Int $hi) = (0, scalar @timers);
+             while ($lo < $hi) {
+-                my $mid = int(($lo + $hi) / 2);
++                my Int $mid = int(($lo + $hi) / 2);
+                 if ($timers[$mid][0] <= $end_time) { $lo = $mid + 1 } else { $hi = $mid }
+             }
+             splice(@timers, $lo, 0, $timer);
+@@ -347,9 +347,9 @@
+     }
+ 
+     # Cancel scheduled callback
+-    method cancel_scheduled ($timer_id) {
++    method cancel_scheduled (Int $timer_id) returns Int {
+         # Mark as cancelled (lazy deletion)
+-        my $timer = $by_id{$timer_id};
++        my Maybe[ArrayRef] $timer = $by_id{$timer_id};
+         return 0 unless $timer;
+         $active-- unless $timer->[3];
+         $timer->[3] = 1;  # Set cancelled flag
+@@ -360,7 +360,7 @@
+     # change: it grepped every timer at each call, and
+     # the run loop calls it once for each timer that fires, so that n timers
+     # waiting cost n squared; the count says the same, that all are cancelled
+-    method _get_next_timer {
++    method _get_next_timer returns Maybe[ArrayRef] {
+         # All cancelled: clear them
+         if ($active == 0) {
+             @timers = ();
+@@ -371,10 +371,10 @@
+     }
+ 
+     # Calculate how long to wait for next timer
+-    method should_wait {
+-        my $wait = 0;
++    method should_wait returns Num {
++        my Num $wait = 0;
+ 
+-        if (my $next_timer = $self->_get_next_timer) {
++        if (my Maybe[ArrayRef] $next_timer = $self->_get_next_timer) {
+             $wait = $next_timer->[0] - $time;
+         }
+ 
+@@ -392,11 +392,11 @@
+ 
+     # Get all pending timers (ready to fire)
+     method pending_timers {
+-        my $now = $self->now;
++        my Maybe[Num] $now = $self->now;
+ 
+-        my @pending;
++        my ArrayRef @pending;
+         while (@timers && $timers[0][0] <= $now) {
+-            my $timer = shift @timers;
++            my ArrayRef $timer = shift @timers;
+             $active-- unless $timer->[3];
+             delete $by_id{$timer->[1]};
+             push @pending, $timer;
+@@ -406,16 +406,16 @@
+     }
+ 
+     # Execute a timer's callback
+-    method _execute_timer ($timer) {
++    method _execute_timer (ArrayRef $timer) {
+         return if $timer->[3];  # Skip cancelled
+ 
+-        my $callback = $timer->[2];
++        my CodeRef $callback = $timer->[2];
+         # bend: eval { } and $@ (D20)
+         try {
+             $callback->();
+         }
+         catch ($e) {
+-            chomp(my $error = $e);
++            chomp(my Str $error = $e);
+             warn "Timer callback failed: $error\n";
+         }
+     }
+@@ -447,7 +447,7 @@
+             }
+ 
+             # No queued callbacks - check if we should wait for timers
+-            my $wait_duration = $self->should_wait;
++            my Num $wait_duration = $self->should_wait;
+ 
+             if ($wait_duration > 0) {
+                 say "[executor] Waiting ${wait_duration}s for next timer" if $ENV{DEBUG_EXECUTOR};
+@@ -466,25 +466,25 @@
+     }
+ 
+     # For debugging
+-    method timer_count { scalar @timers }
+-    method current_time { $time * 1000 }  # Return milliseconds
++    method timer_count returns Int { scalar @timers }
++    method current_time returns Num { $time * 1000 }  # Return milliseconds
+ }
+ 
+ class Promise {
+     # bend: use constant IN_PROGRESS, RESOLVED and REJECTED (step 18): class
+     # methods for those outside the class (D323), the strings inside it
+-    sub IN_PROGRESS ($class) { 'in progress' }
+-    sub RESOLVED    ($class) { 'resolved' }
+-    sub REJECTED    ($class) { 'rejected' }
++    sub IN_PROGRESS ($class) returns Str { 'in progress' }
++    sub RESOLVED    ($class) returns Str { 'resolved' }
++    sub REJECTED    ($class) returns Str { 'rejected' }
+ 
+     field $executor :param;
+ 
+     field $result;
+     field $error;
+ 
+-    field $status;
+-    field @resolved;
+-    field @rejected;
++    field Maybe[Str] $status;
++    field CodeRef @resolved;
++    field CodeRef @rejected;
+ 
+     ADJUST {
+         Error->throw(
+@@ -495,28 +495,28 @@
+         $status = 'in progress';
+     }
+ 
+-    method status   { $status }
++    method status   returns Maybe[Str] { $status }
+     method result   { $result }
+     method error    { $error  }
+-    method executor { $executor }
++    method executor returns Executor { $executor }
+ 
+-    method is_in_progress { $status eq 'in progress' }
+-    method is_resolved    { $status eq 'resolved'    }
+-    method is_rejected    { $status eq 'rejected'    }
++    method is_in_progress returns Bool { $status eq 'in progress' }
++    method is_resolved    returns Bool { $status eq 'resolved'    }
++    method is_rejected    returns Bool { $status eq 'rejected'    }
+ 
+     # bend: my sub wrap (D160) is promise_wrap, a sub of the program, after
+     # the class (it sees no field, as perl's does not)
+ 
+ 
+-    method then ($then, $catch=undef) {
+-        my $p = __CLASS__->new( executor => $executor ); # bend: $self->new (D173)
++    method then (CodeRef $then, Maybe[CodeRef] $catch=undef) returns Promise {
++        my Promise $p = __CLASS__->new( executor => $executor ); # bend: $self->new (D173)
+         push @resolved => main::promise_wrap( $p, $then );
+         push @rejected => main::promise_wrap( $p, $catch // sub ($e) { die "$e\n" } );
+         $self->_notify unless $self->is_in_progress;
+         $p;
+     }
+ 
+-    method resolve ($_result) {
++    method resolve ($_result) returns Promise {
+         Error->throw(
+             message => "Cannot resolve promise",
+             hint => "Promise is already $status"
+@@ -528,7 +528,7 @@
+         $self;
+     }
+ 
+-    method reject ($_error) {
++    method reject ($_error) returns Promise {
+         Error->throw(
+             message => "Cannot reject promise",
+             hint => "Promise is already $status"
+@@ -542,7 +542,7 @@
+ 
+     method _notify {
+ 
+-        my ($value, @cbs);
++        my ($value, CodeRef @cbs);
+ 
+         if ($self->is_resolved) {
+             $value = $result;
+@@ -567,13 +567,13 @@
+         }
+     }
+ 
+-    method timeout ($delay_ms, $scheduled_executor) {
++    method timeout (Num $delay_ms, $scheduled_executor) returns Promise {
+         Error->throw(
+             message => "Invalid executor for timeout",
+             hint => "Expected a ScheduledExecutor, got: " . (ref($scheduled_executor) || 'scalar')
+         ) unless $scheduled_executor isa ScheduledExecutor;
+ 
+-        my $timeout_promise = __CLASS__->new(executor => $scheduled_executor); # bend: $self->new (D173)
++        my Promise $timeout_promise = __CLASS__->new(executor => $scheduled_executor); # bend: $self->new (D173)
+         my $timer_id;
+ 
+         # Schedule timeout timer
+@@ -609,13 +609,13 @@
+         return $timeout_promise;
+     }
+ 
+-    sub delay ($class, $value, $delay_ms, $scheduled_executor) {
++    sub delay ($class, $value, Num $delay_ms, $scheduled_executor) returns Promise {
+         Error->throw(
+             message => "Invalid executor for delay",
+             hint => "Expected a ScheduledExecutor, got: " . (ref($scheduled_executor) || 'scalar')
+         ) unless $scheduled_executor isa ScheduledExecutor;
+ 
+-        my $promise = $class->new(executor => $scheduled_executor);
++        my Promise $promise = $class->new(executor => $scheduled_executor);
+ 
+         $scheduled_executor->schedule_delayed(
+             sub { $promise->resolve($value) },
+@@ -627,7 +627,7 @@
+ 
+ }
+ 
+-sub promise_wrap ($p, $then) {
++sub promise_wrap (Promise $p, CodeRef $then) returns CodeRef {
+     return sub ($value) {
+         my ($result, $error);
+         try {
+@@ -644,7 +644,7 @@
+ 
+         if ( $result isa Promise ) {
+             # Recursively flatten promises (handles deeply nested promises)
+-            my $flatten; $flatten = sub ($promise) {
++            my Maybe[CodeRef] $flatten; $flatten = sub (Promise $promise) {
+                 $promise->then(
+                     sub ($inner) {
+                         if ($inner isa Promise) {
+@@ -670,9 +670,9 @@
+ class Flow::Subscription {
+     field $publisher  :param :reader;
+     field $subscriber :param :reader;
+-    field $executor   :param :reader;
++    field Executor $executor   :param :reader;
+ 
+-    field $requested = 0;
++    field Int $requested = 0;
+     field @buffer;
+ 
+     method drain_buffer {
+@@ -686,7 +686,7 @@
+     }
+ 
+ 
+-    method request ($n) {
++    method request (Int $n) {
+         $requested += $n;
+         if (@buffer) {
+             $executor->next_tick(sub {
+@@ -734,12 +734,12 @@
+         });
+     }
+ 
+-    method to_short {
++    method to_short returns Str {
+         sprintf '%d@(%s,%s)' => refaddr $self,
+         map { ($_ =~ /(\w+)\z/)[0] } blessed $publisher, blessed $subscriber;
+     }
+ 
+-    method to_string {
++    method to_string returns Str {
+         sprintf 'Subscription[%d]<%s,%s>' => refaddr $self,
+         map { ($_ =~ /(\w+)\z/)[0] } blessed $publisher, blessed $subscriber;
+     }
+@@ -747,13 +747,13 @@
+ 
+ # ---- reactive/Flow/Subscriber.pm
+ class Flow::Subscriber {
+-    field $request_size :param :reader = 1;
+-    field $consumer     :param :reader;
++    field Int $request_size :param :reader = 1;
++    field Consumer $consumer     :param :reader;
+ 
+-    field $subscription;
+-    field $count;
++    field Maybe[Flow::Subscription] $subscription;
++    field Maybe[Int] $count;
+ 
+-    method on_subscribe ($s) {
++    method on_subscribe (Flow::Subscription $s) {
+         $subscription = $s;
+         $count        = $request_size;
+         $subscription->request( $request_size );
+@@ -779,7 +779,7 @@
+         $subscription->cancel if $subscription;
+     }
+ 
+-    method to_string {
++    method to_string returns Str {
+         sprintf 'Subscriber[%d]' => refaddr $self;
+     }
+ }
+@@ -787,7 +787,7 @@
+ # ---- reactive/Flow/Publisher.pm
+ class Flow::Publisher {
+     field $executor     :reader;
+-    field $subscription :reader;
++    field Maybe[Flow::Subscription] $subscription :reader;
+ 
+     field @buffer;
+ 
+@@ -798,7 +798,7 @@
+     method drain_buffer {
+         while (@buffer && $subscription) {
+             my $next = shift @buffer;
+-            my $sub = $subscription;  # Capture to avoid undefined value if subscription is cleared
++            my Maybe[Flow::Subscription] $sub = $subscription;  # Capture to avoid undefined value if subscription is cleared
+             $executor->next_tick(sub {
+                 $sub->offer( $next ) if $sub;
+             });
+@@ -817,7 +817,7 @@
+         });
+     }
+ 
+-    method unsubscribe ($s) {
++    method unsubscribe (Maybe[Flow::Subscription] $s) {
+         $subscription = undef;
+         $executor->next_tick(sub {
+             $s->on_unsubscribe;
+@@ -837,7 +837,7 @@
+         $executor->run;
+     }
+ 
+-    method close ($callback = undef) {
++    method close (Maybe[CodeRef] $callback = undef) {
+         if ($subscription) {
+             # Run executor first to complete any pending subscriptions
+             $executor->run;
+@@ -846,7 +846,7 @@
+             $self->drain_buffer;
+ 
+             # Capture subscription to avoid undefined value if it's cleared
+-            my $sub = $subscription;
++            my Maybe[Flow::Subscription] $sub = $subscription;
+ 
+             # Then schedule completion
+             $executor->next_tick(sub {
+@@ -863,7 +863,7 @@
+         $executor->shutdown;
+     }
+ 
+-    method to_string {
++    method to_string returns Str {
+         sprintf 'Publisher[%d]' => refaddr $self;
+     }
+ }
+@@ -871,10 +871,10 @@
+ # ---- reactive/Flow/Publisher/Concat.pm
+ # Concatenates multiple publishers - emits first fully, then second, etc.
+ class Flow::Publisher::Concat :isa(Flow::Publisher) {
+-    field $sources :param;  # Arrayref of publishers
++    field ArrayRef[Flow::Publisher] $sources :param;  # Arrayref of publishers
+ 
+-    field $current_index = 0;
+-    field $current_subscriber;
++    field Int $current_index = 0;
++    field Maybe[Flow::Subscriber::ConcatSource] $current_subscriber;
+     field $downstream_subscription;
+ 
+     method subscribe ($subscriber) {
+@@ -923,13 +923,13 @@
+ 
+ # Helper subscriber class for concat sources
+ class Flow::Subscriber::ConcatSource {
+-    field $concat :param;
+-    field $downstream_subscription :param;
+-    field $request_size = 1;
++    field Flow::Publisher::Concat $concat :param;
++    field Flow::Subscription $downstream_subscription :param;
++    field Int $request_size = 1;
+ 
+-    field $subscription;
++    field Maybe[Flow::Subscription] $subscription;
+ 
+-    method on_subscribe ($s) {
++    method on_subscribe (Flow::Subscription $s) {
+         $subscription = $s;
+         # Chain source executor to concat executor so they run together
+         $subscription->executor->set_next($downstream_subscription->executor);
+@@ -964,9 +964,9 @@
+ # ---- reactive/Flow/Publisher/Merge.pm
+ # Merges multiple publishers - emits from any source as soon as available
+ class Flow::Publisher::Merge :isa(Flow::Publisher) {
+-    field $sources :param;  # Arrayref of publishers
++    field ArrayRef[Flow::Publisher] $sources :param;  # Arrayref of publishers
+ 
+-    field @source_subscriptions;
++    field Flow::Subscriber::MergeSource @source_subscriptions;
+     field $completed_count = 0;
+     field $total_sources;
+     field $downstream_subscription;
+@@ -986,7 +986,7 @@
+         # Subscribe to each source publisher
+         for my $source ($sources->@*) {
+             # Create custom subscriber for this source
+-            my $source_subscriber = Flow::Subscriber::MergeSource->new(
++            my Flow::Subscriber::MergeSource $source_subscriber = Flow::Subscriber::MergeSource->new(
+                 merge_subscription => $downstream_subscription,
+                 completed_count_ref => \$completed_count,
+                 total_sources => $total_sources,
+@@ -1004,14 +1004,14 @@
+ 
+ # Helper subscriber class for merge sources
+ class Flow::Subscriber::MergeSource {
+-    field $merge_subscription :param;
++    field Flow::Subscription $merge_subscription :param;
+     field $completed_count_ref :param;
+-    field $total_sources :param;
+-    field $request_size = 1;
++    field Int $total_sources :param;
++    field Int $request_size = 1;
+ 
+-    field $subscription;
++    field Maybe[Flow::Subscription] $subscription;
+ 
+-    method on_subscribe ($s) {
++    method on_subscribe (Flow::Subscription $s) {
+         $subscription = $s;
+         # Chain source executor to merge executor so they run together
+         $subscription->executor->set_next($merge_subscription->executor);
+@@ -1052,15 +1052,15 @@
+ # ---- reactive/Flow/Publisher/Zip.pm
+ # Zips multiple publishers - pairs up corresponding elements
+ class Flow::Publisher::Zip :isa(Flow::Publisher) {
+-    field $sources :param;   # Arrayref of publishers
+-    field $combiner :param;  # BiFunction to combine elements
++    field ArrayRef[Flow::Publisher] $sources :param;   # Arrayref of publishers
++    field BiFunction $combiner :param;  # BiFunction to combine elements
+ 
+-    field @buffers;          # One buffer per source
+-    field @source_subscribers;
++    field ArrayRef @buffers;          # One buffer per source
++    field Flow::Subscriber::ZipSource @source_subscribers;
+     field $downstream_subscription;
+-    field $completed_count = 0;
+-    field $any_completed = 0;
+-    field $downstream_completed = 0;
++    field Int $completed_count = 0;
++    field Int $any_completed = 0;
++    field Int $downstream_completed = 0;
+ 
+     ADJUST {
+         # Initialize buffers
+@@ -1076,11 +1076,11 @@
+         );
+ 
+         # Subscribe to each source
+-        my $source_index = 0;
++        my Int $source_index = 0;
+         for my $source ($sources->@*) {
+-            my $idx = $source_index++;  # Capture for closure
++            my Int $idx = $source_index++;  # Capture for closure
+ 
+-            my $source_subscriber = Flow::Subscriber::ZipSource->new(
++            my Flow::Subscriber::ZipSource $source_subscriber = Flow::Subscriber::ZipSource->new(
+                 zip => $self,
+                 source_index => $idx,
+                 downstream_subscription => $downstream_subscription,
+@@ -1095,7 +1095,7 @@
+         });
+     }
+ 
+-    method on_source_item ($source_index, $item) {
++    method on_source_item (Int $source_index, $item) {
+         # Buffer the item
+         push @{$buffers[$source_index]}, $item;
+ 
+@@ -1103,7 +1103,7 @@
+         $self->try_emit();
+     }
+ 
+-    method on_source_completed ($source_index) {
++    method on_source_completed (Int $source_index) {
+         $completed_count++;
+         $any_completed = 1;
+ 
+@@ -1116,8 +1116,8 @@
+ 
+     method try_emit {
+         # Check if all buffers have at least one element
+-        my $can_emit = 1;
+-        for my $buffer (@buffers) {
++        my Int $can_emit = 1;
++        for my ArrayRef $buffer (@buffers) {
+             if ($buffer->@* == 0) {
+                 $can_emit = 0;
+                 last;
+@@ -1156,7 +1156,7 @@
+         return if $downstream_completed;
+ 
+         # Check if any buffer still has items (can still form pairs)
+-        for my $buffer (@buffers) {
++        for my ArrayRef $buffer (@buffers) {
+             return if $buffer->@* > 0;
+         }
+ 
+@@ -1178,14 +1178,14 @@
+ 
+ # Helper subscriber class for zip sources
+ class Flow::Subscriber::ZipSource {
+-    field $zip :param;
+-    field $source_index :param;
+-    field $downstream_subscription :param;
+-    field $request_size = 1;
++    field Flow::Publisher::Zip $zip :param;
++    field Int $source_index :param;
++    field Flow::Subscription $downstream_subscription :param;
++    field Int $request_size = 1;
+ 
+-    field $subscription;
++    field Maybe[Flow::Subscription] $subscription;
+ 
+-    method on_subscribe ($s) {
++    method on_subscribe (Flow::Subscription $s) {
+         $subscription = $s;
+         # Chain source executor to zip executor so they run together
+         $subscription->executor->set_next($downstream_subscription->executor);
+@@ -1220,8 +1220,8 @@
+ # ---- reactive/Flow/Operation.pm
+ class Flow::Operation {
+     field $executor   :reader;
+-    field $downstream :reader;
+-    field $upstream   :reader;
++    field Maybe[Flow::Subscription] $downstream :reader;
++    field Maybe[Flow::Subscription] $upstream   :reader;
+ 
+     field @buffer;
+ 
+@@ -1261,7 +1261,7 @@
+         $upstream = undef;
+     }
+ 
+-    method on_subscribe ($s) {
++    method on_subscribe (Flow::Subscription $s) {
+         $upstream = $s;
+         $upstream->executor->set_next( $executor );
+         $upstream->request(1);
+@@ -1292,14 +1292,14 @@
+         });
+     }
+ 
+-    method to_string {
++    method to_string returns Str {
+         sprintf '%s[%d]' => (__CLASS__ =~ /(\w+)\z/)[0], refaddr $self
+     }
+ }
+ 
+ # ---- reactive/Flow/Operation/Map.pm
+ class Flow::Operation::Map :isa(Flow::Operation) {
+-    field $f :param;
++    field Function $f :param;
+ 
+     method apply ($e) {
+         $self->submit( $f->apply( $e ) );
+@@ -1308,7 +1308,7 @@
+ 
+ # ---- reactive/Flow/Operation/Grep.pm
+ class Flow::Operation::Grep :isa(Flow::Operation) {
+-    field $f :param;
++    field Predicate $f :param;
+ 
+     method apply ($e) {
+         $self->submit( $e ) if $f->test( $e );
+@@ -1317,8 +1317,8 @@
+ 
+ # ---- reactive/Flow/Operation/Skip.pm
+ class Flow::Operation::Skip :isa(Flow::Operation) {
+-    field $n :param;      # Number of elements to skip
+-    field $skipped = 0;   # Elements skipped so far
++    field Int $n :param;      # Number of elements to skip
++    field Int $skipped = 0;   # Elements skipped so far
+ 
+     method apply ($e) {
+         if ($skipped < $n) {
+@@ -1333,9 +1333,9 @@
+ 
+ # ---- reactive/Flow/Operation/Take.pm
+ class Flow::Operation::Take :isa(Flow::Operation) {
+-    field $n :param;      # Number of elements to take
+-    field $count = 0;     # Elements taken so far
+-    field $completed = 0; # Flag to prevent further processing
++    field Int $n :param;      # Number of elements to take
++    field Int $count = 0;     # Elements taken so far
++    field Int $completed = 0; # Flag to prevent further processing
+ 
+     method apply ($e) {
+         return if $completed;  # Don't process if already completed
+@@ -1374,24 +1374,24 @@
+ class Flow::Publishers {
+ 
+     # Merge multiple publishers - emit from any as soon as available
+-    sub merge ($class, @publishers) {
++    sub merge ($class, Flow::Publisher @publishers) returns Flow::Publisher::Merge {
+         return Flow::Publisher::Merge->new(
+             sources => \@publishers
+         );
+     }
+ 
+     # Concatenate publishers - emit first fully, then second, etc.
+-    sub concat ($class, @publishers) {
++    sub concat ($class, Flow::Publisher @publishers) returns Flow::Publisher::Concat {
+         return Flow::Publisher::Concat->new(
+             sources => \@publishers
+         );
+     }
+ 
+     # Zip publishers - pair up corresponding elements
+-    sub zip ($class, @args) {
++    sub zip ($class, @args) returns Flow::Publisher::Zip {
+         # Last argument is the combiner function/bifunction
+         my $combiner = pop @args;
+-        my @publishers = @args;
++        my Flow::Publisher @publishers = @args;
+ 
+         # Convert combiner to BiFunction if needed
+         if (!blessed $combiner) {
+@@ -1409,15 +1409,15 @@
+ class Flow {
+     field $source :param :reader;
+ 
+-    field $sink :reader;
+-    field @ops  :reader;
++    field Maybe[Flow::Subscriber] $sink :reader;
++    field Flow::Operation @ops  :reader;
+ 
+-    sub from ($class, $publisher) {
+-        my $self = $class->new( source => $publisher );
++    sub from ($class, $publisher) returns Flow {
++        my Flow $self = $class->new( source => $publisher );
+         return $self;
+     }
+ 
+-    method to ($subscriber, %args) {
++    method to ($subscriber, %args) returns Flow {
+         if (blessed $subscriber) {
+             if ($subscriber isa Flow::Subscriber) {
+                 $sink = $subscriber;
+@@ -1435,31 +1435,31 @@
+         return $self;
+     }
+ 
+-    method map ($f) {
++    method map ($f) returns Flow {
+         push @ops => Flow::Operation::Map->new(
+             f => blessed $f ? $f : Function->new( f => $f )
+         );
+         return $self;
+     }
+ 
+-    method grep ($f) {
++    method grep ($f) returns Flow {
+         push @ops => Flow::Operation::Grep->new(
+             f => blessed $f ? $f : Predicate->new( f => $f )
+         );
+         return $self;
+     }
+ 
+-    method filter ($f) {
++    method filter ($f) returns Flow {
+         # Alias for grep (more common name in reactive streams)
+         return $self->grep($f);
+     }
+ 
+-    method take ($n) {
++    method take (Int $n) returns Flow {
+         push @ops => Flow::Operation::Take->new( n => $n );
+         return $self;
+     }
+ 
+-    method skip ($n) {
++    method skip (Int $n) returns Flow {
+         push @ops => Flow::Operation::Skip->new( n => $n );
+         return $self;
+     }
+@@ -1474,7 +1474,7 @@
+         return $source;
+     }
+ 
+-    method to_string {
++    method to_string returns Str {
+         sprintf 'Flow[%d]' => refaddr $self;
+     }
+ }

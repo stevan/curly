@@ -15,7 +15,7 @@ count and census total as written at the time, is
 and its numbers are stale on arrival. Current numbers live in
 `t/census/census.json` and in the output of `make test`.
 
-**Built**: steps 0 to 16 (16d and what the census's reading asked for
+**Built**: steps 0 to 7, 8, and 9 to 16 (16d and what the census's reading asked for
 with it), 17a (classes, and class methods, D323), 17b (roles, refereed
 by the roles perl, mended, D332 to D337), 17c (representations,
 refereed by a translation to blessed packages, D338 to D341), 18a (modules: the program's own files, `use`, packages, D344 to D346), 18d (imports: `:export` and a list on the `use`, refereed by `t/oracle/importer.pm`, D350), 19 (regex matching), 20a (`tr` and `y`, D351 to D362), 20b (`split`, D363), 20c (`s///`, D364), 21a (stdin, `@ARGV`,
@@ -45,14 +45,16 @@ fuzzer and several independent reviews; the benchmarks against perl
 (D325, `make bench`), with six of grey-static's ports (Stream, Flow
 and its scaling, two networks; `make grey-bench`); D330, a dereference
 without braces and `$_` where perl reads it unwritten. **Not built**:
-the core modules (`List::Util` and the rest, D347), 18b (foreign functions, D329,
+the core modules (`List::Util` and the rest, D347), 8b (the limit on
+recursion measured as well as counted, D68's mend), 18b (foreign functions, D329,
 after 18) and 18c (Curly modules used from Perl, D343), 20d (`qr`, `\Q$x\E` and named captures, D351),
-23 (the
+22e (the
+numeric operators' Int branch in place), 23 (the
 prelude), a sub's own type (D389), and
 26 onward (types put to work, the metaobject protocol, concurrency,
 tooling).
 
-**Next**: not chosen. The regexes are built but for `qr`, which is outlined; foreign functions were recommended to follow them.
+**Next**: not chosen. The regexes are built but for `qr`, which is outlined; foreign functions were recommended to follow them. (Two proposals are waiting for Stevan, each reviewed and amended: step 22e, the numeric operators' Int branch in place, and step 26's first part, the proven tests not made. 22e's review found D68's count of the C stack unsound under clang today, T1002: that mend, step 8b, is proposed too, and 22e recommends it first.)
 
 Not agreed: what the decisions leave to steps, listed at the end of
 [`docs/DESIGN.md`](docs/DESIGN.md).
@@ -261,6 +263,9 @@ in `pmmc-labs/esoteric-language-workbench`.
 | `docs/briefs/step25b-ii-tests.py`, `step25b-ii-mutations.py`, `step25b-ii/` | Step 25b-ii: `ArrayRef[T]` and `HashRef[T]` (D377, D382). Nothing of the runtime's but `type.c`'s test of a reference's container's stamp; the type pass's part is `refof` and `expect` in `types.ts`. The three tables its golden tests are written from, t/9500 on; its breakages; `step25b-ii/build-review/`, the review of the build |
 | `docs/briefs/step25c-tests.py`, `step25c-mutations.py`, `step25c-review/`, `step25c/` | Step 25c: method calls, overrides, a requirement's return (D383 to D390). All of it in `types.ts` (`sigOf`, `keeps`, `held`, `called`) but `returns` on a requirement, the parser's and `compose.ts`'s. The tables its golden tests are written from, t/9600 on, D385's own among them (t/9710 on); its breakages; `step25c-review/`, the review of the proposal, and `step25c/build-review/`, of the build |
 | `docs/briefs/step25d-tests.py`, `step25d-mutations.py`, `step25d-review/`, `step25d/` | Step 25d: narrowing (D391 to D398). All of it in `types.ts` (`factsOf`, `walkBody`, `region`, `writesIn`, `foreign`) but the typed loop over input's one test in the generator. The tables its golden tests are written from, t/9800 on, D397's own among them (t/9900 on); its breakages; `step25d-review/`, the review of the proposal, and `step25d/build-review/`, of the build |
+| `docs/briefs/step8b/` | Step 8b's proposal's evidence: `frames.py`, each generated function's C frame against D68's count, under gcc and clang, over every program that compiles; `prototype.patch`, the stack measured beside the count; `stack.sh`, T1002's programs with the runtime as it is and with the patch |
+| `docs/briefs/step22e/` | Step 22e's proposal's evidence: `rtfast.h`, the operators' Int branch in place; `equiv.c`, each held to the runtime's operator over every pair of 29 edge values, and made to fail; `measure.py`, every benchmark with and without it, and against `rt26.h`, the helpers on a type's proof that step 26's first text proposed |
+| `docs/briefs/step26/` | Step 26's proposal's evidence: `ports.py`, the `grey-*` benchmarks made again with the type review's annotated classes, timed untyped, typed and with the proven tests behind the knob, and (`--count`) what a typed program's tests and operations are; `step25-cost.py`, the benchmarks before step 25 and after; `arith.pl` and `calls.pl`, two benchmarks typed |
 | `exp/`, `tools/decisions/` | The workbench's: its experiments (`MODELS.md` cites them) and the decision-log browser |
 | `docs/briefs/fuzz/` | The differential fuzzer: `modgen.py` and `modrun.py`, programs of several files (step 18a), `gen.py`, `run.py`, `front.ts`, `reduce.py`, `breakages.py`, `refusals.py` (D246's and D247's refusal tests), and `README.md`, how to run it, what it found and its totals |
 | `tools/repr-referee/` | The referee of representations (D338): `translate.pl` writes a program's `:repr` classes as blessed packages for perl to run; `check.sh` its own tests |
