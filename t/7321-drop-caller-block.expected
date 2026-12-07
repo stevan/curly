@@ -1,0 +1,2 @@
+fault: open of a file whose handle was dropped without close: perl may not have written it yet at t/7321-drop-caller-block.pl line 5.
+exit: 1

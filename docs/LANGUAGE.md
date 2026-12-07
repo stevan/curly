@@ -3747,8 +3747,9 @@ Take the handle into a `my` of its own first. `print $fh;` and `print $fh,
 **`close($fh)`** writes what is not yet written and closes the file;
 `close $fh;` is the same, as a statement. What a program writes reaches
 its file when the handle is closed, or when the program ends, however it
-ends; a handle that is dropped without `close` is closed for it, at some
-time before the file is next opened.
+ends; a handle that is dropped without `close` is closed for it. **But
+a file you wrote through a handle you did not close cannot be opened
+again, or measured, by the same program**: see below.
 
 **A handle is a reference** (`ref` gives `GLOB`): it is copied, stored
 in arrays and hashes, handed to subs and given back, captured by subs
@@ -3768,11 +3769,31 @@ What is stricter than perl, each a fault as the program runs:
   back what is written until there is enough of it, so a second handle on
   the file sees it late; here the second `open` is the fault `open of a
   file the program has open, one of the two for writing`. Close the
-  first. A handle nothing in the program can reach any more (its `my`'s
-  block has ended, the array that held it was emptied, the closure that
-  had it dropped) is closed before that is asked, as perl closes it, so
-  `open(my $fh, '>>', 'log.txt')` in a loop's block, written to and not
-  closed, runs.
+  first.
+- **A file written through a handle that was dropped and never closed is
+  not opened again, and its size is not asked.** A handle is dropped when
+  nothing in the program can reach it any more: its `my`'s block has
+  ended, the array that held it was emptied, the sub that opened it has
+  returned. perl closes a handle when it frees it, and when that is is
+  not something a program can count on: at once, usually; at the end of
+  the block round the `if`, for `if (open(my $fh, '>', $name)) { ... }`;
+  never, for a handle held by a structure that refers to itself. Until
+  then what was printed is in perl's hands and not in the file, and a
+  program that reads the file back gets what perl has let go of so far.
+  So here the next `open` of that file, to read or to write, and `-s` and
+  `-z` of it, are the fault `open of a file whose handle was dropped
+  without close: perl may not have written it yet` (or `the size of
+  ...`). **Close what you write**:
+
+      sub logit($line) {
+          open(my $fh, '>>', 'log.txt') or die "no log: $!\n";
+          print $fh "$line\n";
+          close($fh);          # without this, the second call is a fault
+          return;
+      }
+
+  A handle for reading may be dropped freely. A file that has been
+  unlinked is forgotten, and a new file of its name is a new file.
 - **Only plain files open**: a directory, a device or a pipe is the fault
   `open of what is not a plain file`. A file's name holds no NUL and no
   character past ASCII.
@@ -3836,8 +3857,9 @@ which are not in the language.
 
 Two faults keep the language to what perl prints. **`-s` and `-z` of a
 file the program has open for writing**: perl has not yet written
-everything printed to it, and says a smaller size. `close` it first. (A
-handle that nothing holds any more is closed for you.) The same for the
+everything printed to it, and says a smaller size. `close` it first; a
+handle that was dropped instead bars the file for the rest of the run
+(see "Files"). The same for the
 file the program's own output is going to. And **a test that fails, of
 a name that ends in a newline**: a line read and not chomped, which
 perl warns of.

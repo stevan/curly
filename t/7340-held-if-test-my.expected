@@ -1,0 +1,2 @@
+fault: the size of a file whose handle was dropped without close: perl may not have written it yet at t/7340-held-if-test-my.pl line 7.
+exit: 1

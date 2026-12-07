@@ -1,0 +1,3 @@
+1
+fault: open of a file whose handle was dropped without close: perl may not have written it yet at t/7331-drop-renamed.pl line 11.
+exit: 1

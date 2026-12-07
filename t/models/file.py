@@ -757,13 +757,16 @@ def case_utf8(w, rnd):
 
 
 def case_dropped(w, rnd):
-    w.perl('sub save($name, $text) { open(my $out, \'>\', $name) or die "no $name\\n"; print $out $text; }')
+    # (A handle for reading that is dropped is closed by a collection and
+    # nothing more. One for writing is closed here: its file is read back,
+    # which step 21d, D413, bars for a file whose handle was dropped.)
+    w.perl('sub save($name, $text) { open(my $out, \'>\', $name) or die "no $name\\n"; print $out $text; close($out); return; }')
     w.perl('sub slurp($name) { open(my $in, \'<\', $name) or die "no $name\\n"; my @lines = <$in>; return join("", @lines); }')
     w.perl('save("kept.txt", "kept\\n");')
     w.perl('print slurp("kept.txt");', 'kept\n')
     w.perl('save("kept.txt", "again\\n");')
     w.perl('print slurp("kept.txt"), slurp("kept.txt");', 'again\nagain\n')
-    w.perl('sub add($name, $text) { open(my $out, \'>>\', $name) or die "no $name\\n"; print $out $text; return; }')
+    w.perl('sub add($name, $text) { open(my $out, \'>>\', $name) or die "no $name\\n"; print $out $text; close($out); return; }')
     w.perl('for my $i (1 .. 5) { add("log.txt", "line $i\\n"); }')
     w.perl('print slurp("log.txt");', ''.join(f'line {i}\n' for i in range(1, 6)))
     w.perl('sub first_line($name) { open(my $in, \'<\', $name) or die "no $name\\n"; my $l = <$in>; return $l; }')
@@ -797,11 +800,8 @@ def case_many(w, rnd):
     w.perl('say length($made);', '1500\n')
     # (A hole the breakages found: with no collection at every allocation,
     # a handle dropped by a sub is closed by the collection that the next
-    # open of its file asks for, and by nothing else.)
-    w.perl('sub save($text) { open(my $out, \'>\', \'saved.txt\') or die "no\\n"; print $out $text; }')
-    w.perl('save("kept\\n");')
-    w.perl("open(my $back, '<', 'saved.txt') or die \"no\\n\";")
-    w.perl('print <$back>;', 'kept\n')
+    # open of its file asks for, and by nothing else. Since step 21d, D413,
+    # that open is a fault: t/7329.)
 
 
 def case_stdin(w, rnd):

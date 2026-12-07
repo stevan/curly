@@ -291,6 +291,10 @@ typedef struct rt_ctx {
     // file that had given a line and whose handle was collected since
     // (perl may have freed it, and may not).
     struct rt_file *files;
+    // Step 21d (D413): the files a handle for writing was open on when a
+    // collection, and not `close`, closed it. perl may hold the handle
+    // still, and what was printed with it.
+    struct rt_file *dropped;
     int perl_errno;
     int open_failed;
     int stdin_ended;        // the end of stdin was met: no read looks again

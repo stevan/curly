@@ -313,6 +313,7 @@ feels like.
 | `m!...!`, `m\|...\|`, `m#...#` and the other delimiters perl takes | `/.../`, or `m` and a bracket: `m{...}` | habit | sometimes | strings | D227 † |
 | `unlink @files`, `unlink glob("*.tmp")`, `unlink` for `$_`: a list of names, and how many went | Refused: `unlink` takes one name. A loop (a guess at how often: scripts that clean up do it) | habit | sometimes | data | D403 |
 | `stat`, `-M` and the other file tests, `chmod`, `chdir`, `glob`, `symlink` | Not in the language: refused by name. `-e -f -d -s -z -r -w -x`, `unlink`, `rename`, `mkdir`, `rmdir` and the directory calls are | habit | sometimes | data | D399 |
+| `sub logit { open(my $fh, '>>', $log) or die; print $fh ...; }` called twice; a file written in a sub with no `close` and read back by the caller: a handle closes itself when it goes | Fault at the next `open` of that file, or `-s` of it: when perl closes a dropped handle is not always when it is dropped, and a file read back before then is short. `close($fh)` | habit | sometimes | data | D406, D413 |
 
 ## 3. Rare, but you meant it
 
@@ -533,16 +534,11 @@ the same program under perl. None is on stdout but hash order.
   system's last error number when an `open` left one (D272); after a
   number underflowed, where perl's status is that error's, it is a
   fault (D151).
-- **A file written through a handle that was never closed, and read
-  back** (D406; T990, T998 to T1000; not mended yet: step 21d, D413,
-  agreed and not built, will fault it).
-  perl closes a handle when it frees it, and it frees later than one
-  would think: never, for a handle a cycle holds; at the end of the
-  block round the `if`, for `if (open(my $fh, '>', $f)) { ... }`.
-  Until then what was printed waits in perl's buffer. Here a
-  collection closes the handle, so a program that then reads the file,
-  or asks its size, sees the bytes where perl sees none. `close` what
-  you write.
+- **How many files may be open** (D413, T994): a handle for reading or
+  a directory's that perl holds longer than the program can reach it (a
+  structure that refers to itself) counts toward perl's limit and not
+  toward Curly's. Some 250 such handles show it: perl's next `open`
+  fails where Curly's works.
 - **A hash keeps its keys in the order they were first stored**
   (D27). perl's order changes with every run, so any order agrees
   with it; a program that is to print the same under both sorts.

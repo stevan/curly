@@ -52,6 +52,11 @@ static int file_ask(rt_ctx *cx, rt_value path, struct stat *st, int size) {
         if (stat(name, st) != 0) return 0;
         if (file_written(cx, st)) rt_fault(cx, "the size of a file the program has open for writing");
     }
+    // A handle the collection closed, now or before, and `close` did not
+    // (step 21d, D413): perl may have the handle still.
+    if (size && file_dropped(cx, st->st_dev, st->st_ino)) {
+        rt_fault(cx, "the size of a file whose handle was dropped without close: perl may not have written it yet");
+    }
     return 1;
 }
 
@@ -126,14 +131,25 @@ rt_value rt_unlink(rt_ctx *cx, rt_value path) {
         errno = EISDIR;
         return file_failed(cx, rt_int(0));
     }
-    return unlink(name) == 0 ? rt_int(1) : file_failed(cx, rt_int(0));
+    if (unlink(name) != 0) return file_failed(cx, rt_int(0));
+    // Its last name: the file is no more (D413).
+    if (st.st_nlink == 1) file_forgotten(cx, st.st_dev, st.st_ino);
+    return rt_int(1);
 }
 
 rt_value rt_rename(rt_ctx *cx, rt_value from, rt_value to) {
     // Both looked at before either is used, and both in the one buffer.
     size_t first = file_name_at(cx, from, 0);
     file_name_at(cx, to, first);
-    return rename(cx->read_buf, cx->read_buf + first) == 0 ? rt_int(1) : file_failed(cx, rt_int(0));
+    // What the new name was of, if it was a file's last name, is no more
+    // once the rename has worked (D413).
+    struct stat over;
+    int had = lstat(cx->read_buf + first, &over) == 0 && S_ISREG(over.st_mode) && over.st_nlink == 1;
+    struct stat from_st;
+    int same = had && stat(cx->read_buf, &from_st) == 0 && from_st.st_dev == over.st_dev && from_st.st_ino == over.st_ino;
+    if (rename(cx->read_buf, cx->read_buf + first) != 0) return file_failed(cx, rt_int(0));
+    if (had && !same) file_forgotten(cx, over.st_dev, over.st_ino);
+    return rt_int(1);
 }
 
 rt_value rt_mkdir(rt_ctx *cx, rt_value path) {

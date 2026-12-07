@@ -1,0 +1,4 @@
+read 0
+end
+fault: open of a file whose handle was dropped without close: perl may not have written it yet at t/7303-drop-read-then-write.pl line 9.
+exit: 1

@@ -73,7 +73,31 @@ static void files_release(rt_ctx *cx) {
         file_shut(f);
         free(f);
     }
+    while (cx->dropped) {
+        rt_file *f = cx->dropped;
+        cx->dropped = f->next;
+        free(f);
+    }
     cx->last_file = NULL;
+}
+
+// Whether the file is one a dropped handle wrote (D413).
+static int file_dropped(rt_ctx *cx, dev_t dev, ino_t ino) {
+    for (rt_file *g = cx->dropped; g; g = g->next) if (g->dev == dev && g->ino == ino) return 1;
+    return 0;
+}
+
+// The file is gone from the system, its last name removed or renamed
+// over: perl's handle, if it has one, writes where nothing reads, and the
+// file's number is the system's to give to another.
+static void file_forgotten(rt_ctx *cx, dev_t dev, ino_t ino) {
+    for (rt_file **link = &cx->dropped; *link; link = &(*link)->next) {
+        rt_file *g = *link;
+        if (g->dev != dev || g->ino != ino) continue;
+        *link = g->next;
+        free(g);
+        return;
+    }
 }
 
 // Between a collection's mark and its sweep: the handles not reached.
@@ -92,8 +116,22 @@ static void files_reap(rt_ctx *cx) {
             cx->last_read = f->lines != 0 ? 3 : 0;
             cx->last_file = NULL;
         }
+        // A handle for writing that the program dropped and did not close
+        // (step 21d, D413). When perl frees a handle is perl's to know: at
+        // the drop, at the end of a block the runtime has no slot for
+        // (T998 to T1000), or never, when a cycle holds it (T990, T997).
+        // Until it does, what was printed is in perl's buffer and not in
+        // the file. So the file is written here and remembered, and the
+        // program may not open or measure it again.
+        int written = f->f != NULL && f->mode == FILE_WRITE;
         file_shut(f);
-        free(f);
+        if (written && !file_dropped(cx, f->dev, f->ino)) {
+            f->block = NULL;
+            f->next = cx->dropped;
+            cx->dropped = f;
+        } else {
+            free(f);
+        }
     }
 }
 
@@ -181,10 +219,15 @@ static rt_value file_open(rt_ctx *cx, rt_value path, rt_value handle, int mode, 
     // lines goes on.
     if (file_shut(f)) rt_fault(cx, "write to a file failed");
     if (open_twice(cx, name, mode)) {
-        // A handle nothing holds is closed by a collection, as perl closed
-        // it when it was dropped.
+        // A handle nothing holds is closed by a collection.
         rt_collect(cx);
         if (open_twice(cx, name, mode)) rt_fault(cx, "open of a file the program has open, one of the two for writing");
+    }
+    // And a file such a handle wrote is not opened again, to read or to
+    // write (D413; T995: perl may yet write what it held back over it).
+    struct stat was;
+    if (stat(name, &was) == 0 && file_dropped(cx, was.st_dev, was.st_ino)) {
+        rt_fault(cx, "open of a file whose handle was dropped without close: perl may not have written it yet");
     }
     int fd = open(name, flags | O_CLOEXEC, 0666);
     if (fd < 0 && (errno == EMFILE || errno == ENFILE)) {

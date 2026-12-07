@@ -47,20 +47,38 @@ static void body(rt_ctx *cx) {
         f[1] = rt_undef();
         rt_collect(cx);
         printf("after a collection: %" PRIu64 "\n", rt_file_count(cx));
-        // What it held back is in the file: another handle reads it.
+        // What it held back is in the file, which only C can see: the
+        // program may not open it again (step 21d, D413).
+        char got[16] = "";
+        FILE *back = fopen(path, "r");
+        if (back != NULL && fgets(got, sizeof got, back) != NULL) printf("in the file: %s", got);
+        if (back != NULL) fclose(back);
+        fflush(stdout);
         printf("opens to read: %" PRId64 "\n", rt_open_read(cx, f[2], f[3]).as.i);
-        f[1] = rt_readline_fh(cx, f[2]);
-        rt_print(cx, f[1]);
-        printf("open: %" PRIu64 "\n", rt_file_count(cx));
-        rt_close(cx, f[2]);
-        printf("closed: %" PRIu64 "\n", rt_file_count(cx));
     }
-    if (is("twice")) {
-        // A second open of a file open for writing: a collection first,
-        // which closes a handle nothing holds, and then no fault.
+    if (is("reap-unlinked")) {
+        // And a file that is no more is forgotten: a new one of its name
+        // is opened, whatever number the system gives it.
         f[0] = rt_handle_new(cx);
         rt_open_write(cx, f[0], rt_string(&name));
         print_to(cx, &f[1], f[0]);
+        f[0] = rt_undef();
+        f[1] = rt_undef();
+        rt_collect(cx);
+        printf("unlinked: %" PRId64 "\n", rt_unlink(cx, rt_string(&name)).as.i);
+        f[0] = rt_handle_new(cx);
+        printf("opens to write: %" PRId64 "\n", rt_open_write(cx, f[0], rt_string(&name)).as.i);
+        rt_close(cx, f[0]);
+        f[2] = rt_handle_new(cx);
+        printf("opens to read: %" PRId64 "\n", rt_open_read(cx, f[2], rt_string(&name)).as.i);
+        rt_close(cx, f[2]);
+    }
+    if (is("twice")) {
+        // A second open of a file that was written and closed: no fault.
+        f[0] = rt_handle_new(cx);
+        rt_open_write(cx, f[0], rt_string(&name));
+        print_to(cx, &f[1], f[0]);
+        rt_close(cx, f[0]);
         f[0] = rt_undef();
         f[1] = rt_undef();
         f[2] = rt_handle_new(cx);

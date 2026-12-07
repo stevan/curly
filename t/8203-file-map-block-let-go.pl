@@ -5,6 +5,7 @@ use v5.42;
 sub w($s) {
     open(my $o, '>', 'x.txt') or die "e\n";
     print $o $s, "\n";
+    close($o);
     return 1;
 }
 my @subs = map { my $x = $_ * 10; my @a = ($x, $x + 1); sub { "$x/@a" } } 1 .. 3;

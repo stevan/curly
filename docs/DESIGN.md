@@ -453,6 +453,14 @@ step, roughly in the order it will matter:
    through a handle that is a file's or a directory's and not both;
    a call that works leaves errno alone. `stat`, `chdir`, `glob` and
    the other tests refused by name.
+9d. **A handle dropped and not closed** (step 21d): settled, D413. A
+   collection closes it and writes its file, as before; but when perl
+   frees a handle is not when the program can no longer reach it (a
+   cycle, a `my` in an `if`'s test, what a test made, a `die`'s value:
+   T990, T997 to T1000), so a file written through such a handle is not
+   opened again or measured by the program that dropped it. The exact
+   mend, perl's counting played out over the garbage, was proposed,
+   prototyped and ended by its review.
 9c. **Dates, `sleep`, `floor` and `ceil`** (step 22d): settled, D407
    to D412. `gmtime` and `localtime`, nine Ints or the string, of a
    time from the year 0 through 9999 and a fault outside; `localtime`
@@ -492,11 +500,3 @@ step, roughly in the order it will matter:
 14. **The extension of a file that carries type annotations**:
     decided, `.pl` (D371). What is still open of the types is a
     sub's own type (D389), and step 26.
-15. **A file whose handle perl still holds and the runtime has
-    closed** (D406; T990, T993 to T1000): a handle in a cycle, and,
-    with no cycle, a `my` opened in an `if`'s test, a value a test
-    made, a `die`'s value in its `catch`. A program that reads or
-    measures the file after sees what perl has not written. WRONG as
-    built, in 21b's `open` and 21c's `-s` and `-z`. Step 21d is
-    proposed (`PLAN.md`): its review ended the exact mend, and the
-    loud one, a file not read back without `close`, is put to Stevan.
