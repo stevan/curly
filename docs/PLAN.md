@@ -45,6 +45,7 @@ browser's Steps view.
 | 6 | Loops | built |
 | 7 | The collector | built |
 | 8 | Subs | built |
+| 8b | The limit on recursion, measured as well as counted (D68, T1002) | proposed |
 | 9 | Arrays and lists | built |
 | 10 | List operators, `$_`, list returns | built |
 | 11a | Interpolation | built |
@@ -146,6 +147,172 @@ Built. The collector: a mark over every slot of every frame and a sweep of the h
 ### 8. Subs
 
 Built. Subs: named subs with signatures, calls, `return`, context, and the limit on depth. The proposal, review and "as built" account are in [`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md); the counts of the time are in [`STATUS-LOG.md`](STATUS-LOG.md).
+
+#### 8b: the limit on recursion, measured as well as counted (D68's mend; proposed 2026-12-07)
+
+*Nothing here gives a Perl program a new meaning. A program that recurses
+to the limit today and dies by a signal, with nothing said, would fault
+`recursion too deep` instead. Every other program does what it does
+today, at the same depth. Three questions, each with options and a
+recommendation. **Not yet reviewed adversarially.** The Size line was not
+held to the workbench's `MODELS.md`, which this session cannot read.
+Size, by my reading: small. A field in the context, four lines in
+`rt_enter` and `rt_run`, and their tests. The risk is in where the stack
+is measured from, not in the size.*
+
+**What it is for.** D68 promises that past a limit, recursion is a fault.
+The runtime keeps that promise by a count: each open frame counts 16
+bytes a slot and 1,024 besides, and the next call past 4 MB faults. The
+count is sound only while every C frame takes no more than it is counted
+for, which leaves the other half of the 8 MB stack for whatever the
+deepest frame calls. Step 22e's review found it is not so under clang
+(T1002). The C compiler at `-O0` gives each temporary stack room of its
+own, so a function's frame grows with its length. A sub long enough
+that recurses to the limit runs off the stack before the count runs
+out, and dies by SIGSEGV, exit 139, nothing said: none of D13's three
+ways to stop. The Mac's compiler is clang.
+
+- **How far the count is off** (`briefs/step8b/frames.py`). Every
+  program of the tree that compiles, 2,252, was built under gcc and
+  clang at `-O0`, and each generated function's frame read from its
+  prologue against what `rt_enter` was told:
+  - under clang, **533 of 7,572 subs, in 44 programs, take more than
+    they are counted for**, the worst 6,144 bytes beyond its slots
+    against the 1,024 allowed (`examples/grey-matrix.pl`, a method of
+    918 lines of C). A recursion of it to the limit would want about
+    21 MB of an 8 MB stack;
+  - under gcc, 13 subs in 4 programs, the worst 1,456 beyond. That
+    stays within the stack, but the count no longer bounds it;
+  - the file's own function (`curly_main`) takes up to 411 KB under
+    clang (`t/301`, 24,005 lines of C). It is open once, at the
+    bottom, and that is within the half left over.
+- **The programs** (`briefs/step8b/stack.sh`, the review's programs
+  under an 8,176 KB stack): today, under clang, a sub of 52 statements
+  that recurses to the limit dies by SIGSEGV, as do 250 and 2,000, where
+  gcc faults. With step 22e's operators in place, clang dies from 15
+  statements, and gcc from 250. 10 of the 24 runs die by the signal.
+
+**The facts it turns on.**
+
+1. **The runtime calls no generated code** (D83). So at any moment the
+   C stack is the program's frames end to end, from `rt_run` down,
+   and below the deepest one only what it calls in the runtime.
+2. **The count is not of the stack** (D68, on purpose). It is of frames'
+   bytes, kept in the context, so that it means the same wherever frames
+   come to live when step 29 decides whether a call stays a C call.
+3. **The stack can be read where it is.** `__builtin_frame_address(0)`
+   in `rt_enter` is the address of `rt_enter`'s own frame, just below
+   the frame of the function that called it, under gcc and clang, with
+   or without ASan (whose locals are elsewhere, but whose frames are
+   not): under clang with ASan and UBSan, the 52-statement sub faults
+   `recursion too deep` with the prototype, where today ASan reports
+   `stack-overflow`. On x86-64 and arm64, the machines the language is
+   built for, the stack grows down; this was run on x86-64 only.
+4. **The check is made after the C frame is made**: a generated function
+   has its frame before its first statement calls `rt_enter`. So a
+   frame is measured as it already stands, and what the check must
+   leave below it is the deepest frame's calls into the runtime (a
+   fault's message, a collection), which D68's half of the stack
+   already leaves.
+5. **Every test that knows the number knows the count's**: `t/944`
+   (3,742 calls, and the next faults) and `runtime/tests/deep.c` (4,096
+   frames of no slots, on frames that are not on the stack). A frame
+   no larger than its count reaches the count first, so neither moves
+   unless the measure runs out first.
+
+**Q1. How the limit is made sound.**
+
+- (a) **The stack measured beside the count.** `rt_run` notes where the
+  stack begins (`stack_top`, a field at the end of the context, so
+  that nothing before it moves), and `rt_enter` faults
+  `recursion too deep` when the count or the measured stack passes the
+  same 4 MB, whichever comes first. A program whose frames fit their
+  count faults where it does today, at the same depth under both
+  compilers. One whose frames do not faults where the stack says, with
+  the same words and line. Prototyped (`briefs/step8b/prototype.patch`):
+  - the golden suite, 4,359 tests, none failed under gcc or under clang;
+  - the 24 runs of `stack.sh`, 24 faults and no signal; `t/944` at its
+    numbers; and under ASan, as fact 3 says;
+  - the cost, counted by valgrind on `calls`, `trees` and `closures`:
+    0.66% to 1.09% more instructions, under both compilers. CPU time on
+    this machine moved by more than that, either way.
+- (b) **The stack measured instead of the count.** One number, and
+  `rt_enter`, `rt_leave` and the unwinding keep no tally. But the depth
+  at which a program faults would then differ by compiler for every
+  program, `t/944` and `deep.c` would have to stop knowing the number,
+  and D68's reason for counting frames (fact 2) is gone.
+- (c) **The count made to cover the frame.** The generator tells
+  `rt_enter` more for a longer function, at a bound per line of C
+  measured for each compiler. Under clang that is up to 18.7 bytes a
+  line in `frames.py`'s table. That keeps D68 whole, but its bound is a
+  measurement of today's compilers, which a new version can make wrong
+  without a word. And clang's bound would cut the depth of every long
+  sub by its share, the ones that fit today with them.
+- (d) **A larger stack**: the program's body run on a stack the runtime
+  makes. D68 turned it down for step 29 to choose. And a larger stack
+  only moves the line: the count would still not bound a frame.
+
+**Recommended: (a).** It is the smallest mend that makes the promise
+true under any compiler, and it changes nothing for a program whose
+frames fit. It keeps the count, and with it the depth that does not
+move between compilers and the tests that know it. The measure can only
+fault where the count would have let the stack run out first.
+
+**Q2. What D68 says after.**
+
+- (a) **D68 amended, its text kept**: "the count is of frames' bytes" with
+  "and the stack is measured besides, from where `rt_run` began, against
+  the same limit: the count is not a bound on what a C compiler makes of
+  a frame (T1002)". And among what step 29 must say: a stack of its
+  own for a task gives that task its own top. `DESIGN.md`'s two
+  paragraphs follow it. `LANGUAGE.md`'s "about 3,700 calls deep for a
+  small sub and fewer for a large one" stays true.
+- (b) A new decision beside D68, D68 left as written. Two places to
+  read for one limit.
+
+**Recommended: (a).**
+
+**Q3. A single frame larger than what is left.** The check is made
+after a frame is made (fact 4). So one generated function whose frame
+alone is larger than the half of the stack left over would still run
+off it before the check. Under clang that is a function of about
+240,000 lines of C, six times the largest in the tree (`t/305`'s file
+function, 40,254 lines).
+
+- (a) **Said, and nothing built**: the models keep a program to about
+  three thousand statements, and the largest frame in the tree is 411 KB.
+- (b) The generator refuses a function past a size it can count. That
+  is a bound per line of C again (Q1's (c)), for no program the tree
+  has.
+
+**Recommended: (a).**
+
+**How the build would be held.**
+
+- **Golden tests** (fault tests, the expected output worked out by
+  hand): T1002's bounded program (perl prints `24`; here `recursion too
+  deep`), and subs of 52 and 250 statements that recurse to the limit
+  (`stack.sh`'s), run under `make golden` and `make golden-clang`.
+  Today, under clang, the 52 and the 250 die by the signal.
+- **The runtime's own test** (`runtime/tests/`): a C function with a
+  large frame (an array on its stack, used so it is kept) that recurses
+  through `rt_enter` with few slots counted, until the fault. Under both
+  compilers, it must say `recursion too deep` with the line, and never
+  die by a signal. And it must go red with the measure taken out (a
+  signal, exit 139).
+- **`deep.c` and `t/944` as they are**: the count still reaches them
+  first. `make sanitize`, and the suite under gcc and clang.
+- **Breakages**: the measure taken out (the new tests die); the measure
+  against a limit of 64 bytes (every program faults at once, which
+  `stack.sh`'s prototype run showed); `stack_top` taken somewhere other
+  than `rt_run` (the depth moves, and `t/944` sees it).
+- The census, `SURFACE.md` and `DIFFERENCES.md` do not move.
+  `DIFFERENCES.md`'s row, "about 3,800 calls for a small sub today",
+  stays true.
+
+**What it unblocks.** Step 22e's Q4 recommends this first. With it,
+what an inline copy adds to a frame is measured like any other part of
+it, and 22e needs no count of its own.
 
 ### 9. Arrays and lists
 
