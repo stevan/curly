@@ -1,0 +1,31 @@
+--- runtime/rt.h	2026-12-07 09:12:32.756861696 +0000
++++ runtime/rt.h	2026-12-07 10:50:05.758089280 +0000
+@@ -296,6 +296,7 @@
+     int stdin_ended;        // the end of stdin was met: no read looks again
+     int last_read;
+     rt_array *last_file;
++    uintptr_t stack_top;    // where the C stack began, for the stack's own count (step 8b)
+ } rt_ctx;
+ enum { RT_CORE_OBJECT = 0, RT_CORE_ROLE = 1, RT_CORE_CLASS = 2 };
+ 
+--- runtime/rt.c	2026-12-07 09:12:32.756861696 +0000
++++ runtime/rt.c	2026-12-07 10:49:05.767543053 +0000
+@@ -153,6 +153,10 @@
+ void rt_enter(rt_ctx *cx, rt_frame *frame, rt_value *slots, uint64_t count) {
+     // Before the frame is touched: the line is still the caller's.
+     if (weight(count) > RT_DEPTH_LIMIT - cx->deep) rt_fault(cx, "recursion too deep");
++    // The stack as the C compiler laid it out, which the count above does
++    // not bound under every compiler (step 8b): the same limit, measured.
++    uintptr_t here = (uintptr_t)__builtin_frame_address(0);
++    if (here < cx->stack_top && cx->stack_top - here > RT_DEPTH_LIMIT) rt_fault(cx, "recursion too deep");
+     cx->deep += weight(count);
+     memset(slots, 0, count * sizeof(rt_value));
+     frame->prev = cx->frames;
+@@ -314,6 +318,7 @@
+ // With the program's arguments, for `@ARGV` (step 21).
+ int rt_run_args(void (*body)(rt_ctx *cx), const char *file, int argc, char **argv) {
+     rt_ctx cx = { .file = file, .threshold = FIRST_COLLECTION, .argc = argc, .argv = argv };
++    cx.stack_top = (uintptr_t)__builtin_frame_address(0);
+     cx.stress = knob("CURLY_GC_STRESS", UINT32_MAX);
+     cx.poison = knob("CURLY_GC_POISON", 1);
+     cx.cap = knob("CURLY_HEAP_CAP", (uint64_t)1 << 62);

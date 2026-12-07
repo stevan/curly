@@ -1,0 +1,140 @@
+######## stack
+### natural.pl
+== cc as is
+fault: recursion too deep at docs/briefs/step22e-review/stack/natural.pl line 13.
+exit: 1
+== cc -fast
+fault: recursion too deep at docs/briefs/step22e-review/stack/natural.pl line 13.
+exit: 1
+== clang as is
+fault: recursion too deep at docs/briefs/step22e-review/stack/natural.pl line 13.
+exit: 1
+== clang -fast
+exit: 139
+### gen.py 10: 10 statements
+== cc as is	fault: recursion too deep at build/r22e/w-gen10.pl line 16.	exit: 1
+== cc -fast	fault: recursion too deep at build/r22e/w-gen10.pl line 16.	exit: 1
+== clang as is	fault: recursion too deep at build/r22e/w-gen10.pl line 16.	exit: 1
+== clang -fast	fault: recursion too deep at build/r22e/w-gen10.pl line 16.	exit: 1
+  sub_f frame cc          $0x108
+  sub_f frame cc-fast     $0x198
+  sub_f frame clang       $0x2e0
+  sub_f frame clang-fast  $0x6a0
+### gen.py 15: 15 statements
+== cc as is	fault: recursion too deep at build/r22e/w-gen15.pl line 21.	exit: 1
+== cc -fast	fault: recursion too deep at build/r22e/w-gen15.pl line 21.	exit: 1
+== clang as is	fault: recursion too deep at build/r22e/w-gen15.pl line 21.	exit: 1
+== clang -fast	exit: 139	
+  sub_f frame cc          $0x108
+  sub_f frame cc-fast     $0x1b8
+  sub_f frame clang       $0x3b0
+  sub_f frame clang-fast  $0x900
+### gen.py 45: 45 statements
+== cc as is	fault: recursion too deep at build/r22e/w-gen45.pl line 51.	exit: 1
+== cc -fast	fault: recursion too deep at build/r22e/w-gen45.pl line 51.	exit: 1
+== clang as is	fault: recursion too deep at build/r22e/w-gen45.pl line 51.	exit: 1
+== clang -fast	exit: 139	
+  sub_f frame cc          $0x108
+  sub_f frame cc-fast     $0x2a8
+  sub_f frame clang       $0x860
+  sub_f frame clang-fast  $0x1710
+### gen.py 52: 52 statements
+== cc as is	fault: recursion too deep at build/r22e/w-gen52.pl line 58.	exit: 1
+== cc -fast	fault: recursion too deep at build/r22e/w-gen52.pl line 58.	exit: 1
+== clang as is	exit: 139	== clang -fast
+exit: 139		
+  sub_f frame cc          $0x108
+  sub_f frame cc-fast     $0x2e8
+  sub_f frame clang       $0x970
+  sub_f frame clang-fast  $0x1a50
+### gen.py 200: 200 statements
+== cc as is	fault: recursion too deep at build/r22e/w-gen200.pl line 206.	exit: 1
+== cc -fast	fault: recursion too deep at build/r22e/w-gen200.pl line 206.	exit: 1
+== clang as is	exit: 139	== clang -fast
+exit: 139		
+  sub_f frame cc          $0x108
+  sub_f frame cc-fast     $0x788
+  sub_f frame clang       $0x2090
+  sub_f frame clang-fast  $0x5fb0
+### gen.py 250: 250 statements
+== cc as is	fault: recursion too deep at build/r22e/w-gen250.pl line 256.	exit: 1
+== cc -fast	exit: 139	== clang as is
+exit: 139	== clang -fast	exit: 139
+  sub_f frame cc          $0x108
+  sub_f frame cc-fast     $0x918
+  sub_f frame clang       $0x2860
+  sub_f frame clang-fast  $0x7720
+######## claims
+0 2 2
+--- the C's tests and operators
+24:rt_num_lt 25:rt_is_false 30:rt_inc 38:rt_num_eq 39:rt_is_true 44:rt_dec 63:rt_num_lt 64:rt_is_false 69:rt_add_to 76:rt_inc 83:rt_sub_from 89:rt_is_false 97:rt_is_false 
+--- the same C through measure.py's fast()
+24:rt_num_lt_f 25:rt_is_false 30:rt_inc_f 38:rt_num_eq_f 39:rt_is_true_f 44:rt_dec 63:rt_num_lt_f 64:rt_is_false 69:rt_add_to_f 76:rt_inc_f 83:rt_sub_from 89:rt_is_false 97:rt_is_false 
+--- measure.py's FAST, and rtfast.h's and equiv.c's mentions of the rest
+39:FAST = ['rt_add', 'rt_add_to', 'rt_sub', 'rt_mul', 'rt_mod', 'rt_inc', 'rt_num_lt', 'rt_num_gt', 'rt_num_le', 'rt_num_ge',
+40:        'rt_num_eq', 'rt_num_ne', 'rt_is_true']
+rt_is_false  rtfast.h 0, equiv.c 0
+rt_dec       rtfast.h 0, equiv.c 0
+rt_sub_from  rtfast.h 0, equiv.c 0
+rt_neg       rtfast.h 0, equiv.c 0
+rt_num_cmp   rtfast.h 0, equiv.c 0
+--- where the generator names the tests: codegen.ts's lines, then names.ts's rows
+10
+581:    { assoc: 'left', infix: [lazy('&&', 'rt_is_true')] },
+582:    { assoc: 'left', infix: [lazy('||', 'rt_is_false'), ...ops('^^'), lazy('//', 'rt_is_undef')] },
+591:        { op: '&&=', in: true, assign: true, when: 'rt_is_true' }, { op: '||=', in: true, assign: true, when: 'rt_is_false' },
+598:    { assoc: 'left', infix: [lazy('and', 'rt_is_true')] },
+599:    { assoc: 'left', infix: [lazy('or', 'rt_is_false'), { op: 'xor', in: true, rt: 'rt_xor', logic: true }] },
+--- how many tests of each kind bench/'s programs' C has
+append             rt_is_true    0  rt_is_false    1  rt_dec/rt_sub_from   0
+arith              rt_is_true    1  rt_is_false    0  rt_dec/rt_sub_from   0
+array              rt_is_true    2  rt_is_false    0  rt_dec/rt_sub_from   0
+bf                 rt_is_true   12  rt_is_false    1  rt_dec/rt_sub_from   1
+calls              rt_is_true    1  rt_is_false    0  rt_dec/rt_sub_from   0
+closures           rt_is_true    0  rt_is_false    0  rt_dec/rt_sub_from   0
+float              rt_is_true    0  rt_is_false    0  rt_dec/rt_sub_from   0
+grey-flow-depth    rt_is_true   86  rt_is_false   54  rt_dec/rt_sub_from   4
+grey-flow-fanin    rt_is_true   85  rt_is_false   54  rt_dec/rt_sub_from   4
+grey-flow          rt_is_true   87  rt_is_false   55  rt_dec/rt_sub_from   4
+grey-mlp           rt_is_true  129  rt_is_false   41  rt_dec/rt_sub_from   7
+grey-stream        rt_is_true   78  rt_is_false   46  rt_dec/rt_sub_from   0
+grey-xor           rt_is_true  116  rt_is_false   34  rt_dec/rt_sub_from   3
+hash               rt_is_true    1  rt_is_false    1  rt_dec/rt_sub_from   1
+io                 rt_is_true    0  rt_is_false    3  rt_dec/rt_sub_from   0
+life               rt_is_true    4  rt_is_false    1  rt_dec/rt_sub_from   0
+nbody              rt_is_true    0  rt_is_false    0  rt_dec/rt_sub_from   4
+objects            rt_is_true    1  rt_is_false    0  rt_dec/rt_sub_from   0
+queue              rt_is_true    0  rt_is_false    2  rt_dec/rt_sub_from   0
+regex              rt_is_true    3  rt_is_false    0  rt_dec/rt_sub_from   0
+trees              rt_is_true    1  rt_is_false    1  rt_dec/rt_sub_from   0
+utf8               rt_is_true    1  rt_is_false    1  rt_dec/rt_sub_from   0
+words              rt_is_true    1  rt_is_false    1  rt_dec/rt_sub_from   0
+######## transform
+== cc as is
+rt_add(cx, 1) and rt_is_true(cx, 2)
+exit: 0
+== cc -fast
+rt_add_f(cx, 1) and rt_is_true_f(cx
+exit: 0
+static const rt_str s1 = { 35, 35, "rt_add(cx, 1) and rt_is_true(cx, 2)" };
+static const rt_str s1 = { 35, 35, "rt_add_f(cx, 1) and rt_is_true_f(cx, 2)" };
+######## equiv
+cc whole: 9309 cases, 0 differ
+cc -DBREAK_MOD: 9309 cases, 166 differ
+cc -DBREAK_OVERFLOW: 9309 cases, 197 differ
+clang whole: 9309 cases, 0 differ
+clang -DBREAK_MOD: 9309 cases, 166 differ
+clang -DBREAK_OVERFLOW: 9309 cases, 197 differ
+######## golden (golden/run.sh, run earlier in this session in its parts; the logs' FAIL lines and last line)
+### made to fail: RTF_MOD_SIGN=0
+FAIL 030-precedence
+FAIL 013-mod
+20 tests, 2 failed
+### gcc
+4423 tests, 0 failed
+### clang
+4423 tests, 0 failed
+### san
+403 tests, 0 failed
+######## measure.py 3 arith calls life (gcc)
+arith 0.37x, calls 0.39x, life 0.66x; compile 1.15x, 1.19x, 1.73x

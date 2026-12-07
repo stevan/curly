@@ -1,0 +1,7 @@
+port              type_test     proven     tested     returned
+grey-util                28         18         10           14
+grey-functional          21          8         13           16
+grey-vector             514        364        150          123
+grey-stream             247        172         75           66
+grey-executor           242        132        110           66
+total                  1052        694        358          285

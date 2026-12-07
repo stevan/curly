@@ -1,0 +1,5 @@
+grey-util: erased file under perl 5.42 prints the expected output (rc=0)
+grey-functional: erased file under perl 5.42 prints the expected output (rc=0)
+grey-vector: erased file under perl 5.42 prints the expected output (rc=0)
+grey-stream: erased file under perl 5.42 prints the expected output (rc=0)
+grey-executor: erased file under perl 5.42 prints the expected output (rc=0)

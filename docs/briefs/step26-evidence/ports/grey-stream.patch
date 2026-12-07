@@ -1,0 +1,806 @@
+--- a/grey-stream.pl
++++ b/grey-stream.pl
+@@ -15,11 +15,11 @@
+ # bend: grey::static::error's Error class is not ported (Stevan: not
+ # wanted); the port's own has the one class method the classes call
+ class Error {
+-    sub throw ($class, %opts) { die "$opts{message}: $opts{hint}\n" }
++    sub throw (Str $class, Str %opts) { die "$opts{message}: $opts{hint}\n" }
+ }
+ 
+ class Supplier {
+-    field $f :param :reader;
++    field CodeRef $f :param :reader;
+ 
+     ADJUST {
+         Error->throw(
+@@ -32,7 +32,7 @@
+ }
+ 
+ class Function {
+-    field $f :param :reader;
++    field CodeRef $f :param :reader;
+ 
+     ADJUST {
+         Error->throw(
+@@ -43,13 +43,13 @@
+ 
+     method apply ($t) { return $f->($t); }
+ 
+-    method curry    ($t) { Supplier ->new( f => sub      { return $f->($t) } ) }
+-    method compose  ($g) { __CLASS__->new( f => sub ($t) { return $f->($g->apply($t)) } ) }
+-    method and_then ($g) { __CLASS__->new( f => sub ($t) { return $g->apply($f->($t)) } ) }
++    method curry    ($t) returns Supplier { Supplier ->new( f => sub      { return $f->($t) } ) }
++    method compose  (Function $g) returns Function { __CLASS__->new( f => sub ($t) { return $f->($g->apply($t)) } ) }
++    method and_then (Function $g) returns Function { __CLASS__->new( f => sub ($t) { return $g->apply($f->($t)) } ) }
+ }
+ 
+ class BiFunction {
+-    field $f :param :reader;
++    field CodeRef $f :param :reader;
+ 
+     ADJUST {
+         Error->throw(
+@@ -60,13 +60,13 @@
+ 
+     method apply ($t, $u) { return $f->($t, $u); }
+ 
+-    method curry    ($t) { Function ->new( f => sub ($u)     { return $f->($t, $u) } ) }
+-    method rcurry   ($u) { Function ->new( f => sub ($t)     { return $f->($t, $u) } ) }
+-    method and_then ($g) { __CLASS__->new( f => sub ($t, $u) { return $g->apply($f->($t, $u)) } ) }
++    method curry    ($t) returns Function { Function ->new( f => sub ($u)     { return $f->($t, $u) } ) }
++    method rcurry   ($u) returns Function { Function ->new( f => sub ($t)     { return $f->($t, $u) } ) }
++    method and_then (Function $g) returns BiFunction { __CLASS__->new( f => sub ($t, $u) { return $g->apply($f->($t, $u)) } ) }
+ }
+ 
+ class Predicate {
+-    field $f :param :reader;
++    field CodeRef $f :param :reader;
+ 
+     ADJUST {
+         Error->throw(
+@@ -75,15 +75,15 @@
+         ) unless ref($f) eq 'CODE';
+     }
+ 
+-    method test ($t) { return (!!$f->($t)); }
++    method test ($t) returns Bool { return (!!$f->($t)); }
+ 
+-    method not      { __CLASS__->new( f => sub ($t) { return !(!!$f->($t)) } ) }
+-    method and ($p) { __CLASS__->new( f => sub ($t) { return (!!$f->($t)) && (!!$p->test($t)) } ) }
+-    method or  ($p) { __CLASS__->new( f => sub ($t) { return (!!$f->($t)) || (!!$p->test($t)) } ) }
++    method not returns Predicate { __CLASS__->new( f => sub ($t) { return !(!!$f->($t)) } ) }
++    method and (Predicate $p) returns Predicate { __CLASS__->new( f => sub ($t) { return (!!$f->($t)) && (!!$p->test($t)) } ) }
++    method or  (Predicate $p) returns Predicate { __CLASS__->new( f => sub ($t) { return (!!$f->($t)) || (!!$p->test($t)) } ) }
+ }
+ 
+ class Consumer {
+-    field $f :param :reader;
++    field CodeRef $f :param :reader;
+ 
+     ADJUST {
+         Error->throw(
+@@ -94,13 +94,13 @@
+ 
+     method accept($t) { $f->($t); return }
+ 
+-    method and_then ($g) {
++    method and_then (Consumer $g) returns Consumer {
+         __CLASS__->new( f => sub ($t) { $f->($t); $g->accept($t); return } )
+     }
+ }
+ 
+ class BiConsumer {
+-    field $f :param :reader;
++    field CodeRef $f :param :reader;
+ 
+     ADJUST {
+         Error->throw(
+@@ -111,7 +111,7 @@
+ 
+     method accept($t, $u) { $f->($t, $u); return }
+ 
+-    method and_then ($g) {
++    method and_then (BiConsumer $g) returns BiConsumer {
+         __CLASS__->new( f => sub ($t, $u) { $f->($t, $u); $g->accept($t, $u); return } )
+     }
+ }
+@@ -120,7 +120,7 @@
+ 
+ class Stream::Source {
+     method     next { ... }
+-    method has_next { ... }
++    method has_next returns Bool { ... }
+ }
+ 
+ # ---- Stream/Operation.pm
+@@ -129,7 +129,7 @@
+ 
+ class Stream::Operation::Node :isa(Stream::Operation) {
+     method     next { ... }
+-    method has_next { ... }
++    method has_next returns Bool { ... }
+ }
+ 
+ class Stream::Operation::Terminal :isa(Stream::Operation) {
+@@ -140,7 +140,7 @@
+ 
+ class Stream::Source::FromArray :isa(Stream::Source) {
+     field $array :param :reader;
+-    field $index = 0;
++    field Int $index = 0;
+ 
+     ADJUST {
+         Error->throw(
+@@ -150,19 +150,19 @@
+     }
+ 
+     method     next { $array->[$index++]  }
+-    method has_next { $index < scalar $array->@* }
++    method has_next returns Bool { $index < scalar $array->@* }
+ }
+ 
+ # ---- Stream/Source/FromArray/OfStreams.pm
+ 
+ class Stream::Source::FromArray::OfStreams :isa(Stream::Source) {
+-    field $sources :param;
++    field ArrayRef $sources :param;
+ 
+-    field $index = 0;
++    field Int $index = 0;
+ 
+     method next { $sources->[$index]->next }
+ 
+-    method has_next {
++    method has_next returns Bool {
+         until ($sources->[$index]->has_next) {
+             return false if ++$index > $#{$sources};
+         }
+@@ -195,7 +195,7 @@
+     }
+ 
+     method     next { $current = $next->apply($current) }
+-    method has_next {
++    method has_next returns Bool {
+         return true unless defined $has_next;
+         return $has_next->test($current);
+     }
+@@ -204,11 +204,11 @@
+ # ---- Stream/Source/FromRange.pm
+ 
+ class Stream::Source::FromRange :isa(Stream::Source) {
+-    field $start :param :reader;
+-    field $end   :param :reader;
+-    field $step  :param :reader = 1;
++    field Str $start :param :reader;
++    field Str $end   :param :reader;
++    field Str $step  :param :reader = 1;
+ 
+-    field $current;
++    field Maybe[Str] $current;
+     ADJUST {
+         Error->throw(
+             message => "Invalid 'start' parameter for Stream::Source::FromRange",
+@@ -228,22 +228,22 @@
+         $current = $start;
+     }
+ 
+-    method next {
++    method next returns Str {
+         my $next = $current;
+         $current += $step;
+         return $next;
+     }
+ 
+-    method has_next { $current <= $end }
++    method has_next returns Bool { $current <= $end }
+ }
+ 
+ # ---- Stream/Source/FromSupplier.pm
+ 
+ class Stream::Source::FromSupplier :isa(Stream::Source) {
+-    field $supplier :param :reader;
++    field Supplier $supplier :param :reader;
+ 
+     method next { $supplier->get }
+-    method has_next { true }
++    method has_next returns Bool { true }
+ }
+ 
+ # ---- Stream/Operation/Buffered.pm
+@@ -252,7 +252,7 @@
+     field $source :param;
+ 
+     field @buffer    :reader;
+-    field $buffering :reader = false;
++    field Bool $buffering :reader = false;
+ 
+     field @replay;
+ 
+@@ -276,8 +276,8 @@
+         return $val;
+     }
+ 
+-    method has_next {
+-        @replay || $source->has_next
++    method has_next returns Bool {
++        !!@replay || $source->has_next
+     }
+ }
+ 
+@@ -285,7 +285,7 @@
+ 
+ class Stream::Operation::Collect :isa(Stream::Operation::Terminal) {
+     field $source      :param;
+-    field $accumulator :param;
++    field Stream::Collectors::Accumulator $accumulator :param;
+ 
+     method apply {
+         while ($source->has_next) {
+@@ -300,10 +300,10 @@
+ 
+ class Stream::Operation::Every :isa(Stream::Operation::Node) {
+     field $source :param :reader;
+-    field $stride :param :reader;
+-    field $event  :param :reader;
++    field Int $stride :param :reader;
++    field Consumer $event  :param :reader;
+ 
+-    field $seen = -1;
++    field Int $seen = -1;
+ 
+     method next {
+         my $next = $source->next;
+@@ -314,21 +314,21 @@
+         return $next;
+     }
+ 
+-    method has_next { $source->has_next }
++    method has_next returns Bool { $source->has_next }
+ }
+ 
+ # ---- Stream/Operation/FlatMap.pm
+ 
+ class Stream::Operation::FlatMap :isa(Stream::Operation::Node) {
+     field $source :param :reader;
+-    field $mapper :param :reader;
++    field Function $mapper :param :reader;
+ 
+     field $current;
+     field $next;
+ 
+     method next { $next }
+ 
+-    method has_next {
++    method has_next returns Bool {
+         # bend: $self->_populate_current or return false if not defined $current; (D260)
+         if (not defined $current) {
+             return false unless $self->_populate_current;
+@@ -345,7 +345,7 @@
+         }
+     }
+ 
+-    method _populate_current {
++    method _populate_current returns Bool {
+         if ($source->has_next) {
+             my $x = $source->next;
+             my $s = $mapper->apply( $x );
+@@ -362,14 +362,14 @@
+ 
+ class Stream::Operation::Flatten :isa(Stream::Operation::Node) {
+     field $source  :param;
+-    field $flatten :param;
++    field Function $flatten :param;
+ 
+     field $next;
+     field @stack;
+ 
+     method next { shift @stack }
+ 
+-    method has_next {
++    method has_next returns Bool {
+         return true if @stack;
+         while ($source->has_next) {
+             push @stack => $flatten->apply( $source->next );
+@@ -383,7 +383,7 @@
+ 
+ class Stream::Operation::ForEach :isa(Stream::Operation::Terminal) {
+     field $source   :param;
+-    field $consumer :param;
++    field Consumer $consumer :param;
+ 
+     method apply {
+ 
+@@ -398,9 +398,9 @@
+ 
+ class Stream::Operation::Gather :isa(Stream::Operation::Node) {
+     field $source :param;
+-    field $init   :param;
+-    field $reduce :param;
+-    field $finish :param = undef;
++    field Supplier $init   :param;
++    field BiFunction $reduce :param;
++    field Maybe[Function] $finish :param = undef;
+ 
+     field $acc;
+     field $next;
+@@ -411,10 +411,10 @@
+ 
+     method next { $finish ? $finish->apply($next) : $next }
+ 
+-    method has_next {
++    method has_next returns Bool {
+         $next = undef;
+ 
+-        my $seen = 0;
++        my Int $seen = 0;
+         while ($source->has_next) {
+             $seen++;
+             my $candidate = $source->next;
+@@ -436,13 +436,13 @@
+ 
+ class Stream::Operation::Grep :isa(Stream::Operation::Node) {
+     field $source    :param;
+-    field $predicate :param;
++    field Predicate $predicate :param;
+ 
+     field $next;
+ 
+     method next { $next }
+ 
+-    method has_next {
++    method has_next returns Bool {
+         return false unless $source->has_next;
+         $next = $source->next;
+         until ($predicate->test($next)) {
+@@ -457,20 +457,20 @@
+ 
+ class Stream::Operation::Map :isa(Stream::Operation::Node) {
+     field $source :param;
+-    field $mapper :param;
++    field Function $mapper :param;
+ 
+     method next     { $mapper->apply( $source->next ) }
+-    method has_next { $source->has_next }
++    method has_next returns Bool { $source->has_next }
+ }
+ 
+ # ---- Stream/Operation/Match.pm
+ 
+ class Stream::Operation::Match :isa(Stream::Operation::Terminal) {
+-    field $matcher  :param :reader;
++    field Stream::Match $matcher  :param :reader;
+     field $source   :param :reader;
+ 
+     method apply {
+-        my $current = $matcher;
++        my Maybe[Stream::Match] $current = $matcher;
+         while ($source->has_next) {
+             my $op = $source->next;
+ 
+@@ -494,7 +494,7 @@
+ 
+ class Stream::Operation::Peek :isa(Stream::Operation::Node) {
+     field $source   :param;
+-    field $consumer :param;
++    field Consumer $consumer :param;
+ 
+     method next {
+         my $val = $source->next;
+@@ -502,15 +502,15 @@
+         return $val;
+     }
+ 
+-    method has_next { $source->has_next }
++    method has_next returns Bool { $source->has_next }
+ }
+ 
+ # ---- Stream/Operation/Recurse.pm
+ 
+ class Stream::Operation::Recurse :isa(Stream::Operation::Node) {
+     field $source      :param :reader;
+-    field $can_recurse :param :reader;
+-    field $recurse     :param :reader;
++    field Predicate $can_recurse :param :reader;
++    field Function $recurse     :param :reader;
+ 
+     field $next;
+     field @stack;
+@@ -521,7 +521,7 @@
+ 
+     method next { $next }
+ 
+-    method has_next {
++    method has_next returns Bool {
+         while (@stack) {
+             if ($stack[-1]->has_next) {
+                 my $candidate = $stack[-1]->next;
+@@ -547,7 +547,7 @@
+ class Stream::Operation::Reduce :isa(Stream::Operation::Terminal) {
+     field $source  :param;
+     field $initial :param;
+-    field $reducer :param;
++    field BiFunction $reducer :param;
+ 
+     method apply {
+         my $acc = $initial;
+@@ -562,14 +562,14 @@
+ 
+ class Stream::Operation::Take :isa(Stream::Operation::Node) {
+     field $source :param;
+-    field $amount :param;
++    field Int $amount :param;
+ 
+-    field $taken = 0;
++    field Int $taken = 0;
+     field $next = undef;
+ 
+     method next { $next }
+ 
+-    method has_next {
++    method has_next returns Bool {
+         return false if $taken >= $amount;
+         return false unless $source->has_next;
+         $next = $source->next;
+@@ -582,14 +582,14 @@
+ 
+ class Stream::Operation::TakeUntil :isa(Stream::Operation::Node) {
+     field $source    :param;
+-    field $predicate :param;
++    field Predicate $predicate :param;
+ 
+-    field $done = false;
++    field Bool $done = false;
+     field $next = undef;
+ 
+     method next { $next }
+ 
+-    method has_next {
++    method has_next returns Bool {
+         return false if $done || !$source->has_next;
+         $next = $source->next;
+         $done = $predicate->test($next);
+@@ -601,8 +601,8 @@
+ 
+ class Stream::Operation::When :isa(Stream::Operation::Node) {
+     field $source    :param;
+-    field $consumer  :param;
+-    field $predicate :param;
++    field Consumer $consumer  :param;
++    field Predicate $predicate :param;
+ 
+     method next {
+         my $val = $source->next;
+@@ -610,29 +610,29 @@
+         return $val;
+     }
+ 
+-    method has_next { $source->has_next }
++    method has_next returns Bool { $source->has_next }
+ }
+ 
+ # ---- Stream/Match.pm
+ 
+ class Stream::Match {
+-    field $predicate :param :reader;
++    field Predicate $predicate :param :reader;
+ 
+-    field $next      :param = undef;
+-    field $skippable :param = false;
+-    field $on_match  :param = undef;
++    field Maybe[Stream::Match] $next      :param = undef;
++    field Bool $skippable :param = false;
++    field Maybe[Function] $on_match  :param = undef;
+ 
+-    field $was_skipped = false;
++    field Bool $was_skipped = false;
+ 
+-    method set_next ($n) { $next = $n }
++    method set_next (Stream::Match $n) { $next = $n }
+ 
+-    method has_next {
++    method has_next returns Bool {
+         return false unless defined $next;
+         return $next->has_next if $was_skipped;
+         return true;
+     }
+ 
+-    method next {
++    method next returns Maybe[Stream::Match] {
+         if ($was_skipped) {
+             $was_skipped = false;
+             return $next->next;
+@@ -642,9 +642,9 @@
+ 
+     method match_found ($op) { $on_match ? $on_match->apply($op) : $op }
+ 
+-    method matches ($op) { $predicate->test($op) }
++    method matches ($op) returns Bool { $predicate->test($op) }
+ 
+-    method is_match ($op) {
++    method is_match ($op) returns Bool {
+         return true  if $self->matches($op);
+         return false unless $next;
+         if ($skippable) {
+@@ -660,10 +660,10 @@
+ # ---- Stream/Match/Builder.pm
+ 
+ class Stream::Match::Builder {
+-    field $match_root;
+-    field $current_match;
++    field Maybe[Stream::Match] $match_root;
++    field Maybe[Stream::Match] $current_match;
+ 
+-    method build_matcher (%opts) {
++    method build_matcher (%opts) returns Stream::Match {
+         $opts{on_match} = Function->new( f => $opts{on_match} )
+             unless blessed $opts{on_match};
+ 
+@@ -675,24 +675,24 @@
+         return Stream::Match->new( map { ($_ => $opts{$_}) } sort keys %opts );
+     }
+ 
+-    method build { $match_root }
++    method build returns Maybe[Stream::Match] { $match_root }
+ 
+     # bend: each die on one line, as it was over two (D150)
+-    method starts_with (%opts) {
++    method starts_with (%opts) returns Stream::Match::Builder {
+         die "Cannot call 'starts_with' twice" if defined $match_root;
+         $match_root    = $self->build_matcher(map { ($_ => $opts{$_}) } sort keys %opts);
+         $current_match = $match_root;
+         $self;
+     }
+ 
+-    method followed_by(%opts) {
++    method followed_by(%opts) returns Stream::Match::Builder {
+         die "Cannot call 'followed_by' without calling 'starts_with' first" unless defined $current_match;
+         $current_match->set_next( $self->build_matcher(map { ($_ => $opts{$_}) } sort keys %opts) );
+         $current_match = $current_match->next;
+         $self;
+     }
+ 
+-    method matches_on (%opts) {
++    method matches_on (%opts) returns Stream::Match::Builder {
+         die "Cannot call 'matches_on' without calling 'starts_with' first" unless defined $current_match;
+         $current_match->set_next( $self->build_matcher(map { ($_ => $opts{$_}) } sort keys %opts) );
+         $current_match = $current_match->next;
+@@ -706,9 +706,9 @@
+ # class (package, step 18; class methods, D323)
+ class Stream::Collectors {
+ 
+-    sub ToList { Stream::Collectors::Accumulator->new }
++    sub ToList returns Stream::Collectors::Accumulator { Stream::Collectors::Accumulator->new }
+ 
+-    sub JoinWith($, $sep='') {
++    sub JoinWith($, Str $sep='') returns Stream::Collectors::Accumulator {
+         Stream::Collectors::Accumulator->new(
+             finisher => sub (@acc) { join $sep, @acc }
+         )
+@@ -717,7 +717,7 @@
+ }
+ 
+ class Stream::Collectors::Accumulator {
+-    field $finisher :param = undef;
++    field Maybe[CodeRef] $finisher :param = undef;
+     field @acc;
+ 
+     method accept ($arg) { push @acc => $arg; return; }
+@@ -731,15 +731,15 @@
+     # bend: flat_map_as, which names its class by a value, is left out (D173),
+     # as are throttle, debounce and timeout, which want the concurrency classes
+     field $source :param :reader;
+-    field $prev   :param :reader = undef;
++    field Maybe[Stream] $prev   :param :reader = undef;
+ 
+-    field $on_open;
+-    field $on_close;
++    field Maybe[Consumer] $on_open;
++    field Maybe[Consumer] $on_close;
+ 
+-    method is_head { not defined $prev }
++    method is_head returns Bool { not defined $prev }
+ 
+-    method has_on_open  { defined $on_open  }
+-    method has_on_close { defined $on_close }
++    method has_on_open returns Bool { defined $on_open  }
++    method has_on_close returns Bool { defined $on_close }
+ 
+     method call_on_open  {
+         $on_open ->accept( $self );
+@@ -750,15 +750,15 @@
+         return;
+     }
+ 
+-    method on_open  ($f) {
++    method on_open  ($f) returns Stream {
+         $on_open = blessed $f ? $f : Consumer->new( f => $f );
+         return $self;
+     }
+-    method on_close ($f) {
++    method on_close ($f) returns Stream {
+         $on_close = blessed $f ? $f : Consumer->new( f => $f );
+         return $self;
+     }
+-    sub of ($class, @list) {
++    sub of (Str $class, @list) returns Stream {
+ 
+         @list = $list[0]->@*
+             if scalar @list == 1 && ref $list[0] eq 'ARRAY';
+@@ -766,7 +766,7 @@
+             source => Stream::Source::FromArray->new( array => \@list )
+         )
+     }
+-    sub generate ($class, $f) {
++    sub generate (Str $class, $f) returns Stream {
+ 
+         $class->new(
+             source => Stream::Source::FromSupplier->new(
+@@ -776,7 +776,7 @@
+             )
+         )
+     }
+-    sub range ($class, $start, $end, $step=1) {
++    sub range (Str $class, Str $start, Str $end, Str $step=1) returns Stream {
+ 
+         $class->new(
+             source => Stream::Source::FromRange->new(
+@@ -786,7 +786,7 @@
+             )
+         )
+     }
+-    sub iterate ($class, $seed, @args) {
++    sub iterate (Str $class, $seed, @args) returns Stream {
+ 
+         my ($next, $has_next);
+ 
+@@ -811,7 +811,7 @@
+     }
+ 
+     # bend: map $_->source, @sources (D85)
+-    sub concat ($class, @sources) {
++    sub concat (Str $class, Stream @sources) returns Stream {
+ 
+         $class->new(
+             source => Stream::Source::FromArray::OfStreams->new(
+@@ -821,11 +821,11 @@
+     }
+ 
+     # bend: my sub execute ($self, $terminal), called with $self first (my sub, D160)
+-    my method execute ($terminal) {
++    my method execute (Stream::Operation::Terminal $terminal) {
+ 
+-        my (@open, @close);
++        my (Stream @open, Stream @close);
+ 
+-        my $s = $self;
++        my Maybe[Stream] $s = $self;
+         while (defined $s) {
+             unshift @open  => $s if $s->has_on_open;
+             push    @close => $s if $s->has_on_close;
+@@ -864,7 +864,7 @@
+         )
+     }
+ 
+-    method collect ($acc) {
++    method collect (Stream::Collectors::Accumulator $acc) {
+         $self->&execute(Stream::Operation::Collect->new(
+                 source      => $source,
+                 accumulator => $acc
+@@ -872,7 +872,7 @@
+         )
+     }
+ 
+-    method match ($matcher) {
++    method match (Stream::Match $matcher) {
+         $self->&execute(Stream::Operation::Match->new(
+                 source  => $source,
+                 matcher => $matcher,
+@@ -880,7 +880,7 @@
+         )
+     }
+ 
+-    method gather ($init, $reduce, $finish=undef) {
++    method gather ($init, $reduce, $finish=undef) returns Stream {
+         __CLASS__->new(
+             prev   => $self,
+             source => Stream::Operation::Gather->new(
+@@ -894,7 +894,7 @@
+         )
+     }
+ 
+-    method flatten ($f) {
++    method flatten ($f) returns Stream {
+         __CLASS__->new(
+             prev   => $self,
+             source => Stream::Operation::Flatten->new(
+@@ -906,7 +906,7 @@
+         )
+     }
+ 
+-    method flat_map ($f) {
++    method flat_map ($f) returns Stream {
+         __CLASS__->new(
+             prev   => $self,
+             source => Stream::Operation::FlatMap->new(
+@@ -918,7 +918,7 @@
+         )
+     }
+ 
+-    method recurse ($can_recurse, $recurse) {
++    method recurse ($can_recurse, $recurse) returns Stream {
+         __CLASS__->new(
+             prev   => $self,
+             source => Stream::Operation::Recurse->new(
+@@ -929,7 +929,7 @@
+         )
+     }
+ 
+-    method every ($stride, $f) {
++    method every (Int $stride, $f) returns Stream {
+         __CLASS__->new(
+             prev   => $self,
+             source => Stream::Operation::Every->new(
+@@ -942,7 +942,7 @@
+         )
+     }
+ 
+-    method take ($amount) {
++    method take (Int $amount) returns Stream {
+         __CLASS__->new(
+             prev   => $self,
+             source => Stream::Operation::Take->new(
+@@ -952,7 +952,7 @@
+         )
+     }
+ 
+-    method take_until ($f) {
++    method take_until ($f) returns Stream {
+         __CLASS__->new(
+             prev   => $self,
+             source => Stream::Operation::TakeUntil->new(
+@@ -964,7 +964,7 @@
+         )
+     }
+ 
+-    method when ($predicate, $f) {
++    method when ($predicate, $f) returns Stream {
+         __CLASS__->new(
+             prev   => $self,
+             source => Stream::Operation::When->new(
+@@ -979,7 +979,7 @@
+         )
+     }
+ 
+-    method map ($f) {
++    method map ($f) returns Stream {
+         __CLASS__->new(
+             prev   => $self,
+             source => Stream::Operation::Map->new(
+@@ -991,7 +991,7 @@
+         )
+     }
+ 
+-    method grep ($f) {
++    method grep ($f) returns Stream {
+         __CLASS__->new(
+             prev   => $self,
+             source => Stream::Operation::Grep->new(
+@@ -1003,7 +1003,7 @@
+         )
+     }
+ 
+-    method peek ($f) {
++    method peek ($f) returns Stream {
+         __CLASS__->new(
+             prev   => $self,
+             source => Stream::Operation::Peek->new(
+@@ -1015,7 +1015,7 @@
+         )
+     }
+ 
+-    method buffered {
++    method buffered returns Stream {
+         __CLASS__->new(
+             prev   => $self,
+             source => Stream::Operation::Buffered->new( source => $source )

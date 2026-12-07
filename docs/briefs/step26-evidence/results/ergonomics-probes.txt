@@ -1,0 +1,141 @@
+
+==== B1
+-- e1a: `**` is a Num: into an Int it faults, though 2 ** 10 is whole
+   curly: ran, exit 1, stdout: ''
+          stderr: fault: type: $size is Int, and was given a Num at probes/e1a.pl line 2.
+   perl:  exit 0, stdout: '1024'
+-- e1b: the same in a map
+   curly: ran, exit 1, stdout: ''
+          stderr: fault: type: an element of an Int array was given a Num at probes/e1b.pl line 2.
+   perl:  exit 0, stdout: '1 4 9 16 25'
+-- e1c: `/` is a Num: half(10) faults in a sub that returns Int
+   curly: ran, exit 1, stdout: ''
+          stderr: fault: type: half returns Int, and gave back a Num at probes/e1c.pl line 2.
+   perl:  exit 0, stdout: '5'
+-- e1d: int(...) is the Int, and is the workaround
+   curly: ran, exit 0, stdout: '2'
+   perl:  exit 0, stdout: '2'
+-- e1e: a non-whole quotient into an Int: the case the rule is for
+   curly: ran, exit 1, stdout: ''
+          stderr: fault: type: $p is Int, and was given a Num at probes/e1e.pl line 2.
+   perl:  exit 0, stdout: '2.5'
+
+==== B2
+-- e2a: returns is one scalar: a comma list is refused
+   curly: REFUSED (exit 1): probes/e2a.pl:2:32: two returns Int, one value, and this is a list (D368): where a list is wanted perl gives back every value of it
+   perl:  exit 0, stdout: '12'
+-- e2b: an array returned from a returns Int sub
+   curly: REFUSED (exit 1): probes/e2b.pl:2:48: lst returns Int, one value, and this is a list (D368): where a list is wanted perl gives back every value of it
+   perl:  exit 0, stdout: '12'
+-- e2c: the trap: a failed match is an empty list in list context
+   curly: ran, exit 1, stdout: 'yes'
+          stderr: fault: type: is_num returns Bool, and gave back nothing at probes/e2c.pl line 2.
+   perl:  exit 0, stdout: 'yes | []'
+-- e2d: its fix, !!(...)
+   curly: ran, exit 0, stdout: '[]'
+   perl:  exit 0, stdout: '[]'
+-- e2e: scalar(...) as the fix
+   curly: REFUSED (exit 1): probes/e2e.pl:2:49: scalar names an array, found '$s': scalar(@a), or scalar($r->@*)
+   perl:  (not run: --erase refuses it: probes/e2e.pl:2:49: scalar names an array, found '$s': scalar(@a), or scalar($r->@*))
+
+==== B3
+-- e3a: declare, then assign in both arms of an if
+   curly: REFUSED (exit 1): probes/e3a.pl:2:1: my Int $n with nothing assigned to it: it would be undef, which an Int is not; give it a value, or declare it Maybe[Int] (D369)
+   perl:  exit 0, stdout: '2'
+-- e3b: assignment does not narrow a Maybe
+   curly: REFUSED (exit 1): probes/e3b.pl:4:11: $m is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int (D368)
+   perl:  exit 0, stdout: '5'
+-- e3c: a field is not narrowed by a test of it (D392)
+   curly: REFUSED (exit 1): probes/e3c.pl:6:41: $s is Str, and this is a Maybe[Str]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Str; no test narrows a field, which any method may write (D392): take it into a my of this block and test that (D ...
+   perl:  exit 0, stdout: 'x'
+-- e3d: its fix: copy the field into a my, and test that
+   curly: ran, exit 0, stdout: 'x'
+   perl:  exit 0, stdout: 'x'
+-- e3e: a file-level Maybe a sub writes, read into an Int inside a sub
+   curly: ran, exit 0, stdout: '5'
+   perl:  exit 0, stdout: '5'
+-- e3f: the same read at the top level
+   curly: REFUSED (exit 1): probes/e3f.pl:5:11: $v is Int, and this is a Maybe[Int]: it may be undef; EXPR // DEFAULT, or EXPR // die ..., gives Int; no test narrows $cache, which a sub, a method or a default writes (D391): take it into a variable of this bl ...
+   perl:  exit 0, stdout: '5'
+
+==== B4
+-- e4a: an ArrayRef[Num] parameter does not take a reference to an Int array
+   curly: REFUSED (exit 1): probes/e4a.pl:4:11: the parameter $xs of total is ArrayRef[Num], and this is an ArrayRef[Int]: a reference's type is its array's, exactly (D377); a copy is made with this type where [ @$x ] is written straight at a place of it, my ...
+   perl:  exit 0, stdout: '6'
+-- e4b: a literal [ ... ] at a typed place is made with the stamp
+   curly: ran, exit 0, stdout: '3'
+   perl:  exit 0, stdout: '3'
+-- e4c: the same, with an earlier argument that is a call
+   curly: ran, exit 1, stdout: ''
+          stderr: fault: type: the parameter $xs of total is ArrayRef[Int], and was given an ArrayRef whose array has no type at probes/e4c.pl line 3.
+   perl:  exit 0, stdout: '3'
+-- e4d: the same, with the literal in a ?:
+   curly: ran, exit 1, stdout: ''
+          stderr: fault: type: the parameter $xs of total is ArrayRef[Int], and was given an ArrayRef whose array has no type at probes/e4d.pl line 4.
+   perl:  exit 0, stdout: '3'
+
+==== B5
+-- e5a: keys are Strs
+   curly: ran, exit 1, stdout: ''
+          stderr: fault: type: $id is Int, and was given a Str at probes/e5a.pl line 3.
+   perl:  exit 0, stdout: '1'
+-- e5b: split gives Strs
+   curly: ran, exit 1, stdout: ''
+          stderr: fault: type: an element of an Int array was given a Str at probes/e5b.pl line 2.
+   perl:  exit 0, stdout: '1 2 3'
+-- e5c: a capture is a Str
+   curly: ran, exit 1, stdout: ''
+          stderr: fault: type: $n is Int, and was given a Str at probes/e5c.pl line 2.
+   perl:  exit 0, stdout: '42'
+-- e5d: with no keys the loop never stores, so a test with an empty hash passes
+   curly: ran, exit 0, stdout: 'no keys, no fault'
+   perl:  exit 0, stdout: 'no keys, no fault'
+-- e5e: int("abc") is a checked parse, where perl gives 0
+   curly: ran, exit 1, stdout: ''
+          stderr: fault: not a numeric string at probes/e5e.pl line 2.
+   perl:  exit 0, stdout: '0'
+          stderr: Argument "abc" isn't numeric in int at $TMP/e5e.erased.pl line 2.
+
+==== B6
+-- e6a: no union
+   curly: REFUSED (exit 1): probes/e6a.pl:2:10: after the type Int comes the variable it is the type of, found '|'
+   perl:  (not run: --erase refuses it: probes/e6a.pl:2:10: after the type Int comes the variable it is the type of, found '|')
+-- e6b: no ? for Maybe
+   curly: REFUSED (exit 1): probes/e6b.pl:2:7: after the type Int comes the variable it is the type of, found '?'
+   perl:  (not run: --erase refuses it: probes/e6b.pl:2:7: after the type Int comes the variable it is the type of, found '?')
+-- e6c: a hash of arrays: the natural attempt
+   curly: REFUSED (exit 1): probes/e6c.pl:2:18: after the type ArrayRef comes the variable it is the type of, found '%'
+   perl:  (not run: --erase refuses it: probes/e6c.pl:2:18: after the type ArrayRef comes the variable it is the type of, found '%')
+-- e6d: the same with @, which has its own message (D379)
+   curly: REFUSED (exit 1): probes/e6d.pl:2:4: ArrayRef[Int] as the type of an element: no type inside a type yet (D379); ArrayRef alone says each is a reference to an array
+   perl:  exit 0, stdout: 'x'
+-- e6e: a TypeScript array type
+   curly: REFUSED (exit 1): probes/e6e.pl:2:8: Int[ and ']': a type stands in the brackets, Int[Int]
+   perl:  (not run: --erase refuses it: probes/e6e.pl:2:8: Int[ and ']': a type stands in the brackets, Int[Int])
+-- e6f: a lower-case type name
+   curly: REFUSED (exit 1): probes/e6f.pl:2:7: a parameter is $name or, last, @name, found 'number'
+   perl:  (not run: --erase refuses it: probes/e6f.pl:2:7: a parameter is $name or, last, @name, found 'number')
+-- e6g: a TypeScript return type
+   curly: REFUSED (exit 1): probes/e6g.pl:2:10: expected '{', found ':'
+   perl:  (not run: --erase refuses it: probes/e6g.pl:2:10: expected '{', found ':')
+-- e6h: a function type
+   curly: REFUSED (exit 1): probes/e6h.pl:2:15: CodeRef[ and Int: a type stands in the brackets, CodeRef[Int]
+   perl:  (not run: --erase refuses it: probes/e6h.pl:2:15: CodeRef[ and Int: a type stands in the brackets, CodeRef[Int])
+-- e6j: what e6h suggested: CodeRef[Int]
+   curly: REFUSED (exit 1): probes/e6j.pl:2:7: CodeRef[Int]: CodeRef holds nothing a type says; Maybe, ArrayRef and HashRef alone take a type in brackets (D366, D377)
+   perl:  exit 0, stdout: '1'
+-- e6k: what e6e suggested: Int[Int]
+   curly: REFUSED (exit 1): probes/e6k.pl:2:4: Int[Int]: Int holds nothing a type says; Maybe, ArrayRef and HashRef alone take a type in brackets (D366, D377)
+   perl:  exit 0, stdout: 'x'
+-- e6i: parameters named $a and $b
+   curly: REFUSED (exit 1): probes/e6i.pl:2:13: $a is not a name a program may declare: $a and $b are the two values a sort gives its block
+   perl:  (not run: --erase refuses it: probes/e6i.pl:2:13: $a is not a name a program may declare: $a and $b are the two values a sort gives its block)
+
+==== B7
+-- e7a: Bool is strict: a remainder is not a Bool
+   curly: REFUSED (exit 1): probes/e7a.pl:2:42: what odd returns is Bool, and this is an Int: the Bools are true and false, and what a comparison, ! or defined gives (D368)
+   perl:  exit 0, stdout: 'odd'
+-- e7b: a typed sub that falls off its end faults only when that path runs
+   curly: ran, exit 1, stdout: '1'
+          stderr: fault: g has no value: it does not end in a return or an expression at probes/e7b.pl line 2.
+   perl:  exit 0, stdout: '1 | '

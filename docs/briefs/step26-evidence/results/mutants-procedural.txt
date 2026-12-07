@@ -1,0 +1,26 @@
+mutant                                 untyped original                   typed
+midpoint: forgot the rounding          SILENT-WRONG     TYPE-FAULT    
+                                          typed:   fault: type: $mid is Int, and was given a Num at $S26_WORK/procedural/m_
+heap parent: forgot the rounding       SILENT-SAME      TYPE-FAULT    
+                                          typed:   fault: type: $p is Int, and was given a Num at $S26_WORK/procedural/m_t.
+pass \@a where a list is wanted        FAULT            TYPE-FAULT    
+                                          untyped: fault: a reference where a number is wanted at $S26_WORK/procedural/m_u.
+                                          typed:   fault: type: an element of a Num array was given an ArrayRef at $S26_WORK
+swapped arguments                      FAULT            REFUSED       
+                                          untyped: fault: not a numeric string at $S26_WORK/procedural/m_u.pl line 43.
+                                          typed:   the parameter $qty of restock is Int, and this is a Str: a string is made a number by + 0, and a whole one by 
+typo in a record key (write)           SILENT-WRONG     SILENT-WRONG  
+typo in a record key (read)            FAULT            TYPE-FAULT    
+                                          untyped: fault: undef where a number is wanted at $S26_WORK/procedural/m_u.pl lin
+                                          typed:   fault: type: $q is Int, and was given undef at $S26_WORK/procedural/m_t.
+a word stored where a count goes       FAULT            REFUSED       
+                                          untyped: fault: not a numeric string at $S26_WORK/procedural/m_u.pl line 41.
+                                          typed:   an element of %count is Int, and this is a Str: a string is made a number by + 0, and a whole one by int(...) 
+lost a factor in lcm                   SILENT-WRONG     TYPE-FAULT    
+                                          typed:   fault: type: lcm returns Int, and gave back a Num at $S26_WORK/procedura
+not-found is undef, not -1             FAULT            REFUSED       
+                                          untyped: fault: undef where a number is wanted at $S26_WORK/procedural/m_u.pl lin
+                                          typed:   what bsearch_str returns is Int, and this is undef (D368)
+string where a quantity goes           FAULT            TYPE-FAULT    
+                                          untyped: fault: not a numeric string at $S26_WORK/procedural/m_u.pl line 17.
+                                          typed:   fault: type: a value of an Int hash was given a Str at $S26_WORK/procedu

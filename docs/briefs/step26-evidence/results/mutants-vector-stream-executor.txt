@@ -1,0 +1,55 @@
+
+######## grey-vector
+mutant                                     untyped       typed        
+ops_add concatenates, not adds             SILENT-WRONG  REFUSED      
+                                            typed:   what ops_add returns is Num, and this is a Str: a string is made a number by + 0, and a whole o
+ops_mod divides, not mod                   SILENT-WRONG  TYPE-FAULT   
+                                            typed:   fault: type: ops_mod returns Int, and gave back a Num at examples/grey-vector.pl line 842.
+sum multiplies (logic only)                SILENT-WRONG  SILENT-WRONG 
+client: a fraction as an index             SILENT-SAME   TYPE-FAULT   
+                                            typed:   fault: type: an element of an Int array was given a Num at examples/grey-vector.pl line 963.
+client: a numeric string as a value        SILENT-SAME   TYPE-FAULT   
+                                            typed:   fault: type: the parameter $value of Vector->index_of is Num, and was given a Str at examples/g
+client: a number for a Vector              FAULT/DIE     TYPE-FAULT   
+                                            untyped: fault: not an object at examples/grey-vector.pl line 528.
+                                            typed:   fault: type: the parameter $other of Vector->dot_product is Vector, and was given an Int at exa
+
+######## grey-stream
+mutant                                     untyped       typed        
+has_next returns a count                   SILENT-SAME   REFUSED      
+                                            typed:   what Stream::Source::FromArray->has_next returns is Bool, and this is an Int: the Bools are tru
+has_next returns the value (never ends)    TIMEOUT       REFUSED      
+                                            untyped: (did not finish in 20s)
+                                            typed:   what Stream::Source::FromRange->has_next returns is Bool, and this is a Maybe[Str]: the Bools a
+CORRECT code: old-style 1 for true         SILENT-SAME   REFUSED      
+                                            typed:   what Stream::Source::FromSupplier->has_next returns is Bool, and this is an Int: the Bools are 
+client: a number for a callback            FAULT/DIE     TYPE-FAULT   
+                                            untyped: Invalid 'f' parameter for Function: Expected a CODE reference, got: scalar
+                                            typed:   fault: type: the field $f of Function is CodeRef, and was given an Int at examples/grey-stream.
+client: a word for a count                 FAULT/DIE     REFUSED      
+                                            untyped: fault: not a numeric string at examples/grey-stream.pl line 573.
+                                            typed:   the parameter $amount of Stream->take is Int, and this is a Str: a string is made a number by +
+
+######## grey-executor
+mutant                                     untyped       typed        
+is_done returns words                      SILENT-WRONG  REFUSED      
+                                            typed:   what Executor->is_done returns is Int, and this is a Str: a string is made a number by + 0, and
+client: a word for a delay                 FAULT/DIE     TYPE-FAULT   
+                                            untyped: fault: not a numeric string at examples/grey-executor.pl line 316.
+                                            typed:   fault: type: the parameter $delay_ms of Promise->timeout is Num, and was given a Str at example
+client: a value for a callback             FAULT/DIE     TYPE-FAULT   
+                                            untyped: fault: not a reference to a sub at examples/grey-executor.pl line 634.
+                                            typed:   fault: type: the parameter $then of Promise->then is CodeRef, and was given an Int at examples/
+client: a word for a duration              FAULT/DIE     REFUSED      
+                                            untyped: fault: not a numeric string at examples/grey-executor.pl line 316.
+                                            typed:   the parameter $delay_ms of Promise->delay is Num, and this is a Str: a string is made a number 
+
+tally (untyped -> typed):
+  FAULT/DIE     -> REFUSED       x2
+  FAULT/DIE     -> TYPE-FAULT    x4
+  SILENT-SAME   -> REFUSED       x2
+  SILENT-SAME   -> TYPE-FAULT    x2
+  SILENT-WRONG  -> REFUSED       x2
+  SILENT-WRONG  -> SILENT-WRONG  x1
+  SILENT-WRONG  -> TYPE-FAULT    x1
+  TIMEOUT       -> REFUSED       x1
