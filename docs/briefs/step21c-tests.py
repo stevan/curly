@@ -48,10 +48,10 @@ t('filetest-topic', 'same', 'D400, D330: with nothing after it, a test is of $_,
   V + MK + 'mk("a.txt", "hello\\n");\nmk("b", "");\nmkdir("d");\nfor ("a.txt", "nope", "d") {\n    say "$_: ", (-e) ? "there" : "gone";\n    say "dir" if -d;\n}\nmy @there = grep { -e } ("a.txt", "x", "b", "d");\nsay "@there";\nmy @files = grep { -f } ("a.txt", "x", "b", "d");\nsay "@files";\nmy @sizes = map { -s } ("a.txt", "b");\nsay "@sizes";\nmy @big = grep { -s $_ } ("a.txt", "b");\nsay "@big";\nsay join(",", map { (-d) ? "d" : "f" } ("a.txt", "d"));\n')
 t('filetest-names', 'same', 'D401: a name is a string as open\'s is: a number, a path, a trailing slash, the empty name, . and ..',
   V + MK + SHOW + 'mk("5", "x");\nmkdir("d");\nmk("d/in", "abc");\nshow("number", -e 5);\nshow("number s", -s 5);\nshow("path", -s "d/in");\nshow("dot path", -e "./d/./in");\nshow("up", -e "d/../5");\nshow("slash dir", -d "d/");\nshow("slash file", -e "5/");\nshow("under file", -e "5/x");\nshow("empty", -e "");\nshow("dot", -d ".");\nshow("dotdot", -d "..");\nshow("root", -d "/");\nshow("spaces", -e "no such file");\nmk("with space", "y");\nshow("space", -f "with space");\n')
-t('filetest-after-writing', 'same', 'D402, D276: a size is asked once the file is closed, or its handle dropped, or while it is open for reading; -e -f -d of a file open for writing are the system\'s.',
+t('filetest-after-writing', 'same', 'D402, D276: a size is asked once the file is closed, or while it is open for reading (its handle dropped: step 21d, t/7326); -e -f -d of a file open for writing are the system\'s.',
   V + 'open(my $f, ">", "a") or die "no\\n";\nprint $f "hello";\nsay -e "a" ? "e" : "n";\nsay -f "a" ? "f" : "n";\nsay -d "a" ? "d" : "n";\nsay -r "a" ? "r" : "n";\nclose($f);\nsay -s "a";\n'
   'open($f, ">>", "a") or die "no\\n";\nprint $f " more";\nclose($f);\nsay -s "a";\nopen($f, "<", "a") or die "no\\n";\nsay -s "a";\nmy $l = <$f>;\nsay -s "a";\nsay -z "a" ? "z" : "nz";\nclose($f);\n'
-  'sub drop() {\n    open(my $g, ">", "b") or die "no\\n";\n    print $g "dropped\\n";\n    return 1;\n}\ndrop();\nsay -s "b";\ndrop();\nsay -z "b" ? "z" : "nz";\nopen($f, ">", "a") or die "no\\n";\nclose($f);\nsay -s "a";\nsay -z "a" ? "z" : "nz";\n')
+  'open($f, ">", "a") or die "no\\n";\nclose($f);\nsay -s "a";\nsay -z "a" ? "z" : "nz";\n')
 
 # ---- unlink, rename, mkdir, rmdir (D403)
 t('unlink-rename', 'same', 'D403: 1 or 0; a directory is never unlinked (T979); rename over a file, of a directory, of nothing.',
@@ -61,7 +61,7 @@ t('unlink-rename', 'same', 'D403: 1 or 0; a directory is never unlinked (T979); 
 t('unlink-open-files', 'same', 'D402: unlink and rename of a file that is open are the system\'s, as in perl: what is written goes where the handle is.',
   V + NAMES + 'open(my $f, ">", "a") or die "no\\n";\nprint $f "hello";\nunlink("a");\nsay -e "a" ? "e" : "gone";\nprint $f " more";\nclose($f);\nsay -e "a" ? "e" : "gone";\n'
   'open($f, ">", "b") or die "no\\n";\nprint $f "hello";\nrename("b", "c");\nprint $f " more";\nclose($f);\nsay -s "c";\nopen($f, "<", "c") or die "no\\n";\nunlink("c");\nmy $l = <$f>;\nsay $l;\nclose($f);\nsay names(".");\n'
-  'sub drop() {\n    open(my $g, ">", "d") or die "no\\n";\n    print $g "dropped\\n";\n    return 1;\n}\ndrop();\nrename("d", "e");\nopen(my $h, "<", "e") or die "no\\n";\nmy $got = <$h>;\nprint $got;\nclose($h);\n')
+  '')
 t('mkdir-rmdir', 'same', 'D403: 1 or 0; a directory in one that is not there, over one that is, over a file; a mode; rmdir of one that holds something.',
   V + MK + SHOW + NAMES + 'show("mkdir", mkdir("d"));\nshow("again", mkdir("d"));\nshow("deep", mkdir("q/r"));\nshow("inside", mkdir("d/e"));\nshow("mode", mkdir("m", 0o700));\nshow("mode 0", mkdir("z", 0));\nshow("slash", mkdir("s/"));\nmk("f", "x");\nshow("over file", mkdir("f"));\nshow("under file", mkdir("f/g"));\nshow("is dir", -d "d/e");\n'
   'show("rmdir full", rmdir("d"));\nshow("rmdir file", rmdir("f"));\nshow("rmdir gone", rmdir("nope"));\nshow("rmdir inner", rmdir("d/e"));\nshow("rmdir", rmdir("d"));\nshow("rmdir z", rmdir("z"));\nsay names(".");\nmkdir("u");\nmk("u/x", "1");\nsay rmdir("u") ? "went" : "stays";\nunlink("u/x");\nsay rmdir("u") ? "went" : "stays";\nmy $made = mkdir("k") && mkdir("k/l") && mkdir("k/l/m");\nsay $made;\nsay -d "k/l/m" ? "deep" : "no";\n')
@@ -231,8 +231,8 @@ def late(name, why, body, env=None):
 
 late('filetest-root-directory', 'D401: who runs it may run a directory, or may not: root does, of any mode; the owner of one with no x does not. The same line whoever runs the test.',
      V + MK + 'mk("f", "x");\nmkdir("d", 0o600);\nmkdir("e", 0o700);\nmy $root = -w "/" ? 1 : 0;\nmy $runs = -x "d" ? 1 : 0;\nsay $runs == $root ? "as perl" : "differs";\nsay -x "e" ? "runs" : "no";\nsay -x "f" ? "runs" : "no";\n')
-late('filetest-dropped-collected', 'D402: a handle nothing holds is closed by a collection made for the test, where none has run: the knob is off.',
-     V + 'sub w($n) {\n    open(my $f, ">", $n) or die "no $n\\n";\n    print $f "hello";\n    return 1;\n}\nw("a");\nsay -s "a";\nw("b");\nsay -z "b" ? "empty" : "written";\n', env='CURLY_GC_STRESS=0')
+late('filetest-closed-no-stress', 'D402: with the knob off, a file closed and measured (a handle dropped: step 21d, D413, t/7328).',
+     V + 'sub w($n) {\n    open(my $f, ">", $n) or die "no $n\\n";\n    print $f "hello";\n    close($f);\n    return 1;\n}\nw("a");\nsay -s "a";\nw("b");\nsay -z "b" ? "empty" : "written";\n', env='CURLY_GC_STRESS=0')
 late('opendir-dropped-collected', 'D404, D282: and a directory\'s, when the system says too many are open.',
      V + 'my $n = 0;\nfor my $i (1 .. 600) {\n    opendir(my $dh, ".") or die "no more at $i\\n";\n    $n++;\n}\nsay $n;\n', env='CURLY_GC_STRESS=0')
 late('readdir-scalar-loop', 'T983: scalar(readdir) assigned in a while is tested for truth, by perl: the loop ends at the file called 0, wherever the system puts it.',

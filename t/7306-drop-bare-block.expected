@@ -1,0 +1,2 @@
+fault: open of a file whose handle was dropped without close: perl may not have written it yet at t/7306-drop-bare-block.pl line 8.
+exit: 1

@@ -1,0 +1,2 @@
+fault: the size of a file whose handle was dropped without close: perl may not have written it yet at t/7336-held-closure-self.pl line 16.
+exit: 1

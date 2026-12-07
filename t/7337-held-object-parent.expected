@@ -1,0 +1,2 @@
+fault: the size of a file whose handle was dropped without close: perl may not have written it yet at t/7337-held-object-parent.pl line 24.
+exit: 1

@@ -4980,7 +4980,7 @@ hole of the same kind (the review's finding 4), mended for `-s` and
 **D413. A file whose handle for writing was dropped without `close`
 is not opened again, or measured, by the program that dropped it (step
 21d).** *(Stevan, 2026-12-07: "(a) to all", to the questions of the
-proposal as it stood after its review. Agreed, not yet built.)* Q1:
+proposal as it stood after its review. Built the same day.)* Q1:
 the loud mend, not the exact one and not nothing. The exact one was
 proposed first, prototyped, and ended by its review
 (`briefs/step21d/review/`): counting among what one collection finds
@@ -4997,6 +4997,32 @@ closed by it. Left, and to be said in `DIFFERENCES.md`: T994. Rejected:
 the exact mend, grown (a count at every collection with a lasting
 mark, and the generator's slots kept as long as perl's), still open to
 a family not yet found; leaving the WRONGs recorded.
+**As built.** (1) **Q3 was put to Stevan a second time**, the build
+having shown a cost the proposal had not: a sub that opens a log to
+append, prints and returns with no `close` faults at its second call
+(T1001), where perl runs it right; eight of 21b's tests were that
+shape. The other course was to let the file be written again and bar
+only reading and measuring, which keeps what a program prints perl's
+and lets the file it leaves differ where perl holds the handle (perl:
+`2 3 1`, the program: `1 2 3`). *Stevan, 2026-12-07: "Keep (a): bar
+everything".* (2) **A file that is no more is forgotten** (the
+builder's, his to overturn): `unlink` of its last name, or a `rename`
+of another file over it. The system may give its number to a new file
+at once, and without this a new file of the old name was barred on
+this machine. perl's handle, if it has one, then writes where nothing
+reads. (3) The messages: `open of a file whose handle was dropped
+without close: perl may not have written it yet`, and `the size of`
+the same. D276's and D402's faults of a file still open keep their
+words and come first. (4) **D276 and D402 are amended**: their "after
+a collection has closed every handle nothing holds" stands, and what
+the collection closed for writing is then barred; D276's "frees a
+handle the moment its last reference goes" is true of perl only where
+no cycle, test or `catch` holds the handle, which the runtime cannot
+know. D406's (5) is closed. (5) 21b's tests of each way of dropping a
+handle (T700; t/6633 to t/6645, t/6900, t/6901) read the file back and
+were `same` tests; each way is now a `fault` test of its own, t/7300
+on, and what they guarded is seen in the fault's words: a handle a dead
+slot still held is not collected, and the fault is D276's.
 
 ## The merge of step 21 into main
 

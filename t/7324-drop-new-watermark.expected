@@ -1,0 +1,2 @@
+fault: open of a file whose handle was dropped without close: perl may not have written it yet at t/7324-drop-new-watermark.pl line 6.
+exit: 1

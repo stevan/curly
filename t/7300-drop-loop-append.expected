@@ -1,0 +1,2 @@
+fault: open of a file whose handle was dropped without close: perl may not have written it yet at t/7300-drop-loop-append.pl line 5.
+exit: 1

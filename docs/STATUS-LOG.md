@@ -1102,3 +1102,35 @@ errno numbers are its own (perl there uses the same library); `stat`,
 is, but can no longer run the tests that need a referee; the step's
 Size was not held to the workbench's `MODELS.md`, which the session
 could not read.
+
+## Step 21d: a file whose handle was dropped is not read back (2026-12-07)
+
+T990 was put to Stevan with two mends. He asked for the exact one
+proposed as a step of its own. It was: perl's counting of references
+played out over the garbage at a collection, a handle a cycle holds
+kept open. A prototype agreed with perl on 35 probes and 400 random
+graphs. **Its adversarial review ended it** (`briefs/step21d/review/`,
+187 probes, 30 WRONG): the count is not perl's when an earlier
+collection swept the cycle (T997), and three families are WRONG with
+no cycle at all, in the tree since 21b and not known: a `my` in an
+`if`'s test, what a test made, a `die`'s value in its `catch` (T998 to
+T1000). The proposal was rewritten round the other mend, answered "(a)
+to all" (D413), and built.
+
+What is built: a file whose handle for writing was dropped without
+`close` is not opened again, to read or to write, or measured, until
+the program ends; a file unlinked or renamed over is forgotten. Some
+forty lines of `runtime/file.c` and `runtime/dir.c`.
+
+Its cost was put to Stevan a second time, the build having shown what
+the proposal had not: a sub that appends to a log and returns with no
+`close` faults at its second call, where perl is right (T1001). He
+kept it.
+
+Tests: t/7300 to t/7349, 45 faults worked out by hand and right at
+the first run, 5 `same`. 21b's seventeen tests of each way of
+dropping a handle, which read the file back, are gone, and each way
+is a fault test; nine tests that dropped a handle by the way close
+it. Breakages: 13, all caught, one after a test was added. The
+runtime's own test shows what no program can: the file is written at
+the collection.

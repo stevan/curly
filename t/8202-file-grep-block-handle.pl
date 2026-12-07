@@ -4,6 +4,7 @@ use v5.42;
 sub w($s) {
     open(my $o, '>', 'x.txt') or die "e\n";
     print $o $s, "\n";
+    close($o);
     return 1;
 }
 my @in = qw(apple fig banana kiwi cherry);

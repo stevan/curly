@@ -1,0 +1,2 @@
+fault: open of a file whose handle was dropped without close: perl may not have written it yet at t/7313-drop-array-emptied.pl line 11.
+exit: 1

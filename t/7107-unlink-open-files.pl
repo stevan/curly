@@ -25,14 +25,3 @@ my $l = <$f>;
 say $l;
 close($f);
 say names(".");
-sub drop() {
-    open(my $g, ">", "d") or die "no\n";
-    print $g "dropped\n";
-    return 1;
-}
-drop();
-rename("d", "e");
-open(my $h, "<", "e") or die "no\n";
-my $got = <$h>;
-print $got;
-close($h);

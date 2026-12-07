@@ -582,7 +582,10 @@ test("a constructor's pairs are looked at before anything is made, and a call's 
 test('a collection closes the file of a handle nothing holds, and what it held back is written', () => {
     const each: Record<string, string>[] = [{}, { CURLY_GC_STRESS: '1', CURLY_GC_POISON: '1' }];
     for (const knobs of each) {
-        assert.deepEqual(run('file', 'reap', knobs), { status: 0, output: 'open: 1\nafter a collection: 0\nopens to read: 1\nkept\nopen: 1\nclosed: 0\n' });
+        // (Step 21d, D413: and the program may not open it again; one unlinked is forgotten.)
+        assert.deepEqual(run('file', 'reap', knobs), { status: 1, output: 'open: 1\nafter a collection: 0\nin the file: kept\n'
+            + 'fault: open of a file whose handle was dropped without close: perl may not have written it yet at file.pl line 1.\n' });
+        assert.deepEqual(run('file', 'reap-unlinked', knobs), { status: 0, output: 'unlinked: 1\nopens to write: 1\nopens to read: 1\n' });
         assert.deepEqual(run('file', 'twice', knobs), { status: 1, output: 'opens to read: 1\nkept\n'
             + 'fault: open of a file the program has open, one of the two for writing at file.pl line 1.\n' });
         assert.deepEqual(run('file', 'write-failed', knobs), { status: 1, output: 'written\nfault: write to a file failed at file.pl line 1.\n' });

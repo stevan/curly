@@ -1,0 +1,2 @@
+fault: open of a file whose handle was dropped without close: perl may not have written it yet at t/7316-drop-foreach-variable.pl line 10.
+exit: 1

@@ -4,6 +4,7 @@ use v5.42;
 sub w($s) {
     open(my $o, '>', 'x.txt') or die "e\n";
     print $o $s, "\n";
+    close($o);
     return 1;
 }
 my @list = map { "item" . $_ } 1 .. 3;
