@@ -3553,7 +3553,7 @@ what it printed and faults where it faulted, with the same words. What
 changes is that a test the checker has proved costs nothing as a program
 runs, unless `CURLY_TYPE_CHECK_ALL` asks for it. Three questions, each
 with options and a recommendation. **Reviewed adversarially on
-2026-12-07 (`briefs/step26-review/`, T1001)**: no program printed what
+2026-12-07 (`briefs/step26-review/`, T1003)**: no program printed what
 perl does not. One way out of a sub, a match or a readline where a list
 is wanted, would have run on where it faults today, and two wordings
 read two ways. The text below is as amended; "What the review changed"
@@ -3625,7 +3625,7 @@ is wanted, if it has any.
    came back, not none and not two (T943, T951). And it tests that
    value's type. Where a list is wanted, an expression's values are not
    its type where a scalar is: a match gives its captures or nothing,
-   and `/g` gives strings (T1001). The type pass already reads
+   and `/g` gives strings (T1003). The type pass already reads
    every way out of a `returns` sub (D368, T951): each `return`'s
    expression, and a last statement that is an expression. It refuses
    one not under the returned type, and leaves an `Any` to the runtime.
@@ -3667,7 +3667,7 @@ the proven ones away") without losing what makes the claims safe.
   never reads. So is a sub with a way out of type `Any`. **A proven test
   is skipped only where a scalar or nothing is wanted**: it is written
   `if (__builtin_expect(cx->type_all || want == RT_LIST, 0))`, so where
-  a list is wanted it is made as now, count and type (fact 2, T1001).
+  a list is wanted it is made as now, count and type (fact 2, T1003).
   `rt_type_returned` gains `proven`. Where a scalar is wanted and the
   knob is set, a proven test that fails is `internal:`. Where a list is
   wanted, a failure is today's fault, with today's words, since nothing
@@ -3739,7 +3739,7 @@ proofs as they are.
   proven test written with no `if` and no call (the knob no longer sees
   it); Q2's rule proving a sub with a way out of type `Any` (the knob
   must stop it with `internal:`); Q2's guard without its `want ==
-  RT_LIST` (T1001's programs must then run on, and go red); a last call
+  RT_LIST` (T1003's programs must then run on, and go red); a last call
   statement read as a way out; a counted loop's binding proven in a loop
   the generator does not count, or of a type `Int` is not under.
 - **`bench/` gains the typed `grey-*` benchmarks**, from the review's
@@ -3783,7 +3783,7 @@ ran it against perl on the erasure.
   program does, since a proven test already returns at once without the
   knob. Nothing writes a counted loop's variable, and sixty builtins and
   operators as a way out held their types.
-- **One change from today, in Q2** (T1001). A `returns` test also holds
+- **One change from today, in Q2** (T1003). A `returns` test also holds
   the count where a list is wanted. There, a match gives its captures or
   nothing, and `/g` gives strings. So `sub has_x($s) returns Bool {
   return $s =~ /x/ }` in a `map` faults today (`gave back nothing`), and
