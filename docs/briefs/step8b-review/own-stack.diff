@@ -1,0 +1,36 @@
+--- ../../runtime/rt.c	2026-12-04 17:42:33.933120025 +0000
++++ runtime/rt.c	2026-12-07 12:17:02.714183993 +0000
+@@ -312,6 +312,13 @@
+ }
+ 
+ // With the program's arguments, for `@ARGV` (step 21).
++#include <pthread.h>
++struct on_stack { void (*body)(rt_ctx *cx); rt_ctx *cx; };
++static void *on_stack_run(void *p) {
++    struct on_stack *a = p;
++    a->body(a->cx);
++    return NULL;
++}
+ int rt_run_args(void (*body)(rt_ctx *cx), const char *file, int argc, char **argv) {
+     rt_ctx cx = { .file = file, .threshold = FIRST_COLLECTION, .argc = argc, .argv = argv };
+     cx.stress = knob("CURLY_GC_STRESS", UINT32_MAX);
+@@ -329,7 +336,18 @@
+                 (uint64_t)stack.rlim_cur, RT_STACK_NEEDED);
+         exit(2);
+     }
+-    body(&cx);
++    // REVIEW PROTOTYPE (8b's Q1 (d)): the body on a stack of the runtime's
++    // own, large enough that the count is reached first whatever the C
++    // compiler makes of a frame.
++    {
++        pthread_attr_t attr;
++        pthread_t th;
++        struct on_stack arg = { body, &cx };
++        pthread_attr_init(&attr);
++        pthread_attr_setstacksize(&attr, (size_t)1 << 29);
++        if (pthread_create(&th, &attr, on_stack_run, &arg) != 0) { fprintf(stderr, "curly: no stack\n"); exit(2); }
++        pthread_join(th, NULL);
++    }
+     // The generated C closes what it opens; a frame still here would be
+     // one the next function's collections walked after its slots were gone.
+     if (cx.frames != NULL) rt_internal(&cx, "a frame was left open");
