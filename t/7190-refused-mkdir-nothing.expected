@@ -1,0 +1,2 @@
+t/7190-refused-mkdir-nothing.pl:5:5: mkdir() with no name: to perl it is of $_ (D403); write mkdir($_)
+exit: 1

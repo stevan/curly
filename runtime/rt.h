@@ -333,6 +333,26 @@ rt_value rt_close(rt_ctx *cx, rt_value handle);
 rt_value rt_readline_fh(rt_ctx *cx, rt_value handle);
 void rt_list_add_lines_fh(rt_ctx *cx, rt_value list, rt_value handle);
 rt_value rt_eof_fh(rt_ctx *cx, rt_value handle);
+// Step 21c (D399 to D405): the file tests, each 1, the empty string, or
+// undef with perl's errno set; `unlink`, `rename`, `mkdir` and `rmdir`, 1
+// or 0; a handle's directory, `readdir`'s next name or every name left.
+rt_value rt_ft_e(rt_ctx *cx, rt_value path);
+rt_value rt_ft_f(rt_ctx *cx, rt_value path);
+rt_value rt_ft_d(rt_ctx *cx, rt_value path);
+rt_value rt_ft_s(rt_ctx *cx, rt_value path);
+rt_value rt_ft_z(rt_ctx *cx, rt_value path);
+rt_value rt_ft_r(rt_ctx *cx, rt_value path);
+rt_value rt_ft_w(rt_ctx *cx, rt_value path);
+rt_value rt_ft_x(rt_ctx *cx, rt_value path);
+rt_value rt_unlink(rt_ctx *cx, rt_value path);
+rt_value rt_rename(rt_ctx *cx, rt_value from, rt_value to);
+rt_value rt_mkdir(rt_ctx *cx, rt_value path);
+rt_value rt_mkdir_mode(rt_ctx *cx, rt_value path, rt_value mode);
+rt_value rt_rmdir(rt_ctx *cx, rt_value path);
+rt_value rt_opendir(rt_ctx *cx, rt_value handle, rt_value path);
+rt_value rt_readdir(rt_ctx *cx, rt_value handle);
+void rt_list_add_names(rt_ctx *cx, rt_value list, rt_value handle);
+rt_value rt_closedir(rt_ctx *cx, rt_value handle);
 rt_value rt_handle_out(rt_ctx *cx, rt_value handle);
 void rt_say_fh_list(rt_ctx *cx, rt_value list);
 void rt_print_fh_list(rt_ctx *cx, rt_value list);
@@ -632,6 +652,17 @@ rt_value rt_rand0(rt_ctx *cx);
 rt_value rt_srand(rt_ctx *cx, rt_value n);
 rt_value rt_srand0(rt_ctx *cx);
 rt_value rt_time(rt_ctx *cx);
+// Step 22d (D407 to D410): a date's string, or its nine numbers added to
+// a list; `sleep`, which moves the virtual clock; `floor` and `ceil`.
+rt_value rt_gmtime(rt_ctx *cx, rt_value v);
+rt_value rt_gmtime0(rt_ctx *cx);
+void rt_list_add_gmtime(rt_ctx *cx, rt_value list, rt_value v);
+rt_value rt_localtime(rt_ctx *cx, rt_value v);
+rt_value rt_localtime0(rt_ctx *cx);
+void rt_list_add_localtime(rt_ctx *cx, rt_value list, rt_value v);
+rt_value rt_sleep(rt_ctx *cx, rt_value v);
+rt_value rt_floor(rt_ctx *cx, rt_value v);
+rt_value rt_ceil(rt_ctx *cx, rt_value v);
 
 // References (step 13a; D107, D112; runtime/ref.c). `[ LIST ]` is the
 // list itself, which is a new array, made a reference; `{ LIST }` a new

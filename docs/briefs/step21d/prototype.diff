@@ -1,0 +1,95 @@
+diff --git a/runtime/file.c b/runtime/file.c
+index dfcc66a5..a96b296d 100644
+--- a/runtime/file.c
++++ b/runtime/file.c
+@@ -76,8 +76,64 @@ static void files_release(rt_ctx *cx) {
+     cx->last_file = NULL;
+ }
+ 
++// PROTOTYPE (step 21d's proposal): which of the blocks not reached perl
++// has freed, by its own counting: one that nothing among them refers to,
++// and then whatever only such blocks refer to. What is left is a cycle
++// and what a cycle holds.
++#define PERL_FREED ((uint64_t)8)
++#define REFS_ONE ((uint64_t)256)
++static rt_block *unreached(rt_value v) {
++    switch (v.tag) {
++    case RT_TAG_ARRAY: case RT_TAG_HASH: case RT_TAG_AREF: case RT_TAG_HREF: case RT_TAG_CELL: case RT_TAG_SREF: case RT_TAG_CODE: case RT_TAG_OBJ: case RT_TAG_GLOB: {
++        rt_block *b = (rt_block *)v.as.a - 1;
++        return b->marked & REACHED ? NULL : b;
++    }
++    default: return NULL;
++    }
++}
++static void freed_push(rt_ctx *cx, rt_array *a) {
++    if (cx->marking == cx->mark_room) {
++        uint64_t room = cx->mark_room < 64 ? 64 : cx->mark_room * 2;
++        rt_array **marks = realloc(cx->marks, room * sizeof(rt_array *));
++        if (marks == NULL) rt_fault(cx, "out of memory");
++        cx->marks = marks;
++        cx->mark_room = room;
++    }
++    cx->marks[cx->marking++] = a;
++}
++static void perl_frees(rt_ctx *cx) {
++    for (rt_block *b = cx->heap; b; b = b->next) {
++        if ((b->marked & (REACHED | IS_ARRAY)) != IS_ARRAY) continue;
++        rt_array *a = (rt_array *)(b + 1);
++        for (uint64_t n = 0; n < a->count; n++) {
++            rt_block *t = unreached(a->items[n]);
++            if (t != NULL) t->marked += REFS_ONE;
++        }
++    }
++    cx->marking = 0;
++    for (rt_block *b = cx->heap; b; b = b->next) {
++        if ((b->marked & (REACHED | IS_ARRAY)) == IS_ARRAY && b->marked < REFS_ONE) freed_push(cx, (rt_array *)(b + 1));
++    }
++    while (cx->marking > 0) {
++        rt_array *a = cx->marks[--cx->marking];
++        ((rt_block *)a - 1)->marked |= PERL_FREED;
++        for (uint64_t n = 0; n < a->count; n++) {
++            rt_block *t = unreached(a->items[n]);
++            if (t == NULL) continue;
++            t->marked -= REFS_ONE;
++            if (t->marked < REFS_ONE) freed_push(cx, (rt_array *)(t + 1));
++        }
++    }
++    for (rt_block *b = cx->heap; b; b = b->next) b->marked &= REFS_ONE - 1;
++}
++
+ // Between a collection's mark and its sweep: the handles not reached.
+ static void files_reap(rt_ctx *cx) {
++    int asked = 0;
++    for (rt_file *f = cx->files; f; f = f->next) {
++        if (f->block != NULL && !(((rt_block *)f->block - 1)->marked & REACHED) && (f->f != NULL || f->d != NULL)) asked = 1;
++    }
++    if (asked) perl_frees(cx);
+     rt_file **link = &cx->files;
+     while (*link) {
+         rt_file *f = *link;
+@@ -85,6 +141,16 @@ static void files_reap(rt_ctx *cx) {
+             link = &f->next;
+             continue;
+         }
++        if (asked && (f->f != NULL || f->d != NULL) && !(((rt_block *)f->block - 1)->marked & PERL_FREED)) {
++            // A cycle holds it: perl has it open until the program ends.
++            if (cx->last_read == 2 && cx->last_file == f->block) {
++                cx->last_read = f->lines != 0 ? 3 : 0;
++                cx->last_file = NULL;
++            }
++            f->block = NULL;
++            link = &f->next;
++            continue;
++        }
+         *link = f->next;
+         // The handle read last, gone: whether perl still names it in a
+         // message is not known (D279).
+@@ -99,7 +165,7 @@ static void files_reap(rt_ctx *cx) {
+ 
+ static uint64_t file_lines(rt_ctx *cx) {
+     if (cx->last_read == 3) return 1;
+-    for (rt_file *f = cx->files; f; f = f->next) if (f->block == cx->last_file) return f->lines;
++    for (rt_file *f = cx->files; f; f = f->next) if (f->block != NULL && f->block == cx->last_file) return f->lines;
+     return 0;
+ }
+ 

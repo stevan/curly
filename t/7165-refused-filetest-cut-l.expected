@@ -1,0 +1,2 @@
+t/7165-refused-filetest-cut-l.pl:4:5: -l: a file test that is not in the language (D399); the file tests are -e -f -d -s -z -r -w -x
+exit: 1

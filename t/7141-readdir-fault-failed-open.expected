@@ -1,0 +1,2 @@
+fault: readdir of a file handle with no directory open at t/7141-readdir-fault-failed-open.pl line 6.
+exit: 1

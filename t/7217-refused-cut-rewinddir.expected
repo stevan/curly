@@ -1,0 +1,2 @@
+t/7217-refused-cut-rewinddir.pl:4:9: 'rewinddir' is not in the language (D399)
+exit: 1

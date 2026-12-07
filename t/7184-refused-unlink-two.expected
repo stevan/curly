@@ -1,0 +1,2 @@
+t/7184-refused-unlink-two.pl:4:17: unlink of more than one name: perl removes each and gives how many went (D403); here unlink takes one file's name, so write a loop
+exit: 1

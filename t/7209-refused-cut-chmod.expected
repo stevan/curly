@@ -1,0 +1,2 @@
+t/7209-refused-cut-chmod.pl:4:9: 'chmod' is not in the language (D399)
+exit: 1

@@ -32,14 +32,14 @@
 // slot. A sub reaches the file's variables through the context, `g[n]`
 // (D28: nothing is global). After every call the caller's line is stored
 // again (D34).
-import { NAMES, PRAGMAS, REPRESENTATIONS, infixOp, prefixOp, stepOp } from './names.ts';
+import { NAMES, PRAGMAS, REPRESENTATIONS, infixOp, listFn, prefixOp, stepOp } from './names.ts';
 import type { ArrayOp, Binder, CallRef, Chain, Class, Deref, Expr, If, Invoke, Pos, Program, Sderef, Sort, Split, Stmt, Sub, Trans } from './ast.ts';
 import type { Regex } from './regex.ts';
 import type { ClassInfo, ClassReach } from './resolver.ts';
 import type { Test } from './types.ts';
 import { behind } from './shapes.ts';
 import type { Resolution } from './resolver.ts';
-import { handsOn, listy, readsLine, shaped, voidGlobal, voidOneValue } from './shapes.ts';
+import { handsOn, listy, lists, readsLine, shaped, voidGlobal, voidOneValue } from './shapes.ts';
 import type { Gives } from './shapes.ts';
 
 // The context an expression is worked out in (D18): one of perl's three,
@@ -334,6 +334,16 @@ const addItem = (in_: Expr, list: string, b: Code, strict: Strict, given = false
         const [one, all] = e.handle === undefined ? ['rt_readline(cx)', `rt_list_add_lines(cx, ${list})`]
             : [`rt_readline_fh(cx, ${genExpr(e.handle, b).c})`, `rt_list_add_lines_fh(cx, ${list}, ${genExpr(e.handle, b).c})`];
         b.lines.push(given ? `if (want == RT_VOID) { ${one}; } else { ${all}; }` : `${all};`);
+    } else if (lists(e) && e.kind === 'apply') {
+        // A directory's names that are left, a date's nine numbers (steps
+        // 21c and 22d); with no argument, a date is of `time`. For a call
+        // that wants nothing, the one value, as a readline is.
+        const args = e.args.length === 0 ? [temp(b, 'rt_time(cx)').c] : e.args.map(a => genExpr(a, b).c);
+        const name = NAMES.get(e.name);
+        const one = name?.kind === 'unary' ? name.rt : name?.kind === 'function' ? name.rt[0]! : undefined;
+        if (one === undefined) throw new Error(`no runtime function for ${e.name}`);
+        const all = `${listFn(e.name)}(cx, ${[list, ...args].join(', ')})`;
+        b.lines.push(given ? `if (want == RT_VOID) { ${one}(cx, ${args.join(', ')}); } else { ${all}; }` : `${all};`);
     } else if (e.kind === 'binary' && isRange(e)) {
         const from = genExpr(e.left, b);
         const to = genExpr(e.right, b);

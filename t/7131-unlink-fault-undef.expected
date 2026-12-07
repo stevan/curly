@@ -1,0 +1,2 @@
+fault: undef where a string is wanted at t/7131-unlink-fault-undef.pl line 5.
+exit: 1

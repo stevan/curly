@@ -1,0 +1,2 @@
+fault: the size of a file the program has open for writing at t/7129-filetest-fault-size-by-another-name.pl line 7.
+exit: 1

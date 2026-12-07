@@ -1,0 +1,2 @@
+fault: open of a file handle whose directory is open at t/7137-open-fault-directory-open.pl line 5.
+exit: 1

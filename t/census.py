@@ -192,14 +192,16 @@ REASONS = [
     # (Since step 17a the message has the module's whole name, `use Scalar::Util`.)
     # (Since step 18a a capitalised name is a module of the program's own,
     # looked for and not found: perl's own are step 18d's and 23's.)
+    # (Before the next row, which took it for a module; D412 cuts it.)
+    (r"^'use integer' is not in the language$", 'design', 'D412'),
     (r"^'use [\w:]+' is not in the language(: no \S+ under any -I directory.*)?$", 'later', '18'),
     # (Since step 18d, D350, a list is read once the module is found, so
     # these are a module of a program's own; no probe has one.)
     (r"^use [\w:]+ (and .*: the names of an import are written out|with '.*' in its list: an import is a sub's plain name|\S+: a version of a module is not in the language)", 'later', '18'),
-    (r"^'use integer' is not in the language$", 'later', '22'),
-    # Step 22's (D204, D207, D208); 22d is later (D200).
-    (r"^expected a value, found '(localtime|gmtime)'$", 'later', '22'),
-    (r"^'(sleep|times)' is not in the language$", 'later', '22'),
+    # Step 22d's (D407 to D412): `use integer` and `times` are cut.
+    (r"\(D411\)", 'design', 'D411'),
+    (r"\(D407\)", 'design', 'D407'),
+    (r"\(D409\)", 'design', 'D409'),
     (r"is perl's string bitwise operator, which is cut \(D204\)", 'design', 'D204'),
     (r"as an operand of '[&|^]': perl warns of a precedence problem", 'design', 'D208'),
     (r"^s?rand before '", 'design', 'D207'),
@@ -220,8 +222,12 @@ REASONS = [
     (r"after close \$\w+: without brackets|^close\(\) with no file handle", 'design', 'D283'),
     (r"^'(binmode|seek|tell|fileno|truncate|flock|select|read|sysopen|sysread|syswrite|sysseek|getc|pipe|fcntl|ioctl|utime|chmod|chown|umask|link|symlink|readlink)' is not in the language$", 'design', 'D270'),
     (r"^expected a value, found '(binmode|seek|tell|fileno|select|read|getc|sysopen)'$", 'design', 'D270'),
-    (r"^'(unlink|rename|mkdir|rmdir|opendir|readdir|closedir|rewinddir|chdir|stat|lstat|glob)' is not in the language$", 'later', '21'),
-    (r"^expected a value, found '(unlink|rename|mkdir|rmdir|opendir|readdir|closedir|stat|lstat|glob)'$", 'later', '21'),
+    # Step 21c's (D399 to D404). What it left is refused by name until a
+    # program asks (D399): later, with no step of its own.
+    (r"\(D399\)", 'later', '21'),
+    (r"\(D400\)", 'design', 'D400'),
+    (r"\(D403\)", 'design', 'D403'),
+    (r"\(D404\)", 'design', 'D404'),
     (r"^my @ARGV: perl takes it", 'design', 'D215'),
     (r"^my %ENV: perl takes it", 'design', 'D216'),
     (r"^exit is a statement, not a value|after exit's argument", 'design', 'D217'),

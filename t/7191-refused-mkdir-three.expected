@@ -1,0 +1,2 @@
+t/7191-refused-mkdir-three.pl:4:1: mkdir takes 1 to 2 arguments, and here are 3
+exit: 1

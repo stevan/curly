@@ -1,0 +1,2 @@
+t/7160-refused-filetest-pattern.pl:5:9: -e /.../: perl warns that this is ambiguous; write -e(/.../)
+exit: 1

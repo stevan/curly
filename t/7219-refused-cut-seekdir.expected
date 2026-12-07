@@ -1,0 +1,2 @@
+t/7219-refused-cut-seekdir.pl:4:9: 'seekdir' is not in the language (D399)
+exit: 1

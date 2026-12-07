@@ -1,0 +1,2 @@
+t/7200-refused-opendir-list-name.pl:5:16: opendir's second argument is one value, the directory's name; take the name into a my first
+exit: 1

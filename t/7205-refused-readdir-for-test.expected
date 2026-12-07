@@ -1,0 +1,2 @@
+t/7205-refused-readdir-for-test.pl:5:23: a line read in the test of a for (;;): perl tests it with defined there (D212, T501); write while (my $line = readdir($dh)) { ... }
+exit: 1

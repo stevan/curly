@@ -1,0 +1,2 @@
+t/7211-refused-cut-utime.pl:4:9: 'utime' is not in the language (D399)
+exit: 1

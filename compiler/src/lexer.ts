@@ -6,7 +6,7 @@
 // a dot begins `.5` and `x` is a word (T90). D29 has the parser tell it;
 // the last token says as much, and will until `/` can begin a pattern.
 import { refuse } from './errors.ts';
-import { NAMES, NAME_MAX_LENGTH, OPERATORS, STRINGWISE, infixOp, isScalarValue, prefixOp, stepOp } from './names.ts';
+import { NAMES, NAME_MAX_LENGTH, OPERATORS, STRINGWISE, infixOp, isScalarValue, prefixOp, stepOp, isFileTest } from './names.ts';
 import type { Pos } from './ast.ts';
 
 export type Token =
@@ -1434,6 +1434,13 @@ export const lex = (src: string, file?: number): Token[] => {
             }
             // (In an /e replacement a comment ends where its code does.)
             run(ch => ch !== '\n' && (region === undefined || i < region.end), true);
+        } else if (c === '-' && isFileTest(src.slice(i, i + 2)) && !isWord(src[i + 2] ?? '') && !src.startsWith('=>', past(i + 2, true))) {
+            // A file test (step 21c, D400): a minus hard against its
+            // letter, and no more of a word after it, wherever it stands
+            // (T135). One word, so that `-s` and `-x` are not `s///` and
+            // the operator `x`. Before `=>` it is a string, to perl.
+            take();
+            push({ kind: 'word', text: `-${take()}`, pos: start });
         } else if (c === '"' || c === "'") {
             push(string(start));
         } else if (c === '/' && !afterValue() && !bareUnary(tokens.at(-1)) && !afterAttribute()) {

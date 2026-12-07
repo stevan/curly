@@ -1,0 +1,2 @@
+fault: a NUL in a file's name at t/7123-filetest-fault-nul.pl line 5.
+exit: 1

@@ -757,7 +757,10 @@ const notTested = (e: Expr): void => {
 // line or call a sub (D213).
 const lineTested = (where: string): string => `a line assigned ${where}: perl warns that the line can be "0", and wants it tested with defined (D222, T518); assign the line in a statement of its own, and test it with defined(...)`;
 // (And what opens, closes or asks of a file, step 21b.)
-const fileCall = (e: Expr): boolean => e.kind === 'apply' && (e.name.startsWith('open ') || e.name === 'close');
+// (And what removes, renames or makes one, step 21c: perl is silent of
+// each as a statement.)
+const FILE_CALLS: ReadonlySet<string> = new Set(['close', 'closedir', 'unlink', 'rename', 'mkdir', 'rmdir']);
+const fileCall = (e: Expr): boolean => e.kind === 'apply' && (e.name.startsWith('open ') || FILE_CALLS.has(e.name));
 // `$!` is perl's own variable, and perl reads a variable when the operator
 // it is an operand of runs (D14): `say $!, f();` says what `f` left there
 // (step 21b; T695). A value here is made where it stands. So `$!` stands
@@ -775,6 +778,7 @@ const noteErrno = (e: Expr): void => {
 const lineOf = (test: Expr): string => {
     const e = behind(test);
     const read = e.kind === 'assign' ? behind(e.value) : e;
+    if (read.kind === 'apply' && read.name === 'readdir') return 'readdir($dh)';
     return read.kind === 'readline' && read.handle !== undefined ? `<$${read.handle.name}>` : '<STDIN>';
 };
 const readsOutside = (e: Expr): boolean => e.kind === 'readline' || e.kind === 'stdineof' || e.kind === 'invoke' || e.kind === 'callref' || fileCall(e) || (e.kind === 'apply' && e.name === 'eof handle')
@@ -841,7 +845,12 @@ const checkExpr = (w: World, e: Expr, my: boolean, ctx: Ctx = 'scalar', root = f
     // value, so what is a list by how it is written is refused. (A call
     // that gives a list is D18's fault, as the program runs.)
     if (e.kind === 'apply' && e.name.startsWith('open ') && e.name !== 'open handle' && shaped(e.args[1]!, () => false)) {
-        refuse("open's third argument is one value, the file's name: perl takes a list there, each of its values an argument of its own (T694); take the name into a my first", e.args[1]!.pos);
+        refuse(e.name === 'open dir' ? "opendir's second argument is one value, the directory's name; take the name into a my first"
+            : "open's third argument is one value, the file's name: perl takes a list there, each of its values an argument of its own (T694); take the name into a my first", e.args[1]!.pos);
+    }
+    // perl's `unlink` takes a list, and removes each (step 21c, D403).
+    if (e.kind === 'apply' && e.name === 'unlink' && (shaped(e.args[0]!, () => false) || listy(e.args[0]!))) {
+        refuse("unlink of a list: perl removes each of its values and gives how many went (D403); here unlink takes one file's name, so write a loop", e.args[0]!.pos);
     }
     // perl has the handle in its hand before the name is worked out, and
     // nothing holds it there but the variable: a name that assigns the
@@ -852,7 +861,7 @@ const checkExpr = (w: World, e: Expr, my: boolean, ctx: Ctx = 'scalar', root = f
         const held = new Set<number>();
         addId(w, held, w.names.of.get(target)!);
         for (const id of changeSet(w, e.args[1]!)) {
-            if (held.has(id)) refuse(`open's third argument can change ${sigil(w, id)}, the variable the file is opened in: perl has taken the handle by then, and opens one that nothing holds (T698, D287); take the name into a my first`, e.args[1]!.pos);
+            if (held.has(id)) refuse(`${e.name === 'open dir' ? "opendir's second" : "open's third"} argument can change ${sigil(w, id)}, the variable the file is opened in: perl has taken the handle by then, and opens one that nothing holds (T698, D287); take the name into a my first`, e.args[1]!.pos);
         }
     }
     const of = e.kind === 'apply' && e.args.length > 0 ? plain(e.args[0]!) : undefined;
