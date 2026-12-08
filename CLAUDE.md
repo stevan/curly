@@ -81,7 +81,7 @@ number.
 | The five projects this learned from | `docs/BACKGROUND.md` | optional |
 
 The process is the workbench's: `docs/PROCESS.md` and `docs/MODELS.md`
-in `pmmc-labs/esoteric-language-workbench`.
+in `stevan/esoteric-language-workbench`.
 
 ## Working rules
 

@@ -10,9 +10,9 @@ is a64-slight's.
 - **Model:** Opus, high effort. This is a design-and-build task with
   judgement in it (what to show, what to leave out), which
   `docs/MODELS.md` puts at the large tier; the build itself is medium.
-- **Repositories:** `pmmc-labs/esoteric-language-workbench` (this one;
+- **Repositories:** `stevan/esoteric-language-workbench` (this one;
   the tool lives here, since it's process tooling that works on any
-  log in this format) and `pmmc-labs/a64-slight` (the first subject,
+  log in this format) and `stevan/a64-slight` (the first subject,
   read-only: nothing in it changes). Attach both; work in the workbench.
 - **Read first, in this order:** this brief; `docs/PROCESS.md`'s
   section "The decision log" and the entry format at the top of

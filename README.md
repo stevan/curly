@@ -8,6 +8,11 @@ only a refusal or a fault. The compiler is written in TypeScript, run by
 Node as it is, and emits C that links with a small C runtime, so a
 program becomes a native executable. Programs are `.pl` files.
 
+Curly is built by Claude, an AI agent, with the process in
+[esoteric-language-workbench](https://github.com/stevan/esoteric-language-workbench):
+it proposes and builds, I decide, and
+[`docs/DECISIONS.md`](docs/DECISIONS.md) records which is which.
+
 ## Requirements
 
 - Node 22.18 or later
@@ -15,13 +20,17 @@ program becomes a native executable. Programs are `.pl` files.
 - perl 5.42, **only** to run the tests: they compare every program with
   what perl prints. Name it with `CURLY_PERL` (default `perl`). Compiling
   and running programs needs no perl.
+- for the tests of programs with roles, a second perl 5.42 with my roles
+  patch: `tools/perl-roles/build.sh` builds it into
+  `/opt/perl-5.42-roles`. Name another with `CURLY_PERL_ROLES`.
 
 ```bash
 make doctor
 ```
 
-checks each tool and fails on a perl that is not 5.42 with 64-bit
-integers and doubles. Nothing special is needed on macOS. (`npm install`
+checks each tool, and fails on a perl that is not 5.42 with 64-bit
+integers and doubles, or on a missing roles perl. Nothing special is
+needed on macOS. (`npm install`
 is needed once for `make check`, the type check, and nothing else.)
 
 ## Quick start
@@ -75,13 +84,12 @@ would take the words for targets.)
 
 ```perl
 use v5.42;
-my %h = (a => 1);
-my $r = \%h;
-say $$r{a};
+sub first { return $_[0] }
+say first(1, 2);
 ```
 
 ```
-refused.pl:4:5: $$ before a name is cut (D108): an element through a reference is written $r->[...] or $r->{...}, and the scalar $r->$* or ${ $r }
+refused.pl:2:20: $_[ is an element of perl's own @_ or %_, which are not in the language
 ```
 
 **A fault** stops a running program, after whatever it had printed, with
@@ -137,8 +145,8 @@ at 010
 Stepper isa Counter: yes
 ```
 
-Closures, hashes and references (dereferencing is written with arrows:
-`$r->[0]`, `$r->@*`, never `$$r`):
+Closures, hashes and references (through arrows, `$r->[0]` and
+`$r->@*`, or perl's short forms, `$$r[0]` and `@$r`):
 
 ```perl
 use v5.42;
@@ -204,7 +212,7 @@ Where to read on:
   Perl, by how much a Perl programmer will notice.
 - [`docs/SURFACE.md`](docs/SURFACE.md): Perl construct by construct: in,
   a fault, later, or cut.
-- [`examples/`](examples/): 54 programs, each with the output perl gives
+- [`examples/`](examples/): 64 programs, each with the output perl gives
   (`NAME.expected`). [`examples/BENDS.md`](examples/BENDS.md) lists what
   had to be written differently from Perl to get them through, and what
   that cost.
@@ -217,17 +225,22 @@ signatures, arrays, hashes, references (to arrays, hashes and scalars),
 closures, `map`, `grep`, `sort`, `join`, `sprintf`/`printf`, here-docs,
 `die`/`try`/`catch`, `warn`, numeric and bit operators, `rand` and
 `time`, classes (`class`, `field`, `method`, `:param`, `:reader`,
-`:writer`, `ADJUST`, `:isa`), regex matching (`=~`, `!~`, captures in a
-list, `/g`), and input and files (`<STDIN>`, `@ARGV`, `%ENV`, `exit`,
-`open`, `close`, `<$fh>`, `print $fh`, `$!`).
+`:writer`, `ADJUST`, `:isa`), roles (`role`, `:does`), modules
+(packages, `use` of the program's own files, and imports), regex
+matching (`=~`, `!~`, captures in a list, `/g`), substitution, `tr` and
+`split`, input and files (`<STDIN>`, `@ARGV`, `%ENV`, `exit`, `open`,
+`close`, `<$fh>`, `print $fh`, `$!`, file tests and directories),
+`gmtime`, `localtime` and `sleep`, and gradual types (`my Int $n`, and
+typed parameters, returns and fields), checked when the program is
+compiled where they can be, and as it runs where they can't.
 
 Left out by design: `@_` (use signatures), `local`, `eval` (use
-`try`), `DESTROY`, `$$r` and `@$r` (written `$r->$*` and `$r->@*`), and
-anything where Perl would warn (Curly faults instead). The reasons are
-in `docs/DIFFERENCES.md`.
+`try`), `DESTROY`, and anything where Perl would warn (Curly faults
+instead). The reasons are in `docs/DIFFERENCES.md`.
 
-Not yet: substitution, `split` and `tr` (step 20), modules
-and `use` of a file (step 18) and roles (17b) are not built. The
+Not yet: the core modules (`List::Util` and the rest), `qr` and named
+captures, foreign functions, the prelude, and from step 26 on, types
+put to work, the metaobject protocol, concurrency and tooling. The
 authoritative list, with what each step added, is `docs/STATUS-LOG.md`
 (the short state is in the Status section of [`CLAUDE.md`](CLAUDE.md)), and the plan is [`docs/PLAN.md`](docs/PLAN.md).
 
@@ -260,6 +273,7 @@ are listed at the head of the `Makefile`.
 | `t/` | golden tests, the oracle check, models that write expected output, the census |
 | `examples/` | programs for a reader to try |
 | `docs/` | language, design, decisions, plan, traps |
+| `exp/`, `tools/decisions/` | kept from the workbench's template: its experiments on a calculator language, which `docs/MODELS.md` cites (with `docs/PROCESS.md` and `docs/REPORT.md`, also the workbench's), and the decision-log browser |
 
 ## How it is developed
 
@@ -278,9 +292,19 @@ standing instructions for the agent that builds it, and the current state.
 Curly is a second attempt at the question
 [`stevan/pp`](https://github.com/stevan/pp) asks (if it looks, smells and
 tastes like Perl but is not `perl`, is it Perl?), built with the process
-in `docs/PROCESS.md` of `pmmc-labs/esoteric-language-workbench`: one
-feature a step, a person decides, and every expected output comes from
-somewhere other than the compiler. [`docs/BACKGROUND.md`](docs/BACKGROUND.md)
-credits the projects it learned from: Chalk, perl5-son, Opal, Allium and
-Crayon. perl's own `pp_sort.c` is ported in `runtime/sort.c`; its licence
-is still to be settled with the repository's (D82).
+in `docs/PROCESS.md` of
+[esoteric-language-workbench](https://github.com/stevan/esoteric-language-workbench):
+one feature a step, a person decides, and every expected output comes
+from somewhere other than the compiler.
+[`docs/BACKGROUND.md`](docs/BACKGROUND.md) credits the projects it
+learned from: Chalk, perl5-son, Opal, Allium and Crayon. perl's own
+`pp_sort.c` is ported in `runtime/sort.c`, under perl's terms (D82).
+
+## Licence
+
+Copyright (c) 2026 Stevan Little. Released under the Artistic License,
+the version perl itself is released under (`Artistic-1.0-Perl`); the
+text is in [`LICENSE`](LICENSE), and [`NOTICE`](NOTICE) says what comes
+from elsewhere: `runtime/sort.c`, a port of perl's `pp_sort.c` that is
+compiled into every program; the roles patch in `tools/perl-roles/`;
+and the census's probes in `t/census/run/`, each under its own terms.
