@@ -221,5 +221,5 @@ v5.42.0 > roles-5.42.0.patch`. Then `build.sh`, the tests above, and
 ## Licence
 
 The patch is perl's code and Stevan's, under perl's terms (the
-Artistic License or the GPL), as `runtime/sort.c` is (D82): to be
-accounted for when the repository gets a licence.
+Artistic License or the GPL), as `runtime/sort.c` is (D82); the
+repository's `NOTICE` lists it.

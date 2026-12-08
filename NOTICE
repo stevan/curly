@@ -1,0 +1,27 @@
+Curly
+Copyright 2026 Stevan Little
+
+Released under the Artistic License, the version perl itself is
+released under (SPDX: Artistic-1.0-Perl); the text is in LICENSE.
+
+This repository includes work from others, under their own terms:
+
+- runtime/sort.c: a port, statement for statement, of the merge sort in
+  pp_sort.c of perl 5.42.0, by Peter McIlroy and John P. Linderman,
+  distributed under the same terms as Perl itself (the Artistic License
+  or the GNU General Public License). It is compiled with the runtime
+  into every program curlyc builds (D82).
+
+- tools/perl-roles/roles-5.42.0.patch: a patch to perl 5.42.0, perl's
+  code and Stevan Little's, under perl's terms. It builds the perl that
+  referees the tests of programs with roles, and is not part of any
+  program curlyc builds.
+
+- t/census/run/: programs and tests from other projects, used as
+  probes by the census and not part of any program curlyc builds.
+  t/census/SOURCES.tsv says where each came from:
+  - perl5-son and Chalk, by perigrin: no licence file; used by
+    perigrin's agreement (D11).
+  - pvm: the Artistic License 2.0, copyright 2025 Chris Prather.
+  - perl 5.42.0's pods: perl's terms.
+  - PerlOnJava's unit tests: under its licence, perl's terms.

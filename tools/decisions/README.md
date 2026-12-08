@@ -30,7 +30,7 @@ needs no server and fetches nothing. By hand:
 python3 tools/decisions/extract.py ../a64-slight/docs/DECISIONS.md -o a64.json \
     --doc ../a64-slight/docs/PLAN.md --doc ../a64-slight/docs/DESIGN.md
 python3 tools/decisions/page.py a64.json -o a64.html --name a64-slight \
-    --base https://github.com/pmmc-labs/a64-slight/blob/main/docs/
+    --base https://github.com/stevan/a64-slight/blob/main/docs/
 ```
 
 `--doc` is any Markdown document of the project, as many as wanted.

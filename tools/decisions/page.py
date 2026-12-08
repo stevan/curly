@@ -4,7 +4,7 @@ extract.py wrote inlined, so the page is one file that opens from a
 file:// URL with no server and nothing fetched.
 
     python3 tools/decisions/page.py decisions.json -o out.html \\
-        --name a64-slight --base https://github.com/pmmc-labs/a64-slight/blob/main/docs/
+        --name a64-slight --base https://github.com/stevan/a64-slight/blob/main/docs/
 
 `--base` is where a relative link in the log (`[DESIGN.md](DESIGN.md)`)
 points; without it such a link is shown as text. `--syntax` is a

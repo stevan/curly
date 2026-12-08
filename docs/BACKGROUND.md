@@ -13,8 +13,8 @@ the design was written; Crayon after it was decided, against it.
 | `stevan/Allium` | 59291d6 | Stevan's model of perl's opcodes and optrees, 2024 |
 | `stevan/p5-Crayon` | 58c87d6 | A parser front end for a Perl 5.42 subset, one day in March 2026 |
 
-The process is `pmmc-labs/esoteric-language-workbench` at af8e3a3, and
-its `interpreter` branch.
+The process is `stevan/esoteric-language-workbench` (then under
+`pmmc-labs`) at af8e3a3, and its `interpreter` branch.
 
 ## Chalk
 

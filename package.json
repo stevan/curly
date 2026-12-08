@@ -1,6 +1,7 @@
 {
     "name": "curly",
     "private": true,
+    "license": "Artistic-1.0-Perl",
     "type": "module",
     "scripts": {
         "test": "node --test \"compiler/tests/**/*.test.ts\" \"runtime/tests/**/*.test.ts\""
